@@ -2034,7 +2034,7 @@ public final class LieroGame {
 	 */
 	public void resizeForGame() {
 		syncSplitGrid();
-		vga.resize(builtCols * 160, builtRows * 200 + minimapBandHeight());
+		vga.resize(builtCols * 160 + scoreboardSidebarWidth(), builtRows * 200 + minimapBandHeight());
 	}
 
 	/** Restores the classic 320x200 framebuffer used by menus and weapon select. */
@@ -2083,7 +2083,6 @@ public final class LieroGame {
 		gotChanged = false;
 		gameOver = false;
 		gameStarted = true;
-		scoreboardVisible = false;
 
 		if (settings.regenerateLevel || !hasLevelTerrain()) {
 			generateOrLoadLevel(assetsDir);
@@ -2162,11 +2161,6 @@ public final class LieroGame {
 		// Local explosion flashes from earlier ticks fade; flashes spawned later in this tick stay at full strength.
 		decayLocalFlashes();
 
-		// Tab toggles the live scoreboard overlay during active gameplay.
-		if (input.testKeyOnce(LieroInput.DOS_TAB) && !gameOver) {
-			scoreboardVisible = !scoreboardVisible;
-		}
-
 		// Colour cycling animations on active palette
 		if ((cycles & 7) == 0) {
 			for (int i = 0; i < 4; i++) {
@@ -2239,7 +2233,7 @@ public final class LieroGame {
 			vga.fillRect(col * 160 - 2, 0, 4, builtRows * 200, 0);
 		}
 		for (int row = 1; row < builtRows; row++) {
-			vga.fillRect(0, row * 200 - 1, vga.width, 2, 0);
+			vga.fillRect(0, row * 200 - 1, builtCols * 160, 2, 0);
 		}
 
 		for (Viewport v : viewports) {
@@ -2249,33 +2243,26 @@ public final class LieroGame {
 		// Dedicated minimap band underneath the splitscreen grid (nothing is drawn over the viewports).
 		drawMinimapBand();
 
-		// Live scoreboard (Tab) and the game-over scoreboard share one multi-column panel over the grid.
-		if (gameOver || scoreboardVisible) {
-			drawScoreboard();
-		}
+		// Always-visible scoreboard docked in the right-hand sidebar beside the splitscreen grid.
+		drawScoreboard();
 	}
 
 	// ---- Scoreboard ------------------------------------------------------------------------------------------------
 
-	/** True while the player has toggled the live scoreboard on with Tab. */
-	private boolean scoreboardVisible;
 	private int lastScoreboardColumns = 1;
-	private int[] lastScoreboardPanel;
 	private final List<int[]> lastScoreboardRows = new ArrayList<>();
 
-	/** True when the scoreboard is on screen: toggled on with Tab during play, or always at game over. */
+	/** The docked scoreboard sidebar is always visible during a match (and at game over). */
 	public boolean isScoreboardVisible() {
-		return scoreboardVisible || gameOver;
+		return true;
 	}
 
-	/** Shows or hides the live scoreboard (the game-over scoreboard always shows). */
+	/** Kept for compatibility: the docked scoreboard is always visible, so this has no effect. */
 	public void setScoreboardVisible(boolean visible) {
-		scoreboardVisible = visible;
 	}
 
-	/** Toggles the live scoreboard, as pressing Tab does. */
+	/** Kept for compatibility: the docked scoreboard is always visible, so this has no effect. */
 	public void toggleScoreboard() {
-		scoreboardVisible = !scoreboardVisible;
 	}
 
 	/**
@@ -2301,23 +2288,6 @@ public final class LieroGame {
 			return Integer.compare(a.index, b.index);
 		});
 		return ranked;
-	}
-
-	/** Number of columns the scoreboard used the last time it was drawn (1 before the first draw). */
-	public int scoreboardColumns() {
-		return lastScoreboardColumns;
-	}
-
-	/** Panel rectangle {x, y, w, h} of the last drawn scoreboard, or null if it has not been drawn. */
-	public int[] scoreboardPanelRect() {
-		return lastScoreboardPanel == null ? null : lastScoreboardPanel.clone();
-	}
-
-	/** Row rectangles {x, y, w, h} in rank order from the last drawn scoreboard. */
-	public List<int[]> scoreboardRowRects() {
-		List<int[]> out = new ArrayList<>();
-		for (int[] r : lastScoreboardRows) out.add(r.clone());
-		return out;
 	}
 
 	private String gameModeName() {
@@ -2352,137 +2322,150 @@ public final class LieroGame {
 		return t.isEmpty() ? "" : t + "..";
 	}
 
-	private static final int SB_ROW_H = 10;
-	private static final int SB_HEADER_H = 22;
+	private static final int SB_ROW_H = 12;
+	private static final int SB_HEADER_H = 24;
 	private static final int SB_PAD = 6;
 	private static final int SB_COL_GAP = 8;
-	private static final int SB_MARGIN = 4;
-	private static final int SB_LIGHT = 7;
-	private static final int SB_WHITE = 168;
-	private static final int SB_DIM = 8;
-	private static final int SB_GOLD = 50;
+	private static final int SB_COL_W = 146;
+	private static final int SB_DIVIDER_W = 1;
+	private static final int SB_BG = 0xFF0C0C10;
+	private static final int SB_DIVIDER = 0xFF6C6C6C;
+	private static final int SB_LINE = 0xFF585858;
+	private static final int SB_WHITE = 0xFFFFFFFF;
+	private static final int SB_DIM = 0xFF5C5C5C;
+	private static final int SB_RANK = 0xFFA8A8A8;
+	private static final int SB_GOLD = 0xFFFFD040;
+
+	/** Width of the splitscreen grid in pixels (splitCols * 160). */
+	public int gridWidth() {
+		return builtCols * 160;
+	}
+
+	/** Height of the splitscreen grid in pixels (splitRows * 200). */
+	public int gridHeight() {
+		return builtRows * 200;
+	}
 
 	/**
-	 * Column count for n worms on a gridW x gridH splitscreen grid: 1 column for up to 16 worms, 2 up to 32,
-	 * 3 up to 48 and 4 beyond, raised if the rows would not fit the grid height and lowered if the columns
-	 * would not fit the grid width.
+	 * Scoreboard columns for n worms in a sidebar of height gridH: 1 column whenever every worm fits vertically
+	 * below the header (2x1, 4x4, 8x8, ...), otherwise 2..4 columns for wide-and-short grids.
 	 */
-	int chooseScoreboardColumns(int n, int gridW, int gridH) {
-		int cols = n <= 16 ? 1 : n <= 32 ? 2 : n <= 48 ? 3 : 4;
-		int availH = gridH - 2 * SB_MARGIN;
-		while (cols < 4 && SB_PAD * 2 + SB_HEADER_H + ((n + cols - 1) / cols) * SB_ROW_H > availH) cols++;
-		int availW = gridW - 2 * SB_MARGIN;
-		while (cols > 1 && cols * 96 + (cols - 1) * SB_COL_GAP + SB_PAD * 2 > availW) cols--;
+	int chooseScoreboardColumns(int n, int gridH) {
+		int fit = Math.max(1, (gridH - SB_PAD - SB_HEADER_H - SB_PAD) / SB_ROW_H);
+		int cols = 1;
+		while (cols < 4 && (n + cols - 1) / cols > fit) cols++;
 		return cols;
 	}
 
-	/** Draws the translucent multi-column scoreboard centred over the splitscreen grid (never over the minimap band). */
+	/** Width of one scoreboard column: ~146px, widened if the header text needs more room. */
+	private int scoreboardColumnWidth(int cols) {
+		int headW = vga.getTextWidth(exe, "CAPTURE THE FLAG SCOREBOARD");
+		int perCol = (headW - (cols - 1) * SB_COL_GAP + cols - 1) / cols;
+		return Math.max(SB_COL_W, perCol);
+	}
+
+	/** Width of the right-hand scoreboard sidebar, including its 1px left divider. */
+	public int scoreboardSidebarWidth() {
+		int cols = chooseScoreboardColumns(Math.max(1, worms.size()), builtRows * 200);
+		int colW = scoreboardColumnWidth(cols);
+		return SB_DIVIDER_W + SB_PAD * 2 + cols * colW + (cols - 1) * SB_COL_GAP;
+	}
+
+	/** Number of columns the docked scoreboard uses for the current grid and worm count. */
+	public int scoreboardColumns() {
+		return chooseScoreboardColumns(Math.max(1, worms.size()), builtRows * 200);
+	}
+
+	/** Docked sidebar rectangle {x, y, w, h} = {gridWidth, 0, sidebarWidth, gridHeight}. */
+	public int[] scoreboardPanelRect() {
+		return new int[] {builtCols * 160, 0, scoreboardSidebarWidth(), builtRows * 200};
+	}
+
+	/** Row rectangles {x, y, w, h} in rank order from the last drawn scoreboard. */
+	public List<int[]> scoreboardRowRects() {
+		List<int[]> out = new ArrayList<>();
+		for (int[] r : lastScoreboardRows) out.add(r.clone());
+		return out;
+	}
+
+	/** Draws the always-visible scoreboard in the right-hand sidebar (never over the viewports or minimap band). */
 	private void drawScoreboard() {
 		List<Worm> ranked = rankedWorms();
 		int n = ranked.size();
-		if (n == 0) return;
 		int gridW = builtCols * 160;
 		int gridH = builtRows * 200;
-		int cols = chooseScoreboardColumns(n, gridW, gridH);
-		int rows = (n + cols - 1) / cols;
-
-		// Column width: enough for rank, swatch, a name and the score, capped by the grid width.
-		int scoreW = 0;
-		int nameW = 0;
-		for (Worm w : ranked) {
-			scoreW = Math.max(scoreW, vga.getTextWidth(exe, scoreboardScore(w)));
-			nameW = Math.max(nameW, vga.getTextWidth(exe, w.settings.name));
-		}
-		int wantColW = Math.max(120, 20 + 6 + 4 + Math.min(nameW, 70) + 6 + scoreW + 2);
-		int maxColW = (gridW - 2 * SB_MARGIN - SB_PAD * 2 - (cols - 1) * SB_COL_GAP) / cols;
-		int colW = Math.min(wantColW, maxColW);
-		int panelW = SB_PAD * 2 + cols * colW + (cols - 1) * SB_COL_GAP;
-
-		String title = gameModeName() + " SCOREBOARD";
-		String sub = gameOver ? ranked.get(0).settings.name + " WINS!" : "TAB TO CLOSE";
-		int headW = Math.max(vga.getTextWidth(exe, title), vga.getTextWidth(exe, sub)) + SB_PAD * 2 + 2;
-		if (headW > panelW && headW <= gridW - 2 * SB_MARGIN) {
-			panelW = headW;
-			colW = (panelW - SB_PAD * 2 - (cols - 1) * SB_COL_GAP) / cols;
-		}
-
-		int rowH = SB_ROW_H;
-		int panelH = SB_PAD * 2 + SB_HEADER_H + rows * rowH;
-		int availH = gridH - 2 * SB_MARGIN;
-		if (panelH > availH) {
-			rowH = Math.max(8, (availH - SB_PAD * 2 - SB_HEADER_H) / Math.max(1, rows));
-			panelH = Math.min(availH, SB_PAD * 2 + SB_HEADER_H + rows * rowH);
-		}
-		int px = (gridW - panelW) / 2;
-		int py = (gridH - panelH) / 2;
-
+		int sideW = scoreboardSidebarWidth();
+		int cols = chooseScoreboardColumns(Math.max(1, n), gridH);
+		int rows = Math.max(1, (n + cols - 1) / cols);
+		int colW = (sideW - SB_DIVIDER_W - SB_PAD * 2 - (cols - 1) * SB_COL_GAP) / cols;
 		lastScoreboardColumns = cols;
-		lastScoreboardPanel = new int[] {px, py, panelW, panelH};
 		lastScoreboardRows.clear();
 
-		vga.setClip(0, 0, gridW, gridH);
+		vga.setClip(gridW, 0, sideW, gridH);
 		try {
-			// Translucent dark panel: checkerboard black keeps a hint of the playfield, 1px light border.
-			for (int y = py; y < py + panelH; y++) {
-				for (int x = px; x < px + panelW; x++) {
-					boolean border = x == px || y == py || x == px + panelW - 1 || y == py + panelH - 1;
-					if (border) {
-						vga.putPixel(x, y, SB_LIGHT);
-					} else if (((x + y) & 1) == 0) {
-						vga.putPixel(x, y, 0);
-					}
-				}
+			vga.fillRectRgb(gridW, 0, sideW, gridH, SB_BG);
+			vga.fillRectRgb(gridW, 0, SB_DIVIDER_W, gridH, SB_DIVIDER);
+			if (n == 0) return;
+
+			int px = gridW + SB_DIVIDER_W;
+			int innerW = sideW - SB_DIVIDER_W;
+
+			// Header: mode + SCOREBOARD, plus the winner banner at game over.
+			String title = fitText(gameModeName() + " SCOREBOARD", innerW - 4);
+			vga.drawTextRgb(exe, title, px + (innerW - vga.getTextWidth(exe, title)) / 2, SB_PAD, SB_WHITE);
+			if (gameOver) {
+				Worm winner = ranked.get(0);
+				String sb = fitText(winner.settings.name + " WINS!", innerW - 4);
+				vga.drawTextWorm(exe, sb, px + (innerW - vga.getTextWidth(exe, sb)) / 2, SB_PAD + 10, winner.index, 3);
+			}
+			int sepY = SB_PAD + SB_HEADER_H - 4;
+			vga.fillRectRgb(px + 2, sepY, innerW - 4, 1, SB_LINE);
+
+			int scoreW = 0;
+			for (Worm w : ranked) {
+				scoreW = Math.max(scoreW, vga.getTextWidth(exe, scoreboardScore(w)));
 			}
 
-			// Header: mode + SCOREBOARD, then TAB TO CLOSE (live) or the winner (game over).
-			String t = fitText(title, panelW - 4);
-			vga.drawText(exe, t, px + (panelW - vga.getTextWidth(exe, t)) / 2, py + SB_PAD - 1, SB_WHITE);
-			String sb = fitText(sub, panelW - 4);
-			int subWorm = gameOver ? ranked.get(0).index : -1;
-			if (subWorm >= 0) {
-				vga.drawTextWorm(exe, sb, px + (panelW - vga.getTextWidth(exe, sb)) / 2, py + SB_PAD + 9, subWorm, 3);
-			} else {
-				vga.drawText(exe, sb, px + (panelW - vga.getTextWidth(exe, sb)) / 2, py + SB_PAD + 9, SB_LIGHT);
-			}
-			int sepY = py + SB_PAD + SB_HEADER_H - 3;
-			vga.fillRect(px + 2, sepY, panelW - 4, 1, SB_LIGHT);
-
-			int rowsTop = py + SB_PAD + SB_HEADER_H;
+			int rowsTop = SB_PAD + SB_HEADER_H;
 			for (int i = 0; i < n; i++) {
 				Worm w = ranked.get(i);
 				int col = i / rows;
 				int row = i % rows;
 				int cx = px + SB_PAD + col * (colW + SB_COL_GAP);
-				int ry = rowsTop + row * rowH;
-				lastScoreboardRows.add(new int[] {cx, ry, colW, rowH});
+				int ry = rowsTop + row * SB_ROW_H;
+				lastScoreboardRows.add(new int[] {cx, ry, colW, SB_ROW_H});
 				boolean leader = i == 0;
 				boolean out = isEliminated(w);
 
 				if (leader) {
-					// Highlight the leader / winner with a solid dark band and a light outline.
-					vga.fillRect(cx - 2, ry - 1, colW + 4, rowH, 0);
-					vga.fillRect(cx - 2, ry - 1, colW + 4, 1, SB_GOLD);
-					vga.fillRect(cx - 2, ry + rowH - 2, colW + 4, 1, SB_GOLD);
+					// Gold outline around the leader / winner row.
+					vga.drawRectRgb(cx - 3, ry - 1, colW + 6, SB_ROW_H + 1, SB_GOLD);
 				}
 
-				int textY = ry + Math.max(0, (rowH - 8) / 2);
-				int textCol = out ? SB_DIM : (leader ? SB_WHITE : -1);
+				int textY = ry + (SB_ROW_H - 8) / 2;
 				String rank = "#" + (i + 1);
-				vga.drawText(exe, rank, cx, textY, leader ? SB_GOLD : (out ? SB_DIM : SB_LIGHT));
+				vga.drawTextRgb(exe, rank, cx, textY, leader ? SB_GOLD : (out ? SB_DIM : SB_RANK));
 
-				// 6x6 colour swatch with a 1px dark border.
+				// 6x6 RGB colour swatch with a 1px dark border.
 				int sx = cx + 20;
-				int sy = ry + Math.max(0, (rowH - 6) / 2);
-				vga.fillRect(sx, sy, 6, 6, 0);
+				int sy = ry + (SB_ROW_H - 6) / 2;
+				vga.fillRectRgb(sx, sy, 6, 6, 0xFF000000);
 				vga.fillRectWorm(sx + 1, sy + 1, 4, 4, w.index, 2);
 
 				int scoreX = cx + colW - scoreW;
 				int nameX = sx + 10;
 				String name = fitText(w.settings.name + (out ? " (OUT)" : ""), scoreX - 4 - nameX);
-				if (textCol < 0) vga.drawTextWorm(exe, name, nameX, textY, w.index, 3);
-				else vga.drawText(exe, name, nameX, textY, textCol);
-				if (textCol < 0) vga.drawTextWorm(exe, scoreboardScore(w), scoreX, textY, w.index, 3);
-				else vga.drawText(exe, scoreboardScore(w), scoreX, textY, textCol);
+				String score = scoreboardScore(w);
+				if (out) {
+					vga.drawTextRgb(exe, name, nameX, textY, SB_DIM);
+					vga.drawTextRgb(exe, score, scoreX, textY, SB_DIM);
+				} else if (leader) {
+					vga.drawTextRgb(exe, name, nameX, textY, SB_WHITE);
+					vga.drawTextRgb(exe, score, scoreX, textY, SB_WHITE);
+				} else {
+					vga.drawTextWorm(exe, name, nameX, textY, w.index, 3);
+					vga.drawTextWorm(exe, score, scoreX, textY, w.index, 3);
+				}
 			}
 		} finally {
 			vga.resetClip();
@@ -2571,7 +2554,7 @@ public final class LieroGame {
 		if (!settings.map) return null;
 		int mapH = minimapHeight();
 		int mapY = builtRows * 200 + MINIMAP_BAND_MARGIN;
-		return new int[] {0, mapY, builtCols * 160, mapH};
+		return new int[] {0, mapY, vga.width, mapH};
 	}
 
 	/** Fills the band below the grid black and draws the minimap tiled across its full width, with 1px top/bottom frames. */

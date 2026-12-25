@@ -12,8 +12,9 @@ import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
 /**
- * Liero 1⅓ live multi-column scoreboard: Tab toggles a translucent ranked scoreboard over the splitscreen
- * grid, game over shows the same scoreboard with the winner banner, and the layout scales from 2x1 to 8x8.
+ * Liero 1⅓ docked scoreboard sidebar: an always-visible ranked scoreboard to the right of the splitscreen
+ * grid (never covering a viewport or the minimap band), with the winner banner at game over, scaling from
+ * 2x1 to 8x8 and wrapping to several columns on wide-and-short grids.
  */
 final class LieroScoreboardTests {
 
@@ -101,8 +102,12 @@ final class LieroScoreboardTests {
 		return out;
 	}
 
-	static byte[] screen(Sim s) throws Exception {
-		return ((byte[]) get(s.vga, "screen")).clone();
+	static int[] screen(Sim s) throws Exception {
+		return ((int[]) get(s.vga, "rgbScreen")).clone();
+	}
+
+	static int call(Object o, String m) throws Exception {
+		return (Integer) o.getClass().getMethod(m).invoke(o);
 	}
 
 	static int mode(String n) throws Exception {
@@ -146,57 +151,32 @@ final class LieroScoreboardTests {
 		System.out.println("  ranking verified for Kill'em All, Game of Tag, CTF and Simple CTF");
 	}
 
-	static void verifyTabToggle(Path assets) throws Exception {
+	static void verifyAlwaysVisible(Path assets) throws Exception {
 		Sim s = newSim(assets, 4, 4, mode("GM_KILL_EM_ALL"));
+		TestSupport.check(visible(s), "scoreboard sidebar is visible by default when a match starts");
 		int tab = cls("LieroInput").getField("DOS_TAB").getInt(null);
-		Method press = s.input.getClass().getMethod("pressKey", int.class);
-		Method release = s.input.getClass().getMethod("releaseKey", int.class);
-		int gridH = 4 * 200;
-		TestSupport.check(!visible(s), "live scoreboard starts hidden");
-		render(s);
-		byte[] hidden = screen(s);
-		int w = (Integer) get(s.vga, "width");
-
-		press.invoke(s.input, tab);
+		s.input.getClass().getMethod("pressKey", int.class).invoke(s.input, tab);
 		step(s);
-		release.invoke(s.input, tab);
-		TestSupport.check(visible(s), "Tab shows the live scoreboard");
-
-		// Pixel comparison without advancing the simulation, so only the scoreboard itself differs.
+		TestSupport.check(visible(s), "Tab no longer hides the docked scoreboard");
 		s.game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(s.game, false);
+		s.game.getClass().getMethod("toggleScoreboard").invoke(s.game);
+		TestSupport.check(visible(s), "setScoreboardVisible(false) / toggleScoreboard() keep the docked scoreboard visible");
 		render(s);
-		hidden = screen(s);
-		s.game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(s.game, true);
-		render(s);
-		byte[] shown = screen(s);
-		int gridDiff = 0, bandDiff = 0;
-		for (int y = 0; y < shown.length / w; y++) {
-			for (int x = 0; x < w; x++) {
-				if (shown[y * w + x] != hidden[y * w + x]) {
-					if (y < gridH) gridDiff++; else bandDiff++;
-				}
-			}
+		int gridW = call(s.game, "gridWidth");
+		int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
+		int[] rgb = screen(s);
+		int fbW = (Integer) get(s.vga, "width");
+		int drawn = 0;
+		for (int y = 0; y < p[3]; y++) {
+			for (int x = p[0] + 1; x < p[0] + p[2]; x++) if (rgb[y * fbW + x] != 0xFF000000) drawn++;
 		}
-		TestSupport.check(gridDiff > 500, "showing the scoreboard changes pixels inside the splitscreen grid (" + gridDiff + ")");
-		TestSupport.check(bandDiff == 0, "scoreboard never touches the bottom minimap band (" + bandDiff + " changed pixels)");
+		TestSupport.check(drawn > 300, "default-visible sidebar contains scoreboard pixels (" + drawn + ")");
+		TestSupport.check(fbW == gridW + call(s.game, "scoreboardSidebarWidth"), "in-game framebuffer width = grid width + sidebar width");
 
-		// Holding Tab does not flicker: one toggle per press.
-		press.invoke(s.input, tab);
-		step(s);
-		TestSupport.check(!visible(s), "second Tab press hides the live scoreboard");
-		step(s);
-		TestSupport.check(!visible(s), "holding Tab does not toggle again");
-		release.invoke(s.input, tab);
-
-		s.game.getClass().getMethod("toggleScoreboard").invoke(s.game);
-		TestSupport.check(visible(s), "toggleScoreboard() shows the scoreboard");
-		s.game.getClass().getMethod("toggleScoreboard").invoke(s.game);
-		TestSupport.check(!visible(s), "toggleScoreboard() hides the scoreboard");
-		s.game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(s.game, true);
-		TestSupport.check(visible(s), "setScoreboardVisible(true) shows the scoreboard");
-		s.game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(s.game, false);
-		TestSupport.check(!visible(s), "setScoreboardVisible(false) hides the scoreboard");
-		System.out.println("  Tab / toggleScoreboard: grid pixels changed " + gridDiff + ", minimap band changed " + bandDiff);
+		// Menus keep the classic 320x200 screen.
+		s.game.getClass().getMethod("renderMenuBackdrop").invoke(s.game);
+		TestSupport.check((Integer) get(s.vga, "width") == 320 && (Integer) get(s.vga, "height") == 200, "menu backdrop stays classic 320x200");
+		System.out.println("  always visible by default; Tab/helpers keep it visible; menus stay 320x200");
 	}
 
 	static void verifyLayout(Path assets, int cols, int rows, int expectCols) throws Exception {
@@ -209,84 +189,126 @@ final class LieroScoreboardTests {
 			set(ws.get(i), "kills", (i * 7) % 23);
 			set(ws.get(i), "lives", i % 4 == 0 ? 0 : 1 + i % 9);
 		}
-		s.game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(s.game, true);
 		render(s);
 		int fbW = (Integer) get(s.vga, "width");
+		int fbH = (Integer) get(s.vga, "height");
+		int gridW = cols * 160;
 		int gridH = rows * 200;
-		int used = (Integer) s.game.getClass().getMethod("scoreboardColumns").invoke(s.game);
+		int used = call(s.game, "scoreboardColumns");
 		int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
 		@SuppressWarnings("unchecked")
 		List<int[]> rr = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
+		TestSupport.check(call(s.game, "gridWidth") == gridW && call(s.game, "gridHeight") == gridH, tag + " grid stays " + gridW + "x" + gridH);
 		TestSupport.check(used == expectCols, tag + " scoreboard uses " + expectCols + " column(s) (got " + used + ")");
-		TestSupport.check(p != null && p[0] >= 0 && p[1] >= 0 && p[0] + p[2] <= fbW && p[1] + p[3] <= gridH,
-				tag + " scoreboard panel " + Arrays.toString(p) + " lies inside the " + fbW + "x" + gridH + " grid");
-		TestSupport.check(Math.abs((p[0] + p[2] / 2) - fbW / 2) <= 1 && Math.abs((p[1] + p[3] / 2) - gridH / 2) <= 1,
-				tag + " scoreboard panel is centred on the grid");
+		TestSupport.check(Arrays.equals(p, new int[] {gridW, 0, fbW - gridW, gridH}),
+				tag + " scoreboard panel " + Arrays.toString(p) + " is the docked sidebar [" + gridW + ", 0, sidebarWidth, " + gridH + "]");
+		TestSupport.check(p[0] >= gridW && p[0] + p[2] == fbW, tag + " sidebar sits to the right of the splitscreen grid");
 		TestSupport.check(rr.size() == n, tag + " scoreboard draws one row per worm (" + rr.size() + "/" + n + ")");
 		boolean inside = true;
 		for (int i = 0; i < rr.size(); i++) {
 			int[] r = rr.get(i);
-			if (r[0] < p[0] || r[1] < p[1] || r[0] + r[2] > p[0] + p[2] || r[1] + r[3] > p[1] + p[3]) inside = false;
+			if (r[0] < p[0] + 1 || r[1] < p[1] || r[0] + r[2] > p[0] + p[2] || r[1] + r[3] > p[1] + p[3]) inside = false;
+			if (r[0] < gridW) inside = false; // never overlaps a viewport
 			for (int j = i + 1; j < rr.size(); j++) {
 				int[] q = rr.get(j);
 				boolean overlap = r[0] < q[0] + q[2] && q[0] < r[0] + r[2] && r[1] < q[1] + q[3] && q[1] < r[1] + r[3];
 				if (overlap) inside = false;
 			}
 		}
-		TestSupport.check(inside, tag + " every scoreboard row is inside the panel and rows do not overlap");
+		TestSupport.check(inside, tag + " every scoreboard row is inside the sidebar, right of every viewport, and rows do not overlap");
 
-		// Each row shows its worm's colour swatch.
-		byte[] scr = screen(s);
+		// Each row shows its worm's exact 32-bit RGB swatch; all swatches are distinct.
+		int[] rgb = screen(s);
 		int[] ranked = rankedIndices(s);
 		int swatches = 0;
+		java.util.Set<Integer> colours = new java.util.HashSet<>();
 		for (int i = 0; i < rr.size(); i++) {
 			int[] r = rr.get(i);
-			int want = (Integer) cls("LieroSettings").getMethod("wormColourBase", int.class).invoke(null, ranked[i]);
+			int want = (Integer) s.vga.getClass().getMethod("wormBaseRgb", int.class).invoke(s.vga, ranked[i]);
 			boolean found = false;
 			for (int y = r[1]; y < r[1] + r[3] && !found; y++) {
 				for (int x = r[0] + 18; x < r[0] + 28; x++) {
-					if ((scr[y * fbW + x] & 0xFF) == want) { found = true; break; }
+					if (rgb[y * fbW + x] == want) { found = true; break; }
 				}
 			}
 			if (found) swatches++;
+			colours.add(want);
 		}
-		TestSupport.check(swatches == n, tag + " every row shows its worm colour swatch (" + swatches + "/" + n + ")");
+		TestSupport.check(swatches == n, tag + " every row shows its worm's 32-bit RGB colour swatch (" + swatches + "/" + n + ")");
+		TestSupport.check(colours.size() == n, tag + " worm swatches use " + n + " distinct RGB colours (" + colours.size() + ")");
 
-		// Panel border is the light frame colour.
-		int border = 0;
-		for (int x = p[0]; x < p[0] + p[2]; x++) if ((scr[p[1] * fbW + x] & 0xFF) == 7) border++;
-		TestSupport.check(border == p[2], tag + " scoreboard panel has a 1px light top border (" + border + "/" + p[2] + ")");
-		System.out.println("  " + tag + " scoreboard: " + n + " worms, " + used + " column(s), panel " + Arrays.toString(p));
+		// Minimap band tiles across the full framebuffer width, including under the sidebar.
+		int[] m = (int[]) s.game.getClass().getMethod("minimapBandRect").invoke(s.game);
+		TestSupport.check(m != null && m[0] == 0 && m[2] == fbW && m[1] >= gridH, tag + " minimap band spans 0.." + (fbW - 1) + " below the grid and sidebar");
+		TestSupport.check(p[1] + p[3] <= m[1], tag + " sidebar does not overlap the minimap band");
+		int rightTerrain = 0;
+		for (int y = m[1] + 2; y < m[1] + m[3] - 2; y++) {
+			for (int x = gridW; x < fbW; x++) if (rgb[y * fbW + x] != 0xFF000000) rightTerrain++;
+		}
+		TestSupport.check(rightTerrain > (fbW - gridW) * (m[3] - 4) / 2, tag + " minimap continues under the right sidebar (" + rightTerrain + " non-black pixels)");
+		TestSupport.check(fbH > gridH, tag + " framebuffer includes the minimap band");
+		System.out.println("  " + tag + ": fb=" + fbW + "x" + fbH + " grid=" + gridW + "x" + gridH + " sidebar=" + p[2]
+				+ " cols=" + used + " panel=" + Arrays.toString(p) + " band=" + Arrays.toString(m));
+	}
+
+	static void verifyShortGridColumns(Path assets) throws Exception {
+		for (int[] g : new int[][] {{8, 1}, {4, 1}}) {
+			Sim s = newSim(assets, g[0], g[1], mode("GM_KILL_EM_ALL"));
+			render(s);
+			int n = worms(s.game).size();
+			int used = call(s.game, "scoreboardColumns");
+			@SuppressWarnings("unchecked")
+			List<int[]> rr = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
+			int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
+			boolean inside = rr.size() == n;
+			for (int[] r : rr) if (r[1] + r[3] > p[1] + p[3] || r[0] < p[0] || r[0] + r[2] > p[0] + p[2]) inside = false;
+			TestSupport.check(inside, g[0] + "x" + g[1] + " all " + n + " rows fit inside the sidebar height (" + used + " column(s))");
+			// The same column rule wraps to several columns when the height cannot hold every worm in one column.
+			Method choose = s.game.getClass().getDeclaredMethod("chooseScoreboardColumns", int.class, int.class);
+			choose.setAccessible(true);
+			int c64 = (Integer) choose.invoke(s.game, 64, 200);
+			int c32 = (Integer) choose.invoke(s.game, 32, 200);
+			TestSupport.check(c64 >= 2 && c64 <= 4 && c32 >= 2, g[0] + "x" + g[1] + " wide-and-short sidebar wraps to multiple columns when needed (64 worms -> "
+					+ c64 + ", 32 worms -> " + c32 + ")");
+			System.out.println("  " + g[0] + "x" + g[1] + ": " + n + " worms, " + used + " column(s), sidebar " + p[2] + "px; hypothetical 64 worms at height 200 -> " + c64 + " columns");
+		}
 	}
 
 	static void verifyGameOver(Path assets) throws Exception {
 		Sim s = newSim(assets, 4, 4, mode("GM_KILL_EM_ALL"));
 		List<Object> ws = worms(s.game);
 		for (int i = 1; i < ws.size(); i++) set(ws.get(i), "lives", 0);
+		render(s);
+		int[] before = screen(s);
 		step(s);
 		TestSupport.check((Boolean) get(s.game, "gameOver"), "4x4 Kill'em All ends when one worm still has lives");
-		TestSupport.check(visible(s), "game over shows the scoreboard without pressing Tab");
+		TestSupport.check(visible(s), "game over keeps the scoreboard sidebar visible");
 		render(s);
+		int[] after = screen(s);
 		int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
 		@SuppressWarnings("unchecked")
 		List<int[]> rr = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
-		TestSupport.check(p != null && rr.size() == ws.size(), "game-over scoreboard lists all " + ws.size() + " worms");
+		TestSupport.check(rr.size() == ws.size(), "game-over scoreboard lists all " + ws.size() + " worms");
 		TestSupport.check(rankedIndices(s)[0] == 0, "game-over scoreboard ranks the surviving worm first");
-		int w = (Integer) get(s.vga, "width");
-		byte[] scr = screen(s);
-		int border = 0;
-		for (int x = p[0]; x < p[0] + p[2]; x++) if ((scr[p[1] * w + x] & 0xFF) == 7) border++;
-		TestSupport.check(border == p[2], "game-over scoreboard panel is drawn with its light border");
+		int fbW = (Integer) get(s.vga, "width");
+		int headerDiff = 0;
+		for (int y = 12; y < 26; y++) {
+			for (int x = p[0] + 1; x < p[0] + p[2]; x++) if (before[y * fbW + x] != after[y * fbW + x]) headerDiff++;
+		}
+		TestSupport.check(headerDiff > 20, "game-over winner banner renders in the sidebar header (" + headerDiff + " changed pixels)");
+		int winnerRgb = (Integer) s.vga.getClass().getMethod("wormTextRgb", int.class).invoke(s.vga, 0);
+		int hits = 0;
+		for (int y = 12; y < 26; y++) for (int x = p[0] + 1; x < p[0] + p[2]; x++) if (after[y * fbW + x] == winnerRgb) hits++;
+		TestSupport.check(hits > 10, "winner banner uses the winner's RGB text colour (" + hits + " pixels)");
 
-		// 8x8 game over also lists all 64 worms.
 		s = newSim(assets, 8, 8, mode("GM_KILL_EM_ALL"));
 		set(s.game, "gameOver", true);
 		render(s);
 		@SuppressWarnings("unchecked")
 		List<int[]> rr64 = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
 		int[] p64 = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
-		TestSupport.check(rr64.size() == 64 && p64[1] + p64[3] <= 1600, "8x8 game-over scoreboard lists all 64 worms inside the grid");
-		System.out.println("  game-over scoreboard verified for 4x4 and 8x8");
+		TestSupport.check(rr64.size() == 64 && p64[0] == 1280 && p64[1] == 0 && p64[3] == 1600, "8x8 game-over scoreboard lists all 64 worms in the right sidebar");
+		System.out.println("  game-over winner banner verified in the sidebar header for 4x4 and 8x8");
 	}
 
 	static void verifyScoreboard(Path workspaceRoot) throws Exception {
@@ -294,10 +316,11 @@ final class LieroScoreboardTests {
 		compileProject(proj);
 		Path assets = proj.resolve("assets");
 		verifyRanking(assets);
-		verifyTabToggle(assets);
+		verifyAlwaysVisible(assets);
 		verifyLayout(assets, 2, 1, 1);
 		verifyLayout(assets, 4, 4, 1);
-		verifyLayout(assets, 8, 8, 4);
+		verifyLayout(assets, 8, 8, 1);
+		verifyShortGridColumns(assets);
 		verifyGameOver(assets);
 	}
 }

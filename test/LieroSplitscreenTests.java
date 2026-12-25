@@ -168,8 +168,9 @@ final class LieroSplitscreenTests {
 		int[] exp = expectedMinimap(cols, lw, lh);
 		int mw = exp[0], mh = exp[1];
 		int bandH = mh + 8;
-		TestSupport.check(w == cols * 160 && h == rows * 200 + bandH, tag + " framebuffer is " + (cols * 160) + "x"
-				+ (rows * 200 + bandH) + " including the " + bandH + "px minimap band (got " + w + "x" + h + ")");
+		int sideW = (Integer) game.getClass().getMethod("scoreboardSidebarWidth").invoke(game);
+		TestSupport.check(w == cols * 160 + sideW && h == rows * 200 + bandH, tag + " framebuffer is " + (cols * 160 + sideW) + "x"
+				+ (rows * 200 + bandH) + " including the " + sideW + "px scoreboard sidebar and the " + bandH + "px minimap band (got " + w + "x" + h + ")");
 		TestSupport.check((Integer) game.getClass().getMethod("minimapBandHeight").invoke(game) == bandH,
 				tag + " minimap band height is " + bandH);
 		boolean mapWas = (Boolean) get(s.settings, "map");
@@ -357,8 +358,9 @@ final class LieroSplitscreenTests {
 		Object lvl = get(game, "level");
 		int[] mm = expectedMinimap(cols, (Integer) get(lvl, "width"), (Integer) get(lvl, "height"));
 		int expH = rows * 200 + mm[1] + 8;
-		TestSupport.check(w == cols * 160 && h == expH, tag + " framebuffer is " + (cols * 160) + "x" + expH
-				+ " (splitscreen grid plus minimap band; got " + w + "x" + h + ")");
+		int sideW = (Integer) game.getClass().getMethod("scoreboardSidebarWidth").invoke(game);
+		TestSupport.check(w == cols * 160 + sideW && h == expH, tag + " framebuffer is " + (cols * 160 + sideW) + "x" + expH
+				+ " (splitscreen grid plus scoreboard sidebar plus minimap band; got " + w + "x" + h + ")");
 
 		Method pf = game.getClass().getMethod("processFrame");
 		Method render = game.getClass().getMethod("renderInGame");
@@ -524,7 +526,7 @@ final class LieroSplitscreenTests {
 		TestSupport.check(done, "weapon select completes for 16 worms (CPU worms auto-ready)");
 		s.game.getClass().getMethod("resizeForGame").invoke(s.game);
 		TestSupport.check(list(s.game, "worms").size() == 16, "4x4 match from menu has 16 worms");
-		TestSupport.check((Integer) get(s.vga, "width") == 640 && (Integer) get(s.vga, "height") == 800 + 175 + 8, "4x4 match uses 640x983 (800px grid + 183px minimap band)");
+		TestSupport.check((Integer) get(s.vga, "width") == 640 + (Integer) s.game.getClass().getMethod("scoreboardSidebarWidth").invoke(s.game) && (Integer) get(s.vga, "height") == 800 + 175 + 8, "4x4 match uses 640px grid + scoreboard sidebar wide and 983px tall (800px grid + 183px minimap band)");
 	}
 
 	static Object tickAfter(Object menus, Method tick, Object input, String key) throws Exception {
