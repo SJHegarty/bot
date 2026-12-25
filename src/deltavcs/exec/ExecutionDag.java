@@ -8,7 +8,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -24,8 +26,17 @@ import java.util.function.Consumer;
  * scope that stays active until it is explicitly stopped, and keeps receiving recurring
  * work / tick events while it is open.
  *
+ * <p>Events fired from inside a handler are queued until that handler returns, so a handler
+ * cannot rely on a follow-up event having run before its own next statement. <em>Declared
+ * causal phases</em> ({@link #addPhase}, {@link #after}, {@link #runPhases}) express such
+ * ordering directly: phases run once per cycle in a deterministic topological order of their
+ * causal edges, and a closed gate on an upstream phase suppresses every phase that causally
+ * depends on it.
+ *
  * <p>Constraint mappings ({@link ConstraintMapping}) project live objects between feature
  * sets while enforcing invariants; see {@link #registerMapping} and {@link #project}.
+ * Reactive propagation of named cells, derived projections and constraints is provided by
+ * {@link ReactiveConstraintGraph}.
  */
 public final class ExecutionDag {
 
@@ -194,7 +205,7 @@ public final class ExecutionDag {
 		}
 	}
 
-	/** Names of all events dispatched so far, in dispatch order. */
+	/** Names of all events dispatched so far, in dispatch order (plus one entry per recorded phase outcome). */
 	public List<String> trace() {
 		return List.copyOf(trace);
 	}
@@ -279,6 +290,259 @@ public final class ExecutionDag {
 		public void stop() {
 			dag.stopLifecycle(name);
 		}
+	}
+
+	// ---- Declared causal phases -------------------------------------------------------------------
+
+	/** Outcome of one phase in one phase cycle. */
+	public enum PhaseStatus {
+		/** The phase's action ran. */
+		EXECUTED,
+		/** The phase's own gate was closed, so its action was skipped. */
+		SKIPPED,
+		/** A causal parent was skipped or blocked, so this phase was suppressed without evaluating its gate. */
+		BLOCKED
+	}
+
+	/**
+	 * One recorded phase outcome: the cycle label, the phase id, its status and the ids of its direct
+	 * causal parents (the upstream phases it was declared {@link ExecutionDag#after after}).
+	 */
+	public record PhaseRecord(String cycle, String phase, PhaseStatus status, List<String> causalParents) {
+		public PhaseRecord {
+			causalParents = List.copyOf(causalParents);
+		}
+
+		public boolean executed() {
+			return status == PhaseStatus.EXECUTED;
+		}
+	}
+
+	/** Result of one {@link #runPhaseCycle} call: every phase's record in execution (topological) order. */
+	public record PhaseCycle(String label, List<PhaseRecord> records) {
+		public PhaseCycle {
+			records = List.copyOf(records);
+		}
+
+		/** Ids of phases whose action ran, in execution order. */
+		public List<String> executed() {
+			return ids(PhaseStatus.EXECUTED);
+		}
+
+		/** Ids of phases skipped because their own gate was closed. */
+		public List<String> skipped() {
+			return ids(PhaseStatus.SKIPPED);
+		}
+
+		/** Ids of phases suppressed because a causal parent was skipped or blocked. */
+		public List<String> blocked() {
+			return ids(PhaseStatus.BLOCKED);
+		}
+
+		private List<String> ids(PhaseStatus status) {
+			List<String> out = new ArrayList<>();
+			for (PhaseRecord r : records) if (r.status() == status) out.add(r.phase());
+			return List.copyOf(out);
+		}
+	}
+
+	private static final class Phase {
+		final String id;
+		final int order;
+		final BooleanSupplier gate;
+		final Runnable action;
+		final LinkedHashSet<String> parents = new LinkedHashSet<>();
+		final LinkedHashSet<String> children = new LinkedHashSet<>();
+
+		Phase(String id, int order, BooleanSupplier gate, Runnable action) {
+			this.id = id;
+			this.order = order;
+			this.gate = gate;
+			this.action = action;
+		}
+	}
+
+	private final Map<String, Phase> phases = new LinkedHashMap<>();
+	private final List<PhaseRecord> phaseHistory = new ArrayList<>();
+	private final List<PhaseCycle> phaseCycles = new ArrayList<>();
+	private long phaseCycleCount;
+	private boolean runningPhases;
+
+	/** Declares an always-open causal phase. */
+	public void addPhase(String id, Runnable action) {
+		addPhase(id, null, action);
+	}
+
+	/**
+	 * Declares a causal phase with an optional gate evaluated once per cycle (a {@code null} gate is
+	 * always open). A phase whose gate is closed is skipped, and so is every phase that causally
+	 * depends on it.
+	 */
+	public void addPhase(String id, BooleanSupplier gate, Runnable action) {
+		Objects.requireNonNull(id, "id");
+		Objects.requireNonNull(action, "action");
+		if (id.isEmpty()) throw new IllegalArgumentException("Phase id must not be empty");
+		if (phases.containsKey(id)) throw new IllegalArgumentException("Phase already declared: " + id);
+		phases.put(id, new Phase(id, phases.size(), gate, action));
+	}
+
+	public boolean hasPhase(String id) {
+		return phases.containsKey(id);
+	}
+
+	/** Declared phase ids, in declaration order. */
+	public List<String> phaseIds() {
+		return List.copyOf(phases.keySet());
+	}
+
+	/**
+	 * Declares that {@code downstreamPhase} causally depends on {@code upstreamPhase}: it runs after
+	 * it in every cycle, and is suppressed when the upstream phase is skipped or blocked. Declaring
+	 * the same edge twice has no further effect. Throws {@link IllegalStateException} naming the
+	 * cycle if the edge would make the phase graph cyclic (the edge is not added).
+	 */
+	public void after(String upstreamPhase, String downstreamPhase) {
+		Phase up = requirePhase(upstreamPhase);
+		Phase down = requirePhase(downstreamPhase);
+		if (up.children.contains(down.id)) return;
+		if (up == down || reaches(down, up.id)) {
+			List<String> path = pathBetween(down, up.id);
+			path.add(down.id);
+			throw new IllegalStateException("Causal phase cycle: " + String.join(" -> ", path));
+		}
+		up.children.add(down.id);
+		down.parents.add(up.id);
+	}
+
+	/** Inverse spelling of {@link #after}: {@code phase} causally depends on {@code upstreamPhase}. */
+	public void dependsOn(String phase, String upstreamPhase) {
+		after(upstreamPhase, phase);
+	}
+
+	/** Direct causal parents of {@code phase}, in the order the edges were declared. */
+	public List<String> causalParents(String phase) {
+		return List.copyOf(requirePhase(phase).parents);
+	}
+
+	private Phase requirePhase(String id) {
+		Phase p = phases.get(Objects.requireNonNull(id, "phase"));
+		if (p == null) throw new IllegalArgumentException("Unknown phase: " + id);
+		return p;
+	}
+
+	/** True when {@code target} is reachable from {@code from} by following causal edges forward. */
+	private boolean reaches(Phase from, String target) {
+		return pathBetween(from, target) != null;
+	}
+
+	/** Path of phase ids from {@code from} to {@code target} along causal edges, or null. */
+	private List<String> pathBetween(Phase from, String target) {
+		Map<String, String> cameFrom = new LinkedHashMap<>();
+		Deque<String> todo = new ArrayDeque<>();
+		Set<String> seen = new LinkedHashSet<>();
+		todo.add(from.id);
+		seen.add(from.id);
+		while (!todo.isEmpty()) {
+			String cur = todo.removeFirst();
+			if (cur.equals(target)) {
+				List<String> path = new ArrayList<>();
+				for (String s = target; s != null; s = cameFrom.get(s)) path.add(0, s);
+				return path;
+			}
+			for (String next : phases.get(cur).children) {
+				if (seen.add(next)) {
+					cameFrom.put(next, cur);
+					todo.addLast(next);
+				}
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Deterministic topological order of all phases: Kahn's algorithm, breaking ties between ready
+	 * phases by declaration order.
+	 */
+	public List<String> phaseOrder() {
+		Map<String, Integer> indegree = new LinkedHashMap<>();
+		for (Phase p : phases.values()) indegree.put(p.id, p.parents.size());
+		PriorityQueue<Phase> ready = new PriorityQueue<>((a, b) -> Integer.compare(a.order, b.order));
+		for (Phase p : phases.values()) if (p.parents.isEmpty()) ready.add(p);
+		List<String> order = new ArrayList<>();
+		while (!ready.isEmpty()) {
+			Phase p = ready.poll();
+			order.add(p.id);
+			for (String child : p.children) {
+				int d = indegree.merge(child, -1, Integer::sum);
+				if (d == 0) ready.add(phases.get(child));
+			}
+		}
+		if (order.size() != phases.size()) {
+			List<String> rest = new ArrayList<>(phases.keySet());
+			rest.removeAll(order);
+			throw new IllegalStateException("Causal phase cycle involving: " + String.join(", ", rest));
+		}
+		return List.copyOf(order);
+	}
+
+	/** Runs one phase cycle labelled {@code phases#N}; returns the ids of the phases that executed. */
+	public List<String> runPhases() {
+		return runPhaseCycle("phases#" + (phaseCycleCount + 1)).executed();
+	}
+
+	/**
+	 * Runs every declared phase once, in {@link #phaseOrder}. A phase whose gate is closed is
+	 * {@link PhaseStatus#SKIPPED skipped}; a phase with a skipped or blocked causal parent is
+	 * {@link PhaseStatus#BLOCKED blocked} (its gate is not evaluated); every other phase executes.
+	 * Independent branches are unaffected by suppression elsewhere. Each outcome is appended to
+	 * {@link #phaseHistory} and to {@link #trace} as {@code phase:<label>:<id>:<status>}.
+	 */
+	public PhaseCycle runPhaseCycle(String label) {
+		Objects.requireNonNull(label, "label");
+		if (runningPhases) throw new IllegalStateException("Phase cycles cannot run re-entrantly (cycle " + label + ")");
+		List<String> order = phaseOrder();
+		runningPhases = true;
+		phaseCycleCount++;
+		try {
+			Map<String, PhaseStatus> status = new LinkedHashMap<>();
+			List<PhaseRecord> records = new ArrayList<>();
+			for (String id : order) {
+				Phase p = phases.get(id);
+				boolean parentSuppressed = false;
+				for (String parent : p.parents) {
+					if (status.get(parent) != PhaseStatus.EXECUTED) parentSuppressed = true;
+				}
+				PhaseStatus s;
+				if (parentSuppressed) {
+					s = PhaseStatus.BLOCKED;
+				} else if (p.gate != null && !p.gate.getAsBoolean()) {
+					s = PhaseStatus.SKIPPED;
+				} else {
+					p.action.run();
+					s = PhaseStatus.EXECUTED;
+				}
+				status.put(id, s);
+				PhaseRecord record = new PhaseRecord(label, id, s, new ArrayList<>(p.parents));
+				records.add(record);
+				phaseHistory.add(record);
+				trace.add("phase:" + label + ":" + id + ":" + s.name().toLowerCase(java.util.Locale.ROOT));
+			}
+			PhaseCycle cycle = new PhaseCycle(label, records);
+			phaseCycles.add(cycle);
+			return cycle;
+		} finally {
+			runningPhases = false;
+		}
+	}
+
+	/** Every phase outcome recorded so far, in cycle order and then execution order. */
+	public List<PhaseRecord> phaseHistory() {
+		return List.copyOf(phaseHistory);
+	}
+
+	/** Every phase cycle run so far. */
+	public List<PhaseCycle> phaseCycles() {
+		return List.copyOf(phaseCycles);
 	}
 
 	// ---- Constraint mappings ----------------------------------------------------------------------

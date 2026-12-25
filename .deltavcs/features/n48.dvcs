@@ -1,0 +1,840 @@
+FORMAT 1
+FEATURE n48
+NAME feature/execution-dag-causal-phases-reactive-constraints
+TYPE FEATURE
+DESC ExecutionDag%0020experiments%0020(n48%0020FEATURE%0020on%0020n47):%0020declared%0020causal%0020phase%0020edges%0020and%0020glitch-free%0020reactive%0020constraint%0020propagation%0020in%0020src/deltavcs/exec/.%0020ExecutionDag%0020gains%0020addPhase(id,%0020action)%0020/%0020addPhase(id,%0020gate,%0020action),%0020after(upstream,%0020downstream)%0020/%0020dependsOn(phase,%0020upstream),%0020phaseOrder()%0020via%0020Kahn%0020topological%0020sort%0020with%0020declaration-order%0020tie-break,%0020cycle%0020rejection%0020with%0020IllegalStateException%0020naming%0020the%0020cycle,%0020runPhases()%0020/%0020runPhaseCycle(label)%0020executing%0020phases%0020in%0020causal%0020order%0020and%0020recording%0020PhaseRecord(cycle,%0020phase,%0020status,%0020causalParents)%0020in%0020phaseHistory()%0020and%0020trace();%0020a%0020closed%0020phase%0020gate%0020marks%0020the%0020phase%0020SKIPPED%0020and%0020transitively%0020BLOCKS%0020causally%0020dependent%0020phases%0020while%0020independent%0020branches%0020still%0020run.%0020New%0020ReactiveConstraintGraph%0020companion%0020to%0020ConstraintMapping:%0020named%0020source%0020cells,%0020derived%0020projections%0020(including%0020ConstraintMapping%0020projections%0020via%0020mapped()),%0020and%0020named%0020constraints;%0020source%0020mutations%0020recompute%0020affected%0020derived%0020cells%0020exactly%0020once%0020in%0020topological%0020order%0020(glitch-free%0020diamonds),%0020batch(Runnable)%0020coalesces%0020multiple%0020source%0020mutations%0020into%0020one%0020propagation%0020pass,%0020and%0020a%0020violated%0020constraint%0020atomically%0020rolls%0020back%0020all%0020sources%0020and%0020derived%0020views%0020and%0020throws%0020ConstraintViolationException%0020naming%0020the%0020constraint.
+BASE n47
+COMMIT_BEGIN c-n48 1798204589743 grok-bot[prime] ExecutionDag%0020experiments%0020(n48%0020FEATURE%0020on%0020n47):%0020declared%0020causal%0020phase%0020edges%0020and%0020glitch-free%0020reactive%0020constraint%0020propagation%0020in%0020src/deltavcs/exec/.%0020ExecutionDag%0020gains%0020addPhase(id,%0020action)%0020/%0020addPhase(id,%0020gate,%0020action),%0020after(upstream,%0020downstream)%0020/%0020dependsOn(phase,%0020upstream),%0020phaseOrder()%0020via%0020Kahn%0020topological%0020sort%0020with%0020declaration-order%0020tie-break,%0020cycle%0020rejection%0020with%0020IllegalStateException%0020naming%0020the%0020cycle,%0020runPhases()%0020/%0020runPhaseCycle(label)%0020executing%0020phases%0020in%0020causal%0020order%0020and%0020recording%0020PhaseRecord(cycle,%0020phase,%0020status,%0020causalParents)%0020in%0020phaseHistory()%0020and%0020trace();%0020a%0020closed%0020phase%0020gate%0020marks%0020the%0020phase%0020SKIPPED%0020and%0020transitively%0020BLOCKS%0020causally%0020dependent%0020phases%0020while%0020independent%0020branches%0020still%0020run.%0020New%0020ReactiveConstraintGraph%0020companion%0020to%0020ConstraintMapping:%0020named%0020source%0020cells,%0020derived%0020projections%0020(including%0020ConstraintMapping%0020projections%0020via%0020mapped()),%0020and%0020named%0020constraints;%0020source%0020mutations%0020recompute%0020affected%0020derived%0020cells%0020exactly%0020once%0020in%0020topological%0020order%0020(glitch-free%0020diamonds),%0020batch(Runnable)%0020coalesces%0020multiple%0020source%0020mutations%0020into%0020one%0020propagation%0020pass,%0020and%0020a%0020violated%0020constraint%0020atomically%0020rolls%0020back%0020all%0020sources%0020and%0020derived%0020views%0020and%0020throws%0020ConstraintViolationException%0020naming%0020the%0020constraint.
+FEATURE_ID feat-execution-dag-causal-phases
+PATCH_BEGIN deltavcs/exec/ExecutionDag.java
+HUNK_BEGIN 10 1 10 3
+CB import%0020java.util.Map;
+CB import%0020java.util.Objects;
+RM import%0020java.util.Set;
+AD import%0020java.util.PriorityQueue;
+AD import%0020java.util.Set;
+AD import%0020java.util.function.BooleanSupplier;
+CA import%0020java.util.function.Consumer;
+CA ~
+HUNK_END
+HUNK_BEGIN 26 0 28 7
+CB %0020*%0020work%0020/%0020tick%0020events%0020while%0020it%0020is%0020open.
+CB %0020*
+AD %0020*%0020<p>Events%0020fired%0020from%0020inside%0020a%0020handler%0020are%0020queued%0020until%0020that%0020handler%0020returns,%0020so%0020a%0020handler
+AD %0020*%0020cannot%0020rely%0020on%0020a%0020follow-up%0020event%0020having%0020run%0020before%0020its%0020own%0020next%0020statement.%0020<em>Declared
+AD %0020*%0020causal%0020phases</em>%0020({@link%0020#addPhase},%0020{@link%0020#after},%0020{@link%0020#runPhases})%0020express%0020such
+AD %0020*%0020ordering%0020directly:%0020phases%0020run%0020once%0020per%0020cycle%0020in%0020a%0020deterministic%0020topological%0020order%0020of%0020their
+AD %0020*%0020causal%0020edges,%0020and%0020a%0020closed%0020gate%0020on%0020an%0020upstream%0020phase%0020suppresses%0020every%0020phase%0020that%0020causally
+AD %0020*%0020depends%0020on%0020it.
+AD %0020*
+CA %0020*%0020<p>Constraint%0020mappings%0020({@link%0020ConstraintMapping})%0020project%0020live%0020objects%0020between%0020feature
+CA %0020*%0020sets%0020while%0020enforcing%0020invariants;%0020see%0020{@link%0020#registerMapping}%0020and%0020{@link%0020#project}.
+HUNK_END
+HUNK_BEGIN 28 0 37 2
+CB %0020*%0020<p>Constraint%0020mappings%0020({@link%0020ConstraintMapping})%0020project%0020live%0020objects%0020between%0020feature
+CB %0020*%0020sets%0020while%0020enforcing%0020invariants;%0020see%0020{@link%0020#registerMapping}%0020and%0020{@link%0020#project}.
+AD %0020*%0020Reactive%0020propagation%0020of%0020named%0020cells,%0020derived%0020projections%0020and%0020constraints%0020is%0020provided%0020by
+AD %0020*%0020{@link%0020ReactiveConstraintGraph}.
+CA %0020*/
+CA public%0020final%0020class%0020ExecutionDag%0020{
+HUNK_END
+HUNK_BEGIN 196 1 207 1
+CB %0009}
+CB ~
+RM %0009/**%0020Names%0020of%0020all%0020events%0020dispatched%0020so%0020far,%0020in%0020dispatch%0020order.%0020*/
+AD %0009/**%0020Names%0020of%0020all%0020events%0020dispatched%0020so%0020far,%0020in%0020dispatch%0020order%0020(plus%0020one%0020entry%0020per%0020recorded%0020phase%0020outcome).%0020*/
+CA %0009public%0020List<String>%0020trace()%0020{
+CA %0009%0009return%0020List.copyOf(trace);
+HUNK_END
+HUNK_BEGIN 283 0 294 253
+CB %0009}
+CB ~
+AD %0009//%0020----%0020Declared%0020causal%0020phases%0020-------------------------------------------------------------------
+AD ~
+AD %0009/**%0020Outcome%0020of%0020one%0020phase%0020in%0020one%0020phase%0020cycle.%0020*/
+AD %0009public%0020enum%0020PhaseStatus%0020{
+AD %0009%0009/**%0020The%0020phase's%0020action%0020ran.%0020*/
+AD %0009%0009EXECUTED,
+AD %0009%0009/**%0020The%0020phase's%0020own%0020gate%0020was%0020closed,%0020so%0020its%0020action%0020was%0020skipped.%0020*/
+AD %0009%0009SKIPPED,
+AD %0009%0009/**%0020A%0020causal%0020parent%0020was%0020skipped%0020or%0020blocked,%0020so%0020this%0020phase%0020was%0020suppressed%0020without%0020evaluating%0020its%0020gate.%0020*/
+AD %0009%0009BLOCKED
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020One%0020recorded%0020phase%0020outcome:%0020the%0020cycle%0020label,%0020the%0020phase%0020id,%0020its%0020status%0020and%0020the%0020ids%0020of%0020its%0020direct
+AD %0009%0020*%0020causal%0020parents%0020(the%0020upstream%0020phases%0020it%0020was%0020declared%0020{@link%0020ExecutionDag#after%0020after}).
+AD %0009%0020*/
+AD %0009public%0020record%0020PhaseRecord(String%0020cycle,%0020String%0020phase,%0020PhaseStatus%0020status,%0020List<String>%0020causalParents)%0020{
+AD %0009%0009public%0020PhaseRecord%0020{
+AD %0009%0009%0009causalParents%0020=%0020List.copyOf(causalParents);
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020boolean%0020executed()%0020{
+AD %0009%0009%0009return%0020status%0020==%0020PhaseStatus.EXECUTED;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020Result%0020of%0020one%0020{@link%0020#runPhaseCycle}%0020call:%0020every%0020phase's%0020record%0020in%0020execution%0020(topological)%0020order.%0020*/
+AD %0009public%0020record%0020PhaseCycle(String%0020label,%0020List<PhaseRecord>%0020records)%0020{
+AD %0009%0009public%0020PhaseCycle%0020{
+AD %0009%0009%0009records%0020=%0020List.copyOf(records);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Ids%0020of%0020phases%0020whose%0020action%0020ran,%0020in%0020execution%0020order.%0020*/
+AD %0009%0009public%0020List<String>%0020executed()%0020{
+AD %0009%0009%0009return%0020ids(PhaseStatus.EXECUTED);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Ids%0020of%0020phases%0020skipped%0020because%0020their%0020own%0020gate%0020was%0020closed.%0020*/
+AD %0009%0009public%0020List<String>%0020skipped()%0020{
+AD %0009%0009%0009return%0020ids(PhaseStatus.SKIPPED);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Ids%0020of%0020phases%0020suppressed%0020because%0020a%0020causal%0020parent%0020was%0020skipped%0020or%0020blocked.%0020*/
+AD %0009%0009public%0020List<String>%0020blocked()%0020{
+AD %0009%0009%0009return%0020ids(PhaseStatus.BLOCKED);
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020List<String>%0020ids(PhaseStatus%0020status)%0020{
+AD %0009%0009%0009List<String>%0020out%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009for%0020(PhaseRecord%0020r%0020:%0020records)%0020if%0020(r.status()%0020==%0020status)%0020out.add(r.phase());
+AD %0009%0009%0009return%0020List.copyOf(out);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020static%0020final%0020class%0020Phase%0020{
+AD %0009%0009final%0020String%0020id;
+AD %0009%0009final%0020int%0020order;
+AD %0009%0009final%0020BooleanSupplier%0020gate;
+AD %0009%0009final%0020Runnable%0020action;
+AD %0009%0009final%0020LinkedHashSet<String>%0020parents%0020=%0020new%0020LinkedHashSet<>();
+AD %0009%0009final%0020LinkedHashSet<String>%0020children%0020=%0020new%0020LinkedHashSet<>();
+AD ~
+AD %0009%0009Phase(String%0020id,%0020int%0020order,%0020BooleanSupplier%0020gate,%0020Runnable%0020action)%0020{
+AD %0009%0009%0009this.id%0020=%0020id;
+AD %0009%0009%0009this.order%0020=%0020order;
+AD %0009%0009%0009this.gate%0020=%0020gate;
+AD %0009%0009%0009this.action%0020=%0020action;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020final%0020Map<String,%0020Phase>%0020phases%0020=%0020new%0020LinkedHashMap<>();
+AD %0009private%0020final%0020List<PhaseRecord>%0020phaseHistory%0020=%0020new%0020ArrayList<>();
+AD %0009private%0020final%0020List<PhaseCycle>%0020phaseCycles%0020=%0020new%0020ArrayList<>();
+AD %0009private%0020long%0020phaseCycleCount;
+AD %0009private%0020boolean%0020runningPhases;
+AD ~
+AD %0009/**%0020Declares%0020an%0020always-open%0020causal%0020phase.%0020*/
+AD %0009public%0020void%0020addPhase(String%0020id,%0020Runnable%0020action)%0020{
+AD %0009%0009addPhase(id,%0020null,%0020action);
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Declares%0020a%0020causal%0020phase%0020with%0020an%0020optional%0020gate%0020evaluated%0020once%0020per%0020cycle%0020(a%0020{@code%0020null}%0020gate%0020is
+AD %0009%0020*%0020always%0020open).%0020A%0020phase%0020whose%0020gate%0020is%0020closed%0020is%0020skipped,%0020and%0020so%0020is%0020every%0020phase%0020that%0020causally
+AD %0009%0020*%0020depends%0020on%0020it.
+AD %0009%0020*/
+AD %0009public%0020void%0020addPhase(String%0020id,%0020BooleanSupplier%0020gate,%0020Runnable%0020action)%0020{
+AD %0009%0009Objects.requireNonNull(id,%0020"id");
+AD %0009%0009Objects.requireNonNull(action,%0020"action");
+AD %0009%0009if%0020(id.isEmpty())%0020throw%0020new%0020IllegalArgumentException("Phase%0020id%0020must%0020not%0020be%0020empty");
+AD %0009%0009if%0020(phases.containsKey(id))%0020throw%0020new%0020IllegalArgumentException("Phase%0020already%0020declared:%0020"%0020+%0020id);
+AD %0009%0009phases.put(id,%0020new%0020Phase(id,%0020phases.size(),%0020gate,%0020action));
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020hasPhase(String%0020id)%0020{
+AD %0009%0009return%0020phases.containsKey(id);
+AD %0009}
+AD ~
+AD %0009/**%0020Declared%0020phase%0020ids,%0020in%0020declaration%0020order.%0020*/
+AD %0009public%0020List<String>%0020phaseIds()%0020{
+AD %0009%0009return%0020List.copyOf(phases.keySet());
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Declares%0020that%0020{@code%0020downstreamPhase}%0020causally%0020depends%0020on%0020{@code%0020upstreamPhase}:%0020it%0020runs%0020after
+AD %0009%0020*%0020it%0020in%0020every%0020cycle,%0020and%0020is%0020suppressed%0020when%0020the%0020upstream%0020phase%0020is%0020skipped%0020or%0020blocked.%0020Declaring
+AD %0009%0020*%0020the%0020same%0020edge%0020twice%0020has%0020no%0020further%0020effect.%0020Throws%0020{@link%0020IllegalStateException}%0020naming%0020the
+AD %0009%0020*%0020cycle%0020if%0020the%0020edge%0020would%0020make%0020the%0020phase%0020graph%0020cyclic%0020(the%0020edge%0020is%0020not%0020added).
+AD %0009%0020*/
+AD %0009public%0020void%0020after(String%0020upstreamPhase,%0020String%0020downstreamPhase)%0020{
+AD %0009%0009Phase%0020up%0020=%0020requirePhase(upstreamPhase);
+AD %0009%0009Phase%0020down%0020=%0020requirePhase(downstreamPhase);
+AD %0009%0009if%0020(up.children.contains(down.id))%0020return;
+AD %0009%0009if%0020(up%0020==%0020down%0020||%0020reaches(down,%0020up.id))%0020{
+AD %0009%0009%0009List<String>%0020path%0020=%0020pathBetween(down,%0020up.id);
+AD %0009%0009%0009path.add(down.id);
+AD %0009%0009%0009throw%0020new%0020IllegalStateException("Causal%0020phase%0020cycle:%0020"%0020+%0020String.join("%0020->%0020",%0020path));
+AD %0009%0009}
+AD %0009%0009up.children.add(down.id);
+AD %0009%0009down.parents.add(up.id);
+AD %0009}
+AD ~
+AD %0009/**%0020Inverse%0020spelling%0020of%0020{@link%0020#after}:%0020{@code%0020phase}%0020causally%0020depends%0020on%0020{@code%0020upstreamPhase}.%0020*/
+AD %0009public%0020void%0020dependsOn(String%0020phase,%0020String%0020upstreamPhase)%0020{
+AD %0009%0009after(upstreamPhase,%0020phase);
+AD %0009}
+AD ~
+AD %0009/**%0020Direct%0020causal%0020parents%0020of%0020{@code%0020phase},%0020in%0020the%0020order%0020the%0020edges%0020were%0020declared.%0020*/
+AD %0009public%0020List<String>%0020causalParents(String%0020phase)%0020{
+AD %0009%0009return%0020List.copyOf(requirePhase(phase).parents);
+AD %0009}
+AD ~
+AD %0009private%0020Phase%0020requirePhase(String%0020id)%0020{
+AD %0009%0009Phase%0020p%0020=%0020phases.get(Objects.requireNonNull(id,%0020"phase"));
+AD %0009%0009if%0020(p%0020==%0020null)%0020throw%0020new%0020IllegalArgumentException("Unknown%0020phase:%0020"%0020+%0020id);
+AD %0009%0009return%0020p;
+AD %0009}
+AD ~
+AD %0009/**%0020True%0020when%0020{@code%0020target}%0020is%0020reachable%0020from%0020{@code%0020from}%0020by%0020following%0020causal%0020edges%0020forward.%0020*/
+AD %0009private%0020boolean%0020reaches(Phase%0020from,%0020String%0020target)%0020{
+AD %0009%0009return%0020pathBetween(from,%0020target)%0020!=%0020null;
+AD %0009}
+AD ~
+AD %0009/**%0020Path%0020of%0020phase%0020ids%0020from%0020{@code%0020from}%0020to%0020{@code%0020target}%0020along%0020causal%0020edges,%0020or%0020null.%0020*/
+AD %0009private%0020List<String>%0020pathBetween(Phase%0020from,%0020String%0020target)%0020{
+AD %0009%0009Map<String,%0020String>%0020cameFrom%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009Deque<String>%0020todo%0020=%0020new%0020ArrayDeque<>();
+AD %0009%0009Set<String>%0020seen%0020=%0020new%0020LinkedHashSet<>();
+AD %0009%0009todo.add(from.id);
+AD %0009%0009seen.add(from.id);
+AD %0009%0009while%0020(!todo.isEmpty())%0020{
+AD %0009%0009%0009String%0020cur%0020=%0020todo.removeFirst();
+AD %0009%0009%0009if%0020(cur.equals(target))%0020{
+AD %0009%0009%0009%0009List<String>%0020path%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009%0009for%0020(String%0020s%0020=%0020target;%0020s%0020!=%0020null;%0020s%0020=%0020cameFrom.get(s))%0020path.add(0,%0020s);
+AD %0009%0009%0009%0009return%0020path;
+AD %0009%0009%0009}
+AD %0009%0009%0009for%0020(String%0020next%0020:%0020phases.get(cur).children)%0020{
+AD %0009%0009%0009%0009if%0020(seen.add(next))%0020{
+AD %0009%0009%0009%0009%0009cameFrom.put(next,%0020cur);
+AD %0009%0009%0009%0009%0009todo.addLast(next);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020null;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Deterministic%0020topological%0020order%0020of%0020all%0020phases:%0020Kahn's%0020algorithm,%0020breaking%0020ties%0020between%0020ready
+AD %0009%0020*%0020phases%0020by%0020declaration%0020order.
+AD %0009%0020*/
+AD %0009public%0020List<String>%0020phaseOrder()%0020{
+AD %0009%0009Map<String,%0020Integer>%0020indegree%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009for%0020(Phase%0020p%0020:%0020phases.values())%0020indegree.put(p.id,%0020p.parents.size());
+AD %0009%0009PriorityQueue<Phase>%0020ready%0020=%0020new%0020PriorityQueue<>((a,%0020b)%0020->%0020Integer.compare(a.order,%0020b.order));
+AD %0009%0009for%0020(Phase%0020p%0020:%0020phases.values())%0020if%0020(p.parents.isEmpty())%0020ready.add(p);
+AD %0009%0009List<String>%0020order%0020=%0020new%0020ArrayList<>();
+AD %0009%0009while%0020(!ready.isEmpty())%0020{
+AD %0009%0009%0009Phase%0020p%0020=%0020ready.poll();
+AD %0009%0009%0009order.add(p.id);
+AD %0009%0009%0009for%0020(String%0020child%0020:%0020p.children)%0020{
+AD %0009%0009%0009%0009int%0020d%0020=%0020indegree.merge(child,%0020-1,%0020Integer::sum);
+AD %0009%0009%0009%0009if%0020(d%0020==%00200)%0020ready.add(phases.get(child));
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(order.size()%0020!=%0020phases.size())%0020{
+AD %0009%0009%0009List<String>%0020rest%0020=%0020new%0020ArrayList<>(phases.keySet());
+AD %0009%0009%0009rest.removeAll(order);
+AD %0009%0009%0009throw%0020new%0020IllegalStateException("Causal%0020phase%0020cycle%0020involving:%0020"%0020+%0020String.join(",%0020",%0020rest));
+AD %0009%0009}
+AD %0009%0009return%0020List.copyOf(order);
+AD %0009}
+AD ~
+AD %0009/**%0020Runs%0020one%0020phase%0020cycle%0020labelled%0020{@code%0020phases#N};%0020returns%0020the%0020ids%0020of%0020the%0020phases%0020that%0020executed.%0020*/
+AD %0009public%0020List<String>%0020runPhases()%0020{
+AD %0009%0009return%0020runPhaseCycle("phases#"%0020+%0020(phaseCycleCount%0020+%00201)).executed();
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Runs%0020every%0020declared%0020phase%0020once,%0020in%0020{@link%0020#phaseOrder}.%0020A%0020phase%0020whose%0020gate%0020is%0020closed%0020is
+AD %0009%0020*%0020{@link%0020PhaseStatus#SKIPPED%0020skipped};%0020a%0020phase%0020with%0020a%0020skipped%0020or%0020blocked%0020causal%0020parent%0020is
+AD %0009%0020*%0020{@link%0020PhaseStatus#BLOCKED%0020blocked}%0020(its%0020gate%0020is%0020not%0020evaluated);%0020every%0020other%0020phase%0020executes.
+AD %0009%0020*%0020Independent%0020branches%0020are%0020unaffected%0020by%0020suppression%0020elsewhere.%0020Each%0020outcome%0020is%0020appended%0020to
+AD %0009%0020*%0020{@link%0020#phaseHistory}%0020and%0020to%0020{@link%0020#trace}%0020as%0020{@code%0020phase:<label>:<id>:<status>}.
+AD %0009%0020*/
+AD %0009public%0020PhaseCycle%0020runPhaseCycle(String%0020label)%0020{
+AD %0009%0009Objects.requireNonNull(label,%0020"label");
+AD %0009%0009if%0020(runningPhases)%0020throw%0020new%0020IllegalStateException("Phase%0020cycles%0020cannot%0020run%0020re-entrantly%0020(cycle%0020"%0020+%0020label%0020+%0020")");
+AD %0009%0009List<String>%0020order%0020=%0020phaseOrder();
+AD %0009%0009runningPhases%0020=%0020true;
+AD %0009%0009phaseCycleCount++;
+AD %0009%0009try%0020{
+AD %0009%0009%0009Map<String,%0020PhaseStatus>%0020status%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009%0009List<PhaseRecord>%0020records%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009for%0020(String%0020id%0020:%0020order)%0020{
+AD %0009%0009%0009%0009Phase%0020p%0020=%0020phases.get(id);
+AD %0009%0009%0009%0009boolean%0020parentSuppressed%0020=%0020false;
+AD %0009%0009%0009%0009for%0020(String%0020parent%0020:%0020p.parents)%0020{
+AD %0009%0009%0009%0009%0009if%0020(status.get(parent)%0020!=%0020PhaseStatus.EXECUTED)%0020parentSuppressed%0020=%0020true;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009PhaseStatus%0020s;
+AD %0009%0009%0009%0009if%0020(parentSuppressed)%0020{
+AD %0009%0009%0009%0009%0009s%0020=%0020PhaseStatus.BLOCKED;
+AD %0009%0009%0009%0009}%0020else%0020if%0020(p.gate%0020!=%0020null%0020&&%0020!p.gate.getAsBoolean())%0020{
+AD %0009%0009%0009%0009%0009s%0020=%0020PhaseStatus.SKIPPED;
+AD %0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009p.action.run();
+AD %0009%0009%0009%0009%0009s%0020=%0020PhaseStatus.EXECUTED;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009status.put(id,%0020s);
+AD %0009%0009%0009%0009PhaseRecord%0020record%0020=%0020new%0020PhaseRecord(label,%0020id,%0020s,%0020new%0020ArrayList<>(p.parents));
+AD %0009%0009%0009%0009records.add(record);
+AD %0009%0009%0009%0009phaseHistory.add(record);
+AD %0009%0009%0009%0009trace.add("phase:"%0020+%0020label%0020+%0020":"%0020+%0020id%0020+%0020":"%0020+%0020s.name().toLowerCase(java.util.Locale.ROOT));
+AD %0009%0009%0009}
+AD %0009%0009%0009PhaseCycle%0020cycle%0020=%0020new%0020PhaseCycle(label,%0020records);
+AD %0009%0009%0009phaseCycles.add(cycle);
+AD %0009%0009%0009return%0020cycle;
+AD %0009%0009}%0020finally%0020{
+AD %0009%0009%0009runningPhases%0020=%0020false;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020Every%0020phase%0020outcome%0020recorded%0020so%0020far,%0020in%0020cycle%0020order%0020and%0020then%0020execution%0020order.%0020*/
+AD %0009public%0020List<PhaseRecord>%0020phaseHistory()%0020{
+AD %0009%0009return%0020List.copyOf(phaseHistory);
+AD %0009}
+AD ~
+AD %0009/**%0020Every%0020phase%0020cycle%0020run%0020so%0020far.%0020*/
+AD %0009public%0020List<PhaseCycle>%0020phaseCycles()%0020{
+AD %0009%0009return%0020List.copyOf(phaseCycles);
+AD %0009}
+AD ~
+CA %0009//%0020----%0020Constraint%0020mappings%0020----------------------------------------------------------------------
+CA ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN deltavcs/exec/ReactiveConstraintGraph.java
+HUNK_BEGIN 0 0 0 367
+AD package%0020deltavcs.exec;
+AD ~
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.IdentityHashMap;
+AD import%0020java.util.LinkedHashMap;
+AD import%0020java.util.LinkedHashSet;
+AD import%0020java.util.List;
+AD import%0020java.util.Map;
+AD import%0020java.util.Objects;
+AD import%0020java.util.PriorityQueue;
+AD import%0020java.util.Set;
+AD import%0020java.util.function.BiFunction;
+AD import%0020java.util.function.Function;
+AD import%0020java.util.function.Predicate;
+AD import%0020java.util.function.Supplier;
+AD ~
+AD /**
+AD %0020*%0020Glitch-free%0020reactive%0020propagation%0020graph%0020built%0020on%0020{@link%0020ConstraintMapping}%0020projections.
+AD %0020*
+AD %0020*%0020<p>Named%0020<em>source%0020cells</em>%0020hold%0020mutable%0020values.%0020<em>Derived%0020cells</em>%0020are%0020projections%0020of%0020one%0020or
+AD %0020*%0020more%0020upstream%0020cells,%0020optionally%0020expressed%0020as%0020a%0020{@link%0020ConstraintMapping},%0020and%0020<em>constraints</em>
+AD %0020*%0020validate%0020cells.%0020Edges%0020point%0020from%0020each%0020input%0020to%0020the%0020cells%0020derived%0020from%0020it.
+AD %0020*
+AD %0020*%0020<p>When%0020a%0020source%0020changes,%0020every%0020affected%0020derived%0020cell%0020is%0020recomputed%0020exactly%0020once,%0020in%0020topological
+AD %0020*%0020order,%0020after%0020all%0020of%0020its%0020inputs%0020have%0020settled.%0020In%0020a%0020diamond%0020({@code%0020A%0020->%0020B},%0020{@code%0020A%0020->%0020C},
+AD %0020*%0020{@code%0020B,%0020C%0020->%0020D})%0020changing%0020{@code%0020A}%0020therefore%0020never%0020evaluates%0020{@code%0020D}%0020with%0020a%0020stale%0020{@code%0020B}%0020or
+AD %0020*%0020{@code%0020C}.%0020{@link%0020#batch}%0020coalesces%0020several%0020source%0020mutations%0020into%0020one%0020propagation%0020pass.
+AD %0020*
+AD %0020*%0020<p>After%0020propagation,%0020every%0020constraint%0020is%0020checked.%0020If%0020one%0020rejects%0020the%0020new%0020state,%0020all%0020sources%0020and
+AD %0020*%0020derived%0020cells%0020are%0020restored%0020to%0020their%0020values%0020before%0020the%0020mutation%0020(or%0020batch),%0020and%0020a
+AD %0020*%0020{@link%0020ConstraintViolationException}%0020naming%0020the%0020violated%0020constraint%0020is%0020thrown.
+AD %0020*/
+AD public%0020final%0020class%0020ReactiveConstraintGraph%0020{
+AD ~
+AD %0009/**%0020A%0020named%0020cell:%0020either%0020a%0020mutable%0020source%0020or%0020a%0020derived%0020projection.%0020*/
+AD %0009public%0020static%0020final%0020class%0020Cell<T>%0020{
+AD %0009%0009private%0020final%0020ReactiveConstraintGraph%0020graph;
+AD %0009%0009private%0020final%0020String%0020name;
+AD %0009%0009private%0020final%0020int%0020order;
+AD %0009%0009private%0020final%0020boolean%0020source;
+AD %0009%0009private%0020final%0020List<Cell<?>>%0020inputs;
+AD %0009%0009private%0020final%0020Function<List<Object>,%0020Object>%0020compute;%0020//%0020null%0020for%0020sources
+AD %0009%0009private%0020final%0020Set<Cell<?>>%0020dependents%0020=%0020new%0020LinkedHashSet<>();
+AD %0009%0009private%0020Object%0020value;
+AD %0009%0009private%0020long%0020evaluations;
+AD ~
+AD %0009%0009private%0020Cell(ReactiveConstraintGraph%0020graph,%0020String%0020name,%0020int%0020order,%0020boolean%0020source,%0020List<Cell<?>>%0020inputs,
+AD %0009%0009%0009%0009Function<List<Object>,%0020Object>%0020compute,%0020Object%0020value)%0020{
+AD %0009%0009%0009this.graph%0020=%0020graph;
+AD %0009%0009%0009this.name%0020=%0020name;
+AD %0009%0009%0009this.order%0020=%0020order;
+AD %0009%0009%0009this.source%0020=%0020source;
+AD %0009%0009%0009this.inputs%0020=%0020inputs;
+AD %0009%0009%0009this.compute%0020=%0020compute;
+AD %0009%0009%0009this.value%0020=%0020value;
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020String%0020name()%0020{
+AD %0009%0009%0009return%0020name;
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020boolean%0020isSource()%0020{
+AD %0009%0009%0009return%0020source;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Current%0020value;%0020always%0020consistent%0020with%0020the%0020cell's%0020inputs.%0020*/
+AD %0009%0009@SuppressWarnings("unchecked")
+AD %0009%0009public%0020T%0020get()%0020{
+AD %0009%0009%0009return%0020(T)%0020value;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Sets%0020a%0020source%0020cell.%0020Unless%0020a%0020{@link%0020ReactiveConstraintGraph#batch%0020batch}%0020is%0020open,%0020this%0020runs%0020one
+AD %0009%0009%0020*%0020propagation%0020pass%0020and%0020validates%0020constraints,%0020rolling%0020back%0020on%0020violation.
+AD %0009%0009%0020*/
+AD %0009%0009public%0020void%0020set(T%0020newValue)%0020{
+AD %0009%0009%0009graph.set(this,%0020newValue);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Names%0020of%0020this%0020cell's%0020direct%0020inputs,%0020in%0020declaration%0020order%0020of%0020the%0020inputs.%0020*/
+AD %0009%0009public%0020List<String>%0020inputs()%0020{
+AD %0009%0009%0009List<String>%0020out%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009for%0020(Cell<?>%0020c%0020:%0020inputs)%0020out.add(c.name);
+AD %0009%0009%0009return%0020List.copyOf(out);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Number%0020of%0020times%0020this%0020derived%0020cell%0020has%0020been%0020recomputed%0020(rolled-back%0020evaluations%0020included).%0020*/
+AD %0009%0009public%0020long%0020evaluations()%0020{
+AD %0009%0009%0009return%0020evaluations;
+AD %0009%0009}
+AD ~
+AD %0009%0009@Override
+AD %0009%0009public%0020String%0020toString()%0020{
+AD %0009%0009%0009return%0020(source%0020?%0020"source%0020"%0020:%0020"derived%0020")%0020+%0020name%0020+%0020"%0020=%0020"%0020+%0020value;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020Thrown%0020after%0020an%0020atomic%0020rollback%0020when%0020a%0020constraint%0020rejects%0020a%0020mutation%0020or%0020batch.%0020*/
+AD %0009public%0020static%0020final%0020class%0020ConstraintViolationException%0020extends%0020IllegalStateException%0020{
+AD %0009%0009private%0020static%0020final%0020long%0020serialVersionUID%0020=%00201L;
+AD %0009%0009private%0020final%0020String%0020constraint;
+AD ~
+AD %0009%0009public%0020ConstraintViolationException(String%0020constraint,%0020String%0020message)%0020{
+AD %0009%0009%0009super(message);
+AD %0009%0009%0009this.constraint%0020=%0020constraint;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Name%0020of%0020the%0020first%0020violated%0020constraint.%0020*/
+AD %0009%0009public%0020String%0020constraint()%0020{
+AD %0009%0009%0009return%0020constraint;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020record%0020Constraint(String%0020name,%0020Predicate<ReactiveConstraintGraph>%0020check)%0020{}
+AD ~
+AD %0009private%0020final%0020Map<String,%0020Cell<?>>%0020cells%0020=%0020new%0020LinkedHashMap<>();
+AD %0009private%0020final%0020List<Constraint>%0020constraints%0020=%0020new%0020ArrayList<>();
+AD %0009private%0020int%0020batchDepth;
+AD %0009private%0020boolean%0020batchDirty;
+AD %0009private%0020Map<Cell<?>,%0020Object>%0020batchSnapshot;
+AD %0009private%0020long%0020propagationPasses;
+AD %0009private%0020boolean%0020propagating;
+AD ~
+AD %0009//%0020----%0020Declaration%0020------------------------------------------------------------------------------
+AD ~
+AD %0009/**%0020Declares%0020a%0020mutable%0020source%0020cell.%0020*/
+AD %0009public%0020<T>%0020Cell<T>%0020source(String%0020name,%0020T%0020initial)%0020{
+AD %0009%0009checkNewName(name);
+AD %0009%0009Cell<T>%0020cell%0020=%0020new%0020Cell<>(this,%0020name,%0020cells.size(),%0020true,%0020List.of(),%0020null,%0020initial);
+AD %0009%0009cells.put(name,%0020cell);
+AD %0009%0009return%0020cell;
+AD %0009}
+AD ~
+AD %0009/**%0020Declares%0020a%0020derived%0020cell%0020computed%0020from%0020{@code%0020inputs}%0020(which%0020must%0020belong%0020to%0020this%0020graph).%0020*/
+AD %0009public%0020<T>%0020Cell<T>%0020derived(String%0020name,%0020List<?%0020extends%0020Cell<?>>%0020inputs,%0020Function<List<Object>,%0020?%0020extends%0020T>%0020compute)%0020{
+AD %0009%0009checkNewName(name);
+AD %0009%0009Objects.requireNonNull(inputs,%0020"inputs");
+AD %0009%0009Objects.requireNonNull(compute,%0020"compute");
+AD %0009%0009if%0020(inputs.isEmpty())%0020throw%0020new%0020IllegalArgumentException("Derived%0020cell%0020"%0020+%0020name%0020+%0020"%0020needs%0020at%0020least%0020one%0020input");
+AD %0009%0009List<Cell<?>>%0020ins%0020=%0020new%0020ArrayList<>();
+AD %0009%0009for%0020(Cell<?>%0020c%0020:%0020inputs)%0020{
+AD %0009%0009%0009Objects.requireNonNull(c,%0020"input");
+AD %0009%0009%0009if%0020(c.graph%0020!=%0020this)%0020throw%0020new%0020IllegalArgumentException("Input%0020"%0020+%0020c.name%0020+%0020"%0020of%0020"%0020+%0020name%0020+%0020"%0020belongs%0020to%0020another%0020graph");
+AD %0009%0009%0009if%0020(!ins.contains(c))%0020ins.add(c);
+AD %0009%0009}
+AD %0009%0009Cell<T>%0020cell%0020=%0020new%0020Cell<>(this,%0020name,%0020cells.size(),%0020false,%0020List.copyOf(ins),%0020compute::apply,%0020null);
+AD %0009%0009for%0020(Cell<?>%0020c%0020:%0020ins)%0020c.dependents.add(cell);
+AD %0009%0009cells.put(name,%0020cell);
+AD %0009%0009evaluate(cell);
+AD %0009%0009return%0020cell;
+AD %0009}
+AD ~
+AD %0009/**%0020Declares%0020a%0020derived%0020cell%0020that%0020is%0020the%0020{@link%0020ConstraintMapping}%0020projection%0020of%0020one%0020input.%0020*/
+AD %0009public%0020<A,%0020B>%0020Cell<B>%0020mapped(String%0020name,%0020Cell<A>%0020input,%0020ConstraintMapping<?%0020super%0020A,%0020?%0020extends%0020B>%0020mapping)%0020{
+AD %0009%0009Objects.requireNonNull(mapping,%0020"mapping");
+AD %0009%0009Objects.requireNonNull(input,%0020"input");
+AD %0009%0009return%0020derived(name,%0020List.of(input),%0020values%0020->%0020mapping.project(input.get()));
+AD %0009}
+AD ~
+AD %0009/**%0020Declares%0020a%0020derived%0020cell%0020computed%0020from%0020one%0020input.%0020*/
+AD %0009public%0020<A,%0020B>%0020Cell<B>%0020derived(String%0020name,%0020Cell<A>%0020input,%0020Function<?%0020super%0020A,%0020?%0020extends%0020B>%0020projection)%0020{
+AD %0009%0009Objects.requireNonNull(projection,%0020"projection");
+AD %0009%0009Objects.requireNonNull(input,%0020"input");
+AD %0009%0009return%0020derived(name,%0020List.of(input),%0020values%0020->%0020projection.apply(input.get()));
+AD %0009}
+AD ~
+AD %0009/**%0020Declares%0020a%0020derived%0020cell%0020computed%0020from%0020two%0020inputs.%0020*/
+AD %0009public%0020<A,%0020B,%0020C>%0020Cell<C>%0020derived(String%0020name,%0020Cell<A>%0020a,%0020Cell<B>%0020b,%0020BiFunction<?%0020super%0020A,%0020?%0020super%0020B,%0020?%0020extends%0020C>%0020projection)%0020{
+AD %0009%0009Objects.requireNonNull(projection,%0020"projection");
+AD %0009%0009Objects.requireNonNull(a,%0020"a");
+AD %0009%0009Objects.requireNonNull(b,%0020"b");
+AD %0009%0009return%0020derived(name,%0020List.of(a,%0020b),%0020values%0020->%0020projection.apply(a.get(),%0020b.get()));
+AD %0009}
+AD ~
+AD %0009/**%0020Adds%0020a%0020named%0020constraint%0020checked%0020after%0020every%0020propagation%0020pass.%0020*/
+AD %0009public%0020void%0020constrain(String%0020name,%0020Predicate<ReactiveConstraintGraph>%0020check)%0020{
+AD %0009%0009Objects.requireNonNull(name,%0020"name");
+AD %0009%0009Objects.requireNonNull(check,%0020"check");
+AD %0009%0009for%0020(Constraint%0020c%0020:%0020constraints)%0020{
+AD %0009%0009%0009if%0020(c.name().equals(name))%0020throw%0020new%0020IllegalArgumentException("Constraint%0020already%0020declared:%0020"%0020+%0020name);
+AD %0009%0009}
+AD %0009%0009constraints.add(new%0020Constraint(name,%0020check));
+AD %0009}
+AD ~
+AD %0009/**%0020Adds%0020a%0020named%0020constraint%0020on%0020one%0020cell's%0020value.%0020*/
+AD %0009public%0020<T>%0020void%0020constrain(String%0020name,%0020Cell<T>%0020cell,%0020Predicate<?%0020super%0020T>%0020check)%0020{
+AD %0009%0009Objects.requireNonNull(cell,%0020"cell");
+AD %0009%0009Objects.requireNonNull(check,%0020"check");
+AD %0009%0009if%0020(cell.graph%0020!=%0020this)%0020throw%0020new%0020IllegalArgumentException("Cell%0020"%0020+%0020cell.name%0020+%0020"%0020belongs%0020to%0020another%0020graph");
+AD %0009%0009constrain(name,%0020g%0020->%0020check.test(cell.get()));
+AD %0009}
+AD ~
+AD %0009public%0020Cell<?>%0020cell(String%0020name)%0020{
+AD %0009%0009Cell<?>%0020c%0020=%0020cells.get(Objects.requireNonNull(name,%0020"name"));
+AD %0009%0009if%0020(c%0020==%0020null)%0020throw%0020new%0020IllegalArgumentException("Unknown%0020cell:%0020"%0020+%0020name);
+AD %0009%0009return%0020c;
+AD %0009}
+AD ~
+AD %0009/**%0020Names%0020of%0020all%0020cells,%0020in%0020declaration%0020order.%0020*/
+AD %0009public%0020List<String>%0020cellNames()%0020{
+AD %0009%0009return%0020List.copyOf(cells.keySet());
+AD %0009}
+AD ~
+AD %0009/**%0020Current%0020values%0020of%0020all%0020cells%0020by%0020name,%0020in%0020declaration%0020order.%0020*/
+AD %0009public%0020Map<String,%0020Object>%0020values()%0020{
+AD %0009%0009Map<String,%0020Object>%0020out%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009for%0020(Cell<?>%0020c%0020:%0020cells.values())%0020out.put(c.name,%0020c.value);
+AD %0009%0009return%0020out;
+AD %0009}
+AD ~
+AD %0009/**%0020Number%0020of%0020propagation%0020passes%0020run%0020so%0020far%0020(a%0020batch%0020counts%0020as%0020one%0020pass).%0020*/
+AD %0009public%0020long%0020propagationPasses()%0020{
+AD %0009%0009return%0020propagationPasses;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020checkNewName(String%0020name)%0020{
+AD %0009%0009Objects.requireNonNull(name,%0020"name");
+AD %0009%0009if%0020(cells.containsKey(name))%0020throw%0020new%0020IllegalArgumentException("Cell%0020already%0020declared:%0020"%0020+%0020name);
+AD %0009}
+AD ~
+AD %0009//%0020----%0020Mutation%0020---------------------------------------------------------------------------------
+AD ~
+AD %0009private%0020<T>%0020void%0020set(Cell<T>%0020cell,%0020T%0020newValue)%0020{
+AD %0009%0009if%0020(!cell.source)%0020throw%0020new%0020IllegalStateException("Derived%0020cell%0020"%0020+%0020cell.name%0020+%0020"%0020cannot%0020be%0020set%0020directly");
+AD %0009%0009if%0020(propagating)%0020throw%0020new%0020IllegalStateException("Sources%0020cannot%0020be%0020mutated%0020while%0020propagating%0020(cell%0020"%0020+%0020cell.name%0020+%0020")");
+AD %0009%0009if%0020(batchDepth%0020>%00200)%0020{
+AD %0009%0009%0009if%0020(!Objects.equals(cell.value,%0020newValue))%0020{
+AD %0009%0009%0009%0009cell.value%0020=%0020newValue;
+AD %0009%0009%0009%0009batchDirty%0020=%0020true;
+AD %0009%0009%0009}
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009if%0020(Objects.equals(cell.value,%0020newValue))%0020return;
+AD %0009%0009Map<Cell<?>,%0020Object>%0020snapshot%0020=%0020snapshot();
+AD %0009%0009cell.value%0020=%0020newValue;
+AD %0009%0009try%0020{
+AD %0009%0009%0009propagate(List.of(cell));
+AD %0009%0009%0009validate();
+AD %0009%0009}%0020catch%0020(RuntimeException%0020|%0020Error%0020e)%0020{
+AD %0009%0009%0009restore(snapshot);
+AD %0009%0009%0009throw%0020e;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Runs%0020{@code%0020mutations}%0020with%0020propagation%0020deferred:%0020all%0020source%0020changes%0020inside%0020it%0020are%0020applied,%0020then
+AD %0009%0020*%0020one%0020topological%0020propagation%0020pass%0020recomputes%0020the%0020affected%0020derived%0020cells%0020and%0020constraints%0020are
+AD %0009%0020*%0020validated%0020once.%0020Nested%0020batches%0020join%0020the%0020outermost%0020batch.%0020If%0020a%0020constraint%0020rejects%0020the%0020result%0020(or
+AD %0009%0020*%0020the%0020mutations%0020throw),%0020every%0020source%0020and%0020derived%0020cell%0020rolls%0020back%0020to%0020its%0020value%0020before%0020the%0020batch.
+AD %0009%0020*/
+AD %0009public%0020void%0020batch(Runnable%0020mutations)%0020{
+AD %0009%0009Objects.requireNonNull(mutations,%0020"mutations");
+AD %0009%0009if%0020(propagating)%0020throw%0020new%0020IllegalStateException("Cannot%0020open%0020a%0020batch%0020while%0020propagating");
+AD %0009%0009if%0020(batchDepth%0020>%00200)%0020{
+AD %0009%0009%0009batchDepth++;
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009mutations.run();
+AD %0009%0009%0009}%0020finally%0020{
+AD %0009%0009%0009%0009batchDepth--;
+AD %0009%0009%0009}
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009batchSnapshot%0020=%0020snapshot();
+AD %0009%0009batchDirty%0020=%0020false;
+AD %0009%0009batchDepth%0020=%00201;
+AD %0009%0009try%0020{
+AD %0009%0009%0009mutations.run();
+AD %0009%0009%0009batchDepth%0020=%00200;
+AD %0009%0009%0009if%0020(batchDirty)%0020{
+AD %0009%0009%0009%0009List<Cell<?>>%0020changed%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009%0009for%0020(Cell<?>%0020c%0020:%0020cells.values())%0020{
+AD %0009%0009%0009%0009%0009if%0020(c.source%0020&&%0020!Objects.equals(c.value,%0020batchSnapshot.get(c)))%0020changed.add(c);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(!changed.isEmpty())%0020propagate(changed);
+AD %0009%0009%0009}
+AD %0009%0009%0009validate();
+AD %0009%0009}%0020catch%0020(RuntimeException%0020|%0020Error%0020e)%0020{
+AD %0009%0009%0009restore(batchSnapshot);
+AD %0009%0009%0009throw%0020e;
+AD %0009%0009}%0020finally%0020{
+AD %0009%0009%0009batchDepth%0020=%00200;
+AD %0009%0009%0009batchSnapshot%0020=%0020null;
+AD %0009%0009%0009batchDirty%0020=%0020false;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020True%0020while%0020a%0020{@link%0020#batch}%0020is%0020open.%0020*/
+AD %0009public%0020boolean%0020inBatch()%0020{
+AD %0009%0009return%0020batchDepth%0020>%00200;
+AD %0009}
+AD ~
+AD %0009//%0020----%0020Propagation%0020------------------------------------------------------------------------------
+AD ~
+AD %0009private%0020void%0020propagate(List<Cell<?>>%0020changedSources)%0020{
+AD %0009%0009propagating%0020=%0020true;
+AD %0009%0009try%0020{
+AD %0009%0009%0009propagationPasses++;
+AD %0009%0009%0009Set<Cell<?>>%0020dirty%0020=%0020new%0020LinkedHashSet<>();
+AD %0009%0009%0009for%0020(Cell<?>%0020s%0020:%0020changedSources)%0020dirty.addAll(s.dependents);
+AD %0009%0009%0009//%0020Transitive%0020closure%0020of%0020affected%0020derived%0020cells.
+AD %0009%0009%0009List<Cell<?>>%0020frontier%0020=%0020new%0020ArrayList<>(dirty);
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020frontier.size();%0020i++)%0020{
+AD %0009%0009%0009%0009for%0020(Cell<?>%0020d%0020:%0020frontier.get(i).dependents)%0020{
+AD %0009%0009%0009%0009%0009if%0020(dirty.add(d))%0020frontier.add(d);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009for%0020(Cell<?>%0020c%0020:%0020topologicalOrder(dirty))%0020evaluate(c);
+AD %0009%0009}%0020finally%0020{
+AD %0009%0009%0009propagating%0020=%0020false;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020Kahn%0020topological%0020order%0020over%0020{@code%0020nodes},%0020counting%0020only%0020edges%0020inside%0020the%0020set;%0020ties%0020by%0020declaration%0020order.%0020*/
+AD %0009private%0020List<Cell<?>>%0020topologicalOrder(Set<Cell<?>>%0020nodes)%0020{
+AD %0009%0009Map<Cell<?>,%0020Integer>%0020indegree%0020=%0020new%0020IdentityHashMap<>();
+AD %0009%0009for%0020(Cell<?>%0020c%0020:%0020nodes)%0020{
+AD %0009%0009%0009int%0020d%0020=%00200;
+AD %0009%0009%0009for%0020(Cell<?>%0020in%0020:%0020c.inputs)%0020if%0020(nodes.contains(in))%0020d++;
+AD %0009%0009%0009indegree.put(c,%0020d);
+AD %0009%0009}
+AD %0009%0009PriorityQueue<Cell<?>>%0020ready%0020=%0020new%0020PriorityQueue<>((a,%0020b)%0020->%0020Integer.compare(a.order,%0020b.order));
+AD %0009%0009for%0020(Cell<?>%0020c%0020:%0020nodes)%0020if%0020(indegree.get(c)%0020==%00200)%0020ready.add(c);
+AD %0009%0009List<Cell<?>>%0020order%0020=%0020new%0020ArrayList<>();
+AD %0009%0009while%0020(!ready.isEmpty())%0020{
+AD %0009%0009%0009Cell<?>%0020c%0020=%0020ready.poll();
+AD %0009%0009%0009order.add(c);
+AD %0009%0009%0009for%0020(Cell<?>%0020d%0020:%0020c.dependents)%0020{
+AD %0009%0009%0009%0009if%0020(!nodes.contains(d))%0020continue;
+AD %0009%0009%0009%0009int%0020left%0020=%0020indegree.merge(d,%0020-1,%0020Integer::sum);
+AD %0009%0009%0009%0009if%0020(left%0020==%00200)%0020ready.add(d);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(order.size()%0020!=%0020nodes.size())%0020throw%0020new%0020IllegalStateException("Reactive%0020constraint%0020graph%0020contains%0020a%0020cycle");
+AD %0009%0009return%0020order;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020evaluate(Cell<?>%0020cell)%0020{
+AD %0009%0009cell.value%0020=%0020cell.compute.apply(null);
+AD %0009%0009cell.evaluations++;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020validate()%0020{
+AD %0009%0009for%0020(Constraint%0020c%0020:%0020constraints)%0020{
+AD %0009%0009%0009if%0020(!c.check().test(this))%0020{
+AD %0009%0009%0009%0009throw%0020new%0020ConstraintViolationException(c.name(),%0020"Constraint%0020violated:%0020"%0020+%0020c.name()%0020+%0020";%0020rolled%0020back%0020to%0020the%0020previous%0020valid%0020state");
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020Map<Cell<?>,%0020Object>%0020snapshot()%0020{
+AD %0009%0009Map<Cell<?>,%0020Object>%0020snap%0020=%0020new%0020IdentityHashMap<>();
+AD %0009%0009for%0020(Cell<?>%0020c%0020:%0020cells.values())%0020snap.put(c,%0020c.value);
+AD %0009%0009return%0020snap;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020restore(Map<Cell<?>,%0020Object>%0020snap)%0020{
+AD %0009%0009for%0020(Cell<?>%0020c%0020:%0020cells.values())%0020{
+AD %0009%0009%0009if%0020(snap.containsKey(c))%0020c.value%0020=%0020snap.get(c);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020Convenience%0020for%0020constraints%0020that%0020read%0020a%0020cell%0020by%0020name.%0020*/
+AD %0009public%0020<T>%0020Supplier<T>%0020reader(Cell<T>%0020cell)%0020{
+AD %0009%0009return%0020cell::get;
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 100 DELETE 257 deltavcs/exec/ExecutionDag.java Set;%000Aimport%0020java.util.function.Consumer;%000A%000A/**%000A%0020*%0020Prototype%0020execution%0020/%0020event-dispatch%0020DAG.%000A%0020*%000A%0020*%0020<p>Events%0020are%0020dispatched%0020to%0020handlers%0020in%0020registration%0020order.%0020A%0020handler%0020may%0020declare%0020a%000A%0020*%0020<em>lifecycle%0020gate</em>:%0020it%0020is%0020only%0020active%0020after%0020its%0020opening%0020lifecycle%0020event%0020has%0020fired%000A%0020*%0020(for%0020example%0020{@code%0020level:constructed})%0020and%0020until%0020its%0020closing%0020lifecycle%0020event%0020fires%000A%0020*%0020(for%0020example%0020{@code%0020level:disposed}).%0020Firing%0020the%0020handler's%0020event%0020before%0020the%0020gate%0020opens,%000A%0020*%0020or%0020after%0020it%0020closes,%0020does%0020not%0020invoke%0020the%0020handler.%000A%0020*%000A%0020*%0020<p>A%0020lifecycle%0020event%0020opened%0020without%0020a%0020closing%0020bound%0020starts%0020a%0020long-lived%0020<em>daemon</em>%000A%0020*%0020scope%0020that%0020stays%0020active%0020until%0020it%0020is%0020explicitly%0020stopped,%0020and%0020keeps%0020receiving%0020recurring%000A%0020*%0020work%0020/%0020tick%0020events%0020while%0020it%0020is%0020open.%000A%0020*%000A%0020*%0020<p>Constraint%0020mappings%0020({@link%0020ConstraintMapping})%0020project%0020live%0020objects%0020between%0020feature%000A%0020*%0020sets%0020while%0020enforcing%0020invariants;%0020see%0020{@link%0020#registerMapping}%0020and%0020{@link%0020#project}.%000A%0020*/%000Apublic%0020final%0020class%0020ExecutionDag%0020{%000A%000A%0009/**%0020Receives%0020a%0020dispatched%0020event%0020and%0020its%0020payload.%0020*/%000A%0009@FunctionalInterface%000A%0009public%0020interface%0020Handler%0020{%000A%0009%0009void%0020handle(Event%0020event);%000A%0009}%000A%000A%0009/**%0020A%0020dispatched%0020event:%0020its%0020name,%0020payload%0020and%0020monotonically%0020increasing%0020sequence%0020number.%0020*/%000A%0009public%0020record%0020Event(String%0020name,%0020Object%0020payload,%0020long%0020sequence)%0020{}%000A%000A%0009/**%0020Registration%0020of%0020a%0020handler;%0020can%0020be%0020removed%0020again.%0020*/%000A%0009public%0020static%0020final%0020class%0020Subscription%0020{%000A%0009%0009private%0020final%0020ExecutionDag%0020dag;%000A%0009%0009private%0020final%0020String%0020event;%000A%0009%0009private%0020final%0020Registration%0020registration;%000A%0009%0009private%0020boolean%0020cancelled;%000A%000A%0009%0009private%0020Subscription(ExecutionDag%0020dag,%0020String%0020event,%0020Registration%0020registration)%0020{%000A%0009%0009%0009this.dag%0020=%0020dag;%000A%0009%0009%0009this.event%0020=%0020event;%000A%0009%0009%0009this.registration%0020=%0020registration;%000A%0009%0009}%000A%000A%0009%0009public%0020String%0020event()%0020{%000A%0009%0009%0009return%0020event;%000A%0009%0009}%000A%000A%0009%0009/**%0020True%0020when%0020the%0020subscription%0020is%0020not%0020cancelled%0020and%0020its%0020lifecycle%0020gate%0020(if%0020any)%0020is%0020open.%0020*/%000A%0009%0009public%0020boolean%0020isActive()%0020{%000A%0009%0009%0009return%0020!cancelled%0020&&%0020registration.active();%000A%0009%0009}%000A%000A%0009%0009public%0020void%0020cancel()%0020{%000A%0009%0009%0009if%0020(cancelled)%0020return;%000A%0009%0009%0009cancelled%0020=%0020true;%000A%0009%0009%0009List<Registration>%0020list%0020=%0020dag.handlers.get(event);%000A%0009%0009%0009if%0020(list%0020!=%0020null)%0020list.remove(registration);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020Gate%0020{%000A%0009%0009final%0020String%0020opensOn;%000A%0009%0009final%0020String%0020closesOn;%0020//%0020null:%0020unbounded%0020(daemon%0020scope)%000A%0009%0009boolean%0020open;%000A%0009%0009long%0020openedCount;%000A%0009%0009long%0020closedCount;%000A%000A%0009%0009Gate(String%0020opensOn,%0020String%0020closesOn)%0020{%000A%0009%0009%0009this.opensOn%0020=%0020opensOn;%000A%0009%0009%0009this.closesOn%0020=%0020closesOn;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020Registration%0020{%000A%0009%0009final%0020Handler%0020handler;%000A%0009%0009final%0020Gate%0020gate;%0020//%0020null:%0020always%0020active%000A%000A%0009%0009Registration(Handler%0020handler,%0020Gate%0020gate)%0020{%000A%0009%0009%0009this.handler%0020=%0020handler;%000A%0009%0009%0009this.gate%0020=%0020gate;%000A%0009%0009}%000A%000A%0009%0009boolean%0020active()%0020{%000A%0009%0009%0009return%0020gate%0020==%0020null%0020||%0020gate.open;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020Map<String,%0020List<Registration>>%0020handlers%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Map<String,%0020Gate>%0020gatesByOpener%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Map<String,%0020List<Gate>>%0020gatesByCloser%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Set<String>%0020openLifecycles%0020=%0020new%0020LinkedHashSet<>();%000A%0009private%0020final%0020List<String>%0020trace%0020=%0020new%0020ArrayList<>();%000A%0009private%0020final%0020Map<Class<?>,%0020Map<Class<?>,%0020ConstraintMapping<?,%0020?>>>%0020mappings%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Deque<Event>%0020queue%0020=%0020new%0020ArrayDeque<>();%000A%0009private%0020boolean%0020dispatching;%000A%0009private%0020long%0020sequence;%000A%000A%0009//%0020----%0020Handlers%0020---------------------------------------------------------------------------------%000A%000A%0009/**%0020Registers%0020an%0020always-active%0020handler%0020for%0020{@code%0020event}.%0020*/%000A%0009public%0020Subscription%0020on(String%0020event,%0020Handler%0020handler)%0020{%000A%0009%0009return%0020add(event,%0020new%0020Registration(Objects.requireNonNull(handler,%0020"handler"),%0020null));%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Registers%0020a%0020lifecycle-gated%0020handler%0020for%0020{@code%0020event}:%0020it%0020becomes%0020active%0020when%0020{@code%0020opensOn}%000A%0009%0020*%0020fires%0020and%0020inactive%0020again%0020when%0020{@code%0020closesOn}%0020fires.%0020A%0020{@code%0020null}%0020{@code%0020closesOn}%0020makes%0020the%000A%0009%0020*%0020gate%0020an%0020unbounded%0020daemon%0020scope%0020that%0020only%0020{@link%0020#stopLifecycle}%0020closes.%0020If%0020the%0020opening%0020event%000A%0009%0020*%0020has%0020already%0020fired%0020(and%0020the%0020closing%0020one%0020has%0020not%0020since),%0020the%0020handler%0020starts%0020active.%000A%0009%0020*/%000A%0009public%0020Subscription%0020on(String%0020event,%0020String%0020opensOn,%0020String%0020closesOn,%0020Handler%0020handler)%0020{%000A%0009%0009Gate%0020gate%0020=%0020gate(opensOn,%0020closesOn);%000A%0009%0009return%0020add(event,%0020new%0020Registration(Objects.requireNonNull(handler,%0020"handler"),%0020gate));%000A%0009}%000A%000A%0009private%0020Subscription%0020add(String%0020event,%0020Registration%0020registration)%0020{%000A%0009%0009Objects.requireNonNull(event,%0020"event");%000A%0009%0009handlers.computeIfAbsent(event,%0020k%0020->%0020new%0020ArrayList<>()).add(registration);%000A%0009%0009return%0020new%0020Subscription(this,%0020event,%0020registration);%000A%0009}%000A%000A%0009private%0020Gate%0020gate(String%0020opensOn,%0020String%0020closesOn)%0020{%000A%0009%0009Objects.requireNonNull(opensOn,%0020"opensOn");%000A%0009%0009String%0020key%0020=%0020opensOn%0020+%0020"\u0000"%0020+%0020closesOn;%000A%0009%0009Gate%0020existing%0020=%0020gatesByOpener.get(key);%000A%0009%0009if%0020(existing%0020!=%0020null)%0020return%0020existing;%000A%0009%0009Gate%0020gate%0020=%0020new%0020Gate(opensOn,%0020closesOn);%000A%0009%0009gate.open%0020=%0020openLifecycles.contains(opensOn);%000A%0009%0009gatesByOpener.put(key,%0020gate);%000A%0009%0009if%0020(closesOn%0020!=%0020null)%0020gatesByCloser.computeIfAbsent(closesOn,%0020k%0020->%0020new%0020ArrayList<>()).add(gate);%000A%0009%0009return%0020gate;%000A%0009}%000A%000A%0009//%0020----%0020Dispatch%0020---------------------------------------------------------------------------------%000A%000A%0009public%0020void%0020fire(String%0020event)%0020{%000A%0009%0009fire(event,%0020null);%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Fires%0020{@code%0020event}:%0020updates%0020lifecycle%0020gates%0020opened%0020or%0020closed%0020by%0020it,%0020then%0020invokes%0020every%0020active%000A%0009%0020*%0020handler%0020registered%0020for%0020it.%0020Events%0020fired%0020by%0020a%0020handler%0020are%0020queued%0020and%0020dispatched%0020in%0020order.%000A%0009%0020*/%000A%0009public%0020void%0020fire(String%0020event,%0020Object%0020payload)%0020{%000A%0009%0009Objects.requireNonNull(event,%0020"event");%000A%0009%0009queue.addLast(new%0020Event(event,%0020payload,%0020++sequence));%000A%0009%0009if%0020(dispatching)%0020return;%000A%0009%0009dispatching%0020=%0020true;%000A%0009%0009try%0020{%000A%0009%0009%0009while%0020(!queue.isEmpty())%0020dispatch(queue.removeFirst());%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009dispatching%0020=%0020false;%000A%0009%0009%0009queue.clear();%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020dispatch(Event%0020event)%0020{%000A%0009%0009String%0020name%0020=%0020event.name();%000A%0009%0009trace.add(name);%000A%0009%0009//%0020Opening%0020happens%0020before%0020handlers%0020run,%0020so%0020handlers%0020of%0020the%0020opening%0020event%0020itself%0020see%0020the%0020gate%0020open.%000A%0009%0009String%0020prefix%0020=%0020name%0020+%0020"\u0000";%000A%0009%0009for%0020(Map.Entry<String,%0020Gate>%0020e%0020:%0020gatesByOpener.entrySet())%0020{%000A%0009%0009%0009if%0020(e.getKey().startsWith(prefix))%0020{%000A%0009%0009%0009%0009Gate%0020g%0020=%0020e.getValue();%000A%0009%0009%0009%0009g.open%0020=%0020true;%000A%0009%0009%0009%0009g.openedCount++;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009openLifecycles.add(name);%000A%0009%0009List<Registration>%0020list%0020=%0020handlers.get(name);%000A%0009%0009if%0020(list%0020!=%0020null)%0020{%000A%0009%0009%0009for%0020(Registration%0020r%0020:%0020new%0020ArrayList<>(list))%0020{%000A%0009%0009%0009%0009if%0020(r.active())%0020r.handler.handle(event);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009//%0020Closing%0020happens%0020after%0020handlers%0020run,%0020so%0020handlers%0020of%0020the%0020closing%0020event%0020still%0020see%0020the%0020gate%0020open.%000A%0009%0009List<Gate>%0020closing%0020=%0020gatesByCloser.get(name);%000A%0009%0009if%0020(closing%0020!=%0020null)%0020{%000A%0009%0009%0009for%0020(Gate%0020g%0020:%0020closing)%0020{%000A%0009%0009%0009%0009if%0020(g.open)%0020g.closedCount++;%000A%0009%0009%0009%0009g.open%0020=%0020false;%000A%0009%0009%0009%0009openLifecycles.remove(g.opensOn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Names%0020of%0020all%0020events%0020dispatched%0020so%0020far,%0020in%0020dispatch%0020order.%0020*/%000A%0009public%0020List<String>%0020trace()%0020{%000A%0009%0009return%0020List.copyOf(trace);%000A%0009}%000A%000A%0009/**%0020True%0020when%0020lifecycle%0020event%0020{@code%0020opensOn}%0020has%0020opened%0020a%0020scope%0020that%0020has%0020not%0020been%0020closed%0020since.%0020*/%000A%0009public%0020boolean%0020isLifecycleOpen(String%0020opensOn)%0020{%000A%0009%0009return%0020openLifecycles.contains(opensOn);%000A%0009}%000A%000A%0009//%0020----%0020Daemons%0020(unbounded%0020open%0020events)%0020----------------------------------------------------------%000A%000A%0009/**%000A%0009%0020*%0020Opens%0020lifecycle%0020event%0020{@code%0020name}%0020without%0020a%0020closing%0020bound:%0020it%0020fires%0020{@code%0020name}%0020and%0020starts%0020a%000A%0009%0020*%0020daemon%0020scope%0020that%0020stays%0020active%0020until%0020{@link%0020Daemon#stop()}%0020(or%0020{@link%0020#stopLifecycle}).%000A%0009%0020*/%000A%0009public%0020Daemon%0020startDaemon(String%0020name)%0020{%000A%0009%0009return%0020startDaemon(name,%0020null);%000A%0009}%000A%000A%0009public%0020Daemon%0020startDaemon(String%0020name,%0020Object%0020payload)%0020{%000A%0009%0009Objects.requireNonNull(name,%0020"name");%000A%0009%0009gate(name,%0020null);%000A%0009%0009fire(name,%0020payload);%000A%0009%0009return%0020new%0020Daemon(this,%0020name);%000A%0009}%000A%000A%0009/**%0020Explicitly%0020closes%0020an%0020unbounded%0020lifecycle%0020scope%0020(and%0020any%0020bounded%0020gate%0020opened%0020by%0020the%0020same%0020event).%0020*/%000A%0009public%0020void%0020stopLifecycle(String%0020opensOn)%0020{%000A%0009%0009String%0020prefix%0020=%0020opensOn%0020+%0020"\u0000";%000A%0009%0009for%0020(Map.Entry<String,%0020Gate>%0020e%0020:%0020gatesByOpener.entrySet())%0020{%000A%0009%0009%0009if%0020(e.getKey().startsWith(prefix))%0020{%000A%0009%0009%0009%0009Gate%0020g%0020=%0020e.getValue();%000A%0009%0009%0009%0009if%0020(g.open)%0020g.closedCount++;%000A%0009%0009%0009%0009g.open%0020=%0020false;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009openLifecycles.remove(opensOn);%000A%0009}%000A%000A%0009/**%0020Handle%0020to%0020a%0020long-lived%0020daemon%0020scope%0020started%0020by%0020an%0020unbounded%0020open%0020event.%0020*/%000A%0009public%0020static%0020final%0020class%0020Daemon%0020{%000A%0009%0009private%0020final%0020ExecutionDag%0020dag;%000A%0009%0009private%0020final%0020String%0020name;%000A%0009%0009private%0020long%0020ticks;%000A%000A%0009%0009private%0020Daemon(ExecutionDag%0020dag,%0020String%0020name)%0020{%000A%0009%0009%0009this.dag%0020=%0020dag;%000A%0009%0009%0009this.name%0020=%0020name;%000A%0009%0009}%000A%000A%0009%0009public%0020String%0020name()%0020{%000A%0009%0009%0009return%0020name;%000A%0009%0009}%000A%000A%0009%0009public%0020boolean%0020isRunning()%0020{%000A%0009%0009%0009return%0020dag.isLifecycleOpen(name);%000A%0009%0009}%000A%000A%0009%0009/**%0020Number%0020of%0020work%0020/%0020tick%0020events%0020delivered%0020through%0020this%0020daemon%0020while%0020it%0020was%0020running.%0020*/%000A%0009%0009public%0020long%0020ticks()%0020{%000A%0009%0009%0009return%0020ticks;%000A%0009%0009}%000A%000A%0009%0009/**%0020Registers%0020a%0020handler%0020that%0020only%0020runs%0020while%0020this%0020daemon%0020is%0020running.%0020*/%000A%0009%0009public%0020Subscription%0020on(String%0020event,%0020Handler%0020handler)%0020{%000A%0009%0009%0009return%0020dag.on(event,%0020name,%0020null,%0020handler);%000A%0009%0009}%000A%000A%0009%0009/**%0020Delivers%0020a%0020recurring%0020work%0020/%0020tick%0020event;%0020ignored%0020(returns%0020false)%0020once%0020the%0020daemon%0020is%0020stopped.%0020*/%000A%0009%0009public%0020boolean%0020tick(String%0020event,%0020Object%0020payload)%0020{%000A%0009%0009%0009if%0020(!isRunning())%0020return%0020false;%000A%0009%0009%0009ticks++;%000A%0009%0009%0009dag.fire(event,%0020payload);%000A%0009%0009%0009return%0020true;%000A%0009%0009}%000A%000A%0009%0009public%0020boolean%0020tick(String%0020event)%0020{%000A%0009%0009%0009return%0020tick(event,%0020null);%000A%0009%0009}%000A%000A%0009%0009/**%0020Stops%0020the%0020daemon;%0020its%0020gated%0020handlers%0020become%0020inactive.%0020*/%000A%0009%0009public%0020void%0020stop()%0020{%000A%0009%0009%0009dag.stopLifecycle(name);%000A%0009%0009}
+KEY 140 INSERT 257 deltavcs/exec/ExecutionDag.java PriorityQueue;%000Aimport%0020java.util.Set;%000Aimport%0020java.util.function.BooleanSupplier;%000Aimport%0020java.util.function.Consumer;%000A%000A/**%000A%0020*%0020Prototype%0020execution%0020/%0020event-dispatch%0020DAG.%000A%0020*%000A%0020*%0020<p>Events%0020are%0020dispatched%0020to%0020
+KEY 155 INSERT 457 deltavcs/exec/ExecutionDag.java handlers%0020in%0020registration%0020order.%0020A%0020handler%0020may%0020declare%0020a%000A%0020*%0020<em>lifecycle%0020gate</em>:%0020it%0020is%0020only%0020active%0020after%0020its%0020opening%0020lifecycle%0020event%0020has%0020fired%000A%0020*%0020(for%0020example%0020{@code%0020level:constructed})%0020and%0020until%0020i
+KEY 170 INSERT 657 deltavcs/exec/ExecutionDag.java ts%0020closing%0020lifecycle%0020event%0020fires%000A%0020*%0020(for%0020example%0020{@code%0020level:disposed}).%0020Firing%0020the%0020handler's%0020event%0020before%0020the%0020gate%0020opens,%000A%0020*%0020or%0020after%0020it%0020closes,%0020does%0020not%0020invoke%0020the%0020handler.%000A%0020*%000A%0020*%0020<p>A%0020lifecycle%0020eve
+KEY 185 INSERT 857 deltavcs/exec/ExecutionDag.java nt%0020opened%0020without%0020a%0020closing%0020bound%0020starts%0020a%0020long-lived%0020<em>daemon</em>%000A%0020*%0020scope%0020that%0020stays%0020active%0020until%0020it%0020is%0020explicitly%0020stopped,%0020and%0020keeps%0020receiving%0020recurring%000A%0020*%0020work%0020/%0020tick%0020events%0020while%0020it%0020is%0020open.%000A%0020
+KEY 200 INSERT 1057 deltavcs/exec/ExecutionDag.java *%000A%0020*%0020<p>Events%0020fired%0020from%0020inside%0020a%0020handler%0020are%0020queued%0020until%0020that%0020handler%0020returns,%0020so%0020a%0020handler%000A%0020*%0020cannot%0020rely%0020on%0020a%0020follow-up%0020event%0020having%0020run%0020before%0020its%0020own%0020next%0020statement.%0020<em>Declared%000A%0020*%0020causal%0020phas
+KEY 215 INSERT 1257 deltavcs/exec/ExecutionDag.java es</em>%0020({@link%0020#addPhase},%0020{@link%0020#after},%0020{@link%0020#runPhases})%0020express%0020such%000A%0020*%0020ordering%0020directly:%0020phases%0020run%0020once%0020per%0020cycle%0020in%0020a%0020deterministic%0020topological%0020order%0020of%0020their%000A%0020*%0020causal%0020edges,%0020and%0020a%0020closed
+KEY 230 INSERT 1457 deltavcs/exec/ExecutionDag.java %0020gate%0020on%0020an%0020upstream%0020phase%0020suppresses%0020every%0020phase%0020that%0020causally%000A%0020*%0020depends%0020on%0020it.%000A%0020*%000A%0020*%0020<p>Constraint%0020mappings%0020({@link%0020ConstraintMapping})%0020project%0020live%0020objects%0020between%0020feature%000A%0020*%0020sets%0020while%0020enforcing%0020
+KEY 245 INSERT 1657 deltavcs/exec/ExecutionDag.java invariants;%0020see%0020{@link%0020#registerMapping}%0020and%0020{@link%0020#project}.%000A%0020*%0020Reactive%0020propagation%0020of%0020named%0020cells,%0020derived%0020projections%0020and%0020constraints%0020is%0020provided%0020by%000A%0020*%0020{@link%0020ReactiveConstraintGraph}.%000A%0020*/%000Apublic
+KEY 260 INSERT 1857 deltavcs/exec/ExecutionDag.java %0020final%0020class%0020ExecutionDag%0020{%000A%000A%0009/**%0020Receives%0020a%0020dispatched%0020event%0020and%0020its%0020payload.%0020*/%000A%0009@FunctionalInterface%000A%0009public%0020interface%0020Handler%0020{%000A%0009%0009void%0020handle(Event%0020event);%000A%0009}%000A%000A%0009/**%0020A%0020dispatched%0020event:%0020its%0020name,%0020p
+KEY 275 INSERT 2057 deltavcs/exec/ExecutionDag.java ayload%0020and%0020monotonically%0020increasing%0020sequence%0020number.%0020*/%000A%0009public%0020record%0020Event(String%0020name,%0020Object%0020payload,%0020long%0020sequence)%0020{}%000A%000A%0009/**%0020Registration%0020of%0020a%0020handler;%0020can%0020be%0020removed%0020again.%0020*/%000A%0009public%0020static%0020fin
+KEY 290 INSERT 2257 deltavcs/exec/ExecutionDag.java al%0020class%0020Subscription%0020{%000A%0009%0009private%0020final%0020ExecutionDag%0020dag;%000A%0009%0009private%0020final%0020String%0020event;%000A%0009%0009private%0020final%0020Registration%0020registration;%000A%0009%0009private%0020boolean%0020cancelled;%000A%000A%0009%0009private%0020Subscription(ExecutionDag%0020dag
+KEY 305 INSERT 2457 deltavcs/exec/ExecutionDag.java ,%0020String%0020event,%0020Registration%0020registration)%0020{%000A%0009%0009%0009this.dag%0020=%0020dag;%000A%0009%0009%0009this.event%0020=%0020event;%000A%0009%0009%0009this.registration%0020=%0020registration;%000A%0009%0009}%000A%000A%0009%0009public%0020String%0020event()%0020{%000A%0009%0009%0009return%0020event;%000A%0009%0009}%000A%000A%0009%0009/**%0020True%0020when%0020the%0020sub
+KEY 320 INSERT 2657 deltavcs/exec/ExecutionDag.java scription%0020is%0020not%0020cancelled%0020and%0020its%0020lifecycle%0020gate%0020(if%0020any)%0020is%0020open.%0020*/%000A%0009%0009public%0020boolean%0020isActive()%0020{%000A%0009%0009%0009return%0020!cancelled%0020&&%0020registration.active();%000A%0009%0009}%000A%000A%0009%0009public%0020void%0020cancel()%0020{%000A%0009%0009%0009if%0020(cancelled)%0020retu
+KEY 335 INSERT 2857 deltavcs/exec/ExecutionDag.java rn;%000A%0009%0009%0009cancelled%0020=%0020true;%000A%0009%0009%0009List<Registration>%0020list%0020=%0020dag.handlers.get(event);%000A%0009%0009%0009if%0020(list%0020!=%0020null)%0020list.remove(registration);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020Gate%0020{%000A%0009%0009final%0020String%0020opensOn;%000A%0009%0009fina
+KEY 350 INSERT 3057 deltavcs/exec/ExecutionDag.java l%0020String%0020closesOn;%0020//%0020null:%0020unbounded%0020(daemon%0020scope)%000A%0009%0009boolean%0020open;%000A%0009%0009long%0020openedCount;%000A%0009%0009long%0020closedCount;%000A%000A%0009%0009Gate(String%0020opensOn,%0020String%0020closesOn)%0020{%000A%0009%0009%0009this.opensOn%0020=%0020opensOn;%000A%0009%0009%0009this.closesOn%0020=%0020cl
+KEY 365 INSERT 3257 deltavcs/exec/ExecutionDag.java osesOn;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020Registration%0020{%000A%0009%0009final%0020Handler%0020handler;%000A%0009%0009final%0020Gate%0020gate;%0020//%0020null:%0020always%0020active%000A%000A%0009%0009Registration(Handler%0020handler,%0020Gate%0020gate)%0020{%000A%0009%0009%0009this.handler%0020=%0020handler;%000A%0009
+KEY 380 INSERT 3457 deltavcs/exec/ExecutionDag.java %0009%0009this.gate%0020=%0020gate;%000A%0009%0009}%000A%000A%0009%0009boolean%0020active()%0020{%000A%0009%0009%0009return%0020gate%0020==%0020null%0020||%0020gate.open;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020Map<String,%0020List<Registration>>%0020handlers%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Map<String,%0020G
+KEY 395 INSERT 3657 deltavcs/exec/ExecutionDag.java ate>%0020gatesByOpener%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Map<String,%0020List<Gate>>%0020gatesByCloser%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Set<String>%0020openLifecycles%0020=%0020new%0020LinkedHashSet<>();%000A%0009private%0020fi
+KEY 410 INSERT 3857 deltavcs/exec/ExecutionDag.java nal%0020List<String>%0020trace%0020=%0020new%0020ArrayList<>();%000A%0009private%0020final%0020Map<Class<?>,%0020Map<Class<?>,%0020ConstraintMapping<?,%0020?>>>%0020mappings%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020Deque<Event>%0020queue%0020=%0020new%0020ArrayDeque<>(
+KEY 425 INSERT 4057 deltavcs/exec/ExecutionDag.java );%000A%0009private%0020boolean%0020dispatching;%000A%0009private%0020long%0020sequence;%000A%000A%0009//%0020----%0020Handlers%0020---------------------------------------------------------------------------------%000A%000A%0009/**%0020Registers%0020an%0020always-active%0020handler%0020f
+KEY 440 INSERT 4257 deltavcs/exec/ExecutionDag.java or%0020{@code%0020event}.%0020*/%000A%0009public%0020Subscription%0020on(String%0020event,%0020Handler%0020handler)%0020{%000A%0009%0009return%0020add(event,%0020new%0020Registration(Objects.requireNonNull(handler,%0020"handler"),%0020null));%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Registers%0020a%0020lifecycl
+KEY 455 INSERT 4457 deltavcs/exec/ExecutionDag.java e-gated%0020handler%0020for%0020{@code%0020event}:%0020it%0020becomes%0020active%0020when%0020{@code%0020opensOn}%000A%0009%0020*%0020fires%0020and%0020inactive%0020again%0020when%0020{@code%0020closesOn}%0020fires.%0020A%0020{@code%0020null}%0020{@code%0020closesOn}%0020makes%0020the%000A%0009%0020*%0020gate%0020an%0020unbounded%0020daem
+KEY 470 INSERT 4657 deltavcs/exec/ExecutionDag.java on%0020scope%0020that%0020only%0020{@link%0020#stopLifecycle}%0020closes.%0020If%0020the%0020opening%0020event%000A%0009%0020*%0020has%0020already%0020fired%0020(and%0020the%0020closing%0020one%0020has%0020not%0020since),%0020the%0020handler%0020starts%0020active.%000A%0009%0020*/%000A%0009public%0020Subscription%0020on(String%0020event,%0020
+KEY 485 INSERT 4857 deltavcs/exec/ExecutionDag.java String%0020opensOn,%0020String%0020closesOn,%0020Handler%0020handler)%0020{%000A%0009%0009Gate%0020gate%0020=%0020gate(opensOn,%0020closesOn);%000A%0009%0009return%0020add(event,%0020new%0020Registration(Objects.requireNonNull(handler,%0020"handler"),%0020gate));%000A%0009}%000A%000A%0009private%0020Subscri
+KEY 500 INSERT 5057 deltavcs/exec/ExecutionDag.java ption%0020add(String%0020event,%0020Registration%0020registration)%0020{%000A%0009%0009Objects.requireNonNull(event,%0020"event");%000A%0009%0009handlers.computeIfAbsent(event,%0020k%0020->%0020new%0020ArrayList<>()).add(registration);%000A%0009%0009return%0020new%0020Subscription(th
+KEY 515 INSERT 5257 deltavcs/exec/ExecutionDag.java is,%0020event,%0020registration);%000A%0009}%000A%000A%0009private%0020Gate%0020gate(String%0020opensOn,%0020String%0020closesOn)%0020{%000A%0009%0009Objects.requireNonNull(opensOn,%0020"opensOn");%000A%0009%0009String%0020key%0020=%0020opensOn%0020+%0020"\u0000"%0020+%0020closesOn;%000A%0009%0009Gate%0020existing%0020=%0020gatesB
+KEY 530 INSERT 5457 deltavcs/exec/ExecutionDag.java yOpener.get(key);%000A%0009%0009if%0020(existing%0020!=%0020null)%0020return%0020existing;%000A%0009%0009Gate%0020gate%0020=%0020new%0020Gate(opensOn,%0020closesOn);%000A%0009%0009gate.open%0020=%0020openLifecycles.contains(opensOn);%000A%0009%0009gatesByOpener.put(key,%0020gate);%000A%0009%0009if%0020(closesOn%0020!=%0020
+KEY 545 INSERT 5657 deltavcs/exec/ExecutionDag.java null)%0020gatesByCloser.computeIfAbsent(closesOn,%0020k%0020->%0020new%0020ArrayList<>()).add(gate);%000A%0009%0009return%0020gate;%000A%0009}%000A%000A%0009//%0020----%0020Dispatch%0020---------------------------------------------------------------------------------%000A
+KEY 560 INSERT 5857 deltavcs/exec/ExecutionDag.java %000A%0009public%0020void%0020fire(String%0020event)%0020{%000A%0009%0009fire(event,%0020null);%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Fires%0020{@code%0020event}:%0020updates%0020lifecycle%0020gates%0020opened%0020or%0020closed%0020by%0020it,%0020then%0020invokes%0020every%0020active%000A%0009%0020*%0020handler%0020registered%0020for%0020it.%0020Event
+KEY 575 INSERT 6057 deltavcs/exec/ExecutionDag.java s%0020fired%0020by%0020a%0020handler%0020are%0020queued%0020and%0020dispatched%0020in%0020order.%000A%0009%0020*/%000A%0009public%0020void%0020fire(String%0020event,%0020Object%0020payload)%0020{%000A%0009%0009Objects.requireNonNull(event,%0020"event");%000A%0009%0009queue.addLast(new%0020Event(event,%0020payload,%0020++se
+KEY 590 INSERT 6257 deltavcs/exec/ExecutionDag.java quence));%000A%0009%0009if%0020(dispatching)%0020return;%000A%0009%0009dispatching%0020=%0020true;%000A%0009%0009try%0020{%000A%0009%0009%0009while%0020(!queue.isEmpty())%0020dispatch(queue.removeFirst());%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009dispatching%0020=%0020false;%000A%0009%0009%0009queue.clear();%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020v
+KEY 605 INSERT 6457 deltavcs/exec/ExecutionDag.java oid%0020dispatch(Event%0020event)%0020{%000A%0009%0009String%0020name%0020=%0020event.name();%000A%0009%0009trace.add(name);%000A%0009%0009//%0020Opening%0020happens%0020before%0020handlers%0020run,%0020so%0020handlers%0020of%0020the%0020opening%0020event%0020itself%0020see%0020the%0020gate%0020open.%000A%0009%0009String%0020prefix%0020=%0020name
+KEY 620 INSERT 6657 deltavcs/exec/ExecutionDag.java %0020+%0020"\u0000";%000A%0009%0009for%0020(Map.Entry<String,%0020Gate>%0020e%0020:%0020gatesByOpener.entrySet())%0020{%000A%0009%0009%0009if%0020(e.getKey().startsWith(prefix))%0020{%000A%0009%0009%0009%0009Gate%0020g%0020=%0020e.getValue();%000A%0009%0009%0009%0009g.open%0020=%0020true;%000A%0009%0009%0009%0009g.openedCount++;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009openLi
+KEY 635 INSERT 6857 deltavcs/exec/ExecutionDag.java fecycles.add(name);%000A%0009%0009List<Registration>%0020list%0020=%0020handlers.get(name);%000A%0009%0009if%0020(list%0020!=%0020null)%0020{%000A%0009%0009%0009for%0020(Registration%0020r%0020:%0020new%0020ArrayList<>(list))%0020{%000A%0009%0009%0009%0009if%0020(r.active())%0020r.handler.handle(event);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009//%0020C
+KEY 650 INSERT 7057 deltavcs/exec/ExecutionDag.java losing%0020happens%0020after%0020handlers%0020run,%0020so%0020handlers%0020of%0020the%0020closing%0020event%0020still%0020see%0020the%0020gate%0020open.%000A%0009%0009List<Gate>%0020closing%0020=%0020gatesByCloser.get(name);%000A%0009%0009if%0020(closing%0020!=%0020null)%0020{%000A%0009%0009%0009for%0020(Gate%0020g%0020:%0020closing)%0020{%000A%0009%0009%0009%0009if
+KEY 665 INSERT 7257 deltavcs/exec/ExecutionDag.java %0020(g.open)%0020g.closedCount++;%000A%0009%0009%0009%0009g.open%0020=%0020false;%000A%0009%0009%0009%0009openLifecycles.remove(g.opensOn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Names%0020of%0020all%0020events%0020dispatched%0020so%0020far,%0020in%0020dispatch%0020order%0020(plus%0020one%0020entry%0020per%0020recorded%0020phase%0020outco
+KEY 680 INSERT 7457 deltavcs/exec/ExecutionDag.java me).%0020*/%000A%0009public%0020List<String>%0020trace()%0020{%000A%0009%0009return%0020List.copyOf(trace);%000A%0009}%000A%000A%0009/**%0020True%0020when%0020lifecycle%0020event%0020{@code%0020opensOn}%0020has%0020opened%0020a%0020scope%0020that%0020has%0020not%0020been%0020closed%0020since.%0020*/%000A%0009public%0020boolean%0020isLifecycle
+KEY 695 INSERT 7657 deltavcs/exec/ExecutionDag.java Open(String%0020opensOn)%0020{%000A%0009%0009return%0020openLifecycles.contains(opensOn);%000A%0009}%000A%000A%0009//%0020----%0020Daemons%0020(unbounded%0020open%0020events)%0020----------------------------------------------------------%000A%000A%0009/**%000A%0009%0020*%0020Opens%0020lifecycle%0020even
+KEY 710 INSERT 7857 deltavcs/exec/ExecutionDag.java t%0020{@code%0020name}%0020without%0020a%0020closing%0020bound:%0020it%0020fires%0020{@code%0020name}%0020and%0020starts%0020a%000A%0009%0020*%0020daemon%0020scope%0020that%0020stays%0020active%0020until%0020{@link%0020Daemon#stop()}%0020(or%0020{@link%0020#stopLifecycle}).%000A%0009%0020*/%000A%0009public%0020Daemon%0020startDaemon(S
+KEY 725 INSERT 8057 deltavcs/exec/ExecutionDag.java tring%0020name)%0020{%000A%0009%0009return%0020startDaemon(name,%0020null);%000A%0009}%000A%000A%0009public%0020Daemon%0020startDaemon(String%0020name,%0020Object%0020payload)%0020{%000A%0009%0009Objects.requireNonNull(name,%0020"name");%000A%0009%0009gate(name,%0020null);%000A%0009%0009fire(name,%0020payload);%000A%0009%0009retur
+KEY 740 INSERT 8257 deltavcs/exec/ExecutionDag.java n%0020new%0020Daemon(this,%0020name);%000A%0009}%000A%000A%0009/**%0020Explicitly%0020closes%0020an%0020unbounded%0020lifecycle%0020scope%0020(and%0020any%0020bounded%0020gate%0020opened%0020by%0020the%0020same%0020event).%0020*/%000A%0009public%0020void%0020stopLifecycle(String%0020opensOn)%0020{%000A%0009%0009String%0020prefix%0020=%0020ope
+KEY 755 INSERT 8457 deltavcs/exec/ExecutionDag.java nsOn%0020+%0020"\u0000";%000A%0009%0009for%0020(Map.Entry<String,%0020Gate>%0020e%0020:%0020gatesByOpener.entrySet())%0020{%000A%0009%0009%0009if%0020(e.getKey().startsWith(prefix))%0020{%000A%0009%0009%0009%0009Gate%0020g%0020=%0020e.getValue();%000A%0009%0009%0009%0009if%0020(g.open)%0020g.closedCount++;%000A%0009%0009%0009%0009g.open%0020=%0020false;%000A
+KEY 770 INSERT 8657 deltavcs/exec/ExecutionDag.java %0009%0009%0009}%000A%0009%0009}%000A%0009%0009openLifecycles.remove(opensOn);%000A%0009}%000A%000A%0009/**%0020Handle%0020to%0020a%0020long-lived%0020daemon%0020scope%0020started%0020by%0020an%0020unbounded%0020open%0020event.%0020*/%000A%0009public%0020static%0020final%0020class%0020Daemon%0020{%000A%0009%0009private%0020final%0020ExecutionDag%0020dag;%000A%0009%0009p
+KEY 785 INSERT 8857 deltavcs/exec/ExecutionDag.java rivate%0020final%0020String%0020name;%000A%0009%0009private%0020long%0020ticks;%000A%000A%0009%0009private%0020Daemon(ExecutionDag%0020dag,%0020String%0020name)%0020{%000A%0009%0009%0009this.dag%0020=%0020dag;%000A%0009%0009%0009this.name%0020=%0020name;%000A%0009%0009}%000A%000A%0009%0009public%0020String%0020name()%0020{%000A%0009%0009%0009return%0020name;%000A%0009%0009}%000A%000A%0009%0009public%0020b
+KEY 800 INSERT 9057 deltavcs/exec/ExecutionDag.java oolean%0020isRunning()%0020{%000A%0009%0009%0009return%0020dag.isLifecycleOpen(name);%000A%0009%0009}%000A%000A%0009%0009/**%0020Number%0020of%0020work%0020/%0020tick%0020events%0020delivered%0020through%0020this%0020daemon%0020while%0020it%0020was%0020running.%0020*/%000A%0009%0009public%0020long%0020ticks()%0020{%000A%0009%0009%0009return%0020ticks;%000A%0009%0009}%000A%000A%0009
+KEY 815 INSERT 9257 deltavcs/exec/ExecutionDag.java %0009/**%0020Registers%0020a%0020handler%0020that%0020only%0020runs%0020while%0020this%0020daemon%0020is%0020running.%0020*/%000A%0009%0009public%0020Subscription%0020on(String%0020event,%0020Handler%0020handler)%0020{%000A%0009%0009%0009return%0020dag.on(event,%0020name,%0020null,%0020handler);%000A%0009%0009}%000A%000A%0009%0009/**%0020Delivers%0020a%0020r
+KEY 830 INSERT 9457 deltavcs/exec/ExecutionDag.java ecurring%0020work%0020/%0020tick%0020event;%0020ignored%0020(returns%0020false)%0020once%0020the%0020daemon%0020is%0020stopped.%0020*/%000A%0009%0009public%0020boolean%0020tick(String%0020event,%0020Object%0020payload)%0020{%000A%0009%0009%0009if%0020(!isRunning())%0020return%0020false;%000A%0009%0009%0009ticks++;%000A%0009%0009%0009dag.fire(even
+KEY 845 INSERT 9657 deltavcs/exec/ExecutionDag.java t,%0020payload);%000A%0009%0009%0009return%0020true;%000A%0009%0009}%000A%000A%0009%0009public%0020boolean%0020tick(String%0020event)%0020{%000A%0009%0009%0009return%0020tick(event,%0020null);%000A%0009%0009}%000A%000A%0009%0009/**%0020Stops%0020the%0020daemon;%0020its%0020gated%0020handlers%0020become%0020inactive.%0020*/%000A%0009%0009public%0020void%0020stop()%0020{%000A%0009%0009%0009dag.s
+KEY 860 INSERT 9857 deltavcs/exec/ExecutionDag.java topLifecycle(name);%000A%0009%0009}%000A%0009}%000A%000A%0009//%0020----%0020Declared%0020causal%0020phases%0020-------------------------------------------------------------------%000A%000A%0009/**%0020Outcome%0020of%0020one%0020phase%0020in%0020one%0020phase%0020cycle.%0020*/%000A%0009public%0020enum%0020PhaseStat
+KEY 875 INSERT 10057 deltavcs/exec/ExecutionDag.java us%0020{%000A%0009%0009/**%0020The%0020phase's%0020action%0020ran.%0020*/%000A%0009%0009EXECUTED,%000A%0009%0009/**%0020The%0020phase's%0020own%0020gate%0020was%0020closed,%0020so%0020its%0020action%0020was%0020skipped.%0020*/%000A%0009%0009SKIPPED,%000A%0009%0009/**%0020A%0020causal%0020parent%0020was%0020skipped%0020or%0020blocked,%0020so%0020this%0020phase%0020was%0020suppre
+KEY 890 INSERT 10257 deltavcs/exec/ExecutionDag.java ssed%0020without%0020evaluating%0020its%0020gate.%0020*/%000A%0009%0009BLOCKED%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020One%0020recorded%0020phase%0020outcome:%0020the%0020cycle%0020label,%0020the%0020phase%0020id,%0020its%0020status%0020and%0020the%0020ids%0020of%0020its%0020direct%000A%0009%0020*%0020causal%0020parents%0020(the%0020upstream%0020phases%0020it%0020w
+KEY 905 INSERT 10457 deltavcs/exec/ExecutionDag.java as%0020declared%0020{@link%0020ExecutionDag#after%0020after}).%000A%0009%0020*/%000A%0009public%0020record%0020PhaseRecord(String%0020cycle,%0020String%0020phase,%0020PhaseStatus%0020status,%0020List<String>%0020causalParents)%0020{%000A%0009%0009public%0020PhaseRecord%0020{%000A%0009%0009%0009causalParents%0020=%0020L
+KEY 920 INSERT 10657 deltavcs/exec/ExecutionDag.java ist.copyOf(causalParents);%000A%0009%0009}%000A%000A%0009%0009public%0020boolean%0020executed()%0020{%000A%0009%0009%0009return%0020status%0020==%0020PhaseStatus.EXECUTED;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Result%0020of%0020one%0020{@link%0020#runPhaseCycle}%0020call:%0020every%0020phase's%0020record%0020in%0020execution%0020(topol
+KEY 935 INSERT 10857 deltavcs/exec/ExecutionDag.java ogical)%0020order.%0020*/%000A%0009public%0020record%0020PhaseCycle(String%0020label,%0020List<PhaseRecord>%0020records)%0020{%000A%0009%0009public%0020PhaseCycle%0020{%000A%0009%0009%0009records%0020=%0020List.copyOf(records);%000A%0009%0009}%000A%000A%0009%0009/**%0020Ids%0020of%0020phases%0020whose%0020action%0020ran,%0020in%0020execution%0020
+KEY 950 INSERT 11057 deltavcs/exec/ExecutionDag.java order.%0020*/%000A%0009%0009public%0020List<String>%0020executed()%0020{%000A%0009%0009%0009return%0020ids(PhaseStatus.EXECUTED);%000A%0009%0009}%000A%000A%0009%0009/**%0020Ids%0020of%0020phases%0020skipped%0020because%0020their%0020own%0020gate%0020was%0020closed.%0020*/%000A%0009%0009public%0020List<String>%0020skipped()%0020{%000A%0009%0009%0009return%0020ids
+KEY 965 INSERT 11257 deltavcs/exec/ExecutionDag.java (PhaseStatus.SKIPPED);%000A%0009%0009}%000A%000A%0009%0009/**%0020Ids%0020of%0020phases%0020suppressed%0020because%0020a%0020causal%0020parent%0020was%0020skipped%0020or%0020blocked.%0020*/%000A%0009%0009public%0020List<String>%0020blocked()%0020{%000A%0009%0009%0009return%0020ids(PhaseStatus.BLOCKED);%000A%0009%0009}%000A%000A%0009%0009private%0020List<
+KEY 980 INSERT 11457 deltavcs/exec/ExecutionDag.java String>%0020ids(PhaseStatus%0020status)%0020{%000A%0009%0009%0009List<String>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009for%0020(PhaseRecord%0020r%0020:%0020records)%0020if%0020(r.status()%0020==%0020status)%0020out.add(r.phase());%000A%0009%0009%0009return%0020List.copyOf(out);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020s
+KEY 995 INSERT 11657 deltavcs/exec/ExecutionDag.java tatic%0020final%0020class%0020Phase%0020{%000A%0009%0009final%0020String%0020id;%000A%0009%0009final%0020int%0020order;%000A%0009%0009final%0020BooleanSupplier%0020gate;%000A%0009%0009final%0020Runnable%0020action;%000A%0009%0009final%0020LinkedHashSet<String>%0020parents%0020=%0020new%0020LinkedHashSet<>();%000A%0009%0009final%0020LinkedHash
+KEY 1010 INSERT 11857 deltavcs/exec/ExecutionDag.java Set<String>%0020children%0020=%0020new%0020LinkedHashSet<>();%000A%000A%0009%0009Phase(String%0020id,%0020int%0020order,%0020BooleanSupplier%0020gate,%0020Runnable%0020action)%0020{%000A%0009%0009%0009this.id%0020=%0020id;%000A%0009%0009%0009this.order%0020=%0020order;%000A%0009%0009%0009this.gate%0020=%0020gate;%000A%0009%0009%0009this.action%0020=%0020acti
+KEY 1025 INSERT 12057 deltavcs/exec/ExecutionDag.java on;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020Map<String,%0020Phase>%0020phases%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020final%0020List<PhaseRecord>%0020phaseHistory%0020=%0020new%0020ArrayList<>();%000A%0009private%0020final%0020List<PhaseCycle>%0020phaseCycles%0020=%0020new%0020Array
+KEY 1040 INSERT 12257 deltavcs/exec/ExecutionDag.java List<>();%000A%0009private%0020long%0020phaseCycleCount;%000A%0009private%0020boolean%0020runningPhases;%000A%000A%0009/**%0020Declares%0020an%0020always-open%0020causal%0020phase.%0020*/%000A%0009public%0020void%0020addPhase(String%0020id,%0020Runnable%0020action)%0020{%000A%0009%0009addPhase(id,%0020null,%0020action)
+KEY 1055 INSERT 12457 deltavcs/exec/ExecutionDag.java ;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Declares%0020a%0020causal%0020phase%0020with%0020an%0020optional%0020gate%0020evaluated%0020once%0020per%0020cycle%0020(a%0020{@code%0020null}%0020gate%0020is%000A%0009%0020*%0020always%0020open).%0020A%0020phase%0020whose%0020gate%0020is%0020closed%0020is%0020skipped,%0020and%0020so%0020is%0020every%0020phase%0020that%0020caus
+KEY 1070 INSERT 12657 deltavcs/exec/ExecutionDag.java ally%000A%0009%0020*%0020depends%0020on%0020it.%000A%0009%0020*/%000A%0009public%0020void%0020addPhase(String%0020id,%0020BooleanSupplier%0020gate,%0020Runnable%0020action)%0020{%000A%0009%0009Objects.requireNonNull(id,%0020"id");%000A%0009%0009Objects.requireNonNull(action,%0020"action");%000A%0009%0009if%0020(id.isEmpty(
+KEY 1085 INSERT 12857 deltavcs/exec/ExecutionDag.java ))%0020throw%0020new%0020IllegalArgumentException("Phase%0020id%0020must%0020not%0020be%0020empty");%000A%0009%0009if%0020(phases.containsKey(id))%0020throw%0020new%0020IllegalArgumentException("Phase%0020already%0020declared:%0020"%0020+%0020id);%000A%0009%0009phases.put(id,%0020new%0020Phase(id,%0020p
+KEY 1100 INSERT 13057 deltavcs/exec/ExecutionDag.java hases.size(),%0020gate,%0020action));%000A%0009}%000A%000A%0009public%0020boolean%0020hasPhase(String%0020id)%0020{%000A%0009%0009return%0020phases.containsKey(id);%000A%0009}%000A%000A%0009/**%0020Declared%0020phase%0020ids,%0020in%0020declaration%0020order.%0020*/%000A%0009public%0020List<String>%0020phaseIds()%0020{%000A%0009%0009retur
+KEY 1115 INSERT 13257 deltavcs/exec/ExecutionDag.java n%0020List.copyOf(phases.keySet());%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Declares%0020that%0020{@code%0020downstreamPhase}%0020causally%0020depends%0020on%0020{@code%0020upstreamPhase}:%0020it%0020runs%0020after%000A%0009%0020*%0020it%0020in%0020every%0020cycle,%0020and%0020is%0020suppressed%0020when%0020the%0020upstream%0020p
+KEY 1130 INSERT 13457 deltavcs/exec/ExecutionDag.java hase%0020is%0020skipped%0020or%0020blocked.%0020Declaring%000A%0009%0020*%0020the%0020same%0020edge%0020twice%0020has%0020no%0020further%0020effect.%0020Throws%0020{@link%0020IllegalStateException}%0020naming%0020the%000A%0009%0020*%0020cycle%0020if%0020the%0020edge%0020would%0020make%0020the%0020phase%0020graph%0020cyclic%0020(the%0020edge%0020i
+KEY 1145 INSERT 13657 deltavcs/exec/ExecutionDag.java s%0020not%0020added).%000A%0009%0020*/%000A%0009public%0020void%0020after(String%0020upstreamPhase,%0020String%0020downstreamPhase)%0020{%000A%0009%0009Phase%0020up%0020=%0020requirePhase(upstreamPhase);%000A%0009%0009Phase%0020down%0020=%0020requirePhase(downstreamPhase);%000A%0009%0009if%0020(up.children.contains
+KEY 1160 INSERT 13857 deltavcs/exec/ExecutionDag.java (down.id))%0020return;%000A%0009%0009if%0020(up%0020==%0020down%0020||%0020reaches(down,%0020up.id))%0020{%000A%0009%0009%0009List<String>%0020path%0020=%0020pathBetween(down,%0020up.id);%000A%0009%0009%0009path.add(down.id);%000A%0009%0009%0009throw%0020new%0020IllegalStateException("Causal%0020phase%0020cycle:%0020"%0020+%0020String
+KEY 1175 INSERT 14057 deltavcs/exec/ExecutionDag.java .join("%0020->%0020",%0020path));%000A%0009%0009}%000A%0009%0009up.children.add(down.id);%000A%0009%0009down.parents.add(up.id);%000A%0009}%000A%000A%0009/**%0020Inverse%0020spelling%0020of%0020{@link%0020#after}:%0020{@code%0020phase}%0020causally%0020depends%0020on%0020{@code%0020upstreamPhase}.%0020*/%000A%0009public%0020void%0020d
+KEY 1190 INSERT 14257 deltavcs/exec/ExecutionDag.java ependsOn(String%0020phase,%0020String%0020upstreamPhase)%0020{%000A%0009%0009after(upstreamPhase,%0020phase);%000A%0009}%000A%000A%0009/**%0020Direct%0020causal%0020parents%0020of%0020{@code%0020phase},%0020in%0020the%0020order%0020the%0020edges%0020were%0020declared.%0020*/%000A%0009public%0020List<String>%0020causalParen
+KEY 1205 INSERT 14457 deltavcs/exec/ExecutionDag.java ts(String%0020phase)%0020{%000A%0009%0009return%0020List.copyOf(requirePhase(phase).parents);%000A%0009}%000A%000A%0009private%0020Phase%0020requirePhase(String%0020id)%0020{%000A%0009%0009Phase%0020p%0020=%0020phases.get(Objects.requireNonNull(id,%0020"phase"));%000A%0009%0009if%0020(p%0020==%0020null)%0020throw%0020n
+KEY 1220 INSERT 14657 deltavcs/exec/ExecutionDag.java ew%0020IllegalArgumentException("Unknown%0020phase:%0020"%0020+%0020id);%000A%0009%0009return%0020p;%000A%0009}%000A%000A%0009/**%0020True%0020when%0020{@code%0020target}%0020is%0020reachable%0020from%0020{@code%0020from}%0020by%0020following%0020causal%0020edges%0020forward.%0020*/%000A%0009private%0020boolean%0020reaches(Phase%0020f
+KEY 1235 INSERT 14857 deltavcs/exec/ExecutionDag.java rom,%0020String%0020target)%0020{%000A%0009%0009return%0020pathBetween(from,%0020target)%0020!=%0020null;%000A%0009}%000A%000A%0009/**%0020Path%0020of%0020phase%0020ids%0020from%0020{@code%0020from}%0020to%0020{@code%0020target}%0020along%0020causal%0020edges,%0020or%0020null.%0020*/%000A%0009private%0020List<String>%0020pathBetween(Phase
+KEY 1250 INSERT 15057 deltavcs/exec/ExecutionDag.java %0020from,%0020String%0020target)%0020{%000A%0009%0009Map<String,%0020String>%0020cameFrom%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009Deque<String>%0020todo%0020=%0020new%0020ArrayDeque<>();%000A%0009%0009Set<String>%0020seen%0020=%0020new%0020LinkedHashSet<>();%000A%0009%0009todo.add(from.id);%000A%0009%0009seen.add(f
+KEY 1265 INSERT 15257 deltavcs/exec/ExecutionDag.java rom.id);%000A%0009%0009while%0020(!todo.isEmpty())%0020{%000A%0009%0009%0009String%0020cur%0020=%0020todo.removeFirst();%000A%0009%0009%0009if%0020(cur.equals(target))%0020{%000A%0009%0009%0009%0009List<String>%0020path%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009%0009for%0020(String%0020s%0020=%0020target;%0020s%0020!=%0020null;%0020s%0020=%0020cameFrom.get
+KEY 1280 INSERT 15457 deltavcs/exec/ExecutionDag.java (s))%0020path.add(0,%0020s);%000A%0009%0009%0009%0009return%0020path;%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(String%0020next%0020:%0020phases.get(cur).children)%0020{%000A%0009%0009%0009%0009if%0020(seen.add(next))%0020{%000A%0009%0009%0009%0009%0009cameFrom.put(next,%0020cur);%000A%0009%0009%0009%0009%0009todo.addLast(next);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020nu
+KEY 1295 INSERT 15657 deltavcs/exec/ExecutionDag.java ll;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Deterministic%0020topological%0020order%0020of%0020all%0020phases:%0020Kahn's%0020algorithm,%0020breaking%0020ties%0020between%0020ready%000A%0009%0020*%0020phases%0020by%0020declaration%0020order.%000A%0009%0020*/%000A%0009public%0020List<String>%0020phaseOrder()%0020{%000A%0009%0009Map<String,%0020In
+KEY 1310 INSERT 15857 deltavcs/exec/ExecutionDag.java teger>%0020indegree%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009for%0020(Phase%0020p%0020:%0020phases.values())%0020indegree.put(p.id,%0020p.parents.size());%000A%0009%0009PriorityQueue<Phase>%0020ready%0020=%0020new%0020PriorityQueue<>((a,%0020b)%0020->%0020Integer.compare(a.order,%0020b
+KEY 1325 INSERT 16057 deltavcs/exec/ExecutionDag.java .order));%000A%0009%0009for%0020(Phase%0020p%0020:%0020phases.values())%0020if%0020(p.parents.isEmpty())%0020ready.add(p);%000A%0009%0009List<String>%0020order%0020=%0020new%0020ArrayList<>();%000A%0009%0009while%0020(!ready.isEmpty())%0020{%000A%0009%0009%0009Phase%0020p%0020=%0020ready.poll();%000A%0009%0009%0009order.add(p.id);
+KEY 1340 INSERT 16257 deltavcs/exec/ExecutionDag.java %000A%0009%0009%0009for%0020(String%0020child%0020:%0020p.children)%0020{%000A%0009%0009%0009%0009int%0020d%0020=%0020indegree.merge(child,%0020-1,%0020Integer::sum);%000A%0009%0009%0009%0009if%0020(d%0020==%00200)%0020ready.add(phases.get(child));%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(order.size()%0020!=%0020phases.size())%0020{%000A%0009%0009%0009List<String>
+KEY 1355 INSERT 16457 deltavcs/exec/ExecutionDag.java %0020rest%0020=%0020new%0020ArrayList<>(phases.keySet());%000A%0009%0009%0009rest.removeAll(order);%000A%0009%0009%0009throw%0020new%0020IllegalStateException("Causal%0020phase%0020cycle%0020involving:%0020"%0020+%0020String.join(",%0020",%0020rest));%000A%0009%0009}%000A%0009%0009return%0020List.copyOf(order);%000A%0009}%000A
+KEY 1370 INSERT 16657 deltavcs/exec/ExecutionDag.java %000A%0009/**%0020Runs%0020one%0020phase%0020cycle%0020labelled%0020{@code%0020phases#N};%0020returns%0020the%0020ids%0020of%0020the%0020phases%0020that%0020executed.%0020*/%000A%0009public%0020List<String>%0020runPhases()%0020{%000A%0009%0009return%0020runPhaseCycle("phases#"%0020+%0020(phaseCycleCount%0020+%00201)).execu
+KEY 1385 INSERT 16857 deltavcs/exec/ExecutionDag.java ted();%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Runs%0020every%0020declared%0020phase%0020once,%0020in%0020{@link%0020#phaseOrder}.%0020A%0020phase%0020whose%0020gate%0020is%0020closed%0020is%000A%0009%0020*%0020{@link%0020PhaseStatus#SKIPPED%0020skipped};%0020a%0020phase%0020with%0020a%0020skipped%0020or%0020blocked%0020causal%0020parent%0020is%000A
+KEY 1400 INSERT 17057 deltavcs/exec/ExecutionDag.java %0009%0020*%0020{@link%0020PhaseStatus#BLOCKED%0020blocked}%0020(its%0020gate%0020is%0020not%0020evaluated);%0020every%0020other%0020phase%0020executes.%000A%0009%0020*%0020Independent%0020branches%0020are%0020unaffected%0020by%0020suppression%0020elsewhere.%0020Each%0020outcome%0020is%0020appended%0020to%000A%0009%0020*%0020{@lin
+KEY 1415 INSERT 17257 deltavcs/exec/ExecutionDag.java k%0020#phaseHistory}%0020and%0020to%0020{@link%0020#trace}%0020as%0020{@code%0020phase:<label>:<id>:<status>}.%000A%0009%0020*/%000A%0009public%0020PhaseCycle%0020runPhaseCycle(String%0020label)%0020{%000A%0009%0009Objects.requireNonNull(label,%0020"label");%000A%0009%0009if%0020(runningPhases)%0020thro
+KEY 1430 INSERT 17457 deltavcs/exec/ExecutionDag.java w%0020new%0020IllegalStateException("Phase%0020cycles%0020cannot%0020run%0020re-entrantly%0020(cycle%0020"%0020+%0020label%0020+%0020")");%000A%0009%0009List<String>%0020order%0020=%0020phaseOrder();%000A%0009%0009runningPhases%0020=%0020true;%000A%0009%0009phaseCycleCount++;%000A%0009%0009try%0020{%000A%0009%0009%0009Map<String,%0020Phas
+KEY 1445 INSERT 17657 deltavcs/exec/ExecutionDag.java eStatus>%0020status%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009%0009List<PhaseRecord>%0020records%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009for%0020(String%0020id%0020:%0020order)%0020{%000A%0009%0009%0009%0009Phase%0020p%0020=%0020phases.get(id);%000A%0009%0009%0009%0009boolean%0020parentSuppressed%0020=%0020false;%000A%0009%0009%0009%0009for%0020(Str
+KEY 1460 INSERT 17857 deltavcs/exec/ExecutionDag.java ing%0020parent%0020:%0020p.parents)%0020{%000A%0009%0009%0009%0009%0009if%0020(status.get(parent)%0020!=%0020PhaseStatus.EXECUTED)%0020parentSuppressed%0020=%0020true;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009PhaseStatus%0020s;%000A%0009%0009%0009%0009if%0020(parentSuppressed)%0020{%000A%0009%0009%0009%0009%0009s%0020=%0020PhaseStatus.BLOCKED;%000A%0009%0009%0009%0009}%0020else%0020if
+KEY 1475 INSERT 18057 deltavcs/exec/ExecutionDag.java %0020(p.gate%0020!=%0020null%0020&&%0020!p.gate.getAsBoolean())%0020{%000A%0009%0009%0009%0009%0009s%0020=%0020PhaseStatus.SKIPPED;%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009p.action.run();%000A%0009%0009%0009%0009%0009s%0020=%0020PhaseStatus.EXECUTED;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009status.put(id,%0020s);%000A%0009%0009%0009%0009PhaseRecord%0020record%0020=%0020new%0020P
+KEY 1490 INSERT 18257 deltavcs/exec/ExecutionDag.java haseRecord(label,%0020id,%0020s,%0020new%0020ArrayList<>(p.parents));%000A%0009%0009%0009%0009records.add(record);%000A%0009%0009%0009%0009phaseHistory.add(record);%000A%0009%0009%0009%0009trace.add("phase:"%0020+%0020label%0020+%0020":"%0020+%0020id%0020+%0020":"%0020+%0020s.name().toLowerCase(java.util.Locale.ROO
+KEY 1505 INSERT 18457 deltavcs/exec/ExecutionDag.java T));%000A%0009%0009%0009}%000A%0009%0009%0009PhaseCycle%0020cycle%0020=%0020new%0020PhaseCycle(label,%0020records);%000A%0009%0009%0009phaseCycles.add(cycle);%000A%0009%0009%0009return%0020cycle;%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009runningPhases%0020=%0020false;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Every%0020phase%0020outcome%0020recorded%0020so%0020far,%0020in
+KEY 1520 INSERT 18657 deltavcs/exec/ExecutionDag.java %0020cycle%0020order%0020and%0020then%0020execution%0020order.%0020*/%000A%0009public%0020List<PhaseRecord>%0020phaseHistory()%0020{%000A%0009%0009return%0020List.copyOf(phaseHistory);%000A%0009}%000A%000A%0009/**%0020Every%0020phase%0020cycle%0020run%0020so%0020far.%0020*/%000A%0009public%0020List<PhaseCycle>%0020phaseCycles(
+KEY 1535 INSERT 18857 deltavcs/exec/ExecutionDag.java )%0020{%000A%0009%0009return%0020List.copyOf(phaseCycles);
+KEY 1550 INSERT 0 deltavcs/exec/ReactiveConstraintGraph.java package%0020deltavcs.exec;%000A%000Aimport%0020java.util.ArrayList;%000Aimport%0020java.util.IdentityHashMap;%000Aimport%0020java.util.LinkedHashMap;%000Aimport%0020java.util.LinkedHashSet;%000Aimport%0020java.util.List;%000Aimport%0020java.util.Map;%000Aimpor
+KEY 1565 INSERT 200 deltavcs/exec/ReactiveConstraintGraph.java t%0020java.util.Objects;%000Aimport%0020java.util.PriorityQueue;%000Aimport%0020java.util.Set;%000Aimport%0020java.util.function.BiFunction;%000Aimport%0020java.util.function.Function;%000Aimport%0020java.util.function.Predicate;%000Aimport%0020java.ut
+KEY 1580 INSERT 400 deltavcs/exec/ReactiveConstraintGraph.java il.function.Supplier;%000A%000A/**%000A%0020*%0020Glitch-free%0020reactive%0020propagation%0020graph%0020built%0020on%0020{@link%0020ConstraintMapping}%0020projections.%000A%0020*%000A%0020*%0020<p>Named%0020<em>source%0020cells</em>%0020hold%0020mutable%0020values.%0020<em>Derived%0020cells</em>%0020ar
+KEY 1595 INSERT 600 deltavcs/exec/ReactiveConstraintGraph.java e%0020projections%0020of%0020one%0020or%000A%0020*%0020more%0020upstream%0020cells,%0020optionally%0020expressed%0020as%0020a%0020{@link%0020ConstraintMapping},%0020and%0020<em>constraints</em>%000A%0020*%0020validate%0020cells.%0020Edges%0020point%0020from%0020each%0020input%0020to%0020the%0020cells%0020derived%0020from%0020i
+KEY 1610 INSERT 800 deltavcs/exec/ReactiveConstraintGraph.java t.%000A%0020*%000A%0020*%0020<p>When%0020a%0020source%0020changes,%0020every%0020affected%0020derived%0020cell%0020is%0020recomputed%0020exactly%0020once,%0020in%0020topological%000A%0020*%0020order,%0020after%0020all%0020of%0020its%0020inputs%0020have%0020settled.%0020In%0020a%0020diamond%0020({@code%0020A%0020->%0020B},%0020{@code%0020A%0020->%0020C},%000A
+KEY 1625 INSERT 1000 deltavcs/exec/ReactiveConstraintGraph.java %0020*%0020{@code%0020B,%0020C%0020->%0020D})%0020changing%0020{@code%0020A}%0020therefore%0020never%0020evaluates%0020{@code%0020D}%0020with%0020a%0020stale%0020{@code%0020B}%0020or%000A%0020*%0020{@code%0020C}.%0020{@link%0020#batch}%0020coalesces%0020several%0020source%0020mutations%0020into%0020one%0020propagation%0020pass.%000A%0020*%000A%0020*%0020
+KEY 1640 INSERT 1200 deltavcs/exec/ReactiveConstraintGraph.java <p>After%0020propagation,%0020every%0020constraint%0020is%0020checked.%0020If%0020one%0020rejects%0020the%0020new%0020state,%0020all%0020sources%0020and%000A%0020*%0020derived%0020cells%0020are%0020restored%0020to%0020their%0020values%0020before%0020the%0020mutation%0020(or%0020batch),%0020and%0020a%000A%0020*%0020{@link%0020Constrain
+KEY 1655 INSERT 1400 deltavcs/exec/ReactiveConstraintGraph.java tViolationException}%0020naming%0020the%0020violated%0020constraint%0020is%0020thrown.%000A%0020*/%000Apublic%0020final%0020class%0020ReactiveConstraintGraph%0020{%000A%000A%0009/**%0020A%0020named%0020cell:%0020either%0020a%0020mutable%0020source%0020or%0020a%0020derived%0020projection.%0020*/%000A%0009public%0020static%0020f
+KEY 1670 INSERT 1600 deltavcs/exec/ReactiveConstraintGraph.java inal%0020class%0020Cell<T>%0020{%000A%0009%0009private%0020final%0020ReactiveConstraintGraph%0020graph;%000A%0009%0009private%0020final%0020String%0020name;%000A%0009%0009private%0020final%0020int%0020order;%000A%0009%0009private%0020final%0020boolean%0020source;%000A%0009%0009private%0020final%0020List<Cell<?>>%0020inputs;%000A%0009%0009priv
+KEY 1685 INSERT 1800 deltavcs/exec/ReactiveConstraintGraph.java ate%0020final%0020Function<List<Object>,%0020Object>%0020compute;%0020//%0020null%0020for%0020sources%000A%0009%0009private%0020final%0020Set<Cell<?>>%0020dependents%0020=%0020new%0020LinkedHashSet<>();%000A%0009%0009private%0020Object%0020value;%000A%0009%0009private%0020long%0020evaluations;%000A%000A%0009%0009private%0020Ce
+KEY 1700 INSERT 2000 deltavcs/exec/ReactiveConstraintGraph.java ll(ReactiveConstraintGraph%0020graph,%0020String%0020name,%0020int%0020order,%0020boolean%0020source,%0020List<Cell<?>>%0020inputs,%000A%0009%0009%0009%0009Function<List<Object>,%0020Object>%0020compute,%0020Object%0020value)%0020{%000A%0009%0009%0009this.graph%0020=%0020graph;%000A%0009%0009%0009this.name%0020=%0020name;%000A
+KEY 1715 INSERT 2200 deltavcs/exec/ReactiveConstraintGraph.java %0009%0009%0009this.order%0020=%0020order;%000A%0009%0009%0009this.source%0020=%0020source;%000A%0009%0009%0009this.inputs%0020=%0020inputs;%000A%0009%0009%0009this.compute%0020=%0020compute;%000A%0009%0009%0009this.value%0020=%0020value;%000A%0009%0009}%000A%000A%0009%0009public%0020String%0020name()%0020{%000A%0009%0009%0009return%0020name;%000A%0009%0009}%000A%000A%0009%0009public%0020boolean%0020isSource(
+KEY 1730 INSERT 2400 deltavcs/exec/ReactiveConstraintGraph.java )%0020{%000A%0009%0009%0009return%0020source;%000A%0009%0009}%000A%000A%0009%0009/**%0020Current%0020value;%0020always%0020consistent%0020with%0020the%0020cell's%0020inputs.%0020*/%000A%0009%0009@SuppressWarnings("unchecked")%000A%0009%0009public%0020T%0020get()%0020{%000A%0009%0009%0009return%0020(T)%0020value;%000A%0009%0009}%000A%000A%0009%0009/**%000A%0009%0009%0020*%0020Sets%0020a%0020source%0020cell
+KEY 1745 INSERT 2600 deltavcs/exec/ReactiveConstraintGraph.java .%0020Unless%0020a%0020{@link%0020ReactiveConstraintGraph#batch%0020batch}%0020is%0020open,%0020this%0020runs%0020one%000A%0009%0009%0020*%0020propagation%0020pass%0020and%0020validates%0020constraints,%0020rolling%0020back%0020on%0020violation.%000A%0009%0009%0020*/%000A%0009%0009public%0020void%0020set(T%0020newValue)%0020{%000A%0009%0009%0009graph
+KEY 1760 INSERT 2800 deltavcs/exec/ReactiveConstraintGraph.java .set(this,%0020newValue);%000A%0009%0009}%000A%000A%0009%0009/**%0020Names%0020of%0020this%0020cell's%0020direct%0020inputs,%0020in%0020declaration%0020order%0020of%0020the%0020inputs.%0020*/%000A%0009%0009public%0020List<String>%0020inputs()%0020{%000A%0009%0009%0009List<String>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009for%0020(Cell<?>%0020c%0020
+KEY 1775 INSERT 3000 deltavcs/exec/ReactiveConstraintGraph.java :%0020inputs)%0020out.add(c.name);%000A%0009%0009%0009return%0020List.copyOf(out);%000A%0009%0009}%000A%000A%0009%0009/**%0020Number%0020of%0020times%0020this%0020derived%0020cell%0020has%0020been%0020recomputed%0020(rolled-back%0020evaluations%0020included).%0020*/%000A%0009%0009public%0020long%0020evaluations()%0020{%000A%0009%0009%0009return%0020e
+KEY 1790 INSERT 3200 deltavcs/exec/ReactiveConstraintGraph.java valuations;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020String%0020toString()%0020{%000A%0009%0009%0009return%0020(source%0020?%0020"source%0020"%0020:%0020"derived%0020")%0020+%0020name%0020+%0020"%0020=%0020"%0020+%0020value;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Thrown%0020after%0020an%0020atomic%0020rollback%0020when%0020a%0020constraint%0020rejects%0020a%0020m
+KEY 1805 INSERT 3400 deltavcs/exec/ReactiveConstraintGraph.java utation%0020or%0020batch.%0020*/%000A%0009public%0020static%0020final%0020class%0020ConstraintViolationException%0020extends%0020IllegalStateException%0020{%000A%0009%0009private%0020static%0020final%0020long%0020serialVersionUID%0020=%00201L;%000A%0009%0009private%0020final%0020String%0020constraint;%000A%000A%0009%0009pu
+KEY 1820 INSERT 3600 deltavcs/exec/ReactiveConstraintGraph.java blic%0020ConstraintViolationException(String%0020constraint,%0020String%0020message)%0020{%000A%0009%0009%0009super(message);%000A%0009%0009%0009this.constraint%0020=%0020constraint;%000A%0009%0009}%000A%000A%0009%0009/**%0020Name%0020of%0020the%0020first%0020violated%0020constraint.%0020*/%000A%0009%0009public%0020String%0020constrai
+KEY 1835 INSERT 3800 deltavcs/exec/ReactiveConstraintGraph.java nt()%0020{%000A%0009%0009%0009return%0020constraint;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020record%0020Constraint(String%0020name,%0020Predicate<ReactiveConstraintGraph>%0020check)%0020{}%000A%000A%0009private%0020final%0020Map<String,%0020Cell<?>>%0020cells%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020f
+KEY 1850 INSERT 4000 deltavcs/exec/ReactiveConstraintGraph.java inal%0020List<Constraint>%0020constraints%0020=%0020new%0020ArrayList<>();%000A%0009private%0020int%0020batchDepth;%000A%0009private%0020boolean%0020batchDirty;%000A%0009private%0020Map<Cell<?>,%0020Object>%0020batchSnapshot;%000A%0009private%0020long%0020propagationPasses;%000A%0009private%0020bool
+KEY 1865 INSERT 4200 deltavcs/exec/ReactiveConstraintGraph.java ean%0020propagating;%000A%000A%0009//%0020----%0020Declaration%0020------------------------------------------------------------------------------%000A%000A%0009/**%0020Declares%0020a%0020mutable%0020source%0020cell.%0020*/%000A%0009public%0020<T>%0020Cell<T>%0020source(String%0020name,%0020T
+KEY 1880 INSERT 4400 deltavcs/exec/ReactiveConstraintGraph.java %0020initial)%0020{%000A%0009%0009checkNewName(name);%000A%0009%0009Cell<T>%0020cell%0020=%0020new%0020Cell<>(this,%0020name,%0020cells.size(),%0020true,%0020List.of(),%0020null,%0020initial);%000A%0009%0009cells.put(name,%0020cell);%000A%0009%0009return%0020cell;%000A%0009}%000A%000A%0009/**%0020Declares%0020a%0020derived%0020cell%0020comput
+KEY 1895 INSERT 4600 deltavcs/exec/ReactiveConstraintGraph.java ed%0020from%0020{@code%0020inputs}%0020(which%0020must%0020belong%0020to%0020this%0020graph).%0020*/%000A%0009public%0020<T>%0020Cell<T>%0020derived(String%0020name,%0020List<?%0020extends%0020Cell<?>>%0020inputs,%0020Function<List<Object>,%0020?%0020extends%0020T>%0020compute)%0020{%000A%0009%0009checkNewName(name
+KEY 1910 INSERT 4800 deltavcs/exec/ReactiveConstraintGraph.java );%000A%0009%0009Objects.requireNonNull(inputs,%0020"inputs");%000A%0009%0009Objects.requireNonNull(compute,%0020"compute");%000A%0009%0009if%0020(inputs.isEmpty())%0020throw%0020new%0020IllegalArgumentException("Derived%0020cell%0020"%0020+%0020name%0020+%0020"%0020needs%0020at%0020least%0020one%0020in
+KEY 1925 INSERT 5000 deltavcs/exec/ReactiveConstraintGraph.java put");%000A%0009%0009List<Cell<?>>%0020ins%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(Cell<?>%0020c%0020:%0020inputs)%0020{%000A%0009%0009%0009Objects.requireNonNull(c,%0020"input");%000A%0009%0009%0009if%0020(c.graph%0020!=%0020this)%0020throw%0020new%0020IllegalArgumentException("Input%0020"%0020+%0020c.name%0020+%0020"%0020of%0020
+KEY 1940 INSERT 5200 deltavcs/exec/ReactiveConstraintGraph.java "%0020+%0020name%0020+%0020"%0020belongs%0020to%0020another%0020graph");%000A%0009%0009%0009if%0020(!ins.contains(c))%0020ins.add(c);%000A%0009%0009}%000A%0009%0009Cell<T>%0020cell%0020=%0020new%0020Cell<>(this,%0020name,%0020cells.size(),%0020false,%0020List.copyOf(ins),%0020compute::apply,%0020null);%000A%0009%0009for%0020(Cell<?>%0020c
+KEY 1955 INSERT 5400 deltavcs/exec/ReactiveConstraintGraph.java %0020:%0020ins)%0020c.dependents.add(cell);%000A%0009%0009cells.put(name,%0020cell);%000A%0009%0009evaluate(cell);%000A%0009%0009return%0020cell;%000A%0009}%000A%000A%0009/**%0020Declares%0020a%0020derived%0020cell%0020that%0020is%0020the%0020{@link%0020ConstraintMapping}%0020projection%0020of%0020one%0020input.%0020*/%000A%0009public%0020<A,
+KEY 1970 INSERT 5600 deltavcs/exec/ReactiveConstraintGraph.java %0020B>%0020Cell<B>%0020mapped(String%0020name,%0020Cell<A>%0020input,%0020ConstraintMapping<?%0020super%0020A,%0020?%0020extends%0020B>%0020mapping)%0020{%000A%0009%0009Objects.requireNonNull(mapping,%0020"mapping");%000A%0009%0009Objects.requireNonNull(input,%0020"input");%000A%0009%0009return%0020der
+KEY 1985 INSERT 5800 deltavcs/exec/ReactiveConstraintGraph.java ived(name,%0020List.of(input),%0020values%0020->%0020mapping.project(input.get()));%000A%0009}%000A%000A%0009/**%0020Declares%0020a%0020derived%0020cell%0020computed%0020from%0020one%0020input.%0020*/%000A%0009public%0020<A,%0020B>%0020Cell<B>%0020derived(String%0020name,%0020Cell<A>%0020input,%0020Function<?%0020s
+KEY 2000 INSERT 6000 deltavcs/exec/ReactiveConstraintGraph.java uper%0020A,%0020?%0020extends%0020B>%0020projection)%0020{%000A%0009%0009Objects.requireNonNull(projection,%0020"projection");%000A%0009%0009Objects.requireNonNull(input,%0020"input");%000A%0009%0009return%0020derived(name,%0020List.of(input),%0020values%0020->%0020projection.apply(input
+KEY 2015 INSERT 6200 deltavcs/exec/ReactiveConstraintGraph.java .get()));%000A%0009}%000A%000A%0009/**%0020Declares%0020a%0020derived%0020cell%0020computed%0020from%0020two%0020inputs.%0020*/%000A%0009public%0020<A,%0020B,%0020C>%0020Cell<C>%0020derived(String%0020name,%0020Cell<A>%0020a,%0020Cell<B>%0020b,%0020BiFunction<?%0020super%0020A,%0020?%0020super%0020B,%0020?%0020extends%0020C>%0020projection)%0020{
+KEY 2030 INSERT 6400 deltavcs/exec/ReactiveConstraintGraph.java %000A%0009%0009Objects.requireNonNull(projection,%0020"projection");%000A%0009%0009Objects.requireNonNull(a,%0020"a");%000A%0009%0009Objects.requireNonNull(b,%0020"b");%000A%0009%0009return%0020derived(name,%0020List.of(a,%0020b),%0020values%0020->%0020projection.apply(a.get(),%0020b.get
+KEY 2045 INSERT 6600 deltavcs/exec/ReactiveConstraintGraph.java ()));%000A%0009}%000A%000A%0009/**%0020Adds%0020a%0020named%0020constraint%0020checked%0020after%0020every%0020propagation%0020pass.%0020*/%000A%0009public%0020void%0020constrain(String%0020name,%0020Predicate<ReactiveConstraintGraph>%0020check)%0020{%000A%0009%0009Objects.requireNonNull(name,%0020"name");%000A
+KEY 2060 INSERT 6800 deltavcs/exec/ReactiveConstraintGraph.java %0009%0009Objects.requireNonNull(check,%0020"check");%000A%0009%0009for%0020(Constraint%0020c%0020:%0020constraints)%0020{%000A%0009%0009%0009if%0020(c.name().equals(name))%0020throw%0020new%0020IllegalArgumentException("Constraint%0020already%0020declared:%0020"%0020+%0020name);%000A%0009%0009}%000A%0009%0009constrain
+KEY 2075 INSERT 7000 deltavcs/exec/ReactiveConstraintGraph.java ts.add(new%0020Constraint(name,%0020check));%000A%0009}%000A%000A%0009/**%0020Adds%0020a%0020named%0020constraint%0020on%0020one%0020cell's%0020value.%0020*/%000A%0009public%0020<T>%0020void%0020constrain(String%0020name,%0020Cell<T>%0020cell,%0020Predicate<?%0020super%0020T>%0020check)%0020{%000A%0009%0009Objects.requireNonNu
+KEY 2090 INSERT 7200 deltavcs/exec/ReactiveConstraintGraph.java ll(cell,%0020"cell");%000A%0009%0009Objects.requireNonNull(check,%0020"check");%000A%0009%0009if%0020(cell.graph%0020!=%0020this)%0020throw%0020new%0020IllegalArgumentException("Cell%0020"%0020+%0020cell.name%0020+%0020"%0020belongs%0020to%0020another%0020graph");%000A%0009%0009constrain(name,%0020g%0020->%0020chec
+KEY 2105 INSERT 7400 deltavcs/exec/ReactiveConstraintGraph.java k.test(cell.get()));%000A%0009}%000A%000A%0009public%0020Cell<?>%0020cell(String%0020name)%0020{%000A%0009%0009Cell<?>%0020c%0020=%0020cells.get(Objects.requireNonNull(name,%0020"name"));%000A%0009%0009if%0020(c%0020==%0020null)%0020throw%0020new%0020IllegalArgumentException("Unknown%0020cell:%0020"%0020+%0020name)
+KEY 2120 INSERT 7600 deltavcs/exec/ReactiveConstraintGraph.java ;%000A%0009%0009return%0020c;%000A%0009}%000A%000A%0009/**%0020Names%0020of%0020all%0020cells,%0020in%0020declaration%0020order.%0020*/%000A%0009public%0020List<String>%0020cellNames()%0020{%000A%0009%0009return%0020List.copyOf(cells.keySet());%000A%0009}%000A%000A%0009/**%0020Current%0020values%0020of%0020all%0020cells%0020by%0020name,%0020in%0020declaratio
+KEY 2135 INSERT 7800 deltavcs/exec/ReactiveConstraintGraph.java n%0020order.%0020*/%000A%0009public%0020Map<String,%0020Object>%0020values()%0020{%000A%0009%0009Map<String,%0020Object>%0020out%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009for%0020(Cell<?>%0020c%0020:%0020cells.values())%0020out.put(c.name,%0020c.value);%000A%0009%0009return%0020out;%000A%0009}%000A%000A%0009/**%0020Number%0020of%0020prop
+KEY 2150 INSERT 8000 deltavcs/exec/ReactiveConstraintGraph.java agation%0020passes%0020run%0020so%0020far%0020(a%0020batch%0020counts%0020as%0020one%0020pass).%0020*/%000A%0009public%0020long%0020propagationPasses()%0020{%000A%0009%0009return%0020propagationPasses;%000A%0009}%000A%000A%0009private%0020void%0020checkNewName(String%0020name)%0020{%000A%0009%0009Objects.requireNonNull(name,%0020"
+KEY 2165 INSERT 8200 deltavcs/exec/ReactiveConstraintGraph.java name");%000A%0009%0009if%0020(cells.containsKey(name))%0020throw%0020new%0020IllegalArgumentException("Cell%0020already%0020declared:%0020"%0020+%0020name);%000A%0009}%000A%000A%0009//%0020----%0020Mutation%0020---------------------------------------------------------------------
+KEY 2180 INSERT 8400 deltavcs/exec/ReactiveConstraintGraph.java ------------%000A%000A%0009private%0020<T>%0020void%0020set(Cell<T>%0020cell,%0020T%0020newValue)%0020{%000A%0009%0009if%0020(!cell.source)%0020throw%0020new%0020IllegalStateException("Derived%0020cell%0020"%0020+%0020cell.name%0020+%0020"%0020cannot%0020be%0020set%0020directly");%000A%0009%0009if%0020(propagating)%0020throw%0020n
+KEY 2195 INSERT 8600 deltavcs/exec/ReactiveConstraintGraph.java ew%0020IllegalStateException("Sources%0020cannot%0020be%0020mutated%0020while%0020propagating%0020(cell%0020"%0020+%0020cell.name%0020+%0020")");%000A%0009%0009if%0020(batchDepth%0020>%00200)%0020{%000A%0009%0009%0009if%0020(!Objects.equals(cell.value,%0020newValue))%0020{%000A%0009%0009%0009%0009cell.value%0020=%0020newValue;%000A%0009%0009%0009
+KEY 2210 INSERT 8800 deltavcs/exec/ReactiveConstraintGraph.java %0009batchDirty%0020=%0020true;%000A%0009%0009%0009}%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009if%0020(Objects.equals(cell.value,%0020newValue))%0020return;%000A%0009%0009Map<Cell<?>,%0020Object>%0020snapshot%0020=%0020snapshot();%000A%0009%0009cell.value%0020=%0020newValue;%000A%0009%0009try%0020{%000A%0009%0009%0009propagate(List.of(cell));%000A
+KEY 2225 INSERT 9000 deltavcs/exec/ReactiveConstraintGraph.java %0009%0009%0009validate();%000A%0009%0009}%0020catch%0020(RuntimeException%0020|%0020Error%0020e)%0020{%000A%0009%0009%0009restore(snapshot);%000A%0009%0009%0009throw%0020e;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Runs%0020{@code%0020mutations}%0020with%0020propagation%0020deferred:%0020all%0020source%0020changes%0020inside%0020it%0020are%0020applied,%0020t
+KEY 2240 INSERT 9200 deltavcs/exec/ReactiveConstraintGraph.java hen%000A%0009%0020*%0020one%0020topological%0020propagation%0020pass%0020recomputes%0020the%0020affected%0020derived%0020cells%0020and%0020constraints%0020are%000A%0009%0020*%0020validated%0020once.%0020Nested%0020batches%0020join%0020the%0020outermost%0020batch.%0020If%0020a%0020constraint%0020rejects%0020the%0020result%0020(or%000A%0009
+KEY 2255 INSERT 9400 deltavcs/exec/ReactiveConstraintGraph.java %0020*%0020the%0020mutations%0020throw),%0020every%0020source%0020and%0020derived%0020cell%0020rolls%0020back%0020to%0020its%0020value%0020before%0020the%0020batch.%000A%0009%0020*/%000A%0009public%0020void%0020batch(Runnable%0020mutations)%0020{%000A%0009%0009Objects.requireNonNull(mutations,%0020"mutations");%000A%0009%0009if%0020(p
+KEY 2270 INSERT 9600 deltavcs/exec/ReactiveConstraintGraph.java ropagating)%0020throw%0020new%0020IllegalStateException("Cannot%0020open%0020a%0020batch%0020while%0020propagating");%000A%0009%0009if%0020(batchDepth%0020>%00200)%0020{%000A%0009%0009%0009batchDepth++;%000A%0009%0009%0009try%0020{%000A%0009%0009%0009%0009mutations.run();%000A%0009%0009%0009}%0020finally%0020{%000A%0009%0009%0009%0009batchDepth--;%000A%0009%0009%0009}%000A%0009%0009%0009re
+KEY 2285 INSERT 9800 deltavcs/exec/ReactiveConstraintGraph.java turn;%000A%0009%0009}%000A%0009%0009batchSnapshot%0020=%0020snapshot();%000A%0009%0009batchDirty%0020=%0020false;%000A%0009%0009batchDepth%0020=%00201;%000A%0009%0009try%0020{%000A%0009%0009%0009mutations.run();%000A%0009%0009%0009batchDepth%0020=%00200;%000A%0009%0009%0009if%0020(batchDirty)%0020{%000A%0009%0009%0009%0009List<Cell<?>>%0020changed%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009%0009f
+KEY 2300 INSERT 10000 deltavcs/exec/ReactiveConstraintGraph.java or%0020(Cell<?>%0020c%0020:%0020cells.values())%0020{%000A%0009%0009%0009%0009%0009if%0020(c.source%0020&&%0020!Objects.equals(c.value,%0020batchSnapshot.get(c)))%0020changed.add(c);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(!changed.isEmpty())%0020propagate(changed);%000A%0009%0009%0009}%000A%0009%0009%0009validate();%000A%0009%0009}%0020cat
+KEY 2315 INSERT 10200 deltavcs/exec/ReactiveConstraintGraph.java ch%0020(RuntimeException%0020|%0020Error%0020e)%0020{%000A%0009%0009%0009restore(batchSnapshot);%000A%0009%0009%0009throw%0020e;%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009batchDepth%0020=%00200;%000A%0009%0009%0009batchSnapshot%0020=%0020null;%000A%0009%0009%0009batchDirty%0020=%0020false;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020True%0020while%0020a%0020{@link%0020#batch}%0020is%0020op
+KEY 2330 INSERT 10400 deltavcs/exec/ReactiveConstraintGraph.java en.%0020*/%000A%0009public%0020boolean%0020inBatch()%0020{%000A%0009%0009return%0020batchDepth%0020>%00200;%000A%0009}%000A%000A%0009//%0020----%0020Propagation%0020------------------------------------------------------------------------------%000A%000A%0009private%0020void%0020propagate(List<Cell<?
+KEY 2345 INSERT 10600 deltavcs/exec/ReactiveConstraintGraph.java >>%0020changedSources)%0020{%000A%0009%0009propagating%0020=%0020true;%000A%0009%0009try%0020{%000A%0009%0009%0009propagationPasses++;%000A%0009%0009%0009Set<Cell<?>>%0020dirty%0020=%0020new%0020LinkedHashSet<>();%000A%0009%0009%0009for%0020(Cell<?>%0020s%0020:%0020changedSources)%0020dirty.addAll(s.dependents);%000A%0009%0009%0009//%0020Transiti
+KEY 2360 INSERT 10800 deltavcs/exec/ReactiveConstraintGraph.java ve%0020closure%0020of%0020affected%0020derived%0020cells.%000A%0009%0009%0009List<Cell<?>>%0020frontier%0020=%0020new%0020ArrayList<>(dirty);%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020frontier.size();%0020i++)%0020{%000A%0009%0009%0009%0009for%0020(Cell<?>%0020d%0020:%0020frontier.get(i).dependents)%0020{%000A%0009%0009%0009%0009%0009if%0020(dir
+KEY 2375 INSERT 11000 deltavcs/exec/ReactiveConstraintGraph.java ty.add(d))%0020frontier.add(d);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(Cell<?>%0020c%0020:%0020topologicalOrder(dirty))%0020evaluate(c);%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009propagating%0020=%0020false;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Kahn%0020topological%0020order%0020over%0020{@code%0020nodes},%0020counting%0020
+KEY 2390 INSERT 11200 deltavcs/exec/ReactiveConstraintGraph.java only%0020edges%0020inside%0020the%0020set;%0020ties%0020by%0020declaration%0020order.%0020*/%000A%0009private%0020List<Cell<?>>%0020topologicalOrder(Set<Cell<?>>%0020nodes)%0020{%000A%0009%0009Map<Cell<?>,%0020Integer>%0020indegree%0020=%0020new%0020IdentityHashMap<>();%000A%0009%0009for%0020(Cell<?>%0020c%0020:%0020no
+KEY 2405 INSERT 11400 deltavcs/exec/ReactiveConstraintGraph.java des)%0020{%000A%0009%0009%0009int%0020d%0020=%00200;%000A%0009%0009%0009for%0020(Cell<?>%0020in%0020:%0020c.inputs)%0020if%0020(nodes.contains(in))%0020d++;%000A%0009%0009%0009indegree.put(c,%0020d);%000A%0009%0009}%000A%0009%0009PriorityQueue<Cell<?>>%0020ready%0020=%0020new%0020PriorityQueue<>((a,%0020b)%0020->%0020Integer.compare(a.order,%0020b.or
+KEY 2420 INSERT 11600 deltavcs/exec/ReactiveConstraintGraph.java der));%000A%0009%0009for%0020(Cell<?>%0020c%0020:%0020nodes)%0020if%0020(indegree.get(c)%0020==%00200)%0020ready.add(c);%000A%0009%0009List<Cell<?>>%0020order%0020=%0020new%0020ArrayList<>();%000A%0009%0009while%0020(!ready.isEmpty())%0020{%000A%0009%0009%0009Cell<?>%0020c%0020=%0020ready.poll();%000A%0009%0009%0009order.add(c);%000A%0009%0009%0009for%0020(C
+KEY 2435 INSERT 11800 deltavcs/exec/ReactiveConstraintGraph.java ell<?>%0020d%0020:%0020c.dependents)%0020{%000A%0009%0009%0009%0009if%0020(!nodes.contains(d))%0020continue;%000A%0009%0009%0009%0009int%0020left%0020=%0020indegree.merge(d,%0020-1,%0020Integer::sum);%000A%0009%0009%0009%0009if%0020(left%0020==%00200)%0020ready.add(d);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(order.size()%0020!=%0020nodes.size())%0020throw
+KEY 2450 INSERT 12000 deltavcs/exec/ReactiveConstraintGraph.java %0020new%0020IllegalStateException("Reactive%0020constraint%0020graph%0020contains%0020a%0020cycle");%000A%0009%0009return%0020order;%000A%0009}%000A%000A%0009private%0020void%0020evaluate(Cell<?>%0020cell)%0020{%000A%0009%0009cell.value%0020=%0020cell.compute.apply(null);%000A%0009%0009cell.evaluations++;%000A%0009}%000A%000A
+KEY 2465 INSERT 12200 deltavcs/exec/ReactiveConstraintGraph.java %0009private%0020void%0020validate()%0020{%000A%0009%0009for%0020(Constraint%0020c%0020:%0020constraints)%0020{%000A%0009%0009%0009if%0020(!c.check().test(this))%0020{%000A%0009%0009%0009%0009throw%0020new%0020ConstraintViolationException(c.name(),%0020"Constraint%0020violated:%0020"%0020+%0020c.name()%0020+%0020";%0020rolled%0020back
+KEY 2480 INSERT 12400 deltavcs/exec/ReactiveConstraintGraph.java %0020to%0020the%0020previous%0020valid%0020state");%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020Map<Cell<?>,%0020Object>%0020snapshot()%0020{%000A%0009%0009Map<Cell<?>,%0020Object>%0020snap%0020=%0020new%0020IdentityHashMap<>();%000A%0009%0009for%0020(Cell<?>%0020c%0020:%0020cells.values())%0020snap.put(c,%0020c.value);%000A
+KEY 2495 INSERT 12600 deltavcs/exec/ReactiveConstraintGraph.java %0009%0009return%0020snap;%000A%0009}%000A%000A%0009private%0020void%0020restore(Map<Cell<?>,%0020Object>%0020snap)%0020{%000A%0009%0009for%0020(Cell<?>%0020c%0020:%0020cells.values())%0020{%000A%0009%0009%0009if%0020(snap.containsKey(c))%0020c.value%0020=%0020snap.get(c);%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Convenience%0020for%0020constraints%0020t
+KEY 2510 INSERT 12800 deltavcs/exec/ReactiveConstraintGraph.java hat%0020read%0020a%0020cell%0020by%0020name.%0020*/%000A%0009public%0020<T>%0020Supplier<T>%0020reader(Cell<T>%0020cell)%0020{%000A%0009%0009return%0020cell::get;%000A%0009}%000A}%000A
+COMMIT_END
