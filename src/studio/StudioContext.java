@@ -1,5 +1,8 @@
 package studio;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,6 +33,65 @@ public final class StudioContext {
 		this.projectDir = projectDir;
 		this.assetsDir = projectDir.resolve("assets");
 		this.seed = seed;
+		if (projectDir != null) {
+			registerProjectResources(projectDir);
+		}
+	}
+
+	// ---- generic project resources -------------------------------------------------------------
+	// Any project may ship a <projectDir>/resources/ directory. Every StudioContext registers its
+	// project's resources directory (most recently used first), and the in-memory compiler's class
+	// loader serves files from those directories as classpath resources, so live Studio runs and
+	// DeltaVCS replay runs can load project resources with ClassLoader.getResourceAsStream(name).
+
+	private static final List<Path> RESOURCE_ROOTS = Collections.synchronizedList(new ArrayList<>());
+
+	/** Registers {@code <projectDir>/resources} if it exists, moving it to the front of the search order. */
+	public static void registerProjectResources(Path projectDir) {
+		Path root = projectDir.toAbsolutePath().normalize().resolve("resources");
+		if (!java.nio.file.Files.isDirectory(root)) {
+			return;
+		}
+		synchronized (RESOURCE_ROOTS) {
+			RESOURCE_ROOTS.remove(root);
+			RESOURCE_ROOTS.add(0, root);
+		}
+	}
+
+	/** Registered project {@code resources/} directories, most recently used first. */
+	public static List<Path> projectResourceRoots() {
+		synchronized (RESOURCE_ROOTS) {
+			return List.copyOf(RESOURCE_ROOTS);
+		}
+	}
+
+	/** This project's {@code resources/} directory (which may or may not exist). */
+	public Path resourcesDir() {
+		return projectDir.resolve("resources");
+	}
+
+	/** Resolves a file inside this project's {@code resources/} directory. */
+	public Path resourcePath(String relative) {
+		return resourcesDir().resolve(relative);
+	}
+
+	/**
+	 * Opens a project resource by its path relative to {@code resources/}: first from this project's
+	 * own resources directory, then from any other registered project resources directory.
+	 * Returns {@code null} when no such resource exists.
+	 */
+	public InputStream openResource(String relative) throws IOException {
+		Path own = resourcePath(relative);
+		if (Files.isRegularFile(own)) {
+			return Files.newInputStream(own);
+		}
+		for (Path root : projectResourceRoots()) {
+			Path p = root.resolve(relative).normalize();
+			if (p.startsWith(root) && Files.isRegularFile(p)) {
+				return Files.newInputStream(p);
+			}
+		}
+		return null;
 	}
 
 	public Path projectDir() {

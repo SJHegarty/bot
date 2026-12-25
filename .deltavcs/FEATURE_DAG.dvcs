@@ -68,3 +68,11 @@ DESC Reusable%0020CompactUi.TabBar%0020control%0020(active/hover%0020styling,%00
 REASON Gives%0020every%0020CompactUi%0020app%0020one%0020consistent%0020tab%0020strip%0020instead%0020of%0020ad-hoc%0020toggle%0020buttons,%0020and%0020lets%0020Studio%0020users%0020focus%0020on%0020the%0020running%0020application%0020itself%0020or%0020on%0020its%0020capabilities%0020(Feature%0020DAG,%0020reasons,%0020comments,%0020diffs)%0020as%0020separate%0020top-level%0020views.
 DEP feat-std-controls
 PLANNED_END
+PLANNED_BEGIN feat-studio-project-resources-classpath
+TITLE Add%0020generic%0020project%0020resources/%0020support:%0020StudioContext%0020registers%0020each%0020project's%0020<projectDir>/resources%0020directory,%0020and%0020the%0020in-memory%0020compiler's%0020class%0020loader%0020serves%0020files%0020from%0020registered%0020project%0020resources%0020directories%0020as%0020classpath%0020resources,%0020so%0020live%0020Studio%0020runs%0020and%0020DeltaVCS%0020replay%0020builds%0020can%0020load%0020non-.java%0020project%0020resources
+TYPE FEATURE
+DESC Add%0020generic%0020project%0020resources/%0020support:%0020StudioContext%0020registers%0020each%0020project's%0020<projectDir>/resources%0020directory,%0020and%0020the%0020in-memory%0020compiler's%0020class%0020loader%0020serves%0020files%0020from%0020registered%0020project%0020resources%0020directories%0020as%0020classpath%0020resources,%0020so%0020live%0020Studio%0020runs%0020and%0020DeltaVCS%0020replay%0020builds%0020can%0020load%0020non-.java%0020project%0020resources
+REASON Recorded%0020as%0020n37%0020(feature/project-resources-classpath)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-studio-top-tabs
+COMMENT 1798180035110 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n37/c-n37.
+PLANNED_END
