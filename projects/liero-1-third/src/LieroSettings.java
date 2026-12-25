@@ -90,19 +90,6 @@ public final class LieroSettings {
 	}
 
 	/**
-	 * Palette index of each extra worm (worms 3..64), one flat shade per worm. The 256-colour palette only
-	 * has the 46 unused entries 188..233, so the remaining 16 slots come from palette indices that no
-	 * terrain, sprite, effect, HUD element, menu or weapon-select screen draws and that no colour-cycling
-	 * animation rotates (verified by scanning rendered frames), all with material flags 0.
-	 */
-	private static final int[] EXTRA_WORM_PALETTE = {
-		188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203,
-		204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219,
-		220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233,
-		181, 182, 183, 172, 173, 174, 175, 142, 143, 144, 145, 146, 149, 132, 119, 105
-	};
-
-	/**
 	 * Three-sine-wave colour wheel for {@code 0 <= theta < 2*pi}: R = sin(theta), G = sin(theta + 120deg),
 	 * B = sin(theta + 240deg), mapping -1 to 0 and +1 to 255.
 	 */
@@ -138,19 +125,34 @@ public final class LieroSettings {
 	}
 
 	/**
-	 * Palette index of a worm's colour. Worms 1 and 2 keep the classic 5-shade ramps at 32 / 41;
-	 * worms 3..64 each own one dedicated palette entry.
+	 * Classic palette base of a worm's 5-shade ramp: worms 1 and 2 use 32 / 41, and worms 3..64 reuse worm 1's
+	 * art (shades 30..34). Only meaningful for palette bookkeeping; displayed worm colours come from the
+	 * worm's own 32-bit RGB ramp ({@link #wormRampRgb}).
 	 */
 	public static int wormColourBase(int index) {
-		if (index == 0) return 32;
-		if (index == 1) return 41;
-		return EXTRA_WORM_PALETTE[index - 2];
+		return index == 1 ? 41 : 32;
 	}
 
-	/** Palette index used for a worm's name / label text (classic worms use the lighter shade base+1). */
+	/** Classic palette index used for a worm's name / label text (the lighter shade base+1). */
 	public static int wormTextColour(int index) {
-		int base = wormColourBase(index);
-		return index < 2 ? base + 1 : base;
+		return wormColourBase(index) + 1;
+	}
+
+	/**
+	 * Unfaded 5-shade 32-bit RGB ramp ({@code 0xFFRRGGBB}, shade 0 = base-2 .. shade 4 = base+2) of worm
+	 * {@code index}. Worms 1 and 2 use their player-settings 6-bit colours with Liero 1.33's exact
+	 * {@code setWormColours} arithmetic; worms 3..64 use their exact 8-bit three-sine-wave colour.
+	 */
+	public int[] wormRampRgb(int index) {
+		if (index < 2) {
+			return LieroVga.wormRampFromVga6(wormSettings[index].rgb);
+		}
+		return LieroVga.wormRampFromRgb255(sineWheelRgb255(wormWheelTheta(index)));
+	}
+
+	/** Unfaded 32-bit RGB base colour of worm {@code index}. */
+	public int wormBaseRgb(int index) {
+		return wormRampRgb(index)[2];
 	}
 
 	public LieroSettings() {
@@ -186,7 +188,7 @@ public final class LieroSettings {
 		for (int i = 2; i < MAX_WORMS; i++) {
 			WormSettings ws = wormSettings[i];
 			ws.controller = 1;
-			ws.colour = wormColourBase(i);
+			ws.colour = 32;
 			ws.selWeapX = 50;
 			System.arraycopy(defControls[0], 0, ws.controls, 0, 7);
 			System.arraycopy(sineWheelVga6(wormWheelTheta(i)), 0, ws.rgb, 0, 3);

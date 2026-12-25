@@ -180,3 +180,12 @@ DEP feat-liero13-horizontal-wraparound-tiled-minimap
 CREATED_AT 1798186933818
 COMMENT 1798186933818 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020subfeature%0020n21/c-n21%0020(Feature%0020on%0020n20).
 PLANNED_END
+PLANNED_BEGIN feat-liero13-rgb-renderer
+TITLE Migrate%0020Liero%00201%2153%0020display%0020renderer%0020to%0020a%002032-bit%0020RGB%0020framebuffer
+TYPE FEATURE
+DESC Migrate%0020Liero%00201%2153's%0020display%0020renderer%0020from%0020the%00208-bit%0020paletted%0020framebuffer%0020to%0020a%002032-bit%0020RGB%0020framebuffer%0020(int[]%00200xFFRRGGBB):%0020LieroVga%0020keeps%0020the%00208-bit%0020index%0020plane%0020for%0020shadow/material%0020tests%0020and%0020legacy%0020readback,%0020writes%0020every%0020palette-indexed%0020pixel%0020through%0020the%0020current%0020palette%0020(fade,%0020global%0020screen%0020flash,%0020colour%0020cycling)%0020into%0020rgbScreen,%0020and%0020adds%0020setPixelRgb/getPixelRgb,%0020fillRectRgb,%0020drawRectRgb,%0020blendPixelRgb/blendRectRgb,%0020addLightRgb,%0020drawTextRgb,%0020blitIndexed%0020and%0020worm-ramp%0020drawing%0020(blitWormSprite,%0020setPixelWorm,%0020fillRectWorm,%0020drawTextWorm);%0020present()%0020copies%0020rgbScreen%0020straight%0020into%0020the%0020TYPE_INT_RGB%0020image;%0020EXTRA_WORM_PALETTE%0020and%0020the%002062-slot%0020flat%0020worm%0020palette%0020workaround%0020are%0020removed;%0020all%002064%0020worms%0020get%0020their%0020own%0020exact%00205-shade%002032-bit%0020RGB%0020ramp%0020from%0020Liero%00201.33's%0020setWormColours%0020formula%0020(worms%00201-2%0020from%0020player%00206-bit%0020colours,%0020worms%00203-64%0020from%0020the%0020exact%00208-bit%0020sine-wheel%0020colour),%0020used%0020for%0020worm%0020sprites,%0020minimap%0020dots,%0020flag%0020markers,%0020scoreboard%0020swatches%0020and%0020worm%0020name%0020text;%0020direct%0020RGB%0020colours%0020follow%0020fades%0020and%0020the%0020global%0020flash;%0020LieroLevel%0020stays%00208-bit;%0020LieroRgbRendererTests%0020added
+REASON Recorded%0020as%0020n22%0020(feature/rgb-renderer)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-live-scoreboard
+CREATED_AT 1798187917072
+COMMENT 1798187917072 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020subfeature%0020n22/c-n22%0020(Feature%0020on%0020n21).
+PLANNED_END

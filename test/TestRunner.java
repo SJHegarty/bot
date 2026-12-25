@@ -60,6 +60,7 @@ public final class TestRunner {
 		LieroSplitscreenTests.verifySplitscreen(workspaceRoot);
 		LieroWraparoundTests.verifyWraparound(workspaceRoot);
 		LieroScoreboardTests.verifyScoreboard(workspaceRoot);
+		LieroRgbRendererTests.verifyRgbRenderer(workspaceRoot);
 		DeltaVcsResourcesTests.verifyResourcesTrackedInDag(workspaceRoot);
 		DeltaVcsResourcesTests.verifyLieroTipSnapshot(workspaceRoot);
 		DeltaVcsResourcesTests.verifyRootHistoryStillReplays(workspaceRoot);

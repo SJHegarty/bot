@@ -1502,9 +1502,9 @@ public final class LieroGame {
 				int srcPos = sy * lw + vx;
 				int dstPos = (rectY1 + row) * vga.width + rectX1;
 				int first = Math.min(rectW, lw - vx);
-				System.arraycopy(game.level.data, srcPos, vga.screen, dstPos, first);
+				vga.blitIndexed(game.level.data, srcPos, dstPos, first);
 				if (first < rectW) {
-					System.arraycopy(game.level.data, sy * lw, vga.screen, dstPos + first, rectW - first);
+					vga.blitIndexed(game.level.data, sy * lw, dstPos + first, rectW - first);
 				}
 			}
 
@@ -1681,7 +1681,7 @@ public final class LieroGame {
 				}
 
 				byte[] wormSpr = game.sprites.worm[Math.max(0, Math.min(game.sprites.worm.length - 1, w.index))][w.direction][w.currentFrame];
-				vga.blitImage(wormSpr, tempX, tempY, 16, 16);
+				vga.blitWormSprite(wormSpr, tempX, tempY, 16, 16, w.index);
 				if (game.settings.shadow) {
 					vga.blitShadowImage(wormSpr, tempX - 3, tempY + 3, 16, 16, game.exe);
 				}
@@ -2016,12 +2016,12 @@ public final class LieroGame {
 	public void applyWormColours() {
 		vga.origpal.setWormColours(32, settings.wormSettings[0].rgb);
 		vga.origpal.setWormColours(41, settings.wormSettings[1].rgb);
-		// Worms 3..64: one dedicated flat palette entry each, coloured from the sine-wave colour wheel.
-		for (int i = 2; i < LieroSettings.MAX_WORMS; i++) {
-			int base = LieroSettings.wormColourBase(i);
-			int[] c = settings.wormSettings[i].rgb;
-			vga.origpal.scaleAdd(base, c, 64, 0);
+		// Every worm gets its own exact 5-shade 32-bit RGB ramp for the RGB framebuffer.
+		int[][] ramps = new int[LieroSettings.MAX_WORMS][];
+		for (int i = 0; i < LieroSettings.MAX_WORMS; i++) {
+			ramps[i] = settings.wormRampRgb(i);
 		}
+		vga.setWormRamps(ramps);
 		vga.pal.copyFrom(vga.origpal);
 		vga.activatePalette();
 	}
@@ -2411,8 +2411,12 @@ public final class LieroGame {
 			String t = fitText(title, panelW - 4);
 			vga.drawText(exe, t, px + (panelW - vga.getTextWidth(exe, t)) / 2, py + SB_PAD - 1, SB_WHITE);
 			String sb = fitText(sub, panelW - 4);
-			int subCol = gameOver ? LieroSettings.wormTextColour(ranked.get(0).index) : SB_LIGHT;
-			vga.drawText(exe, sb, px + (panelW - vga.getTextWidth(exe, sb)) / 2, py + SB_PAD + 9, subCol);
+			int subWorm = gameOver ? ranked.get(0).index : -1;
+			if (subWorm >= 0) {
+				vga.drawTextWorm(exe, sb, px + (panelW - vga.getTextWidth(exe, sb)) / 2, py + SB_PAD + 9, subWorm, 3);
+			} else {
+				vga.drawText(exe, sb, px + (panelW - vga.getTextWidth(exe, sb)) / 2, py + SB_PAD + 9, SB_LIGHT);
+			}
 			int sepY = py + SB_PAD + SB_HEADER_H - 3;
 			vga.fillRect(px + 2, sepY, panelW - 4, 1, SB_LIGHT);
 
@@ -2435,7 +2439,7 @@ public final class LieroGame {
 				}
 
 				int textY = ry + Math.max(0, (rowH - 8) / 2);
-				int textCol = out ? SB_DIM : (leader ? SB_WHITE : LieroSettings.wormTextColour(w.index));
+				int textCol = out ? SB_DIM : (leader ? SB_WHITE : -1);
 				String rank = "#" + (i + 1);
 				vga.drawText(exe, rank, cx, textY, leader ? SB_GOLD : (out ? SB_DIM : SB_LIGHT));
 
@@ -2443,13 +2447,15 @@ public final class LieroGame {
 				int sx = cx + 20;
 				int sy = ry + Math.max(0, (rowH - 6) / 2);
 				vga.fillRect(sx, sy, 6, 6, 0);
-				vga.fillRect(sx + 1, sy + 1, 4, 4, LieroSettings.wormColourBase(w.index));
+				vga.fillRectWorm(sx + 1, sy + 1, 4, 4, w.index, 2);
 
 				int scoreX = cx + colW - scoreW;
 				int nameX = sx + 10;
 				String name = fitText(w.settings.name + (out ? " (OUT)" : ""), scoreX - 4 - nameX);
-				vga.drawText(exe, name, nameX, textY, textCol);
-				vga.drawText(exe, scoreboardScore(w), scoreX, textY, textCol);
+				if (textCol < 0) vga.drawTextWorm(exe, name, nameX, textY, w.index, 3);
+				else vga.drawText(exe, name, nameX, textY, textCol);
+				if (textCol < 0) vga.drawTextWorm(exe, scoreboardScore(w), scoreX, textY, w.index, 3);
+				else vga.drawText(exe, scoreboardScore(w), scoreX, textY, textCol);
 			}
 		} finally {
 			vga.resetClip();
@@ -2573,8 +2579,7 @@ public final class LieroGame {
 			if (!w.visible) continue;
 			int wx = mapX + (ftoi(w.x) * mapW) / level.width;
 			int wy = mapY + (ftoi(w.y) * mapH) / level.height;
-			int col = w.settings.colour;
-			vga.fillRect(wx - 1, wy - 1, 2, 2, col);
+			vga.fillRectWorm(wx - 1, wy - 1, 2, 2, w.index, 2);
 		}
 	}
 
@@ -2601,17 +2606,17 @@ public final class LieroGame {
 			for (int t = 0; t < Math.min(2, worms.size()); t++) {
 				int by = mapY + (flagBaseY[t] * mapH) / level.height;
 				int half = dot + 2;
-				int col = worms.get(t).settings.colour;
+				int col = worms.get(t).index;
 				for (int bx : tiledMinimapXs(flagBaseX[t], tileW, fbW)) {
 					int y0 = Math.max(mapY, by - half), y1 = Math.min(mapY + mapH - 1, by + half);
 					for (int x = bx - half; x <= bx + half; x++) {
 						if (x < 0 || x >= fbW) continue;
-						vga.putPixel(x, y0, col);
-						vga.putPixel(x, y1, col);
+						vga.setPixelWorm(x, y0, col, 2);
+						vga.setPixelWorm(x, y1, col, 2);
 					}
 					for (int y = y0; y <= y1; y++) {
-						if (bx - half >= 0) vga.putPixel(bx - half, y, col);
-						if (bx + half < fbW) vga.putPixel(bx + half, y, col);
+						if (bx - half >= 0) vga.setPixelWorm(bx - half, y, col, 2);
+						if (bx + half < fbW) vga.setPixelWorm(bx + half, y, col, 2);
 					}
 				}
 			}
@@ -2622,7 +2627,7 @@ public final class LieroGame {
 				if (t >= worms.size()) continue;
 				int fy = mapY + (ftoi(o.y) * mapH) / level.height;
 				for (int fx : tiledMinimapXs(level.wrapX(ftoi(o.x)), tileW, fbW)) {
-					drawTiledMinimapDot(mapY, mapH, fbW, fx, fy, dot, LieroSettings.wormTextColour(t));
+					drawTiledMinimapDot(mapY, mapH, fbW, fx, fy, dot, t, 3);
 				}
 			}
 		}
@@ -2630,7 +2635,7 @@ public final class LieroGame {
 			if (!w.visible) continue;
 			int wy = mapY + (ftoi(w.y) * mapH) / level.height;
 			for (int wx : tiledMinimapXs(level.wrapX(ftoi(w.x)), tileW, fbW)) {
-				drawTiledMinimapDot(mapY, mapH, fbW, wx, wy, dot, w.settings.colour);
+				drawTiledMinimapDot(mapY, mapH, fbW, wx, wy, dot, w.index, 2);
 			}
 		}
 	}
@@ -2652,14 +2657,14 @@ public final class LieroGame {
 	}
 
 	/** Marker dot on the tiled minimap with a 1px black outline, clipped to the band content and [0, fbW). */
-	private void drawTiledMinimapDot(int mapY, int mapH, int fbW, int cx, int cy, int size, int col) {
+	private void drawTiledMinimapDot(int mapY, int mapH, int fbW, int cx, int cy, int size, int worm, int shade) {
 		int x0 = cx - size / 2;
 		int y0 = Math.max(mapY, Math.min(mapY + mapH - size, cy - size / 2));
 		int ox0 = Math.max(0, x0 - 1), oy0 = Math.max(mapY, y0 - 1);
 		int ox1 = Math.min(fbW, x0 + size + 1), oy1 = Math.min(mapY + mapH, y0 + size + 1);
 		if (ox1 > ox0 && oy1 > oy0) vga.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0, 0);
 		int cx0 = Math.max(0, x0), cx1 = Math.min(fbW, x0 + size);
-		if (cx1 > cx0) vga.fillRect(cx0, y0, cx1 - cx0, size, col);
+		if (cx1 > cx0) vga.fillRectWorm(cx0, y0, cx1 - cx0, size, worm, shade);
 	}
 
 	public boolean isGameOver() {

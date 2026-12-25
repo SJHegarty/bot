@@ -89,7 +89,7 @@ public final class LieroWeapSel {
 			LieroSettings.WormSettings ws = game.settings.wormSettings[i];
 			int w = vga.getTextWidth(exe, ws.name);
 			vga.drawRoundedBox(columnX[i] + 29 - w / 2, 18, 0, 7, w);
-			vga.drawText(exe, ws.name, columnX[i] + 31 - w / 2, 19, LieroSettings.wormTextColour(i));
+			vga.drawTextWorm(exe, ws.name, columnX[i] + 31 - w / 2, 19, i, 3);
 		}
 		String levText = game.settings.randomLevel || game.settings.levelFile.isEmpty()
 				? "LEVEL: RANDOM"
@@ -269,7 +269,7 @@ public final class LieroWeapSel {
 					x = 4;
 					y -= 8;
 				}
-				vga.drawText(exe, t, x, y, LieroSettings.wormTextColour(i));
+				vga.drawTextWorm(exe, t, x, y, i, 3);
 				x += w + 8;
 			}
 		}

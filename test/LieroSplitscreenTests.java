@@ -407,11 +407,11 @@ final class LieroSplitscreenTests {
 			Object worm = get(vp, "worm");
 			TestSupport.check(get(worm, "viewport") == vp, tag + " worm " + i + " owns its viewport");
 		}
-		// Distinct worm colours: every worm's sprite uses its own palette ramp.
+		// Distinct worm colours: every worm has its own 32-bit RGB ramp.
 		byte[][][][] spr = (byte[][][][]) get(s.sprites, "worm");
 		java.util.Set<Integer> bases = new java.util.HashSet<>();
 		for (int i = 0; i < worms; i++) {
-			bases.add((Integer) cls("LieroSettings").getMethod("wormColourBase", int.class).invoke(null, i));
+			bases.add(((int[]) s.settings.getClass().getMethod("wormRampRgb", int.class).invoke(s.settings, i))[2]);
 		}
 		TestSupport.check(bases.size() == worms && spr.length >= worms, tag + " worms have distinct colour ramps");
 
@@ -687,10 +687,13 @@ final class LieroSplitscreenTests {
 				double th = (Double) cls("LieroSettings").getMethod("wormWheelTheta", int.class).invoke(null, i);
 				int[] w6 = (int[]) cls("LieroSettings").getMethod("sineWheelVga6", double.class).invoke(null, th);
 				TestSupport.check(c[0] == w6[0] && c[1] == w6[1] && c[2] == w6[2], "worm " + (i + 1) + " uses its sine-wheel colour");
-				TestSupport.check((Integer) get(ws[i], "colour") == base, "worm " + (i + 1) + " colour index is its palette slot");
 			}
 		}
-		TestSupport.check(bases.size() == 64, "all 64 worms own distinct palette indices (got " + bases.size() + ")");
+		java.util.Set<Integer> rampBases = new java.util.HashSet<>();
+		for (int i = 0; i < 64; i++) {
+			rampBases.add(((int[]) settings.getClass().getMethod("wormRampRgb", int.class).invoke(settings, i))[2]);
+		}
+		TestSupport.check(rampBases.size() == 64, "all 64 worms own distinct 32-bit RGB base colours (got " + rampBases.size() + ")");
 		TestSupport.check(rgbs.size() == 64, "all 64 worms have distinct 6-bit colours (got " + rgbs.size() + ")");
 		System.out.println("  sine wheel: 64 distinct worm colours and palette slots");
 	}
@@ -721,15 +724,13 @@ final class LieroSplitscreenTests {
 		game.getClass().getMethod("renderInGame").invoke(game);
 		long ms = (System.nanoTime() - t0) / 1_000_000;
 
-		// Palette integrity: every extra worm's palette entry still holds its own sine-wheel colour.
-		Object origpal = get(s.vga, "origpal");
-		int[] pr = (int[]) get(origpal, "r"), pg = (int[]) get(origpal, "g"), pb = (int[]) get(origpal, "b");
+		// Colour integrity: every extra worm's registered RGB ramp still matches its sine-wheel ramp after ticking.
 		Object[] ws = (Object[]) get(s.settings, "wormSettings");
 		for (int i = 2; i < 64; i++) {
-			int base = (Integer) get(ws[i], "colour");
-			int[] c = (int[]) get(ws[i], "rgb");
-			TestSupport.check(pr[base] == c[0] && pg[base] == c[1] && pb[base] == c[2],
-					"worm " + (i + 1) + " palette entry " + base + " keeps its colour after ticking");
+			int[] want = (int[]) s.settings.getClass().getMethod("wormRampRgb", int.class).invoke(s.settings, i);
+			int[] got = (int[]) s.vga.getClass().getMethod("wormRampRgb", int.class).invoke(s.vga, i);
+			TestSupport.check(java.util.Arrays.equals(want, got),
+					"worm " + (i + 1) + " keeps its own 32-bit RGB ramp after ticking");
 		}
 		// Classic P1 base colour untouched.
 		TestSupport.check((Integer) get(ws[0], "colour") == 32 && (Integer) get(ws[1], "colour") == 41, "P1/P2 keep palette bases 32/41");
