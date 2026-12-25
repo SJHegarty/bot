@@ -279,3 +279,12 @@ DEP feat-liero13-bordered-worm-viewport-panels
 CREATED_AT 1798198819403
 COMMENT 1798198819403 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020subfeature%0020n32/c-n32%0020(Bug%0020fix%0020on%0020n31).
 PLANNED_END
+PLANNED_BEGIN feat-liero13-oklch-perceptual-colour-wheel
+TITLE Liero%00201%2153%0020perceptually%0020consistent%0020worm%0020colour%0020wheel%0020(n33%0020FEATURE%0020on%0020n32):%0020sineWheelRgb255%0020now%0020maps%0020the%0020wheel%0020angle%0020to%0020an%0020OKLCH%0020hue%0020at%0020constant%0020perceived%0020lightness%0020WHEEL_LIGHTNESS%0020=%00200.72%0020and%0020chroma%0020WHEEL_CHROMA%0020=%00200.12%0020via%0020compactui.OkLab.okLchToSrgbGamutSafe,%0020so%0020worms%00203..64%0020keep%0020equal%0020perceived%0020brightness%0020around%0020the%0020wheel%0020(the%0020old%0020three-sine%0020wheel%0020swung%0020between%0020OKLab%0020L%00200.51%0020and%00200.88);%0020historical%0020method%0020names%0020kept;%0020P1/P2%0020classic%0020defaults%0020unchanged;%0020LieroSplitscreenTests%0020now%0020checks%0020uniform%0020OKLab%0020L%0020and%0020chroma%0020for%0020all%0020360%0020hues
+TYPE FEATURE
+DESC Liero%00201%2153%0020perceptually%0020consistent%0020worm%0020colour%0020wheel%0020(n33%0020FEATURE%0020on%0020n32):%0020sineWheelRgb255%0020now%0020maps%0020the%0020wheel%0020angle%0020to%0020an%0020OKLCH%0020hue%0020at%0020constant%0020perceived%0020lightness%0020WHEEL_LIGHTNESS%0020=%00200.72%0020and%0020chroma%0020WHEEL_CHROMA%0020=%00200.12%0020via%0020compactui.OkLab.okLchToSrgbGamutSafe,%0020so%0020worms%00203..64%0020keep%0020equal%0020perceived%0020brightness%0020around%0020the%0020wheel%0020(the%0020old%0020three-sine%0020wheel%0020swung%0020between%0020OKLab%0020L%00200.51%0020and%00200.88);%0020historical%0020method%0020names%0020kept;%0020P1/P2%0020classic%0020defaults%0020unchanged;%0020LieroSplitscreenTests%0020now%0020checks%0020uniform%0020OKLab%0020L%0020and%0020chroma%0020for%0020all%0020360%0020hues
+REASON Recorded%0020as%0020n33%0020(feature/oklch-perceptual-colour-wheel)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-cpu-ai-skip-eliminated-targets
+CREATED_AT 1798201737000
+COMMENT 1798201737000 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n33/c-n33%0020(Feature%0020on%0020n32).
+PLANNED_END

@@ -138,3 +138,12 @@ DEP feat-compactui-layout-transition-hook
 CREATED_AT 1798196173341
 COMMENT 1798196173341 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n45/c-n45%0020(Feature%0020on%0020n44).
 PLANNED_END
+PLANNED_BEGIN feat-compactui-oklab
+TITLE OKLab%0020/%0020OKLCH%0020perceptual%0020colour%0020space%0020in%0020CompactUi%0020(n46%0020FEATURE%0020on%0020n45):%0020new%0020compactui.OkLab%0020with%0020Bjorn%0020Ottosson%0020matrices%0020for%0020sRGB%0020<->%0020linear%0020RGB%0020<->%0020LMS%0020cube%0020roots%0020<->%0020OKLab%0020(L,%0020a,%0020b)%0020<->%0020OKLCH%0020(L,%0020C,%0020h);%0020Lab%0020and%0020Lch%0020records;%0020srgbToOkLab(int/Color),%0020okLabToSrgb%0020/%0020okLabToColor%0020with%0020gamut%0020clamping,%0020inSrgbGamut,%0020maxChromaInGamut%0020binary%0020search,%0020okLchToSrgbGamutSafe%0020reducing%0020chroma%0020while%0020holding%0020perceived%0020lightness%0020L%0020and%0020hue%0020constant,%0020perceptualPalette%0020of%0020evenly%0020spaced%0020equal-lightness%0020hues,%0020and%0020lerpSrgb%0020/%0020lerp%0020OKLab%0020interpolation;%0020test/OkLabTests%0020registered%0020in%0020TestRunner
+TYPE FEATURE
+DESC OKLab%0020/%0020OKLCH%0020perceptual%0020colour%0020space%0020in%0020CompactUi%0020(n46%0020FEATURE%0020on%0020n45):%0020new%0020compactui.OkLab%0020with%0020Bjorn%0020Ottosson%0020matrices%0020for%0020sRGB%0020<->%0020linear%0020RGB%0020<->%0020LMS%0020cube%0020roots%0020<->%0020OKLab%0020(L,%0020a,%0020b)%0020<->%0020OKLCH%0020(L,%0020C,%0020h);%0020Lab%0020and%0020Lch%0020records;%0020srgbToOkLab(int/Color),%0020okLabToSrgb%0020/%0020okLabToColor%0020with%0020gamut%0020clamping,%0020inSrgbGamut,%0020maxChromaInGamut%0020binary%0020search,%0020okLchToSrgbGamutSafe%0020reducing%0020chroma%0020while%0020holding%0020perceived%0020lightness%0020L%0020and%0020hue%0020constant,%0020perceptualPalette%0020of%0020evenly%0020spaced%0020equal-lightness%0020hues,%0020and%0020lerpSrgb%0020/%0020lerp%0020OKLab%0020interpolation;%0020test/OkLabTests%0020registered%0020in%0020TestRunner
+REASON Recorded%0020as%0020n46%0020(feature/compactui-oklab)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-execution-dag-indent-tree
+CREATED_AT 1798201735821
+COMMENT 1798201735821 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n46/c-n46%0020(Feature%0020on%0020n45).
+PLANNED_END

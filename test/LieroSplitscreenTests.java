@@ -750,26 +750,56 @@ final class LieroSplitscreenTests {
 				tag + " sine wheel rgb " + r + "," + g + "," + b + " (got " + got[0] + "," + got[1] + "," + got[2] + ")");
 	}
 
-	/** Three-sine colour wheel values at key angles, 6-bit scaling, and distinct colours for worms 3..64. */
+	/** OKLCH colour wheel: uniform perceived lightness and chroma around the wheel, 6-bit scaling, distinct worm colours. */
 	static void verifySineWheelColours() throws Exception {
 		double pi = Math.PI;
-		checkRgb(sineRgb(0), 128, 238, 17, "theta 0");
-		checkRgb(sineRgb(pi / 2), 255, 64, 64, "theta pi/2");
-		checkRgb(sineRgb(2 * pi / 3), 238, 17, 127, "theta 2pi/3");
-		checkRgb(sineRgb(pi), 128, 17, 238, "theta pi");
-		checkRgb(sineRgb(4 * pi / 3), 17, 127, 238, "theta 4pi/3");
-		checkRgb(sineRgb(3 * pi / 2), 0, 191, 191, "theta 3pi/2");
+		double wheelL = (Double) cls("LieroSettings").getField("WHEEL_LIGHTNESS").get(null);
+		double wheelC = (Double) cls("LieroSettings").getField("WHEEL_CHROMA").get(null);
+		TestSupport.check(Math.abs(wheelL - 0.72) < 1e-12 && Math.abs(wheelC - 0.12) < 1e-12,
+				"colour wheel uses OKLCH L=0.72, C=0.12 (got " + wheelL + ", " + wheelC + ")");
+		double minL = 9, maxL = -9, minC = 9, maxC = -9;
 		for (int k = 0; k < 360; k++) {
 			double th = k * 2 * pi / 360;
 			int[] c = sineRgb(th);
-			for (int j = 0; j < 3; j++) {
-				double expect = (Math.sin(th + j * 2 * pi / 3) + 1.0) * 0.5 * 255.0;
-				TestSupport.check(Math.abs(c[j] - expect) <= 0.5 + 1e-9, "wheel component follows (sin+1)/2*255 at " + k + " deg");
-			}
+			int rgb = (c[0] << 16) | (c[1] << 8) | c[2];
+			compactui.OkLab.Lab lab = compactui.OkLab.srgbToOkLab(rgb);
+			compactui.OkLab.Lch lch = compactui.OkLab.okLabToOkLch(lab);
+			minL = Math.min(minL, lab.L());
+			maxL = Math.max(maxL, lab.L());
+			minC = Math.min(minC, lch.C());
+			maxC = Math.max(maxC, lch.C());
+			TestSupport.check(Math.abs(lab.L() - wheelL) <= 0.015,
+					"colour wheel hue " + k + " deg has OKLab L within 0.015 of " + wheelL + " (got " + lab.L() + ")");
+			TestSupport.check(Math.abs(lch.C() - wheelC) <= 0.01,
+					"colour wheel hue " + k + " deg keeps OKLCH chroma " + wheelC + " (got " + lch.C() + ")");
+			double h = lch.hRadians();
+			if (h < 0) h += 2 * pi;
+			double dh = Math.abs(h - th);
+			dh = Math.min(dh, 2 * pi - dh);
+			TestSupport.check(dh < 0.05, "colour wheel angle " + k + " deg is the OKLCH hue (got " + Math.toDegrees(h) + ")");
+			int want = compactui.OkLab.okLchToSrgbGamutSafe(wheelL, wheelC, th);
+			TestSupport.check(rgb == want, "colour wheel at " + k + " deg equals OkLab.okLchToSrgbGamutSafe");
 		}
+		TestSupport.check(maxL - minL <= 0.015, "colour wheel perceived lightness spread <= 0.015 (got " + (maxL - minL) + ")");
+		// The old three-sine wheel varied widely in perceived lightness; confirm the new wheel is far flatter.
+		double sMin = 9, sMax = -9;
+		for (int k = 0; k < 360; k++) {
+			double th = k * 2 * pi / 360;
+			int sr = (int) Math.round((Math.sin(th) + 1) * 0.5 * 255), sg = (int) Math.round((Math.sin(th + 2 * pi / 3) + 1) * 0.5 * 255);
+			int sb = (int) Math.round((Math.sin(th + 4 * pi / 3) + 1) * 0.5 * 255);
+			double L = compactui.OkLab.srgbToOkLab((sr << 16) | (sg << 8) | sb).L();
+			sMin = Math.min(sMin, L);
+			sMax = Math.max(sMax, L);
+		}
+		TestSupport.check(sMax - sMin > 0.3, "old sine wheel lightness spread is large (" + (sMax - sMin) + ")");
+		System.out.println("  colour wheel OKLab L " + minL + " .. " + maxL + ", chroma " + minC + " .. " + maxC
+				+ " (old sine wheel L " + sMin + " .. " + sMax + ")");
+
+		int[] c90 = sineRgb(pi / 2);
 		int[] v6 = (int[]) cls("LieroSettings").getMethod("sineWheelVga6", double.class).invoke(null, pi / 2);
-		TestSupport.check(v6[0] == 63 && v6[1] == 16 && v6[2] == 16, "sineWheelVga6 scales 255,64,64 to 63,16,16 (got "
-				+ v6[0] + "," + v6[1] + "," + v6[2] + ")");
+		for (int j = 0; j < 3; j++) {
+			TestSupport.check(v6[j] == (int) Math.round(c90[j] * 63.0 / 255.0), "sineWheelVga6 scales component " + j + " to 6-bit");
+		}
 
 		Object settings = cls("LieroSettings").getConstructor().newInstance();
 		Object[] ws = (Object[]) get(settings, "wormSettings");
