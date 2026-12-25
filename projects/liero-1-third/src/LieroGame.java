@@ -1483,8 +1483,8 @@ public final class LieroGame {
 			}
 
 			// Banners (You're 'IT' now!, Killed X, X committed suicide). Positioned relative to this
-			// viewport's top, and below the compact HUD overlay strip when the overlay is shown.
-			int bannerOffsY = rectY1 + (overlayHud ? 17 : 0);
+			// viewport's top (the compact HUD overlay strip sits at the bottom, so the top is free).
+			int bannerOffsY = rectY1;
 			if (bannerY > -8 && worm.health <= 0 && game.settings.gameMode == LieroSettings.GM_GAME_OF_TAG && game.gotChanged) {
 				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 3, bannerOffsY + bannerY + 1, 0);
 				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 2, bannerOffsY + bannerY, 50);
@@ -1744,16 +1744,19 @@ public final class LieroGame {
 		}
 
 		/**
-		 * Compact HUD overlay in the top-left corner of the viewport: a ~14px tall dark strip holding the
-		 * health bar, the ammo / reload bar and a short "K:n L:n" readout, plus the weapon name in the
-		 * top-right corner while the worm holds CHANGE. Drawn after the world so it sits on the playfield.
+		 * Compact HUD overlay in the bottom-left corner of the viewport: a ~14px tall dark strip holding the
+		 * health bar, the ammo / reload bar and a short "K:n L:n" readout, plus the weapon name at the
+		 * bottom-right, just above the strip, while the worm holds CHANGE (lifted above the minimap when the
+		 * classic 2x1 minimap sits in this viewport's bottom-right corner). Drawn after the world so it sits
+		 * on the playfield.
 		 */
 		private void drawOverlayHud(LieroGame game, LieroVga vga) {
 			final int barW = 52;
 			final int stripW = 104;
 			final int stripH = 14;
 			int ox = rectX1 + 2;
-			int oy = rectY1 + 2;
+			// Bottom-left, 2px in from the viewport's bottom edge.
+			int oy = rectY1 + rectH - stripH - 2;
 			vga.setClip(rectX1, rectY1, rectW, rectH);
 			try {
 				// Dark backdrop: black on a checkerboard of pixels keeps a hint of the terrain underneath.
@@ -1822,12 +1825,21 @@ public final class LieroGame {
 					vga.drawText(game.exe, "RELOAD", ox + 4, oy + 3, 50);
 				}
 
-				// Weapon name in the top-right corner while changing weapons
+				// Weapon name at the bottom-right, just above the HUD strip, while changing weapons
 				if (worm.visible && worm.testCtrl(game, LieroSettings.CTRL_CHANGE)) {
 					String name = cw.name.toUpperCase();
 					int nw = name.length() * 4;
 					int nx = rectX1 + rectW - nw - 4;
-					int ny = rectY1 + 3;
+					// Label box spans ny-2 .. ny+5; keep its bottom 2px above the strip.
+					int ny = oy - 8;
+					int[] map = game.minimapOverlayRect();
+					if (map != null) {
+						// Minimap frame occupies map-1 .. map+size; lift the label above it on overlap.
+						int boxL = nx - 2, boxR = nx + nw, boxT = ny - 2, boxB = ny + 5;
+						boolean overlap = boxL <= map[0] + map[2] && boxR >= map[0] - 1
+								&& boxT <= map[1] + map[3] && boxB >= map[1] - 1;
+						if (overlap) ny = (map[1] - 1) - 2 - 5;
+					}
 					vga.fillRect(nx - 2, ny - 2, nw + 3, 8, 0);
 					vga.drawTextSmall(game.sprites, name, nx, ny);
 				}
@@ -2131,7 +2143,7 @@ public final class LieroGame {
 			v.draw(this, vga, true);
 		}
 
-		// Minimap overlay: bottom-centre for classic 2x1, bottom-right corner for larger grids
+		// Minimap overlay: bottom-right above the HUD strip for classic 2x1, top-right corner for larger grids
 		if (settings.map) {
 			drawMinimap();
 		}
@@ -2219,24 +2231,38 @@ public final class LieroGame {
 		}
 	}
 
-	private void drawMinimap() {
-		if (!isClassicSplit()) {
-			// Larger grids: compact minimap overlay in the bottom-right corner of the screen.
-			int mapW = 64;
-			int mapH = 36;
-			int mapX = vga.width - mapW - 4;
-			int mapY = vga.height - mapH - 4;
-			drawMinimapFrame(mapX, mapY, mapW, mapH);
-			drawMinimapAt(mapX, mapY, mapW, mapH);
-			return;
+	/**
+	 * In-game minimap overlay content rectangle {x, y, w, h} (a 1px frame is drawn just outside it), or
+	 * {@code null} when the map is disabled. Placed clear of every viewport's bottom-left HUD strip:
+	 * <ul>
+	 * <li>Classic 2x1: bottom-right corner of the screen, raised above P2's bottom strip. Content
+	 * (215,142) 102x38, frame x 214..317, y 141..180; P2's strip spans x 164..267, y 183..196.</li>
+	 * <li>Larger grids: top-right corner of the screen. Content (fbW-68,4) 64x36, frame y 3..40, while
+	 * the top row's strips are at its bottom; a 64px map would not fit right of the bottom-right strip.</li>
+	 * </ul>
+	 */
+	public int[] minimapOverlayRect() {
+		if (!settings.map) return null;
+		if (isClassicSplit()) {
+			int mapW = 102;
+			int mapH = 38;
+			// 2px inset from the right edge (including the 1px frame).
+			int mapX = vga.width - mapW - 3;
+			// Strip top in the single row is y = 1 + 198 - 14 - 2 = 183; frame bottom 2px above it.
+			int stripTop = 183;
+			int mapY = stripTop - 3 - mapH;
+			return new int[] {mapX, mapY, mapW, mapH};
 		}
-		// Classic 2x1: minimap overlay at the bottom centre, straddling the two cells.
-		int mapW = 102;
-		int mapH = 38;
-		int mapX = (vga.width - mapW) / 2;
-		int mapY = vga.height - mapH - 3;
-		drawMinimapFrame(mapX, mapY, mapW, mapH);
-		drawMinimapAt(mapX, mapY, mapW, mapH);
+		int mapW = 64;
+		int mapH = 36;
+		return new int[] {vga.width - mapW - 4, 4, mapW, mapH};
+	}
+
+	private void drawMinimap() {
+		int[] m = minimapOverlayRect();
+		if (m == null) return;
+		drawMinimapFrame(m[0], m[1], m[2], m[3]);
+		drawMinimapAt(m[0], m[1], m[2], m[3]);
 	}
 
 	/** 1px dark frame so the minimap overlay reads clearly on top of the terrain. */

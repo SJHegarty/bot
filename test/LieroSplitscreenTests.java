@@ -133,6 +133,123 @@ final class LieroSplitscreenTests {
 		return n;
 	}
 
+	static boolean intersects(int[] a, int[] b) {
+		return a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
+	}
+
+	static byte[] renderScreen(Object game, Object vga) throws Exception {
+		game.getClass().getMethod("renderInGame").invoke(game);
+		return ((byte[]) get(vga, "screen")).clone();
+	}
+
+	/**
+	 * The bottom-left HUD strip of every viewport must not overlap the minimap overlay (including its 1px
+		 * frame), the old top-left strip position must be gone, kill banners sit near the viewport top, and the
+	 * CHANGE weapon label sits at the bottom-right without covering the strip or the minimap.
+	 */
+	static void verifyOverlayClearOfMinimap(Sim s, int cols, int rows, String tag) throws Exception {
+		Object game = s.game;
+		int w = (Integer) get(s.vga, "width");
+		int h = (Integer) get(s.vga, "height");
+		boolean mapWas = (Boolean) get(s.settings, "map");
+		set(s.settings, "map", true);
+		try {
+			int[] m = (int[]) game.getClass().getMethod("minimapOverlayRect").invoke(game);
+			TestSupport.check(m != null, tag + " minimap overlay rectangle available when the map is enabled");
+			// Frame-inclusive minimap bounds.
+			int[] frame = {m[0] - 1, m[1] - 1, m[0] + m[2], m[1] + m[3]};
+			TestSupport.check(frame[0] >= 0 && frame[1] >= 0 && frame[2] < w && frame[3] < h,
+					tag + " minimap frame lies inside the framebuffer");
+			if (cols == 2 && rows == 1) {
+				TestSupport.check(m[0] == 215 && m[1] == 142 && m[2] == 102 && m[3] == 38,
+						"2x1 minimap sits bottom-right above P2's strip at (215,142) 102x38 (got " + m[0] + "," + m[1]
+								+ " " + m[2] + "x" + m[3] + ")");
+			} else {
+				TestSupport.check(m[0] == w - 68 && m[1] == 4 && m[2] == 64 && m[3] == 36,
+						tag + " minimap sits in the top-right corner at (" + (w - 68) + ",4) 64x36 (got " + m[0] + "," + m[1]
+								+ " " + m[2] + "x" + m[3] + ")");
+			}
+			List<Object> viewports = list(game, "viewports");
+			for (int i = 0; i < viewports.size(); i++) {
+				Object vp = viewports.get(i);
+				int vx = (Integer) get(vp, "rectX1");
+				int vy = (Integer) get(vp, "rectY1");
+				int[] strip = {vx + 2, vy + 198 - 16, vx + 2 + 103, vy + 198 - 16 + 13};
+				TestSupport.check(!intersects(strip, frame), tag + " viewport " + i + " bottom HUD strip [" + strip[0] + ".."
+						+ strip[2] + ", " + strip[1] + ".." + strip[3] + "] does not overlap the minimap frame [" + frame[0] + ".."
+						+ frame[2] + ", " + frame[1] + ".." + frame[3] + "]");
+			}
+
+			// Pixel check: the strip's black border/checkerboard darkens the bottom-left, and the top-left
+			// corner (old strip position) is back to plain terrain apart from banners.
+			byte[] withMap = renderScreen(game, s.vga);
+			for (int i = 0; i < viewports.size(); i++) {
+				Object vp = viewports.get(i);
+				int vx = (Integer) get(vp, "rectX1");
+				int vy = (Integer) get(vp, "rectY1");
+				int stripY = vy + 198 - 16;
+				int border = 0;
+				for (int px = vx + 2; px < vx + 2 + 104; px++) {
+					if (withMap[stripY * w + px] == 0) border++;
+					if (withMap[(stripY + 13) * w + px] == 0) border++;
+				}
+				TestSupport.check(border == 2 * 104, tag + " viewport " + i + " bottom strip has its solid black top/bottom border ("
+						+ border + "/208)");
+			}
+
+			// Kill banner: force viewport 0's worm dead with its banner fully slid in, and look for the banner
+			// text colour (50) near the top of every viewport but not where the old below-strip offset put it.
+			Object vp0 = viewports.get(0);
+			Object worm0 = get(vp0, "worm");
+			int savedHealth = (Integer) get(worm0, "health");
+			int savedBanner = (Integer) get(vp0, "bannerY");
+			set(worm0, "health", 0);
+			set(vp0, "bannerY", 2);
+			byte[] banner = renderScreen(game, s.vga);
+			set(worm0, "health", savedHealth);
+			set(vp0, "bannerY", savedBanner);
+			for (int i = 1; i < viewports.size(); i++) {
+				Object vp = viewports.get(i);
+				int vx = (Integer) get(vp, "rectX1");
+				int vy = (Integer) get(vp, "rectY1");
+				int top = countRange(banner, w, vx + 2, vy, 150, 11, 50, 50);
+				int old = countRange(banner, w, vx + 2, vy + 17, 150, 11, 50, 50);
+				TestSupport.check(top >= 8, tag + " viewport " + i + " kill banner drawn near the viewport top (" + top + " px)");
+				TestSupport.check(old < top, tag + " viewport " + i + " kill banner no longer offset below a top strip (" + old + " px)");
+			}
+
+			// Weapon label while holding CHANGE (human P1): black label box at the bottom-right above the strip.
+			Object ws0 = ((Object[]) get(s.settings, "wormSettings"))[0];
+			int[] controls = (int[]) get(ws0, "controls");
+			int changeCtrl = cls("LieroSettings").getField("CTRL_CHANGE").getInt(null);
+			byte[] before = renderScreen(game, s.vga);
+			s.input.getClass().getMethod("pressKey", int.class).invoke(s.input, controls[changeCtrl]);
+			byte[] held = renderScreen(game, s.vga);
+			s.input.getClass().getMethod("releaseKey", int.class).invoke(s.input, controls[changeCtrl]);
+			Object p1 = viewports.get(0);
+			int vx = (Integer) get(p1, "rectX1");
+			int vy = (Integer) get(p1, "rectY1");
+			int stripTop = vy + 198 - 16;
+			int changedTop = 0, changedBottomBand = 0, changedOldTop = 0;
+			for (int y = vy; y < vy + 198; y++) {
+				for (int x = vx + 60; x < vx + 158; x++) {
+					if (before[y * w + x] != held[y * w + x]) {
+						if (y < stripTop && y >= stripTop - 12) changedBottomBand++;
+						else if (y < vy + 16) changedOldTop++;
+						changedTop++;
+					}
+				}
+			}
+			TestSupport.check(changedBottomBand >= 10, tag + " CHANGE weapon label drawn at the bottom-right above the HUD strip ("
+					+ changedBottomBand + " changed px)");
+			TestSupport.check(changedOldTop == 0, tag + " CHANGE weapon label no longer drawn at the top-right (" + changedOldTop
+					+ " changed px)");
+		} finally {
+			set(s.settings, "map", mapWas);
+			game.getClass().getMethod("renderInGame").invoke(game);
+		}
+	}
+
 	static void verifyGrid(Path assets, int cols, int rows, Path preview) throws Exception {
 		String tag = cols + "x" + rows;
 		Sim s = newSim(assets, 4242L);
@@ -184,11 +301,15 @@ final class LieroSplitscreenTests {
 			TestSupport.check(bottom >= 158 * 31 / 4 && bottomColours >= 2,
 					tag + " viewport " + i + " draws terrain into the reclaimed bottom region (" + bottom + " px, "
 							+ bottomColours + " colours)");
-			// Compact overlay in the top-left corner: health bar colours 234..244 and ammo bar colours 245..255.
-			int health = countRange(screen, w, vx + 2, vy + 2, 60, 14, 234, 244);
-			int ammo = countRange(screen, w, vx + 2, vy + 2, 60, 14, 245, 255);
-			TestSupport.check(health + ammo >= 10, tag + " viewport " + i + " overlay has health/ammo bar pixels (health "
+			// Compact overlay in the bottom-left corner (2px inset from the bottom edge): health bar colours
+			// 234..244 and ammo bar colours 245..255.
+			int stripX = vx + 2;
+			int stripY = vy + 198 - 14 - 2;
+			int health = countRange(screen, w, stripX, stripY, 60, 14, 234, 244);
+			int ammo = countRange(screen, w, stripX, stripY, 60, 14, 245, 255);
+			TestSupport.check(health + ammo >= 10, tag + " viewport " + i + " bottom overlay has health/ammo bar pixels (health "
 					+ health + ", ammo " + ammo + ")");
+			TestSupport.check(stripY + 14 == vy + 198 - 2, tag + " viewport " + i + " overlay strip ends 2px above the viewport bottom");
 			Object worm = get(vp, "worm");
 			TestSupport.check(get(worm, "viewport") == vp, tag + " worm " + i + " owns its viewport");
 		}
@@ -199,6 +320,8 @@ final class LieroSplitscreenTests {
 			bases.add((Integer) cls("LieroSettings").getMethod("wormColourBase", int.class).invoke(null, i));
 		}
 		TestSupport.check(bases.size() == worms && spr.length >= worms, tag + " worms have distinct colour ramps");
+
+		verifyOverlayClearOfMinimap(s, cols, rows, tag);
 
 		BufferedImage img = render(s.vga, w * 2, h * 2);
 		if (preview != null) {
