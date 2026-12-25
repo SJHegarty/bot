@@ -1,0 +1,42 @@
+FORMAT 1
+FEATURE n8
+NAME fix/worm-aiming-sintab-interleave-and-ai-angle
+TYPE BUG_FIX
+PARENT n6
+DESC Fix%0020worm%0020aiming%0020locked%0020upward:%0020LIERO.EXE%0020SINTAB%0020is%0020128%0020interleaved%0020(cos,%0020sin)%0020pairs,%0020so%0020cosTable/sinTable%0020now%0020read%0020sintab[(angle%0020&%0020127)%0020*%00202]%0020and%0020sintab[(angle%0020&%0020127)%0020*%00202%0020+%00201]%0020(0=down,%002032=left,%002064=up,%002096=right);%0020CPU%0020AI%0020target%0020angle%0020now%0020uses%0020Math.atan2(-ideltaX,%0020ideltaY)%0020in%0020Liero's%0020down-based%0020128-step%0020convention%0020instead%0020of%0020standard%0020Math.atan2(ideltaY,%0020ideltaX)
+COMMIT_BEGIN c-n8 1798177091878 grok-bot[monkey] Fix%0020worm%0020aiming%0020locked%0020upward:%0020LIERO.EXE%0020SINTAB%0020is%0020128%0020interleaved%0020(cos,%0020sin)%0020pairs,%0020so%0020cosTable/sinTable%0020now%0020read%0020sintab[(angle%0020&%0020127)%0020*%00202]%0020and%0020sintab[(angle%0020&%0020127)%0020*%00202%0020+%00201]%0020(0=down,%002032=left,%002064=up,%002096=right);%0020CPU%0020AI%0020target%0020angle%0020now%0020uses%0020Math.atan2(-ideltaX,%0020ideltaY)%0020in%0020Liero's%0020down-based%0020128-step%0020convention%0020instead%0020of%0020standard%0020Math.atan2(ideltaY,%0020ideltaX)
+PATCH_BEGIN LieroExeData.java
+HUNK_BEGIN 339 1 339 1
+CB ~
+CB %0009public%0020int%0020cosTable(int%0020angle128)%0020{
+RM %0009%0009return%0020sintab[(angle128%0020&%0020127)%0020+%002032];
+AD %0009%0009return%0020sintab[(angle128%0020&%0020127)%0020*%00202];
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 343 1 343 1
+CB ~
+CB %0009public%0020int%0020sinTable(int%0020angle128)%0020{
+RM %0009%0009return%0020sintab[angle128%0020&%0020127];
+AD %0009%0009return%0020sintab[(angle128%0020&%0020127)%0020*%00202%0020+%00201];
+CA %0009}
+CA ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 514 1 514 1
+CB %0009%0009%0009}
+CB ~
+RM %0009%0009%0009double%0020rad%0020=%0020Math.atan2(ideltaY,%0020ideltaX);
+AD %0009%0009%0009double%0020rad%0020=%0020Math.atan2(-ideltaX,%0020ideltaY);
+CA %0009%0009%0009int%0020dir%0020=%0020((int)%0020Math.round(rad%0020*%002064.0%0020/%0020Math.PI))%0020&%0020127;
+CA ~
+HUNK_END
+PATCH_END
+KEY 30 DELETE 12172 LieroExeData.java +%002032];%000A%0009}%000A%000A%0009public%0020int%0020sinTable(int%0020angle128)%0020{%000A%0009%0009return%0020sintab[angle128%0020&%0020127
+KEY 50 INSERT 12172 LieroExeData.java *%00202];%000A%0009}%000A%000A%0009public%0020int%0020sinTable(int%0020a
+KEY 70 INSERT 12208 LieroExeData.java ngle128)%0020{%000A%0009%0009return%0020sintab[(angle128
+KEY 90 INSERT 12244 LieroExeData.java %0020&%0020127)%0020*%00202%0020+%00201
+KEY 120 DELETE 14490 LieroGame.java ideltaY,%0020ideltaX
+KEY 140 INSERT 14490 LieroGame.java -ideltaX,%0020ideltaY
+COMMIT_END

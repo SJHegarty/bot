@@ -512,7 +512,7 @@ public final class LieroGame {
 				aiKeys[LieroSettings.CTRL_JUMP] = !aiKeys[LieroSettings.CTRL_JUMP];
 			}
 
-			double rad = Math.atan2(ideltaY, ideltaX);
+			double rad = Math.atan2(-ideltaX, ideltaY);
 			int dir = ((int) Math.round(rad * 64.0 / Math.PI)) & 127;
 
 			if (!change && target.visible && realDist < maxDist) {

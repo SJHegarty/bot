@@ -337,11 +337,11 @@ public final class LieroExeData {
 
 
 	public int cosTable(int angle128) {
-		return sintab[(angle128 & 127) + 32];
+		return sintab[(angle128 & 127) * 2];
 	}
 
 	public int sinTable(int angle128) {
-		return sintab[angle128 & 127];
+		return sintab[(angle128 & 127) * 2 + 1];
 	}
 
 	public boolean isDirtRock(int palIdx) {
