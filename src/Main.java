@@ -1938,7 +1938,8 @@ public final class Main {
 		check("CAPABILITIES".equals(studio.activeTab()), "Clicking CAPABILITIES switches Studio to the capabilities page, got " + studio.activeTab());
 		check(!studio.isAppLoopRunning() && studio.isHistoryPaused(), "CAPABILITIES pauses the live project");
 		check(!studio.isAppViewInCentre(), "CAPABILITIES returns the application view to the side viewport host");
-		check(studio.featuresPanel() != null && studio.featuresPanel().isShowing() || studio.featuresPanel().getParent() != null, "FeaturesPanel backs the CAPABILITIES tab");
+		check(studio.featuresPanel() != null && studio.featuresPanel().isVisible() && studio.featuresPanel().getWidth() > 0,
+				"FeaturesPanel backs the CAPABILITIES tab and is the visible centre card");
 
 		// Keyboard navigation on the strip drives Studio tabs.
 		tabs.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);

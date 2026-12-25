@@ -61,3 +61,10 @@ DESC Detect%0020when%0020an%0020attached%0020BugFix%0020heavily%0020rewrote%0020
 REASON When%0020earlier%0020bug%0020fixes%0020substantially%0020modify%0020a%0020file,%0020naive%0020single-patch%0020commits%0020can%0020fail%0020in%0020one%0020of%0020the%0020two%0020histories%0020(RAW%0020or%0020FIX_AWARE);%0020explicit%0020divergence%0020detection%0020and%0020companion-fix%0020assistance%0020keep%0020both%0020histories%0020healthy.
 DEP feat-feature-dag
 PLANNED_END
+PLANNED_BEGIN feat-studio-top-tabs
+TITLE CompactUi%0020Tab%0020Bar%0020&%0020Studio%0020APP%0020/%0020CAPABILITIES%0020Top-Bar%0020Tabs
+TYPE UI
+DESC Reusable%0020CompactUi.TabBar%0020control%0020(active/hover%0020styling,%0020optional%0020badges%0020and%0020indicators,%0020mouse%0020hit-testing,%0020Left/Right/Home/End/Enter/Space%0020keyboard%0020navigation,%0020DockDesktop%0020drag%0020isolation)%0020used%0020by%0020the%0020Studio%0020top%0020bar%0020with%0020dedicated%0020APP%0020and%0020CAPABILITIES%0020tabs%0020beside%0020CODE,%0020UI%0020BUILDER%0020and%0020DELTA-DAG;%0020the%0020live%0020project%0020ticks%0020only%0020on%0020APP%0020and%0020UI%0020BUILDER.
+REASON Gives%0020every%0020CompactUi%0020app%0020one%0020consistent%0020tab%0020strip%0020instead%0020of%0020ad-hoc%0020toggle%0020buttons,%0020and%0020lets%0020Studio%0020users%0020focus%0020on%0020the%0020running%0020application%0020itself%0020or%0020on%0020its%0020capabilities%0020(Feature%0020DAG,%0020reasons,%0020comments,%0020diffs)%0020as%0020separate%0020top-level%0020views.
+DEP feat-std-controls
+PLANNED_END
