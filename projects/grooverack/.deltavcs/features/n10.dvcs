@@ -4,6 +4,7 @@ NAME feature/unified-layer-rack
 DESC Show%0020every%0020layer,%0020including%0020Bolero%0020of%0020Fire%0020voices,%0020in%0020one%0020rack%0020with%0020per-layer%0020voice%0020dropdowns%0020and%0020an%0020Add%0020Layer%0020button
 BASE n9
 COMMIT_BEGIN c-n10 1798167102981 the-moon Unified%0020layer%0020rack:%0020the%002016-step%0020grid%0020panel%0020becomes%0020LAYER%0020RACK%0020where%0020groove%0020layers%0020(Kick,%0020Snare,%0020Hat,%0020Bass,%0020Rhodes)%0020and%0020Bolero%0020of%0020Fire%0020layers%0020(Harp,%0020Ocarina,%0020Strings,%0020Snare,%0020Timpani,%0020Bass)%0020share%0020the%0020same%0020row%0020strip%0020-%0020voice%0020dropdown%0020(core%0020CompactUi.Dropdown),%0020mute,%0020solo,%0020level,%0020pattern%0020cells%0020and%0020status%0020LED;%0020ADD%0020LAYER%0020/%0020DEL%0020LAYER%0020add%0020or%0020remove%0020layers%0020live;%0020changing%0020a%0020voice%0020reroutes%0020that%0020layer's%0020notes%0020to%0020the%0020new%0020instrument%0020in%0020the%0020engine;%0020song%0020layers%0020show%0020their%0020arrangement%0020events%0020across%002016%0020slices%0020and%0020slice%0020clicks%0020gate%0020those%0020events;%0020the%0020separate%0020VOICE%0020MIX%0020toggle%0020box%0020is%0020removed%0020from%0020the%0020song%0020panel
+FEATURE_ID feat-grooverack-unified-layer-rack
 PATCH_BEGIN GrooveboxApp.java
 HUNK_BEGIN 41 1 41 8
 CB %0009private%0020CompactUi.Readout%0020songReadout;

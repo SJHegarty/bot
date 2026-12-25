@@ -4,6 +4,7 @@ NAME feature/song-arrangement-ui
 DESC Song%0020arrangement%0020panel%0020with%0020a%0020Bolero%0020of%0020Fire%0020button,%0020active%0020section/bar/beat%0020readout%0020and%0020voice%0020mix%0020toggles
 BASE n8
 COMMIT_BEGIN c-n9 1798163344274 the-moon Song%0020arrangement%0020panel:%0020Bolero%0020of%0020Fire%0020button,%0020section/bar%0020display,%0020voice%0020mix
+FEATURE_ID feat-grooverack-song-arrangement-ui
 PATCH_BEGIN GrooveboxApp.java
 HUNK_BEGIN 38 0 38 4
 CB %0009private%0020CompactUi.DockPanel%0020gridPanel;

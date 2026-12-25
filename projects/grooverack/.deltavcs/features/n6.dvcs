@@ -4,6 +4,7 @@ NAME feature/acoustic-voices
 DESC Karplus-Strong%0020harp,%0020breathy%0020ocarina/flute%0020lead,%0020bowed%0020string%0020ensemble,%0020bolero%0020snare,%0020timpani%0020and%0020soft%0020bass%0020for%0020arrangements
 BASE n5
 COMMIT_BEGIN c-n6 1798163335988 the-moon Acoustic%0020voices:%0020plucked%0020harp,%0020ocarina%0020lead,%0020bowed%0020strings,%0020bolero%0020snare,%0020timpani
+FEATURE_ID feat-grooverack-acoustic-voices
 PATCH_BEGIN AcousticVoices.java
 HUNK_BEGIN 0 0 0 448
 AD package%0020project;

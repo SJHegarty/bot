@@ -4,6 +4,7 @@ NAME feature/visualizer
 DESC Add%0020phosphor%0020spectrum%0020analyzer%0020&%0020oscilloscope
 BASE n4
 COMMIT_BEGIN c-n5 1798095840000 the-moon Add%0020phosphor%0020spectrum%0020analyzer%0020&%0020oscilloscope
+FEATURE_ID feat-winamp-visualizer
 PATCH_BEGIN Visualizer.java
 HUNK_BEGIN 0 0 0 70
 AD package%0020project;

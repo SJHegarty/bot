@@ -4,6 +4,7 @@ NAME feature/shared-compactaudio-output
 DESC Use%0020the%0020core%0020compactui.CompactAudio%0020output%0020API%0020instead%0020of%0020CompactAmp's%0020own%0020copy%0020of%0020the%0020audio%0020backend%0020plumbing
 BASE n10
 COMMIT_BEGIN c-n11 1798167947058 the-moon CompactAmp:%0020route%0020audio%0020output%0020through%0020shared%0020compactui.CompactAudio
+FEATURE_ID feat-winamp-shared-compactaudio-output
 PATCH_BEGIN SynthAudio.java
 HUNK_BEGIN 2 4 2 8
 CB package%0020project;

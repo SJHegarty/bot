@@ -5,6 +5,7 @@ TYPE FEATURE
 DESC Embed%0020all%0020authentic%0020Liero%00201.33%0020LIERO.EXE%0020parameters%0020(40%0020weapons,%0020weapOrder,%002014%0020SObjects,%002024%0020NObjects,%0020textures,%0020materials,%0020sintab,%0020font,%0020palette,%0020animations,%0020sound%0020names,%0020menus,%0020strings,%0020physics%0020constants)%0020in%0020Java%0020source;%0020LieroExeData.embedded()%0020replaces%0020runtime%0020LIERO.EXE%0020parsing
 BASE n5
 COMMIT_BEGIN c-n6 1798176078411 grok-bot[monkey] Embed%0020all%0020authentic%0020Liero%00201.33%0020LIERO.EXE%0020parameters%0020(40%0020weapons,%0020weapOrder,%002014%0020SObjects,%002024%0020NObjects,%0020textures,%0020materials,%0020sintab,%0020font,%0020palette,%0020animations,%0020sound%0020names,%0020menus,%0020strings,%0020physics%0020constants)%0020in%0020Java%0020source;%0020LieroExeData.embedded()%0020replaces%0020runtime%0020LIERO.EXE%0020parsing
+FEATURE_ID feat-liero13-embed-liero-exe-parameters
 PATCH_BEGIN LieroEmbeddedGraphics.java
 HUNK_BEGIN 0 0 0 423
 AD package%0020project;

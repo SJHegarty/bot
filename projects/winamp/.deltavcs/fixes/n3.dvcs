@@ -4,6 +4,7 @@ TARGET n2
 SUMMARY fix/seek-clamp
 CREATED 1798095750000
 COMMIT_BEGIN c-n3 1798095750000 the-moon Clamp%0020seek%0020position%0020to%0020[0,%0020durationSec]
+FEATURE_ID feat-winamp-seek-clamp
 PATCH_BEGIN SynthAudio.java
 HUNK_BEGIN 35 2 35 3
 CB ~

@@ -5,6 +5,7 @@ TYPE FEATURE
 DESC Translate%0020Liero%00201.33%0020Main%0020Menu,%0020Options,%0020Player%00201/2,%0020Weapon%0020Options,%0020Weapon%0020Select,%0020Game%0020of%0020Tag/CTF%0020modes,%0020and%0020non-blocking%002070Hz%0020state%0020machine
 BASE n4
 COMMIT_BEGIN c-n5 1798174911738 grok-bot[prime] Translate%0020Liero%00201.33%0020Main%0020Menu,%0020Options,%0020Player%00201/2,%0020Weapon%0020Options,%0020Weapon%0020Select,%0020Game%0020of%0020Tag/CTF%0020modes,%0020and%0020non-blocking%002070Hz%0020state%0020machine
+FEATURE_ID feat-liero13-1to1-menus-weapsel-modes-hud
 PATCH_BEGIN LieroMenus.java
 HUNK_BEGIN 0 0 0 465
 AD package%0020project;

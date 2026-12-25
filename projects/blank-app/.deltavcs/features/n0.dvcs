@@ -3,6 +3,7 @@ FEATURE n0
 NAME root
 DESC feature/blank-app-skeleton
 COMMIT_BEGIN c-n0 1798168032051 studio feature/blank-app-skeleton
+FEATURE_ID feat-blank-root
 PATCH_BEGIN BlankApp.java
 HUNK_BEGIN 0 0 0 66
 AD package%0020project;

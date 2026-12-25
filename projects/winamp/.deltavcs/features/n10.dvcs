@@ -4,6 +4,7 @@ NAME feature/playback-active-hook
 DESC Report%0020whether%0020playback%0020is%0020active%0020so%0020the%0020Studio%0020history%0020screen%0020can%0020pause%0020and%0020restore%0020it
 BASE n8
 COMMIT_BEGIN c-n10 1798153429399 the-moon Add%0020playbackActive()%0020so%0020the%0020Studio%0020can%0020pause%0020playback%0020on%0020the%0020DELTA-DAG%0020screen%0020and%0020restore%0020the%0020prior%0020state
+FEATURE_ID feat-winamp-playback-active-hook
 PATCH_BEGIN WinampApp.java
 HUNK_BEGIN 295 0 295 5
 CB ~

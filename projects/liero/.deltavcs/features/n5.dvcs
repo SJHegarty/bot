@@ -4,6 +4,7 @@ NAME feature/weapons
 DESC Add%0020Bazooka,%0020Minigun,%0020Shotgun%0020&%0020Cluster%0020Bomb
 BASE n3
 COMMIT_BEGIN c-n5 1798092240000 the-moon Add%0020Bazooka,%0020Minigun,%0020Shotgun%0020&%0020Cluster%0020Bomb
+FEATURE_ID feat-liero-weapons
 PATCH_BEGIN LieroGame.java
 HUNK_BEGIN 5 1 5 1
 CB import%0020java.awt.*;

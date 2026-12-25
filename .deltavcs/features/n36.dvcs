@@ -1,0 +1,327 @@
+FORMAT 1
+FEATURE n36
+NAME feature/capabilities-surface-unlinked-commits
+TYPE FEATURE
+DESC Surface%0020code-DAG%0020commits%0020that%0020are%0020not%0020linked%0020to%0020any%0020planned%0020feature%0020on%0020the%0020Capabilities%0020page:%0020derive%0020one%0020in-memory%0020Feature%0020DAG%0020entry%0020per%0020unlinked%0020node%0020(including%0020repositories%0020without%0020FEATURE_DAG.dvcs)%0020in%0020dependency%0020order,%0020so%0020their%0020files%0020and%0020side-by-side%0020diffs%0020stay%0020browsable
+BASE n35
+COMMIT_BEGIN c-n36 1798177380346 grok-bot[prime] Surface%0020code-DAG%0020commits%0020that%0020are%0020not%0020linked%0020to%0020any%0020planned%0020feature%0020on%0020the%0020Capabilities%0020page:%0020derive%0020one%0020in-memory%0020Feature%0020DAG%0020entry%0020per%0020unlinked%0020node%0020(including%0020repositories%0020without%0020FEATURE_DAG.dvcs)%0020in%0020dependency%0020order,%0020so%0020their%0020files%0020and%0020side-by-side%0020diffs%0020stay%0020browsable
+FEATURE_ID feat-feature-dag
+PATCH_BEGIN deltavcs/model/RepoState.java
+HUNK_BEGIN 4 1 4 4
+CB import%0020java.util.ArrayList;
+CB import%0020java.util.Collections;
+RM import%0020java.util.LinkedHashMap;
+AD import%0020java.util.HashSet;
+AD import%0020java.util.LinkedHashMap;
+AD import%0020java.util.LinkedHashSet;
+AD import%0020java.util.Set;
+CA import%0020java.util.List;
+CA import%0020java.util.Map;
+HUNK_END
+HUNK_BEGIN 150 1 153 4
+CB %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020fn.commits().size();%0020i++)%0020{
+CB %0009%0009%0009%0009DeltaCommit%0020c%0020=%0020fn.commits().get(i);
+RM %0009%0009%0009%0009if%0020(plannedFeatureId.equals(c.featureId()))%0020{
+AD %0009%0009%0009%0009if%0020(plannedFeatureId.equals(c.featureId())
+AD %0009%0009%0009%0009%0009%0009||%0020(isAutoSurfacedFeature(plannedFeatureId)
+AD %0009%0009%0009%0009%0009%0009%0009&&%0020autoSurfacedFeatureId(fn.id()).equals(plannedFeatureId)
+AD %0009%0009%0009%0009%0009%0009%0009&&%0020isUnlinked(c)))%0020{
+CA %0009%0009%0009%0009%0009result.add(new%0020LinkedCommit(fn.id(),%0020fn.name(),%0020i,%0020c,%0020fn.type(),%0020fn.parentFeatureId()));
+CA %0009%0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 158 0 164 135
+CB %0009}
+CB ~
+AD %0009/**%0020Prefix%0020of%0020planned-feature%0020IDs%0020auto-derived%0020from%0020code-DAG%0020nodes%0020whose%0020commits%0020are%0020not%0020linked%0020to%0020any%0020planned%0020feature.%0020*/
+AD %0009public%0020static%0020final%0020String%0020AUTO_SURFACED_PREFIX%0020=%0020"auto-commit-";
+AD ~
+AD %0009/**%0020Planned-feature%0020ID%0020used%0020to%0020surface%0020the%0020commits%0020of%0020code-DAG%0020node%0020{@code%0020nodeId}%0020on%0020the%0020Capabilities%0020page.%0020*/
+AD %0009public%0020static%0020String%0020autoSurfacedFeatureId(NodeId%0020nodeId)%0020{
+AD %0009%0009return%0020AUTO_SURFACED_PREFIX%0020+%0020nodeId.value();
+AD %0009}
+AD ~
+AD %0009public%0020static%0020boolean%0020isAutoSurfacedFeature(String%0020plannedFeatureId)%0020{
+AD %0009%0009return%0020plannedFeatureId%0020!=%0020null%0020&&%0020plannedFeatureId.startsWith(AUTO_SURFACED_PREFIX);
+AD %0009}
+AD ~
+AD %0009private%0020boolean%0020isUnlinked(DeltaCommit%0020c)%0020{
+AD %0009%0009return%0020!c.hasFeatureLink()%0020||%0020!featureDag.find(c.featureId()).isPresent()%0020||%0020isAutoSurfacedFeature(c.featureId());
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Returns%0020a%0020view%0020of%0020this%0020repository%0020whose%0020Feature%0020DAG%0020also%0020lists%0020every%0020code-DAG%0020node%0020(top-level%0020feature%0020or
+AD %0009%0020*%0020typed%0020subfeature,%0020including%0020legacy%0020bug%0020fixes)%0020that%0020has%0020commits%0020not%0020linked%0020to%0020any%0020{@link%0020PlannedFeature}.
+AD %0009%0020*%0020Each%0020such%0020node%0020becomes%0020one%0020derived%0020planned%0020feature,%0020in%0020dependency%0020order,%0020depending%0020on%0020the%0020planned%0020features
+AD %0009%0020*%0020(explicit%0020or%0020derived)%0020of%0020its%0020base/parent%0020nodes,%0020so%0020repositories%0020without%0020a%0020{@code%0020FEATURE_DAG.dvcs}%0020still%0020show
+AD %0009%0020*%0020their%0020commits,%0020files,%0020and%0020diffs%0020on%0020the%0020Capabilities%0020page.%0020Derived%0020entries%0020exist%0020only%0020in%0020memory;%0020commits%0020keep
+AD %0009%0020*%0020their%0020stored%0020{@code%0020FEATURE_ID}.%0020Returns%0020{@code%0020this}%0020when%0020every%0020commit%0020is%0020already%0020linked.
+AD %0009%0020*/
+AD %0009public%0020RepoState%0020withUnlinkedCommitsSurfaced()%0020{
+AD %0009%0009List<FeatureNode>%0020ordered%0020=%0020dependencyOrder();
+AD %0009%0009Map<NodeId,%0020String>%0020representative%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009Map<String,%0020PlannedFeature>%0020dag%0020=%0020new%0020LinkedHashMap<>(featureDag.features());
+AD %0009%0009boolean%0020added%0020=%0020false;
+AD %0009%0009for%0020(FeatureNode%0020fn%0020:%0020ordered)%0020{
+AD %0009%0009%0009boolean%0020unlinked%0020=%0020false;
+AD %0009%0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{
+AD %0009%0009%0009%0009if%0020(isUnlinked(c))%0020{
+AD %0009%0009%0009%0009%0009unlinked%0020=%0020true;
+AD %0009%0009%0009%0009%0009break;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(!unlinked)%0020{
+AD %0009%0009%0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{
+AD %0009%0009%0009%0009%0009if%0020(featureDag.find(c.featureId()).isPresent())%0020{
+AD %0009%0009%0009%0009%0009%0009representative.put(fn.id(),%0020c.featureId());
+AD %0009%0009%0009%0009%0009%0009break;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009continue;
+AD %0009%0009%0009}
+AD %0009%0009%0009String%0020id%0020=%0020autoSurfacedFeatureId(fn.id());
+AD %0009%0009%0009representative.put(fn.id(),%0020id);
+AD %0009%0009%0009if%0020(dag.containsKey(id))%0020{
+AD %0009%0009%0009%0009continue;
+AD %0009%0009%0009}
+AD %0009%0009%0009LinkedHashSet<String>%0020deps%0020=%0020new%0020LinkedHashSet<>();
+AD %0009%0009%0009List<NodeId>%0020parents%0020=%0020new%0020ArrayList<>(fn.bases());
+AD %0009%0009%0009if%0020(fn.parentFeatureId()%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009parents.add(fn.parentFeatureId());
+AD %0009%0009%0009}
+AD %0009%0009%0009for%0020(NodeId%0020parent%0020:%0020parents)%0020{
+AD %0009%0009%0009%0009String%0020dep%0020=%0020representative.get(parent);
+AD %0009%0009%0009%0009if%0020(dep%0020==%0020null)%0020{
+AD %0009%0009%0009%0009%0009dep%0020=%0020representativeOf(parent);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(dep%0020!=%0020null%0020&&%0020!dep.equals(id)%0020&&%0020dag.containsKey(dep))%0020{
+AD %0009%0009%0009%0009%0009deps.add(dep);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009String%0020desc%0020=%0020fn.description().trim();
+AD %0009%0009%0009if%0020(desc.isEmpty()%0020&&%0020!fn.commits().isEmpty())%0020{
+AD %0009%0009%0009%0009desc%0020=%0020fn.commits().get(0).message().trim();
+AD %0009%0009%0009}
+AD %0009%0009%0009String%0020title%0020=%0020desc.isEmpty()%0020?%0020fn.name()%0020:%0020desc;
+AD %0009%0009%0009if%0020(fn.isBugFix()%0020&&%0020!fn.commits().isEmpty()%0020&&%0020!fn.commits().get(0).message().isBlank())%0020{
+AD %0009%0009%0009%0009title%0020=%0020fn.commits().get(0).message().trim();
+AD %0009%0009%0009}
+AD %0009%0009%0009String%0020kind%0020=%0020fn.isBugFix()%0020?%0020"bug%0020fix"%0020:%0020(fn.isSubfeature()%0020?%0020"subfeature"%0020:%0020"commit");
+AD %0009%0009%0009String%0020reason%0020=%0020"Auto-surfaced%0020from%0020unlinked%0020DeltaVCS%0020"%0020+%0020kind%0020+%0020"%0020"%0020+%0020fn.id().value()
+AD %0009%0009%0009%0009%0009+%0020"%0020("%0020+%0020fn.name()%0020+%0020")"
+AD %0009%0009%0009%0009%0009+%0020(fn.isSubfeature()%0020?%0020"%0020on%0020"%0020+%0020fn.parentFeatureId().value()%0020:%0020"")
+AD %0009%0009%0009%0009%0009+%0020",%0020which%0020is%0020not%0020linked%0020to%0020any%0020planned%0020feature%0020in%0020FEATURE_DAG.dvcs.%0020"
+AD %0009%0009%0009%0009%0009+%0020"Shown%0020so%0020its%0020files%0020and%0020side-by-side%0020diffs%0020stay%0020browsable%0020on%0020the%0020Capabilities%0020page.";
+AD %0009%0009%0009dag.put(id,%0020new%0020PlannedFeature(id,%0020title,%0020fn.type(),%0020desc,%0020reason,%0020new%0020ArrayList<>(deps)));
+AD %0009%0009%0009added%0020=%0020true;
+AD %0009%0009}
+AD %0009%0009if%0020(!added)%0020{
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD %0009%0009return%0020withFeatureDag(new%0020FeatureDag(dag));
+AD %0009}
+AD ~
+AD %0009private%0020String%0020representativeOf(NodeId%0020nodeId)%0020{
+AD %0009%0009FeatureNode%0020fn%0020=%0020features.get(nodeId);
+AD %0009%0009if%0020(fn%0020==%0020null)%0020{
+AD %0009%0009%0009return%0020null;
+AD %0009%0009}
+AD %0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{
+AD %0009%0009%0009if%0020(!isUnlinked(c))%0020{
+AD %0009%0009%0009%0009return%0020c.featureId();
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{
+AD %0009%0009%0009if%0020(isUnlinked(c))%0020{
+AD %0009%0009%0009%0009return%0020autoSurfacedFeatureId(nodeId);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020null;
+AD %0009}
+AD ~
+AD %0009/**%0020Code-DAG%0020nodes%0020with%0020every%0020base/parent%0020node%0020before%0020its%0020dependents%0020(stable%0020for%0020ties).%0020*/
+AD %0009private%0020List<FeatureNode>%0020dependencyOrder()%0020{
+AD %0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();
+AD %0009%0009Set<NodeId>%0020done%0020=%0020new%0020HashSet<>();
+AD %0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{
+AD %0009%0009%0009visitDependencies(fn,%0020done,%0020out,%0020new%0020HashSet<>());
+AD %0009%0009}
+AD %0009%0009return%0020out;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020visitDependencies(FeatureNode%0020fn,%0020Set<NodeId>%0020done,%0020List<FeatureNode>%0020out,%0020Set<NodeId>%0020visiting)%0020{
+AD %0009%0009if%0020(done.contains(fn.id())%0020||%0020!visiting.add(fn.id()))%0020{
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009List<NodeId>%0020parents%0020=%0020new%0020ArrayList<>(fn.bases());
+AD %0009%0009if%0020(fn.parentFeatureId()%0020!=%0020null)%0020{
+AD %0009%0009%0009parents.add(fn.parentFeatureId());
+AD %0009%0009}
+AD %0009%0009for%0020(NodeId%0020p%0020:%0020parents)%0020{
+AD %0009%0009%0009FeatureNode%0020parent%0020=%0020features.get(p);
+AD %0009%0009%0009if%0020(parent%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009visitDependencies(parent,%0020done,%0020out,%0020visiting);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009visiting.remove(fn.id());
+AD %0009%0009done.add(fn.id());
+AD %0009%0009out.add(fn);
+AD %0009}
+AD ~
+CA %0009public%0020RepoState%0020withFeature(FeatureNode%0020feature,%0020boolean%0020moveHead)%0020{
+CA %0009%0009Map<NodeId,%0020FeatureNode>%0020nextFeatures%0020=%0020new%0020LinkedHashMap<>(features);
+HUNK_END
+PATCH_END
+PATCH_BEGIN studio/ProjectLoader.java
+HUNK_BEGIN 4 0 4 1
+CB import%0020deltavcs.dag.PatchEngine;
+CB import%0020deltavcs.model.DeltaCommit;
+AD import%0020deltavcs.model.FeatureDag;
+CA import%0020deltavcs.model.FeatureNode;
+CA import%0020deltavcs.model.KeystrokeEvent;
+HUNK_END
+HUNK_BEGIN 8 0 9 1
+CB import%0020deltavcs.model.LinePatch;
+CB import%0020deltavcs.model.NodeId;
+AD import%0020deltavcs.model.PlannedFeature;
+CA import%0020deltavcs.model.RepoState;
+CA import%0020deltavcs.store.RepoStore;
+HUNK_END
+HUNK_BEGIN 105 1 107 1
+CB %0009%0009Path%0020dvcsDir%0020=%0020abs.resolve(".deltavcs");
+CB %0009%0009if%0020(Files.isDirectory(dvcsDir)%0020&&%0020Files.isRegularFile(dvcsDir.resolve("HEAD")))%0020{
+RM %0009%0009%0009repo%0020=%0020RepoStore.load(abs);
+AD %0009%0009%0009repo%0020=%0020RepoStore.load(abs).withUnlinkedCommitsSurfaced();
+CA %0009%0009}%0020else%0020{
+CA %0009%0009%0009repo%0020=%0020initRootRepo(sources,%0020"Initial%0020import:%0020"%0020+%0020name);
+HUNK_END
+HUNK_BEGIN 127 1 129 1
+CB ~
+CB %0009public%0020static%0020void%0020saveRepo(Path%0020projectDir,%0020RepoState%0020repo)%0020throws%0020IOException%0020{
+RM %0009%0009RepoStore.save(projectDir,%0020repo);
+AD %0009%0009RepoStore.save(projectDir,%0020withoutTransientAutoSurfacedFeatures(repo));
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 130 0 132 36
+CB %0009}
+CB ~
+AD %0009/**
+AD %0009%0020*%0020Auto-surfaced%0020Capabilities%0020entries%0020(derived%0020in%0020memory%0020by%0020{@link%0020RepoState#withUnlinkedCommitsSurfaced()})
+AD %0009%0020*%0020are%0020never%0020written%0020to%0020FEATURE_DAG.dvcs,%0020except%0020ones%0020the%0020user%0020commented%0020on,%0020which%0020are%0020kept%0020together%0020with%0020any
+AD %0009%0020*%0020auto-surfaced%0020features%0020they%0020depend%0020on%0020so%0020the%0020saved%0020Feature%0020DAG%0020stays%0020referentially%0020intact.
+AD %0009%0020*/
+AD %0009static%0020RepoState%0020withoutTransientAutoSurfacedFeatures(RepoState%0020repo)%0020{
+AD %0009%0009FeatureDag%0020dag%0020=%0020repo.featureDag();
+AD %0009%0009java.util.LinkedHashSet<String>%0020keep%0020=%0020new%0020java.util.LinkedHashSet<>();
+AD %0009%0009for%0020(PlannedFeature%0020pf%0020:%0020dag.features().values())%0020{
+AD %0009%0009%0009if%0020(RepoState.isAutoSurfacedFeature(pf.id())%0020&&%0020!pf.comments().isEmpty())%0020{
+AD %0009%0009%0009%0009keep.add(pf.id());
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(keep.isEmpty()%0020&&%0020dag.features().keySet().stream().noneMatch(RepoState::isAutoSurfacedFeature))%0020{
+AD %0009%0009%0009return%0020repo;
+AD %0009%0009}
+AD %0009%0009boolean%0020grew%0020=%0020true;
+AD %0009%0009while%0020(grew)%0020{
+AD %0009%0009%0009grew%0020=%0020false;
+AD %0009%0009%0009for%0020(String%0020id%0020:%0020new%0020java.util.ArrayList<>(keep))%0020{
+AD %0009%0009%0009%0009for%0020(String%0020dep%0020:%0020dag.get(id).dependsOn())%0020{
+AD %0009%0009%0009%0009%0009if%0020(RepoState.isAutoSurfacedFeature(dep)%0020&&%0020dag.features().containsKey(dep)%0020&&%0020keep.add(dep))%0020{
+AD %0009%0009%0009%0009%0009%0009grew%0020=%0020true;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009java.util.LinkedHashMap<String,%0020PlannedFeature>%0020kept%0020=%0020new%0020java.util.LinkedHashMap<>();
+AD %0009%0009for%0020(PlannedFeature%0020pf%0020:%0020dag.features().values())%0020{
+AD %0009%0009%0009if%0020(!RepoState.isAutoSurfacedFeature(pf.id())%0020||%0020keep.contains(pf.id()))%0020{
+AD %0009%0009%0009%0009kept.put(pf.id(),%0020pf);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020repo.withFeatureDag(kept.isEmpty()%0020?%0020FeatureDag.empty()%0020:%0020new%0020FeatureDag(kept));
+AD %0009}
+AD ~
+CA %0009public%0020static%0020LoadedProject%0020createBlankProject(Path%0020dir,%0020String%0020displayName)%0020throws%0020IOException%0020{
+CA %0009%0009Path%0020abs%0020=%0020dir.toAbsolutePath().normalize();
+HUNK_END
+PATCH_END
+KEY 100 DELETE 100 deltavcs/model/RepoState.java LinkedHashMap;%000Aimport%0020java.util.List;%000Aimport%0020java.util.Map;%000Aimport%0020java.util.Objects;%000Aimport%0020java.util.Optional;%000A%000A/**%000A%0020*%0020Immutable%0020snapshot%0020of%0020a%0020DeltaVCS%0020repository:%0020unified%0020feature/subfeature%0020DAG,%000A%0020*%0020HEAD,%0020and%0020the%0020project's%0020planned%0020{@link%0020FeatureDag}.%000A%0020*/%000Apublic%0020final%0020class%0020RepoState%0020{%000A%000A%0009/**%000A%0009%0020*%0020A%0020commit%0020from%0020a%0020{@link%0020FeatureNode}%0020(top-level%0020feature%0020or%0020typed%0020subfeature,%0020including%000A%0009%0020*%0020{@link%0020FeatureType#BUG_FIX})%0020linked%0020to%0020a%0020{@link%0020PlannedFeature}.%000A%0009%0020*/%000A%0009public%0020record%0020LinkedCommit(%000A%0009%0009%0009NodeId%0020nodeId,%000A%0009%0009%0009String%0020nodeName,%000A%0009%0009%0009int%0020commitIndex,%000A%0009%0009%0009DeltaCommit%0020commit,%000A%0009%0009%0009FeatureType%0020featureType,%000A%0009%0009%0009NodeId%0020parentFeatureId%000A%0009)%0020{%000A%0009%0009public%0020boolean%0020isBugFix()%0020{%000A%0009%0009%0009return%0020featureType%0020==%0020FeatureType.BUG_FIX;%000A%0009%0009}%000A%000A%0009%0009public%0020boolean%0020isSubfeature()%0020{%000A%0009%0009%0009return%0020parentFeatureId%0020!=%0020null;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020Map<NodeId,%0020FeatureNode>%0020features;%000A%0009private%0020final%0020NodeId%0020headFeatureId;%000A%0009private%0020final%0020FeatureDag%0020featureDag;%000A%000A%0009public%0020RepoState(Map<NodeId,%0020FeatureNode>%0020features,%0020NodeId%0020headFeatureId)%0020{%000A%0009%0009this(features,%0020headFeatureId,%0020FeatureDag.empty());%000A%0009}%000A%000A%0009public%0020RepoState(%000A%0009%0009%0009Map<NodeId,%0020FeatureNode>%0020features,%000A%0009%0009%0009NodeId%0020headFeatureId,%000A%0009%0009%0009FeatureDag%0020featureDag%000A%0009)%0020{%000A%0009%0009this.features%0020=%0020Collections.unmodifiableMap(new%0020LinkedHashMap<>(Objects.requireNonNull(features)));%000A%0009%0009this.headFeatureId%0020=%0020Objects.requireNonNull(headFeatureId);%000A%0009%0009this.featureDag%0020=%0020Objects.requireNonNull(featureDag,%0020"featureDag%0020cannot%0020be%0020null");%000A%0009%0009if%0020(!this.features.containsKey(headFeatureId))%0020{%000A%0009%0009%0009throw%0020new%0020IllegalArgumentException("HEAD%0020feature%0020does%0020not%0020exist:%0020"%0020+%0020headFeatureId);%000A%0009%0009}%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020this.features.values())%0020{%000A%0009%0009%0009if%0020(fn.parentFeatureId()%0020!=%0020null%0020&&%0020!this.features.containsKey(fn.parentFeatureId()))%0020{%000A%0009%0009%0009%0009throw%0020new%0020IllegalArgumentException(%000A%0009%0009%0009%0009%0009%0009"Subfeature%0020"%0020+%0020fn.id()%0020+%0020"%0020references%0020unknown%0020parent%0020feature:%0020"%0020+%0020fn.parentFeatureId());%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020Map<NodeId,%0020FeatureNode>%0020features()%0020{%000A%0009%0009return%0020features;%000A%0009}%000A%000A%0009public%0020List<FeatureNode>%0020topLevelFeatures()%0020{%000A%0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(!fn.isSubfeature())%0020{%000A%0009%0009%0009%0009out.add(fn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020List.copyOf(out);%000A%0009}%000A%000A%0009public%0020List<FeatureNode>%0020subfeatures()%0020{%000A%0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(fn.isSubfeature())%0020{%000A%0009%0009%0009%0009out.add(fn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020List.copyOf(out);%000A%0009}%000A%000A%0009public%0020List<FeatureNode>%0020subfeaturesOf(NodeId%0020parentFeatureId)%0020{%000A%0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(parentFeatureId.equals(fn.parentFeatureId()))%0020{%000A%0009%0009%0009%0009out.add(fn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020List.copyOf(out);%000A%0009}%000A%000A%0009public%0020NodeId%0020headFeatureId()%0020{%000A%0009%0009return%0020headFeatureId;%000A%0009}%000A%000A%0009public%0020FeatureDag%0020featureDag()%0020{%000A%0009%0009return%0020featureDag;%000A%0009}%000A%000A%0009public%0020FeatureNode%0020feature(NodeId%0020id)%0020{%000A%0009%0009FeatureNode%0020node%0020=%0020features.get(id);%000A%0009%0009if%0020(node%0020==%0020null)%0020{%000A%0009%0009%0009throw%0020new%0020IllegalArgumentException("Unknown%0020feature:%0020"%0020+%0020id);%000A%0009%0009}%000A%0009%0009return%0020node;%000A%0009}%000A%000A%0009public%0020Optional<FeatureNode>%0020findFeature(String%0020nameOrId)%0020{%000A%0009%0009for%0020(FeatureNode%0020f%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(f.id().value().equals(nameOrId)%0020||%0020f.name().equals(nameOrId))%0020{%000A%0009%0009%0009%0009return%0020Optional.of(f);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020Optional.empty();%000A%0009}%000A%000A%0009public%0020Optional<DeltaCommit>%0020findCommit(String%0020id)%0020{%000A%0009%0009for%0020(FeatureNode%0020f%0020:%0020features.values())%0020{%000A%0009%0009%0009for%0020(DeltaCommit%0020c%0020:%0020f.commits())%0020{%000A%0009%0009%0009%0009if%0020(c.id().value().equals(id))%0020{%000A%0009%0009%0009%0009%0009return%0020Optional.of(c);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009for%0020(FeatureNode%0020f%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(f.id().value().equals(id)%0020&&%0020!f.commits().isEmpty())%0020{%000A%0009%0009%0009%0009return%0020Optional.of(f.commits().get(f.commits().size()%0020-%00201));%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020Optional.empty();%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Returns%0020all%0020commits%0020(across%0020top-level%0020features%0020and%0020subfeatures)%0020linked%0020to%0020the%0020given%0020{@link%0020PlannedFeature}%0020ID.%000A%0009%0020*/%000A%0009public%0020List<LinkedCommit>%0020commitsForPlannedFeature(String%0020plannedFeatureId)%0020{%000A%0009%0009if%0020(plannedFeatureId%0020==%0020null%0020||%0020plannedFeatureId.isBlank())%0020{%000A%0009%0009%0009return%0020List.of();%000A%0009%0009}%000A%0009%0009List<LinkedCommit>%0020result%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020fn.commits().size();%0020i++)%0020{%000A%0009%0009%0009%0009DeltaCommit%0020c%0020=%0020fn.commits().get(i);%000A%0009%0009%0009%0009if%0020(plannedFeatureId.equals(c.featureId()))%0020{%000A%0009%0009%0009%0009%0009result.add(new%0020LinkedCommit(fn.id(),%0020fn.name(),%0020i,%0020c,%0020fn.type(),%0020fn.parentFeatureId()));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020List.copyOf(result
+KEY 140 INSERT 100 deltavcs/model/RepoState.java HashSet;%000Aimport%0020java.util.LinkedHashMap;%000Aimport%0020java.util.LinkedHashSet;%000Aimport%0020java.util.Set;%000Aimport%0020java.util.List;%000Aimport%0020java.util.Map;%000Aimport%0020java.util.Objects;%000Aimport%0020java.util.Optional;%000A%000A/**%000A%0020*
+KEY 155 INSERT 300 deltavcs/model/RepoState.java %0020Immutable%0020snapshot%0020of%0020a%0020DeltaVCS%0020repository:%0020unified%0020feature/subfeature%0020DAG,%000A%0020*%0020HEAD,%0020and%0020the%0020project's%0020planned%0020{@link%0020FeatureDag}.%000A%0020*/%000Apublic%0020final%0020class%0020RepoState%0020{%000A%000A%0009/**%000A%0009%0020*%0020A%0020commit%0020from%0020a%0020{@link
+KEY 170 INSERT 500 deltavcs/model/RepoState.java %0020FeatureNode}%0020(top-level%0020feature%0020or%0020typed%0020subfeature,%0020including%000A%0009%0020*%0020{@link%0020FeatureType#BUG_FIX})%0020linked%0020to%0020a%0020{@link%0020PlannedFeature}.%000A%0009%0020*/%000A%0009public%0020record%0020LinkedCommit(%000A%0009%0009%0009NodeId%0020nodeId,%000A%0009%0009%0009String%0020nodeN
+KEY 185 INSERT 700 deltavcs/model/RepoState.java ame,%000A%0009%0009%0009int%0020commitIndex,%000A%0009%0009%0009DeltaCommit%0020commit,%000A%0009%0009%0009FeatureType%0020featureType,%000A%0009%0009%0009NodeId%0020parentFeatureId%000A%0009)%0020{%000A%0009%0009public%0020boolean%0020isBugFix()%0020{%000A%0009%0009%0009return%0020featureType%0020==%0020FeatureType.BUG_FIX;%000A%0009%0009}%000A%000A%0009%0009public%0020boo
+KEY 200 INSERT 900 deltavcs/model/RepoState.java lean%0020isSubfeature()%0020{%000A%0009%0009%0009return%0020parentFeatureId%0020!=%0020null;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020Map<NodeId,%0020FeatureNode>%0020features;%000A%0009private%0020final%0020NodeId%0020headFeatureId;%000A%0009private%0020final%0020FeatureDag%0020featureDag;%000A%000A%0009public%0020R
+KEY 215 INSERT 1100 deltavcs/model/RepoState.java epoState(Map<NodeId,%0020FeatureNode>%0020features,%0020NodeId%0020headFeatureId)%0020{%000A%0009%0009this(features,%0020headFeatureId,%0020FeatureDag.empty());%000A%0009}%000A%000A%0009public%0020RepoState(%000A%0009%0009%0009Map<NodeId,%0020FeatureNode>%0020features,%000A%0009%0009%0009NodeId%0020headFeat
+KEY 230 INSERT 1300 deltavcs/model/RepoState.java ureId,%000A%0009%0009%0009FeatureDag%0020featureDag%000A%0009)%0020{%000A%0009%0009this.features%0020=%0020Collections.unmodifiableMap(new%0020LinkedHashMap<>(Objects.requireNonNull(features)));%000A%0009%0009this.headFeatureId%0020=%0020Objects.requireNonNull(headFeatureId);
+KEY 245 INSERT 1500 deltavcs/model/RepoState.java %000A%0009%0009this.featureDag%0020=%0020Objects.requireNonNull(featureDag,%0020"featureDag%0020cannot%0020be%0020null");%000A%0009%0009if%0020(!this.features.containsKey(headFeatureId))%0020{%000A%0009%0009%0009throw%0020new%0020IllegalArgumentException("HEAD%0020feature%0020does%0020not%0020ex
+KEY 260 INSERT 1700 deltavcs/model/RepoState.java ist:%0020"%0020+%0020headFeatureId);%000A%0009%0009}%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020this.features.values())%0020{%000A%0009%0009%0009if%0020(fn.parentFeatureId()%0020!=%0020null%0020&&%0020!this.features.containsKey(fn.parentFeatureId()))%0020{%000A%0009%0009%0009%0009throw%0020new%0020IllegalArgumentE
+KEY 275 INSERT 1900 deltavcs/model/RepoState.java xception(%000A%0009%0009%0009%0009%0009%0009"Subfeature%0020"%0020+%0020fn.id()%0020+%0020"%0020references%0020unknown%0020parent%0020feature:%0020"%0020+%0020fn.parentFeatureId());%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020Map<NodeId,%0020FeatureNode>%0020features()%0020{%000A%0009%0009return%0020features;%000A%0009}%000A%000A%0009public%0020List
+KEY 290 INSERT 2100 deltavcs/model/RepoState.java <FeatureNode>%0020topLevelFeatures()%0020{%000A%0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(!fn.isSubfeature())%0020{%000A%0009%0009%0009%0009out.add(fn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020List.copyOf
+KEY 305 INSERT 2300 deltavcs/model/RepoState.java (out);%000A%0009}%000A%000A%0009public%0020List<FeatureNode>%0020subfeatures()%0020{%000A%0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(fn.isSubfeature())%0020{%000A%0009%0009%0009%0009out.add(fn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009r
+KEY 320 INSERT 2500 deltavcs/model/RepoState.java eturn%0020List.copyOf(out);%000A%0009}%000A%000A%0009public%0020List<FeatureNode>%0020subfeaturesOf(NodeId%0020parentFeatureId)%0020{%000A%0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(parentFea
+KEY 335 INSERT 2700 deltavcs/model/RepoState.java tureId.equals(fn.parentFeatureId()))%0020{%000A%0009%0009%0009%0009out.add(fn);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020List.copyOf(out);%000A%0009}%000A%000A%0009public%0020NodeId%0020headFeatureId()%0020{%000A%0009%0009return%0020headFeatureId;%000A%0009}%000A%000A%0009public%0020FeatureDag%0020featureDag()%0020{%000A%0009%0009return%0020
+KEY 350 INSERT 2900 deltavcs/model/RepoState.java featureDag;%000A%0009}%000A%000A%0009public%0020FeatureNode%0020feature(NodeId%0020id)%0020{%000A%0009%0009FeatureNode%0020node%0020=%0020features.get(id);%000A%0009%0009if%0020(node%0020==%0020null)%0020{%000A%0009%0009%0009throw%0020new%0020IllegalArgumentException("Unknown%0020feature:%0020"%0020+%0020id);%000A%0009%0009}%000A%0009%0009return%0020node
+KEY 365 INSERT 3100 deltavcs/model/RepoState.java ;%000A%0009}%000A%000A%0009public%0020Optional<FeatureNode>%0020findFeature(String%0020nameOrId)%0020{%000A%0009%0009for%0020(FeatureNode%0020f%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(f.id().value().equals(nameOrId)%0020||%0020f.name().equals(nameOrId))%0020{%000A%0009%0009%0009%0009return%0020Optiona
+KEY 380 INSERT 3300 deltavcs/model/RepoState.java l.of(f);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020Optional.empty();%000A%0009}%000A%000A%0009public%0020Optional<DeltaCommit>%0020findCommit(String%0020id)%0020{%000A%0009%0009for%0020(FeatureNode%0020f%0020:%0020features.values())%0020{%000A%0009%0009%0009for%0020(DeltaCommit%0020c%0020:%0020f.commits())%0020{%000A%0009%0009%0009%0009if%0020(c.id()
+KEY 395 INSERT 3500 deltavcs/model/RepoState.java .value().equals(id))%0020{%000A%0009%0009%0009%0009%0009return%0020Optional.of(c);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009for%0020(FeatureNode%0020f%0020:%0020features.values())%0020{%000A%0009%0009%0009if%0020(f.id().value().equals(id)%0020&&%0020!f.commits().isEmpty())%0020{%000A%0009%0009%0009%0009return%0020Optional.of(f.com
+KEY 410 INSERT 3700 deltavcs/model/RepoState.java mits().get(f.commits().size()%0020-%00201));%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020Optional.empty();%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Returns%0020all%0020commits%0020(across%0020top-level%0020features%0020and%0020subfeatures)%0020linked%0020to%0020the%0020given%0020{@link%0020PlannedFeature}%0020ID.%000A%0009%0020*
+KEY 425 INSERT 3900 deltavcs/model/RepoState.java /%000A%0009public%0020List<LinkedCommit>%0020commitsForPlannedFeature(String%0020plannedFeatureId)%0020{%000A%0009%0009if%0020(plannedFeatureId%0020==%0020null%0020||%0020plannedFeatureId.isBlank())%0020{%000A%0009%0009%0009return%0020List.of();%000A%0009%0009}%000A%0009%0009List<LinkedCommit>%0020result%0020=%0020
+KEY 440 INSERT 4100 deltavcs/model/RepoState.java new%0020ArrayList<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020fn.commits().size();%0020i++)%0020{%000A%0009%0009%0009%0009DeltaCommit%0020c%0020=%0020fn.commits().get(i);%000A%0009%0009%0009%0009if%0020(plannedFeatureId.equals(c.featureId(
+KEY 455 INSERT 4300 deltavcs/model/RepoState.java ))%000A%0009%0009%0009%0009%0009%0009||%0020(isAutoSurfacedFeature(plannedFeatureId)%000A%0009%0009%0009%0009%0009%0009%0009&&%0020autoSurfacedFeatureId(fn.id()).equals(plannedFeatureId)%000A%0009%0009%0009%0009%0009%0009%0009&&%0020isUnlinked(c)))%0020{%000A%0009%0009%0009%0009%0009result.add(new%0020LinkedCommit(fn.id(),%0020fn.name(),%0020
+KEY 470 INSERT 4500 deltavcs/model/RepoState.java i,%0020c,%0020fn.type(),%0020fn.parentFeatureId()));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020List.copyOf(result);%000A%0009}%000A%000A%0009/**%0020Prefix%0020of%0020planned-feature%0020IDs%0020auto-derived%0020from%0020code-DAG%0020nodes%0020whose%0020commits%0020are%0020not%0020linked%0020to%0020any%0020planne
+KEY 485 INSERT 4700 deltavcs/model/RepoState.java d%0020feature.%0020*/%000A%0009public%0020static%0020final%0020String%0020AUTO_SURFACED_PREFIX%0020=%0020"auto-commit-";%000A%000A%0009/**%0020Planned-feature%0020ID%0020used%0020to%0020surface%0020the%0020commits%0020of%0020code-DAG%0020node%0020{@code%0020nodeId}%0020on%0020the%0020Capabilities%0020page.%0020*/%000A%0009publ
+KEY 500 INSERT 4900 deltavcs/model/RepoState.java ic%0020static%0020String%0020autoSurfacedFeatureId(NodeId%0020nodeId)%0020{%000A%0009%0009return%0020AUTO_SURFACED_PREFIX%0020+%0020nodeId.value();%000A%0009}%000A%000A%0009public%0020static%0020boolean%0020isAutoSurfacedFeature(String%0020plannedFeatureId)%0020{%000A%0009%0009return%0020plannedFeat
+KEY 515 INSERT 5100 deltavcs/model/RepoState.java ureId%0020!=%0020null%0020&&%0020plannedFeatureId.startsWith(AUTO_SURFACED_PREFIX);%000A%0009}%000A%000A%0009private%0020boolean%0020isUnlinked(DeltaCommit%0020c)%0020{%000A%0009%0009return%0020!c.hasFeatureLink()%0020||%0020!featureDag.find(c.featureId()).isPresent()%0020||%0020isAu
+KEY 530 INSERT 5300 deltavcs/model/RepoState.java toSurfacedFeature(c.featureId());%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Returns%0020a%0020view%0020of%0020this%0020repository%0020whose%0020Feature%0020DAG%0020also%0020lists%0020every%0020code-DAG%0020node%0020(top-level%0020feature%0020or%000A%0009%0020*%0020typed%0020subfeature,%0020including%0020legacy%0020bug%0020fixes
+KEY 545 INSERT 5500 deltavcs/model/RepoState.java )%0020that%0020has%0020commits%0020not%0020linked%0020to%0020any%0020{@link%0020PlannedFeature}.%000A%0009%0020*%0020Each%0020such%0020node%0020becomes%0020one%0020derived%0020planned%0020feature,%0020in%0020dependency%0020order,%0020depending%0020on%0020the%0020planned%0020features%000A%0009%0020*%0020(explicit%0020or%0020derived)%0020of
+KEY 560 INSERT 5700 deltavcs/model/RepoState.java %0020its%0020base/parent%0020nodes,%0020so%0020repositories%0020without%0020a%0020{@code%0020FEATURE_DAG.dvcs}%0020still%0020show%000A%0009%0020*%0020their%0020commits,%0020files,%0020and%0020diffs%0020on%0020the%0020Capabilities%0020page.%0020Derived%0020entries%0020exist%0020only%0020in%0020memory;%0020commits%0020keep%000A%0009
+KEY 575 INSERT 5900 deltavcs/model/RepoState.java %0020*%0020their%0020stored%0020{@code%0020FEATURE_ID}.%0020Returns%0020{@code%0020this}%0020when%0020every%0020commit%0020is%0020already%0020linked.%000A%0009%0020*/%000A%0009public%0020RepoState%0020withUnlinkedCommitsSurfaced()%0020{%000A%0009%0009List<FeatureNode>%0020ordered%0020=%0020dependencyOrder();%000A%0009%0009
+KEY 590 INSERT 6100 deltavcs/model/RepoState.java Map<NodeId,%0020String>%0020representative%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009Map<String,%0020PlannedFeature>%0020dag%0020=%0020new%0020LinkedHashMap<>(featureDag.features());%000A%0009%0009boolean%0020added%0020=%0020false;%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020ordered)%0020{%000A
+KEY 605 INSERT 6300 deltavcs/model/RepoState.java %0009%0009%0009boolean%0020unlinked%0020=%0020false;%000A%0009%0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{%000A%0009%0009%0009%0009if%0020(isUnlinked(c))%0020{%000A%0009%0009%0009%0009%0009unlinked%0020=%0020true;%000A%0009%0009%0009%0009%0009break;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(!unlinked)%0020{%000A%0009%0009%0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{%000A
+KEY 620 INSERT 6500 deltavcs/model/RepoState.java %0009%0009%0009%0009%0009if%0020(featureDag.find(c.featureId()).isPresent())%0020{%000A%0009%0009%0009%0009%0009%0009representative.put(fn.id(),%0020c.featureId());%000A%0009%0009%0009%0009%0009%0009break;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009continue;%000A%0009%0009%0009}%000A%0009%0009%0009String%0020id%0020=%0020autoSurfacedFeatureId(fn.id());%000A%0009%0009%0009
+KEY 635 INSERT 6700 deltavcs/model/RepoState.java representative.put(fn.id(),%0020id);%000A%0009%0009%0009if%0020(dag.containsKey(id))%0020{%000A%0009%0009%0009%0009continue;%000A%0009%0009%0009}%000A%0009%0009%0009LinkedHashSet<String>%0020deps%0020=%0020new%0020LinkedHashSet<>();%000A%0009%0009%0009List<NodeId>%0020parents%0020=%0020new%0020ArrayList<>(fn.bases());%000A%0009%0009%0009if%0020(f
+KEY 650 INSERT 6900 deltavcs/model/RepoState.java n.parentFeatureId()%0020!=%0020null)%0020{%000A%0009%0009%0009%0009parents.add(fn.parentFeatureId());%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(NodeId%0020parent%0020:%0020parents)%0020{%000A%0009%0009%0009%0009String%0020dep%0020=%0020representative.get(parent);%000A%0009%0009%0009%0009if%0020(dep%0020==%0020null)%0020{%000A%0009%0009%0009%0009%0009dep%0020=%0020representat
+KEY 665 INSERT 7100 deltavcs/model/RepoState.java iveOf(parent);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(dep%0020!=%0020null%0020&&%0020!dep.equals(id)%0020&&%0020dag.containsKey(dep))%0020{%000A%0009%0009%0009%0009%0009deps.add(dep);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009String%0020desc%0020=%0020fn.description().trim();%000A%0009%0009%0009if%0020(desc.isEmpty()%0020&&%0020!fn.commits().i
+KEY 680 INSERT 7300 deltavcs/model/RepoState.java sEmpty())%0020{%000A%0009%0009%0009%0009desc%0020=%0020fn.commits().get(0).message().trim();%000A%0009%0009%0009}%000A%0009%0009%0009String%0020title%0020=%0020desc.isEmpty()%0020?%0020fn.name()%0020:%0020desc;%000A%0009%0009%0009if%0020(fn.isBugFix()%0020&&%0020!fn.commits().isEmpty()%0020&&%0020!fn.commits().get(0).message()
+KEY 695 INSERT 7500 deltavcs/model/RepoState.java .isBlank())%0020{%000A%0009%0009%0009%0009title%0020=%0020fn.commits().get(0).message().trim();%000A%0009%0009%0009}%000A%0009%0009%0009String%0020kind%0020=%0020fn.isBugFix()%0020?%0020"bug%0020fix"%0020:%0020(fn.isSubfeature()%0020?%0020"subfeature"%0020:%0020"commit");%000A%0009%0009%0009String%0020reason%0020=%0020"Auto-surfaced%0020from%0020
+KEY 710 INSERT 7700 deltavcs/model/RepoState.java unlinked%0020DeltaVCS%0020"%0020+%0020kind%0020+%0020"%0020"%0020+%0020fn.id().value()%000A%0009%0009%0009%0009%0009+%0020"%0020("%0020+%0020fn.name()%0020+%0020")"%000A%0009%0009%0009%0009%0009+%0020(fn.isSubfeature()%0020?%0020"%0020on%0020"%0020+%0020fn.parentFeatureId().value()%0020:%0020"")%000A%0009%0009%0009%0009%0009+%0020",%0020which%0020is%0020not%0020linked%0020to%0020any%0020planned%0020fe
+KEY 725 INSERT 7900 deltavcs/model/RepoState.java ature%0020in%0020FEATURE_DAG.dvcs.%0020"%000A%0009%0009%0009%0009%0009+%0020"Shown%0020so%0020its%0020files%0020and%0020side-by-side%0020diffs%0020stay%0020browsable%0020on%0020the%0020Capabilities%0020page.";%000A%0009%0009%0009dag.put(id,%0020new%0020PlannedFeature(id,%0020title,%0020fn.type(),%0020desc,%0020reason,%0020new%0020Arra
+KEY 740 INSERT 8100 deltavcs/model/RepoState.java yList<>(deps)));%000A%0009%0009%0009added%0020=%0020true;%000A%0009%0009}%000A%0009%0009if%0020(!added)%0020{%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009return%0020withFeatureDag(new%0020FeatureDag(dag));%000A%0009}%000A%000A%0009private%0020String%0020representativeOf(NodeId%0020nodeId)%0020{%000A%0009%0009FeatureNode%0020fn%0020=%0020feature
+KEY 755 INSERT 8300 deltavcs/model/RepoState.java s.get(nodeId);%000A%0009%0009if%0020(fn%0020==%0020null)%0020{%000A%0009%0009%0009return%0020null;%000A%0009%0009}%000A%0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{%000A%0009%0009%0009if%0020(!isUnlinked(c))%0020{%000A%0009%0009%0009%0009return%0020c.featureId();%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009for%0020(DeltaCommit%0020c%0020:%0020fn.commits())%0020{%000A%0009%0009%0009if%0020(
+KEY 770 INSERT 8500 deltavcs/model/RepoState.java isUnlinked(c))%0020{%000A%0009%0009%0009%0009return%0020autoSurfacedFeatureId(nodeId);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009/**%0020Code-DAG%0020nodes%0020with%0020every%0020base/parent%0020node%0020before%0020its%0020dependents%0020(stable%0020for%0020ties).%0020*/%000A%0009private%0020List<Feature
+KEY 785 INSERT 8700 deltavcs/model/RepoState.java Node>%0020dependencyOrder()%0020{%000A%0009%0009List<FeatureNode>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009Set<NodeId>%0020done%0020=%0020new%0020HashSet<>();%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020features.values())%0020{%000A%0009%0009%0009visitDependencies(fn,%0020done,%0020out,%0020new%0020HashSe
+KEY 800 INSERT 8900 deltavcs/model/RepoState.java t<>());%000A%0009%0009}%000A%0009%0009return%0020out;%000A%0009}%000A%000A%0009private%0020void%0020visitDependencies(FeatureNode%0020fn,%0020Set<NodeId>%0020done,%0020List<FeatureNode>%0020out,%0020Set<NodeId>%0020visiting)%0020{%000A%0009%0009if%0020(done.contains(fn.id())%0020||%0020!visiting.add(fn.id()))%0020{
+KEY 815 INSERT 9100 deltavcs/model/RepoState.java %000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009List<NodeId>%0020parents%0020=%0020new%0020ArrayList<>(fn.bases());%000A%0009%0009if%0020(fn.parentFeatureId()%0020!=%0020null)%0020{%000A%0009%0009%0009parents.add(fn.parentFeatureId());%000A%0009%0009}%000A%0009%0009for%0020(NodeId%0020p%0020:%0020parents)%0020{%000A%0009%0009%0009FeatureNode%0020parent
+KEY 830 INSERT 9300 deltavcs/model/RepoState.java %0020=%0020features.get(p);%000A%0009%0009%0009if%0020(parent%0020!=%0020null)%0020{%000A%0009%0009%0009%0009visitDependencies(parent,%0020done,%0020out,%0020visiting);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009visiting.remove(fn.id());%000A%0009%0009done.add(fn.id());%000A%0009%0009out.add(fn
+KEY 845 DELETE 114 studio/ProjectLoader.java Node;%000Aimport%0020deltavcs.model.KeystrokeEvent;%000Aimport%0020deltavcs.model.LinePatch;%000Aimport%0020deltavcs.model.NodeId;%000Aimport%0020deltavcs.model.RepoState;%000Aimport%0020deltavcs.store.RepoStore;%000A%000Aimport%0020java.io.IOException;%000Aimport%0020java.io.InputStream;%000Aimport%0020java.nio.charset.StandardCharsets;%000Aimport%0020java.nio.file.Files;%000Aimport%0020java.nio.file.Path;%000Aimport%0020java.time.Instant;%000Aimport%0020java.util.ArrayList;%000Aimport%0020java.util.Comparator;%000Aimport%0020java.util.LinkedHashMap;%000Aimport%0020java.util.List;%000Aimport%0020java.util.Map;%000Aimport%0020java.util.Properties;%000Aimport%0020java.util.TreeSet;%000Aimport%0020java.util.stream.Stream;%000A%000A/**%000A%0020*%0020Generic%0020on-disk%0020project%0020loader,%0020discoverer,%0020and%0020scaffolder%0020for%0020CompactUi%0020Studio.%000A%0020*%000A%0020*%0020Project%0020directory%0020format:%000A%0020*%0020%0020%0020<projectDir>/project.properties%0020%0020(name,%0020entryClass,%0020layoutClass)%000A%0020*%0020%0020%0020<projectDir>/src/%0020(*.java%0020files)%0020%0020%0020%0020%0020%0020%0020(plain%0020Java%0020sources%0020implementing%0020studio.StudioApp)%000A%0020*%0020%0020%0020<projectDir>/assets/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020project-owned%0020assets)%000A%0020*%0020%0020%0020<projectDir>/.deltavcs/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020persisted%0020Delta-DAG%0020history)%000A%0020*/%000Apublic%0020final%0020class%0020ProjectLoader%0020{%000A%000A%0009public%0020record%0020LoadedProject(%000A%0009%0009%0009Path%0020dir,%000A%0009%0009%0009String%0020name,%000A%0009%0009%0009String%0020entryClass,%000A%0009%0009%0009String%0020layoutClass,%000A%0009%0009%0009Map<String,%0020String>%0020sourceFiles,%000A%0009%0009%0009RepoState%0020repo%000A%0009)%0020{}%000A%000A%0009private%0020ProjectLoader()%0020{}%000A%000A%0009/**%000A%0009%0020*%0020Generically%0020discovers%0020all%0020projects%0020under%0020{@code%0020workspaceRoot}:%000A%0009%0020*%0020checks%0020{@code%0020workspaceRoot}%0020itself%0020(if%0020it%0020has%0020{@code%0020project.properties})%000A%0009%0020*%0020and%0020all%0020subdirectories%0020of%0020{@code%0020workspaceRoot/projects/}.%000A%0009%0020*/%000A%0009public%0020static%0020List<Path>%0020discoverProjects(Path%0020workspaceRoot)%0020throws%0020IOException%0020{%000A%0009%0009List<Path>%0020found%0020=%0020new%0020ArrayList<>();%000A%0009%0009if%0020(workspaceRoot%0020==%0020null%0020||%0020!Files.isDirectory(workspaceRoot))%0020{%000A%0009%0009%0009return%0020found;%000A%0009%0009}%000A%0009%0009Path%0020absRoot%0020=%0020workspaceRoot.toAbsolutePath().normalize();%000A%0009%0009Path%0020projectsSub%0020=%0020absRoot.resolve("projects");%000A%0009%0009if%0020(Files.isDirectory(projectsSub))%0020{%000A%0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.list(projectsSub))%0020{%000A%0009%0009%0009%0009s.filter(Files::isDirectory)%000A%0009%0009%0009%0009%0009%0009.filter(p%0020->%0020Files.isRegularFile(p.resolve("project.properties")))%000A%0009%0009%0009%0009%0009%0009.sorted(Comparator.comparing(p%0020->%0020p.getFileName().toString()))%000A%0009%0009%0009%0009%0009%0009.forEach(found::add);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(Files.isRegularFile(absRoot.resolve("project.properties")))%0020{%000A%0009%0009%0009found.add(absRoot);%000A%0009%0009}%000A%0009%0009return%0020found;%000A%0009}%000A%000A%0009public%0020static%0020LoadedProject%0020load(Path%0020projectDir)%0020throws%0020IOException%0020{%000A%0009%0009Path%0020abs%0020=%0020projectDir.toAbsolutePath().normalize();%000A%0009%0009Properties%0020props%0020=%0020new%0020Properties();%000A%0009%0009Path%0020propsPath%0020=%0020abs.resolve("project.properties");%000A%0009%0009if%0020(Files.isRegularFile(propsPath))%0020{%000A%0009%0009%0009try%0020(InputStream%0020in%0020=%0020Files.newInputStream(propsPath))%0020{%000A%0009%0009%0009%0009props.load(in);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009String%0020name%0020=%0020props.getProperty("name",%0020abs.getFileName().toString());%000A%0009%0009String%0020entryClass%0020=%0020props.getProperty("entryClass",%0020"MainApp");%000A%0009%0009String%0020layoutClass%0020=%0020props.getProperty("layoutClass",%0020"UiLayout");%000A%000A%0009%0009Map<String,%0020String>%0020sources%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009Path%0020srcDir%0020=%0020abs.resolve("src");%000A%0009%0009if%0020(Files.isDirectory(srcDir))%0020{%000A%0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.walk(srcDir))%0020{%000A%0009%0009%0009%0009List<Path>%0020javaFiles%0020=%0020s.filter(Files::isRegularFile)%000A%0009%0009%0009%0009%0009%0009.filter(p%0020->%0020p.getFileName().toString().endsWith(".java"))%000A%0009%0009%0009%0009%0009%0009.sorted(Comparator.comparing(p%0020->%0020srcDir.relativize(p).toString().replace('\\',%0020'/')))%000A%0009%0009%0009%0009%0009%0009.toList();%000A%0009%0009%0009%0009for%0020(Path%0020jf%0020:%0020javaFiles)%0020{%000A%0009%0009%0009%0009%0009String%0020rel%0020=%0020srcDir.relativize(jf).toString().replace('\\',%0020'/');%000A%0009%0009%0009%0009%0009sources.put(rel,%0020Files.readString(jf,%0020StandardCharsets.UTF_8));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009RepoState%0020repo;%000A%0009%0009Path%0020dvcsDir%0020=%0020abs.resolve(".deltavcs");%000A%0009%0009if%0020(Files.isDirectory(dvcsDir)%0020&&%0020Files.isRegularFile(dvcsDir.resolve("HEAD")))%0020{%000A%0009%0009%0009repo%0020=%0020RepoStore.load(abs);%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009repo%0020=%0020initRootRepo(sources,%0020"Initial%0020import:%0020"%0020+%0020name);%000A%0009%0009}%000A%000A%0009%0009return%0020new%0020LoadedProject(abs,%0020name,%0020entryClass,%0020layoutClass,%0020sources,%0020repo);%000A%0009}%000A%000A%0009public%0020static%0020void%0020saveWorkingTree(Path%0020projectDir,%0020Map<String,%0020String>%0020files)%0020throws%0020IOException%0020{%000A%0009%0009Path%0020srcDir%0020=%0020projectDir.resolve("src");%000A%0009%0009Files.createDirectories(srcDir);%000A%0009%0009for%0020(Map.Entry<String,%0020String>%0020e%0020:%0020files.entrySet())%0020{%000A%0009%0009%0009Path%0020target%0020=%0020srcDir.resolve(e.getKey());%000A%0009%0009%0009Path%0020parent%0020=%0020target.getParent();%000A%0009%0009%0009if%0020(parent%0020!=%0020null)%0020{%000A%0009%0009%0009%0009Files.createDirectories(parent);%000A%0009%0009%0009}%000A%0009%0009%0009Files.writeString(target,%0020e.getValue(),%0020StandardCharsets.UTF_8);%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020static%0020void%0020saveRepo(Path%0020projectDir,%0020RepoState%0020repo)%0020throws%0020IOException%0020{%000A%0009%0009RepoStore.save(projectDir,%0020repo
+KEY 885 INSERT 114 studio/ProjectLoader.java Dag;%000Aimport%0020deltavcs.model.FeatureNode;%000Aimport%0020deltavcs.model.KeystrokeEvent;%000Aimport%0020deltavcs.model.LinePatch;%000Aimport%0020deltavcs.model.NodeId;%000Aimport%0020deltavcs.model.PlannedFeature;%000Aimport%0020deltavcs.model
+KEY 900 INSERT 314 studio/ProjectLoader.java .RepoState;%000Aimport%0020deltavcs.store.RepoStore;%000A%000Aimport%0020java.io.IOException;%000Aimport%0020java.io.InputStream;%000Aimport%0020java.nio.charset.StandardCharsets;%000Aimport%0020java.nio.file.Files;%000Aimport%0020java.nio.file.Path;%000Ai
+KEY 915 INSERT 514 studio/ProjectLoader.java mport%0020java.time.Instant;%000Aimport%0020java.util.ArrayList;%000Aimport%0020java.util.Comparator;%000Aimport%0020java.util.LinkedHashMap;%000Aimport%0020java.util.List;%000Aimport%0020java.util.Map;%000Aimport%0020java.util.Properties;%000Aimport%0020java.
+KEY 930 INSERT 714 studio/ProjectLoader.java util.TreeSet;%000Aimport%0020java.util.stream.Stream;%000A%000A/**%000A%0020*%0020Generic%0020on-disk%0020project%0020loader,%0020discoverer,%0020and%0020scaffolder%0020for%0020CompactUi%0020Studio.%000A%0020*%000A%0020*%0020Project%0020directory%0020format:%000A%0020*%0020%0020%0020<projectDir>/project.propert
+KEY 945 INSERT 914 studio/ProjectLoader.java ies%0020%0020(name,%0020entryClass,%0020layoutClass)%000A%0020*%0020%0020%0020<projectDir>/src/%0020(*.java%0020files)%0020%0020%0020%0020%0020%0020%0020(plain%0020Java%0020sources%0020implementing%0020studio.StudioApp)%000A%0020*%0020%0020%0020<projectDir>/assets/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020project-owned%0020assets
+KEY 960 INSERT 1114 studio/ProjectLoader.java )%000A%0020*%0020%0020%0020<projectDir>/.deltavcs/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020persisted%0020Delta-DAG%0020history)%000A%0020*/%000Apublic%0020final%0020class%0020ProjectLoader%0020{%000A%000A%0009public%0020record%0020LoadedProject(%000A%0009%0009%0009Path%0020dir,%000A%0009%0009%0009String%0020name,%000A%0009%0009%0009String%0020entryClass,%000A
+KEY 975 INSERT 1314 studio/ProjectLoader.java %0009%0009%0009String%0020layoutClass,%000A%0009%0009%0009Map<String,%0020String>%0020sourceFiles,%000A%0009%0009%0009RepoState%0020repo%000A%0009)%0020{}%000A%000A%0009private%0020ProjectLoader()%0020{}%000A%000A%0009/**%000A%0009%0020*%0020Generically%0020discovers%0020all%0020projects%0020under%0020{@code%0020workspaceRoot}:%000A%0009%0020*%0020checks%0020{@c
+KEY 990 INSERT 1514 studio/ProjectLoader.java ode%0020workspaceRoot}%0020itself%0020(if%0020it%0020has%0020{@code%0020project.properties})%000A%0009%0020*%0020and%0020all%0020subdirectories%0020of%0020{@code%0020workspaceRoot/projects/}.%000A%0009%0020*/%000A%0009public%0020static%0020List<Path>%0020discoverProjects(Path%0020workspaceRoot)%0020thro
+KEY 1005 INSERT 1714 studio/ProjectLoader.java ws%0020IOException%0020{%000A%0009%0009List<Path>%0020found%0020=%0020new%0020ArrayList<>();%000A%0009%0009if%0020(workspaceRoot%0020==%0020null%0020||%0020!Files.isDirectory(workspaceRoot))%0020{%000A%0009%0009%0009return%0020found;%000A%0009%0009}%000A%0009%0009Path%0020absRoot%0020=%0020workspaceRoot.toAbsolutePath().normal
+KEY 1020 INSERT 1914 studio/ProjectLoader.java ize();%000A%0009%0009Path%0020projectsSub%0020=%0020absRoot.resolve("projects");%000A%0009%0009if%0020(Files.isDirectory(projectsSub))%0020{%000A%0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.list(projectsSub))%0020{%000A%0009%0009%0009%0009s.filter(Files::isDirectory)%000A%0009%0009%0009%0009%0009%0009.filter(p%0020->
+KEY 1035 INSERT 2114 studio/ProjectLoader.java %0020Files.isRegularFile(p.resolve("project.properties")))%000A%0009%0009%0009%0009%0009%0009.sorted(Comparator.comparing(p%0020->%0020p.getFileName().toString()))%000A%0009%0009%0009%0009%0009%0009.forEach(found::add);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(Files.isRegularFile(absRoot.resol
+KEY 1050 INSERT 2314 studio/ProjectLoader.java ve("project.properties")))%0020{%000A%0009%0009%0009found.add(absRoot);%000A%0009%0009}%000A%0009%0009return%0020found;%000A%0009}%000A%000A%0009public%0020static%0020LoadedProject%0020load(Path%0020projectDir)%0020throws%0020IOException%0020{%000A%0009%0009Path%0020abs%0020=%0020projectDir.toAbsolutePath().normalize()
+KEY 1065 INSERT 2514 studio/ProjectLoader.java ;%000A%0009%0009Properties%0020props%0020=%0020new%0020Properties();%000A%0009%0009Path%0020propsPath%0020=%0020abs.resolve("project.properties");%000A%0009%0009if%0020(Files.isRegularFile(propsPath))%0020{%000A%0009%0009%0009try%0020(InputStream%0020in%0020=%0020Files.newInputStream(propsPath))%0020{%000A%0009%0009%0009%0009p
+KEY 1080 INSERT 2714 studio/ProjectLoader.java rops.load(in);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009String%0020name%0020=%0020props.getProperty("name",%0020abs.getFileName().toString());%000A%0009%0009String%0020entryClass%0020=%0020props.getProperty("entryClass",%0020"MainApp");%000A%0009%0009String%0020layoutClass%0020=%0020props.getPrope
+KEY 1095 INSERT 2914 studio/ProjectLoader.java rty("layoutClass",%0020"UiLayout");%000A%000A%0009%0009Map<String,%0020String>%0020sources%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009Path%0020srcDir%0020=%0020abs.resolve("src");%000A%0009%0009if%0020(Files.isDirectory(srcDir))%0020{%000A%0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.walk(srcDi
+KEY 1110 INSERT 3114 studio/ProjectLoader.java r))%0020{%000A%0009%0009%0009%0009List<Path>%0020javaFiles%0020=%0020s.filter(Files::isRegularFile)%000A%0009%0009%0009%0009%0009%0009.filter(p%0020->%0020p.getFileName().toString().endsWith(".java"))%000A%0009%0009%0009%0009%0009%0009.sorted(Comparator.comparing(p%0020->%0020srcDir.relativize(p).toString()
+KEY 1125 INSERT 3314 studio/ProjectLoader.java .replace('\\',%0020'/')))%000A%0009%0009%0009%0009%0009%0009.toList();%000A%0009%0009%0009%0009for%0020(Path%0020jf%0020:%0020javaFiles)%0020{%000A%0009%0009%0009%0009%0009String%0020rel%0020=%0020srcDir.relativize(jf).toString().replace('\\',%0020'/');%000A%0009%0009%0009%0009%0009sources.put(rel,%0020Files.readString(jf,%0020StandardCharset
+KEY 1140 INSERT 3514 studio/ProjectLoader.java s.UTF_8));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009RepoState%0020repo;%000A%0009%0009Path%0020dvcsDir%0020=%0020abs.resolve(".deltavcs");%000A%0009%0009if%0020(Files.isDirectory(dvcsDir)%0020&&%0020Files.isRegularFile(dvcsDir.resolve("HEAD")))%0020{%000A%0009%0009%0009repo%0020=%0020RepoStore.load(abs
+KEY 1155 INSERT 3714 studio/ProjectLoader.java ).withUnlinkedCommitsSurfaced();%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009repo%0020=%0020initRootRepo(sources,%0020"Initial%0020import:%0020"%0020+%0020name);%000A%0009%0009}%000A%000A%0009%0009return%0020new%0020LoadedProject(abs,%0020name,%0020entryClass,%0020layoutClass,%0020sources,%0020repo);%000A%0009}%000A%000A%0009public%0020
+KEY 1170 INSERT 3914 studio/ProjectLoader.java static%0020void%0020saveWorkingTree(Path%0020projectDir,%0020Map<String,%0020String>%0020files)%0020throws%0020IOException%0020{%000A%0009%0009Path%0020srcDir%0020=%0020projectDir.resolve("src");%000A%0009%0009Files.createDirectories(srcDir);%000A%0009%0009for%0020(Map.Entry<String,%0020Stri
+KEY 1185 INSERT 4114 studio/ProjectLoader.java ng>%0020e%0020:%0020files.entrySet())%0020{%000A%0009%0009%0009Path%0020target%0020=%0020srcDir.resolve(e.getKey());%000A%0009%0009%0009Path%0020parent%0020=%0020target.getParent();%000A%0009%0009%0009if%0020(parent%0020!=%0020null)%0020{%000A%0009%0009%0009%0009Files.createDirectories(parent);%000A%0009%0009%0009}%000A%0009%0009%0009Files.writeString(ta
+KEY 1200 INSERT 4314 studio/ProjectLoader.java rget,%0020e.getValue(),%0020StandardCharsets.UTF_8);%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020static%0020void%0020saveRepo(Path%0020projectDir,%0020RepoState%0020repo)%0020throws%0020IOException%0020{%000A%0009%0009RepoStore.save(projectDir,%0020withoutTransientAutoSurfacedFeature
+KEY 1215 INSERT 4514 studio/ProjectLoader.java s(repo));%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Auto-surfaced%0020Capabilities%0020entries%0020(derived%0020in%0020memory%0020by%0020{@link%0020RepoState#withUnlinkedCommitsSurfaced()})%000A%0009%0020*%0020are%0020never%0020written%0020to%0020FEATURE_DAG.dvcs,%0020except%0020ones%0020the%0020user%0020comment
+KEY 1230 INSERT 4714 studio/ProjectLoader.java ed%0020on,%0020which%0020are%0020kept%0020together%0020with%0020any%000A%0009%0020*%0020auto-surfaced%0020features%0020they%0020depend%0020on%0020so%0020the%0020saved%0020Feature%0020DAG%0020stays%0020referentially%0020intact.%000A%0009%0020*/%000A%0009static%0020RepoState%0020withoutTransientAutoSurfacedFeatures(RepoS
+KEY 1245 INSERT 4914 studio/ProjectLoader.java tate%0020repo)%0020{%000A%0009%0009FeatureDag%0020dag%0020=%0020repo.featureDag();%000A%0009%0009java.util.LinkedHashSet<String>%0020keep%0020=%0020new%0020java.util.LinkedHashSet<>();%000A%0009%0009for%0020(PlannedFeature%0020pf%0020:%0020dag.features().values())%0020{%000A%0009%0009%0009if%0020(RepoState.isAu
+KEY 1260 INSERT 5114 studio/ProjectLoader.java toSurfacedFeature(pf.id())%0020&&%0020!pf.comments().isEmpty())%0020{%000A%0009%0009%0009%0009keep.add(pf.id());%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(keep.isEmpty()%0020&&%0020dag.features().keySet().stream().noneMatch(RepoState::isAutoSurfacedFeature))%0020{%000A%0009%0009%0009ret
+KEY 1275 INSERT 5314 studio/ProjectLoader.java urn%0020repo;%000A%0009%0009}%000A%0009%0009boolean%0020grew%0020=%0020true;%000A%0009%0009while%0020(grew)%0020{%000A%0009%0009%0009grew%0020=%0020false;%000A%0009%0009%0009for%0020(String%0020id%0020:%0020new%0020java.util.ArrayList<>(keep))%0020{%000A%0009%0009%0009%0009for%0020(String%0020dep%0020:%0020dag.get(id).dependsOn())%0020{%000A%0009%0009%0009%0009%0009if%0020(RepoState.isAuto
+KEY 1290 INSERT 5514 studio/ProjectLoader.java SurfacedFeature(dep)%0020&&%0020dag.features().containsKey(dep)%0020&&%0020keep.add(dep))%0020{%000A%0009%0009%0009%0009%0009%0009grew%0020=%0020true;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009java.util.LinkedHashMap<String,%0020PlannedFeature>%0020kept%0020=%0020new%0020java.util.LinkedHashMa
+KEY 1305 INSERT 5714 studio/ProjectLoader.java p<>();%000A%0009%0009for%0020(PlannedFeature%0020pf%0020:%0020dag.features().values())%0020{%000A%0009%0009%0009if%0020(!RepoState.isAutoSurfacedFeature(pf.id())%0020||%0020keep.contains(pf.id()))%0020{%000A%0009%0009%0009%0009kept.put(pf.id(),%0020pf);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020repo.withFeature
+KEY 1320 INSERT 5914 studio/ProjectLoader.java Dag(kept.isEmpty()%0020?%0020FeatureDag.empty()%0020:%0020new%0020FeatureDag(kept)
+COMMIT_END

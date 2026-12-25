@@ -4,6 +4,7 @@ NAME feature/ui-shell
 DESC Add%0020CompactUi%0020Liero%0020HUD%0020layout
 BASE n0
 COMMIT_BEGIN c-n1 1798092060000 the-moon Add%0020CompactUi%0020Liero%0020HUD%0020layout
+FEATURE_ID feat-liero-ui-shell
 PATCH_BEGIN LieroGame.java
 HUNK_BEGIN 8 3 8 4
 CB %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}

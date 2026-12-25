@@ -4,6 +4,7 @@ NAME feature/worms-rope
 DESC Add%0020worms,%0020gravity,%0020and%0020Ninja%0020Rope
 BASE n2
 COMMIT_BEGIN c-n3 1798092180000 the-moon Add%0020worms,%0020gravity,%0020and%0020Ninja%0020Rope
+FEATURE_ID feat-liero-worms-rope
 PATCH_BEGIN LieroGame.java
 HUNK_BEGIN 1 0 1 1
 CB package%0020project;

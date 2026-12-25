@@ -5,6 +5,7 @@ TYPE FEATURE
 DESC Add%0020320x200%0020VGA%0020Mode%002013h%0020split-screen/overview%0020renderer,%0020LIERO.EXE%0020bitmap%0020font%0020HUD,%0020and%0020keyboard%0020controls
 BASE n1
 COMMIT_BEGIN c-n2 1798172962283 decompiler Add%0020320x200%0020VGA%0020Mode%002013h%0020split-screen/overview%0020renderer,%0020LIERO.EXE%0020bitmap%0020font%0020HUD,%0020and%0020keyboard%0020controls
+FEATURE_ID feat-liero13-vga-renderer-and-controls
 PATCH_BEGIN LieroOneThirdApp.java
 HUNK_BEGIN 7 2 7 1
 CB import%0020java.awt.Color;

@@ -4,6 +4,7 @@ TARGET n6
 SUMMARY fix/audio-system-mixer
 CREATED 1798096200000
 COMMIT_BEGIN c-n7 1798096200000 the-moon Route%002044100%0020Hz%0020stereo%0020PCM%0020through%0020OS%0020default%0020software%0020mixer%0020so%0020system%0020volume%0020works
+FEATURE_ID feat-winamp-audio-system-mixer
 PATCH_BEGIN SynthAudio.java
 HUNK_BEGIN 4 0 4 2
 CB import%0020javax.sound.sampled.AudioFormat;

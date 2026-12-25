@@ -1,0 +1,96 @@
+FORMAT 1
+PLANNED_BEGIN feat-grooverack-root
+TITLE Project%0020scaffold:%0020CompactRack%0020Lo-Fi%0020Groovebox
+TYPE FEATURE
+DESC Project%0020scaffold:%0020CompactRack%0020Lo-Fi%0020Groovebox
+REASON Recorded%0020as%0020n0%0020(root)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+COMMENT 1798159094372 studio Linked%0020to%0020DeltaVCS%0020commit%0020n0/c-n0.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-warm-audio-engine
+TITLE Warm%0020click-free%0020Rhodes,%0020bass%0020and%0020mellow%0020drum%0020synthesis%0020with%0020system-mixer%0020output
+TYPE FEATURE
+DESC Warm%0020click-free%0020Rhodes,%0020bass%0020and%0020mellow%0020drum%0020synthesis%0020with%0020system-mixer%0020output
+REASON Recorded%0020as%0020n1%0020(feature/warm-audio-engine)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-root
+COMMENT 1798159247509 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n1/c-n1.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-sequencer-presets
+TITLE 16-step%0020sequencer%0020controls,%0020swing,%0020chord%0020pads%0020and%0020three%0020musical%0020presets
+TYPE FEATURE
+DESC 16-step%0020sequencer%0020controls,%0020swing,%0020chord%0020pads%0020and%0020three%0020musical%0020presets
+REASON Recorded%0020as%0020n2%0020(feature/sequencer-presets)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-warm-audio-engine
+COMMENT 1798159264633 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n2/c-n2.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-dockable-rack-ui
+TITLE Dockable%0020CompactUi%0020rack:%0020master%0020panel,%002016-step%0020groove%0020grid%0020and%0020Rhodes%0020chord%0020pads
+TYPE FEATURE
+DESC Dockable%0020CompactUi%0020rack:%0020master%0020panel,%002016-step%0020groove%0020grid%0020and%0020Rhodes%0020chord%0020pads
+REASON Recorded%0020as%0020n3%0020(feature/dockable-rack-ui)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-sequencer-presets
+COMMENT 1798159307444 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n3/c-n3.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-playback-hook-dogfooding
+TITLE setPlaybackActive%0020pause%0020hook%0020alongside%0020playbackActive,%0020plus%0020DOGFOODING.md%0020gap%0020analysis
+TYPE FEATURE
+DESC setPlaybackActive%0020pause%0020hook%0020alongside%0020playbackActive,%0020plus%0020DOGFOODING.md%0020gap%0020analysis
+REASON Recorded%0020as%0020n4%0020(feature/playback-hook-dogfooding)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-dockable-rack-ui
+COMMENT 1798159612924 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n4/c-n4.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-song-arrangement-sequencer
+TITLE Multi-bar%0020song%0020arrangements%0020on%0020a%0020fractional%0020beat%0020timeline%0020with%0020triplet%0020subdivisions,%0020per-note%0020velocity%0020and%0020gate,%0020and%0020per-voice%0020enable
+TYPE FEATURE
+DESC Multi-bar%0020song%0020arrangements%0020on%0020a%0020fractional%0020beat%0020timeline%0020with%0020triplet%0020subdivisions,%0020per-note%0020velocity%0020and%0020gate,%0020and%0020per-voice%0020enable
+REASON Recorded%0020as%0020n5%0020(feature/song-arrangement-sequencer)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-playback-hook-dogfooding
+COMMENT 1798163333782 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n5/c-n5.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-acoustic-voices
+TITLE Karplus-Strong%0020harp,%0020breathy%0020ocarina/flute%0020lead,%0020bowed%0020string%0020ensemble,%0020bolero%0020snare,%0020timpani%0020and%0020soft%0020bass%0020for%0020arrangements
+TYPE FEATURE
+DESC Karplus-Strong%0020harp,%0020breathy%0020ocarina/flute%0020lead,%0020bowed%0020string%0020ensemble,%0020bolero%0020snare,%0020timpani%0020and%0020soft%0020bass%0020for%0020arrangements
+REASON Recorded%0020as%0020n6%0020(feature/acoustic-voices)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-song-arrangement-sequencer
+COMMENT 1798163335988 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n6/c-n6.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-room-reverb
+TITLE Freeverb-style%0020stereo%0020room%0020reverb%0020for%0020song%0020arrangements,%0020scaled%0020by%0020the%0020SPACE%0020control
+TYPE FEATURE
+DESC Freeverb-style%0020stereo%0020room%0020reverb%0020for%0020song%0020arrangements,%0020scaled%0020by%0020the%0020SPACE%0020control
+REASON Recorded%0020as%0020n7%0020(feature/room-reverb)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-acoustic-voices
+COMMENT 1798163338595 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n7/c-n7.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-bolero-of-fire
+TITLE Bolero%0020of%0020Fire%0020arrangement%0020in%0020D%0020minor,%00203/4%0020at%0020112%0020BPM:%0020bolero%0020snare,%0020harp%0020ostinato,%0020ocarina%0020melody,%0020strings%0020and%0020cadence
+TYPE FEATURE
+DESC Bolero%0020of%0020Fire%0020arrangement%0020in%0020D%0020minor,%00203/4%0020at%0020112%0020BPM:%0020bolero%0020snare,%0020harp%0020ostinato,%0020ocarina%0020melody,%0020strings%0020and%0020cadence
+REASON Recorded%0020as%0020n8%0020(feature/bolero-of-fire)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-room-reverb
+COMMENT 1798163341577 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n8/c-n8.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-song-arrangement-ui
+TITLE Song%0020arrangement%0020panel%0020with%0020a%0020Bolero%0020of%0020Fire%0020button,%0020active%0020section/bar/beat%0020readout%0020and%0020voice%0020mix%0020toggles
+TYPE FEATURE
+DESC Song%0020arrangement%0020panel%0020with%0020a%0020Bolero%0020of%0020Fire%0020button,%0020active%0020section/bar/beat%0020readout%0020and%0020voice%0020mix%0020toggles
+REASON Recorded%0020as%0020n9%0020(feature/song-arrangement-ui)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-bolero-of-fire
+COMMENT 1798163344274 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n9/c-n9.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-unified-layer-rack
+TITLE Show%0020every%0020layer,%0020including%0020Bolero%0020of%0020Fire%0020voices,%0020in%0020one%0020rack%0020with%0020per-layer%0020voice%0020dropdowns%0020and%0020an%0020Add%0020Layer%0020button
+TYPE FEATURE
+DESC Show%0020every%0020layer,%0020including%0020Bolero%0020of%0020Fire%0020voices,%0020in%0020one%0020rack%0020with%0020per-layer%0020voice%0020dropdowns%0020and%0020an%0020Add%0020Layer%0020button
+REASON Recorded%0020as%0020n10%0020(feature/unified-layer-rack)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-song-arrangement-ui
+COMMENT 1798167102981 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n10/c-n10.
+PLANNED_END
+PLANNED_BEGIN feat-grooverack-shared-compactaudio-output
+TITLE Use%0020the%0020core%0020compactui.CompactAudio%0020output%0020API%0020instead%0020of%0020CompactRack's%0020own%0020copy%0020of%0020the%0020paplay/pw-cat/aplay/Java%0020Sound%0020backend%0020plumbing
+TYPE FEATURE
+DESC Use%0020the%0020core%0020compactui.CompactAudio%0020output%0020API%0020instead%0020of%0020CompactRack's%0020own%0020copy%0020of%0020the%0020paplay/pw-cat/aplay/Java%0020Sound%0020backend%0020plumbing
+REASON Recorded%0020as%0020n11%0020(feature/shared-compactaudio-output)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-grooverack-unified-layer-rack
+COMMENT 1798167825297 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n11/c-n11.
+PLANNED_END

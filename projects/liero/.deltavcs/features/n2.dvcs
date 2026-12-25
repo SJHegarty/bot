@@ -4,6 +4,7 @@ NAME feature/arena
 DESC Add%0020LIERO.CHR%0020sprite%0020decoder%0020&%0020destructible%0020cave
 BASE n1
 COMMIT_BEGIN c-n2 1798092120000 the-moon Add%0020LIERO.CHR%0020sprite%0020decoder%0020&%0020destructible%0020cave
+FEATURE_ID feat-liero-arena
 PATCH_BEGIN Arena.java
 HUNK_BEGIN 0 0 0 72
 AD package%0020project;

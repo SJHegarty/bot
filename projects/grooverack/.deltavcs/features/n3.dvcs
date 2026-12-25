@@ -4,6 +4,7 @@ NAME feature/dockable-rack-ui
 DESC Dockable%0020CompactUi%0020rack:%0020master%0020panel,%002016-step%0020groove%0020grid%0020and%0020Rhodes%0020chord%0020pads
 BASE n2
 COMMIT_BEGIN c-n3 1798159307444 the-moon Dockable%0020CompactUi%0020rack%0020UI%0020and%0020interactive%0020pads
+FEATURE_ID feat-grooverack-dockable-rack-ui
 PATCH_BEGIN GrooveboxApp.java
 HUNK_BEGIN 2 0 2 1
 CB package%0020project;

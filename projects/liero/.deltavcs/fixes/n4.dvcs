@@ -4,6 +4,7 @@ TARGET n3
 SUMMARY fix/rope-detach
 CREATED 1798092210000
 COMMIT_BEGIN c-n4 1798092210000 the-moon Fix%0020Ninja%0020Rope%0020detach%0020leaving%0020ropeAttached%0020stuck%0020true
+FEATURE_ID feat-liero-rope-detach
 PATCH_BEGIN Physics.java
 HUNK_BEGIN 25 1 25 3
 CB ~

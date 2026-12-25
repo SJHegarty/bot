@@ -3,6 +3,7 @@ FEATURE n0
 NAME root
 DESC Initial%0020CompactAmp%0020player%0020skeleton
 COMMIT_BEGIN c-n0 1798095600000 the-moon Initial%0020CompactAmp%0020player%0020skeleton
+FEATURE_ID feat-winamp-root
 PATCH_BEGIN UiLayout.java
 HUNK_BEGIN 0 0 0 9
 AD package%0020project;

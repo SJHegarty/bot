@@ -4,6 +4,7 @@ TARGET n11
 SUMMARY Reconcile%0020FIX_AWARE%0020materialization%0020of%0020n11:%0020apply%0020the%0020shared%0020compactui.CompactAudio%0020refactor%0020on%0020top%0020of%0020the%0020bug-fixed%0020CompactAmp%0020sources,%0020since%0020the%0020n11%0020feature%0020patch%0020is%0020written%0020against%0020the%0020classic%0020RAW%0020n10%0020tree
 CREATED 1798167947338
 COMMIT_BEGIN c-n12 1798167947338 the-moon Reconcile%0020FIX_AWARE%0020materialization%0020of%0020n11:%0020apply%0020the%0020shared%0020compactui.CompactAudio%0020refactor%0020on%0020top%0020of%0020the%0020bug-fixed%0020CompactAmp%0020sources,%0020since%0020the%0020n11%0020feature%0020patch%0020is%0020written%0020against%0020the%0020classic%0020RAW%0020n10%0020tree
+FEATURE_ID feat-winamp-reconcile-fix-aware-materialization-of-n11-apply-the-shared-compactui-compactaudio-refactor-on-top-of-the-bug-fixed-compactamp-sources-since-the-n11-feature-patch-is-written-against-the-classic-raw-n10-tree
 PATCH_BEGIN SynthAudio.java
 HUNK_BEGIN 2 5 2 3
 CB package%0020project;

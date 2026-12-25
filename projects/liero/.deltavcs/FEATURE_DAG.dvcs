@@ -1,0 +1,64 @@
+FORMAT 1
+PLANNED_BEGIN feat-liero-root
+TITLE Initial%0020Liero%0020project%0020skeleton
+TYPE FEATURE
+DESC Initial%0020Liero%0020project%0020skeleton
+REASON Recorded%0020as%0020n0%0020(root)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+COMMENT 1798092000000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n0/c-n0.
+PLANNED_END
+PLANNED_BEGIN feat-liero-ui-shell
+TITLE Add%0020CompactUi%0020Liero%0020HUD%0020layout
+TYPE FEATURE
+DESC Add%0020CompactUi%0020Liero%0020HUD%0020layout
+REASON Recorded%0020as%0020n1%0020(feature/ui-shell)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero-root
+COMMENT 1798092060000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n1/c-n1.
+PLANNED_END
+PLANNED_BEGIN feat-liero-arena
+TITLE Add%0020LIERO.CHR%0020sprite%0020decoder%0020&%0020destructible%0020cave
+TYPE FEATURE
+DESC Add%0020LIERO.CHR%0020sprite%0020decoder%0020&%0020destructible%0020cave
+REASON Recorded%0020as%0020n2%0020(feature/arena)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero-ui-shell
+COMMENT 1798092120000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n2/c-n2.
+PLANNED_END
+PLANNED_BEGIN feat-liero-worms-rope
+TITLE Add%0020worms,%0020gravity,%0020and%0020Ninja%0020Rope
+TYPE FEATURE
+DESC Add%0020worms,%0020gravity,%0020and%0020Ninja%0020Rope
+REASON Recorded%0020as%0020n3%0020(feature/worms-rope)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero-arena
+COMMENT 1798092180000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n3/c-n3.
+PLANNED_END
+PLANNED_BEGIN feat-liero-weapons
+TITLE Add%0020Bazooka,%0020Minigun,%0020Shotgun%0020&%0020Cluster%0020Bomb
+TYPE FEATURE
+DESC Add%0020Bazooka,%0020Minigun,%0020Shotgun%0020&%0020Cluster%0020Bomb
+REASON Recorded%0020as%0020n5%0020(feature/weapons)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero-worms-rope
+COMMENT 1798092240000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n5/c-n5.
+PLANNED_END
+PLANNED_BEGIN feat-liero-worm-ai
+TITLE Add%0020autonomous%0020AI%0020vs%0020AI%0020worm%0020combat%0020&%0020P1%0020controls
+TYPE FEATURE
+DESC Add%0020autonomous%0020AI%0020vs%0020AI%0020worm%0020combat%0020&%0020P1%0020controls
+REASON Recorded%0020as%0020n6%0020(feature/worm-ai)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero-weapons
+COMMENT 1798092300000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n6/c-n6.
+PLANNED_END
+PLANNED_BEGIN feat-liero-rope-detach
+TITLE fix/rope-detach
+TYPE BUG_FIX
+DESC Fix%0020Ninja%0020Rope%0020detach%0020leaving%0020ropeAttached%0020stuck%0020true
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n3%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero-worms-rope
+COMMENT 1798092210000 the-moon Linked%0020to%0020DeltaVCS%0020subfeature%0020n4/c-n4%0020(Bug%0020Fix%0020on%0020n3).
+PLANNED_END
+PLANNED_BEGIN feat-liero-upright-chr-sprites
+TITLE fix/upright-chr-sprites
+TYPE BUG_FIX
+DESC Fix%0020sideways%0020worms:%0020read%0020LIERO.CHR%0020sprites%0020column-major%0020so%0020they%0020stand%0020upright
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n2%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero-arena
+COMMENT 1798172184734 the-moon Linked%0020to%0020DeltaVCS%0020subfeature%0020n7/c-n7%0020(Bug%0020Fix%0020on%0020n2).
+PLANNED_END

@@ -4,6 +4,7 @@ NAME feature/playlist
 DESC Add%0020multi-track%0020playlist%0020&%0020prev/next%0020controls
 BASE n2
 COMMIT_BEGIN c-n4 1798095780000 the-moon Add%0020multi-track%0020playlist%0020&%0020prev/next%0020controls
+FEATURE_ID feat-winamp-playlist
 PATCH_BEGIN Playlist.java
 HUNK_BEGIN 0 0 0 25
 AD package%0020project;

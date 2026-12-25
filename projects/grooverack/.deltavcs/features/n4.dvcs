@@ -4,6 +4,7 @@ NAME feature/playback-hook-dogfooding
 DESC setPlaybackActive%0020pause%0020hook%0020alongside%0020playbackActive,%0020plus%0020DOGFOODING.md%0020gap%0020analysis
 BASE n3
 COMMIT_BEGIN c-n4 1798159612924 the-moon Playback%0020pause%0020hook%0020and%0020dogfooding%0020notes
+FEATURE_ID feat-grooverack-playback-hook-dogfooding
 PATCH_BEGIN GrooveboxApp.java
 HUNK_BEGIN 367 0 367 12
 CB %0009}

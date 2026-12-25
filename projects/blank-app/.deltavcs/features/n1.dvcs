@@ -4,6 +4,7 @@ NAME feature/blank-app-empty-frame
 DESC feature/blank-app-empty-frame
 BASE n0
 COMMIT_BEGIN c-n1 1798169755195 studio feature/blank-app-empty-frame
+FEATURE_ID feat-blank-blank-app-empty-frame
 PATCH_BEGIN BlankApp.java
 HUNK_BEGIN 11 2 11 2
 CB ~

@@ -5,6 +5,7 @@ TYPE FEATURE
 DESC Add%00203%0020thin%0020DOS%0020hardware%0020shims:%0020VGA%0020Mode%002013h%0020framebuffer/blitters%0020(LieroVga),%0020SMIX%00208-ch%0020CompactAudio%0020mixer%0020(LieroAudio),%0020and%0020DOS%0020scancode%0020matrix%0020(LieroInput)
 BASE n2
 COMMIT_BEGIN c-n3 1798174911712 grok-bot[prime] Add%00203%0020thin%0020DOS%0020hardware%0020shims:%0020VGA%0020Mode%002013h%0020framebuffer/blitters%0020(LieroVga),%0020SMIX%00208-ch%0020CompactAudio%0020mixer%0020(LieroAudio),%0020and%0020DOS%0020scancode%0020matrix%0020(LieroInput)
+FEATURE_ID feat-liero13-hardware-shims-vga-smix-input
 PATCH_BEGIN LieroAudio.java
 HUNK_BEGIN 0 0 0 199
 AD package%0020project;

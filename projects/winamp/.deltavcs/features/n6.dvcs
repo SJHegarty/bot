@@ -4,6 +4,7 @@ NAME feature/audio-output
 DESC Real%0020javax.sound.sampled%0020SourceDataLine%0020audio%0020output
 BASE n5
 COMMIT_BEGIN c-n6 1798097400000 the-moon Stream%0020real%002016-bit%0020PCM%0020via%0020SourceDataLine%0020+%0020clean%0020dispose()
+FEATURE_ID feat-winamp-audio-output
 PATCH_BEGIN SynthAudio.java
 HUNK_BEGIN 2 3 2 9
 CB package%0020project;

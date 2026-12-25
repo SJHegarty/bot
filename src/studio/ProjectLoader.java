@@ -2,10 +2,12 @@ package studio;
 
 import deltavcs.dag.PatchEngine;
 import deltavcs.model.DeltaCommit;
+import deltavcs.model.FeatureDag;
 import deltavcs.model.FeatureNode;
 import deltavcs.model.KeystrokeEvent;
 import deltavcs.model.LinePatch;
 import deltavcs.model.NodeId;
+import deltavcs.model.PlannedFeature;
 import deltavcs.model.RepoState;
 import deltavcs.store.RepoStore;
 
@@ -103,7 +105,7 @@ public final class ProjectLoader {
 		RepoState repo;
 		Path dvcsDir = abs.resolve(".deltavcs");
 		if (Files.isDirectory(dvcsDir) && Files.isRegularFile(dvcsDir.resolve("HEAD"))) {
-			repo = RepoStore.load(abs);
+			repo = RepoStore.load(abs).withUnlinkedCommitsSurfaced();
 		} else {
 			repo = initRootRepo(sources, "Initial import: " + name);
 		}
@@ -125,7 +127,43 @@ public final class ProjectLoader {
 	}
 
 	public static void saveRepo(Path projectDir, RepoState repo) throws IOException {
-		RepoStore.save(projectDir, repo);
+		RepoStore.save(projectDir, withoutTransientAutoSurfacedFeatures(repo));
+	}
+
+	/**
+	 * Auto-surfaced Capabilities entries (derived in memory by {@link RepoState#withUnlinkedCommitsSurfaced()})
+	 * are never written to FEATURE_DAG.dvcs, except ones the user commented on, which are kept together with any
+	 * auto-surfaced features they depend on so the saved Feature DAG stays referentially intact.
+	 */
+	static RepoState withoutTransientAutoSurfacedFeatures(RepoState repo) {
+		FeatureDag dag = repo.featureDag();
+		java.util.LinkedHashSet<String> keep = new java.util.LinkedHashSet<>();
+		for (PlannedFeature pf : dag.features().values()) {
+			if (RepoState.isAutoSurfacedFeature(pf.id()) && !pf.comments().isEmpty()) {
+				keep.add(pf.id());
+			}
+		}
+		if (keep.isEmpty() && dag.features().keySet().stream().noneMatch(RepoState::isAutoSurfacedFeature)) {
+			return repo;
+		}
+		boolean grew = true;
+		while (grew) {
+			grew = false;
+			for (String id : new java.util.ArrayList<>(keep)) {
+				for (String dep : dag.get(id).dependsOn()) {
+					if (RepoState.isAutoSurfacedFeature(dep) && dag.features().containsKey(dep) && keep.add(dep)) {
+						grew = true;
+					}
+				}
+			}
+		}
+		java.util.LinkedHashMap<String, PlannedFeature> kept = new java.util.LinkedHashMap<>();
+		for (PlannedFeature pf : dag.features().values()) {
+			if (!RepoState.isAutoSurfacedFeature(pf.id()) || keep.contains(pf.id())) {
+				kept.put(pf.id(), pf);
+			}
+		}
+		return repo.withFeatureDag(kept.isEmpty() ? FeatureDag.empty() : new FeatureDag(kept));
 	}
 
 	public static LoadedProject createBlankProject(Path dir, String displayName) throws IOException {

@@ -5,6 +5,7 @@ TYPE FEATURE
 DESC Translate%0020Liero%00201.33%0020MAIN_GAME%0020simulation%00201:1%0020(Rand,%0020Settings/LIERO.OPT,%0020Level,%0020Worm,%0020NinjaRope,%002040%0020Weapons,%0020NObject/SObject/BObject,%0020Bonuses,%0020AI,%0020Viewports)
 BASE n3
 COMMIT_BEGIN c-n4 1798174911731 grok-bot[prime] Translate%0020Liero%00201.33%0020MAIN_GAME%0020simulation%00201:1%0020(Rand,%0020Settings/LIERO.OPT,%0020Level,%0020Worm,%0020NinjaRope,%002040%0020Weapons,%0020NObject/SObject/BObject,%0020Bonuses,%0020AI,%0020Viewports)
+FEATURE_ID feat-liero13-1to1-sim-settings-level-entities
 PATCH_BEGIN LieroEngine.java
 HUNK_BEGIN 0 1073 0 0
 RM package%0020project;

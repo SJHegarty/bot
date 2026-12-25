@@ -4,6 +4,7 @@ NAME feature/synth-audio
 DESC Add%00203-track%0020chiptune%0020synth%0020&%0020PCM%0020buffer%0020engine
 BASE n1
 COMMIT_BEGIN c-n2 1798095720000 the-moon Add%00203-track%0020chiptune%0020synth%0020&%0020PCM%0020buffer%0020engine
+FEATURE_ID feat-winamp-synth-audio
 PATCH_BEGIN SynthAudio.java
 HUNK_BEGIN 0 0 0 67
 AD package%0020project;

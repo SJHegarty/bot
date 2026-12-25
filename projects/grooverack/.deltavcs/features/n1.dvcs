@@ -4,6 +4,7 @@ NAME feature/warm-audio-engine
 DESC Warm%0020click-free%0020Rhodes,%0020bass%0020and%0020mellow%0020drum%0020synthesis%0020with%0020system-mixer%0020output
 BASE n0
 COMMIT_BEGIN c-n1 1798159247509 the-moon Warm%0020polyphonic%0020audio%0020engine%0020+%0020PipeWire/PulseAudio%0020output
+FEATURE_ID feat-grooverack-warm-audio-engine
 PATCH_BEGIN GrooveboxApp.java
 HUNK_BEGIN 10 1 10 1
 CB ~

@@ -4,6 +4,7 @@ NAME feature/sequencer-presets
 DESC 16-step%0020sequencer%0020controls,%0020swing,%0020chord%0020pads%0020and%0020three%0020musical%0020presets
 BASE n1
 COMMIT_BEGIN c-n2 1798159264633 the-moon Step%0020sequencer%0020and%0020musical%0020presets%0020(Midnight%0020Rhodes,%0020Rainy%0020Tape,%0020Warm%0020Arpeggio)
+FEATURE_ID feat-grooverack-sequencer-presets
 PATCH_BEGIN GrooveboxApp.java
 HUNK_BEGIN 52 1 52 25
 CB %0009%0009%0009case%0020"space"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setSpace(n.doubleValue());%0020}

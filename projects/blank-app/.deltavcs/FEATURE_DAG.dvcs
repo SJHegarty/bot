@@ -1,0 +1,16 @@
+FORMAT 1
+PLANNED_BEGIN feat-blank-root
+TITLE feature/blank-app-skeleton
+TYPE FEATURE
+DESC feature/blank-app-skeleton
+REASON Recorded%0020as%0020n0%0020(root)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+COMMENT 1798168032051 studio Linked%0020to%0020DeltaVCS%0020commit%0020n0/c-n0.
+PLANNED_END
+PLANNED_BEGIN feat-blank-blank-app-empty-frame
+TITLE feature/blank-app-empty-frame
+TYPE FEATURE
+DESC feature/blank-app-empty-frame
+REASON Recorded%0020as%0020n1%0020(feature/blank-app-empty-frame)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-blank-root
+COMMENT 1798169755195 studio Linked%0020to%0020DeltaVCS%0020commit%0020n1/c-n1.
+PLANNED_END

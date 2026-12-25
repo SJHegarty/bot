@@ -5,6 +5,7 @@ TYPE FEATURE
 DESC Store%0020the%002030%0020embedded%0020LIERO.EXE%0020sound-name%0020entries%0020as%0020readable%0020String%0020literals%0020(String[]%0020SOUND_NAMES)%0020instead%0020of%0020int[][]%0020character%0020codes;%0020LieroExeData.soundNames%0020receives%0020identical%0020contents
 BASE n6
 COMMIT_BEGIN c-n7 1798176752822 grok-bot[monkey] Store%0020the%002030%0020embedded%0020LIERO.EXE%0020sound-name%0020entries%0020as%0020readable%0020String%0020literals%0020(String[]%0020SOUND_NAMES)%0020instead%0020of%0020int[][]%0020character%0020codes;%0020LieroExeData.soundNames%0020receives%0020identical%0020contents
+FEATURE_ID feat-liero13-readable-embedded-strings
 PATCH_BEGIN LieroEmbeddedMisc.java
 HUNK_BEGIN 11 33 11 34
 CB %0009}

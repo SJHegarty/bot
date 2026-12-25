@@ -4,6 +4,7 @@ NAME feature/song-arrangement-sequencer
 DESC Multi-bar%0020song%0020arrangements%0020on%0020a%0020fractional%0020beat%0020timeline%0020with%0020triplet%0020subdivisions,%0020per-note%0020velocity%0020and%0020gate,%0020and%0020per-voice%0020enable
 BASE n4
 COMMIT_BEGIN c-n5 1798163333782 the-moon Song%0020arrangement%0020sequencer:%0020multi-bar%0020timeline,%0020triplet%0020timing,%0020velocity%0020and%0020gate
+FEATURE_ID feat-grooverack-song-arrangement-sequencer
 PATCH_BEGIN SongArrangement.java
 HUNK_BEGIN 0 0 0 114
 AD package%0020project;

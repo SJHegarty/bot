@@ -1,0 +1,72 @@
+FORMAT 1
+PLANNED_BEGIN feat-liero13-root
+TITLE Load%0020LIERO.EXE%00201.33%0020binary%0020tables,%0020upright%0020LIERO.CHR%0020sprites,%0020and%0020LIERO.SND%0020sound%0020bank
+TYPE FEATURE
+DESC Load%0020LIERO.EXE%00201.33%0020binary%0020tables,%0020upright%0020LIERO.CHR%0020sprites,%0020and%0020LIERO.SND%0020sound%0020bank
+REASON Recorded%0020as%0020n0%0020(root)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+COMMENT 1798172958348 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n0/c-n0.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-decompiled-game-engine
+TITLE Implement%0020decompiled%002070Hz%0020fixed-point%0020Liero%00201.33%0020terrain,%0020worm%0020physics,%0020ninja%0020rope,%0020and%002040-weapon%0020engine
+TYPE FEATURE
+DESC Implement%0020decompiled%002070Hz%0020fixed-point%0020Liero%00201.33%0020terrain,%0020worm%0020physics,%0020ninja%0020rope,%0020and%002040-weapon%0020engine
+REASON Recorded%0020as%0020n1%0020(feature/decompiled-game-engine)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-root
+COMMENT 1798172959861 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n1/c-n1.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-vga-renderer-and-controls
+TITLE Add%0020320x200%0020VGA%0020Mode%002013h%0020split-screen/overview%0020renderer,%0020LIERO.EXE%0020bitmap%0020font%0020HUD,%0020and%0020keyboard%0020controls
+TYPE FEATURE
+DESC Add%0020320x200%0020VGA%0020Mode%002013h%0020split-screen/overview%0020renderer,%0020LIERO.EXE%0020bitmap%0020font%0020HUD,%0020and%0020keyboard%0020controls
+REASON Recorded%0020as%0020n2%0020(feature/vga-renderer-and-controls)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-decompiled-game-engine
+COMMENT 1798172962283 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n2/c-n2.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-hardware-shims-vga-smix-input
+TITLE Add%00203%0020thin%0020DOS%0020hardware%0020shims:%0020VGA%0020Mode%002013h%0020framebuffer/blitters%0020(LieroVga),%0020SMIX%00208-ch%0020CompactAudio%0020mixer%0020(LieroAudio),%0020and%0020DOS%0020scancode%0020matrix%0020(LieroInput)
+TYPE FEATURE
+DESC Add%00203%0020thin%0020DOS%0020hardware%0020shims:%0020VGA%0020Mode%002013h%0020framebuffer/blitters%0020(LieroVga),%0020SMIX%00208-ch%0020CompactAudio%0020mixer%0020(LieroAudio),%0020and%0020DOS%0020scancode%0020matrix%0020(LieroInput)
+REASON Recorded%0020as%0020n3%0020(feature/hardware-shims-vga-smix-input)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-vga-renderer-and-controls
+COMMENT 1798174911712 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n3/c-n3.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-1to1-sim-settings-level-entities
+TITLE Translate%0020Liero%00201.33%0020MAIN_GAME%0020simulation%00201:1%0020(Rand,%0020Settings/LIERO.OPT,%0020Level,%0020Worm,%0020NinjaRope,%002040%0020Weapons,%0020NObject/SObject/BObject,%0020Bonuses,%0020AI,%0020Viewports)
+TYPE FEATURE
+DESC Translate%0020Liero%00201.33%0020MAIN_GAME%0020simulation%00201:1%0020(Rand,%0020Settings/LIERO.OPT,%0020Level,%0020Worm,%0020NinjaRope,%002040%0020Weapons,%0020NObject/SObject/BObject,%0020Bonuses,%0020AI,%0020Viewports)
+REASON Recorded%0020as%0020n4%0020(feature/1to1-sim-settings-level-entities)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-hardware-shims-vga-smix-input
+COMMENT 1798174911731 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n4/c-n4.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-1to1-menus-weapsel-modes-hud
+TITLE Translate%0020Liero%00201.33%0020Main%0020Menu,%0020Options,%0020Player%00201/2,%0020Weapon%0020Options,%0020Weapon%0020Select,%0020Game%0020of%0020Tag/CTF%0020modes,%0020and%0020non-blocking%002070Hz%0020state%0020machine
+TYPE FEATURE
+DESC Translate%0020Liero%00201.33%0020Main%0020Menu,%0020Options,%0020Player%00201/2,%0020Weapon%0020Options,%0020Weapon%0020Select,%0020Game%0020of%0020Tag/CTF%0020modes,%0020and%0020non-blocking%002070Hz%0020state%0020machine
+REASON Recorded%0020as%0020n5%0020(feature/1to1-menus-weapsel-modes-hud)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-1to1-sim-settings-level-entities
+COMMENT 1798174911738 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n5/c-n5.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-embed-liero-exe-parameters
+TITLE Embed%0020all%0020authentic%0020Liero%00201.33%0020LIERO.EXE%0020parameters%0020(40%0020weapons,%0020weapOrder,%002014%0020SObjects,%002024%0020NObjects,%0020textures,%0020materials,%0020sintab,%0020font,%0020palette,%0020animations,%0020sound%0020names,%0020menus,%0020strings,%0020physics%0020constants)%0020in%0020Java%0020source;%0020LieroExeData.embedded()%0020replaces%0020runtime%0020LIERO.EXE%0020parsing
+TYPE FEATURE
+DESC Embed%0020all%0020authentic%0020Liero%00201.33%0020LIERO.EXE%0020parameters%0020(40%0020weapons,%0020weapOrder,%002014%0020SObjects,%002024%0020NObjects,%0020textures,%0020materials,%0020sintab,%0020font,%0020palette,%0020animations,%0020sound%0020names,%0020menus,%0020strings,%0020physics%0020constants)%0020in%0020Java%0020source;%0020LieroExeData.embedded()%0020replaces%0020runtime%0020LIERO.EXE%0020parsing
+REASON Recorded%0020as%0020n6%0020(feature/embed-liero-exe-parameters)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-1to1-menus-weapsel-modes-hud
+COMMENT 1798176078411 grok-bot[monkey] Linked%0020to%0020DeltaVCS%0020commit%0020n6/c-n6.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-readable-embedded-strings
+TITLE Store%0020the%002030%0020embedded%0020LIERO.EXE%0020sound-name%0020entries%0020as%0020readable%0020String%0020literals%0020(String[]%0020SOUND_NAMES)%0020instead%0020of%0020int[][]%0020character%0020codes;%0020LieroExeData.soundNames%0020receives%0020identical%0020contents
+TYPE FEATURE
+DESC Store%0020the%002030%0020embedded%0020LIERO.EXE%0020sound-name%0020entries%0020as%0020readable%0020String%0020literals%0020(String[]%0020SOUND_NAMES)%0020instead%0020of%0020int[][]%0020character%0020codes;%0020LieroExeData.soundNames%0020receives%0020identical%0020contents
+REASON Recorded%0020as%0020n7%0020(feature/readable-embedded-strings)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-embed-liero-exe-parameters
+COMMENT 1798176752822 grok-bot[monkey] Linked%0020to%0020DeltaVCS%0020commit%0020n7/c-n7.
+PLANNED_END
+PLANNED_BEGIN feat-liero13-worm-aiming-sintab-interleave-and-ai-angle
+TITLE Fix%0020worm%0020aiming%0020locked%0020upward:%0020LIERO.EXE%0020SINTAB%0020is%0020128%0020interleaved%0020(cos,%0020sin)%0020pairs,%0020so%0020cosTable/sinTable%0020now%0020read%0020sintab[(angle%0020&%0020127)%0020*%00202]%0020and%0020sintab[(angle%0020&%0020127)%0020*%00202%0020+%00201]%0020(0=down,%002032=left,%002064=up,%002096=right);%0020CPU%0020AI%0020target%0020angle%0020now%0020uses%0020Math.atan2(-ideltaX,%0020ideltaY)%0020in%0020Liero's%0020down-based%0020128-step%0020convention%0020instead%0020of%0020standard%0020Math.atan2(ideltaY,%0020ideltaX)
+TYPE BUG_FIX
+DESC Fix%0020worm%0020aiming%0020locked%0020upward:%0020LIERO.EXE%0020SINTAB%0020is%0020128%0020interleaved%0020(cos,%0020sin)%0020pairs,%0020so%0020cosTable/sinTable%0020now%0020read%0020sintab[(angle%0020&%0020127)%0020*%00202]%0020and%0020sintab[(angle%0020&%0020127)%0020*%00202%0020+%00201]%0020(0=down,%002032=left,%002064=up,%002096=right);%0020CPU%0020AI%0020target%0020angle%0020now%0020uses%0020Math.atan2(-ideltaX,%0020ideltaY)%0020in%0020Liero's%0020down-based%0020128-step%0020convention%0020instead%0020of%0020standard%0020Math.atan2(ideltaY,%0020ideltaX)
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n6%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-embed-liero-exe-parameters
+COMMENT 1798177091878 grok-bot[monkey] Linked%0020to%0020DeltaVCS%0020subfeature%0020n8/c-n8%0020(Bug%0020Fix%0020on%0020n6).
+PLANNED_END

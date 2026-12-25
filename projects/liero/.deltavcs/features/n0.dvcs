@@ -3,6 +3,7 @@ FEATURE n0
 NAME root
 DESC Initial%0020Liero%0020project%0020skeleton
 COMMIT_BEGIN c-n0 1798092000000 the-moon Initial%0020Liero%0020project%0020skeleton
+FEATURE_ID feat-liero-root
 PATCH_BEGIN LieroGame.java
 HUNK_BEGIN 0 0 0 15
 AD package%0020project;

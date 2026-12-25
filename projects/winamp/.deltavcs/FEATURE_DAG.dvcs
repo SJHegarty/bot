@@ -1,0 +1,104 @@
+FORMAT 1
+PLANNED_BEGIN feat-winamp-root
+TITLE Initial%0020CompactAmp%0020player%0020skeleton
+TYPE FEATURE
+DESC Initial%0020CompactAmp%0020player%0020skeleton
+REASON Recorded%0020as%0020n0%0020(root)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+COMMENT 1798095600000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n0/c-n0.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-player-ui
+TITLE Add%0020CompactUi%0020Winamp-style%0020deck%0020layout
+TYPE FEATURE
+DESC Add%0020CompactUi%0020Winamp-style%0020deck%0020layout
+REASON Recorded%0020as%0020n1%0020(feature/player-ui)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-root
+COMMENT 1798095660000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n1/c-n1.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-synth-audio
+TITLE Add%00203-track%0020chiptune%0020synth%0020&%0020PCM%0020buffer%0020engine
+TYPE FEATURE
+DESC Add%00203-track%0020chiptune%0020synth%0020&%0020PCM%0020buffer%0020engine
+REASON Recorded%0020as%0020n2%0020(feature/synth-audio)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-player-ui
+COMMENT 1798095720000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n2/c-n2.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-playlist
+TITLE Add%0020multi-track%0020playlist%0020&%0020prev/next%0020controls
+TYPE FEATURE
+DESC Add%0020multi-track%0020playlist%0020&%0020prev/next%0020controls
+REASON Recorded%0020as%0020n4%0020(feature/playlist)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-synth-audio
+COMMENT 1798095780000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n4/c-n4.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-visualizer
+TITLE Add%0020phosphor%0020spectrum%0020analyzer%0020&%0020oscilloscope
+TYPE FEATURE
+DESC Add%0020phosphor%0020spectrum%0020analyzer%0020&%0020oscilloscope
+REASON Recorded%0020as%0020n5%0020(feature/visualizer)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-playlist
+COMMENT 1798095840000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n5/c-n5.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-audio-output
+TITLE Real%0020javax.sound.sampled%0020SourceDataLine%0020audio%0020output
+TYPE FEATURE
+DESC Real%0020javax.sound.sampled%0020SourceDataLine%0020audio%0020output
+REASON Recorded%0020as%0020n6%0020(feature/audio-output)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-visualizer
+COMMENT 1798097400000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n6/c-n6.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-dockable-panels
+TITLE Magnetically%0020dockable%0020Main/EQ/Playlist%0020panels%0020with%0020real%0020TreeView%0020playlist%0020and%002010-band%0020EQ
+TYPE FEATURE
+DESC Magnetically%0020dockable%0020Main/EQ/Playlist%0020panels%0020with%0020real%0020TreeView%0020playlist%0020and%002010-band%0020EQ
+REASON Recorded%0020as%0020n8%0020(feature/dockable-panels)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-audio-output
+COMMENT 1798096500000 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n8/c-n8.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-playback-active-hook
+TITLE Report%0020whether%0020playback%0020is%0020active%0020so%0020the%0020Studio%0020history%0020screen%0020can%0020pause%0020and%0020restore%0020it
+TYPE FEATURE
+DESC Report%0020whether%0020playback%0020is%0020active%0020so%0020the%0020Studio%0020history%0020screen%0020can%0020pause%0020and%0020restore%0020it
+REASON Recorded%0020as%0020n10%0020(feature/playback-active-hook)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-dockable-panels
+COMMENT 1798153429399 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n10/c-n10.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-shared-compactaudio-output
+TITLE Use%0020the%0020core%0020compactui.CompactAudio%0020output%0020API%0020instead%0020of%0020CompactAmp's%0020own%0020copy%0020of%0020the%0020audio%0020backend%0020plumbing
+TYPE FEATURE
+DESC Use%0020the%0020core%0020compactui.CompactAudio%0020output%0020API%0020instead%0020of%0020CompactAmp's%0020own%0020copy%0020of%0020the%0020audio%0020backend%0020plumbing
+REASON Recorded%0020as%0020n11%0020(feature/shared-compactaudio-output)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-playback-active-hook
+COMMENT 1798167947058 the-moon Linked%0020to%0020DeltaVCS%0020commit%0020n11/c-n11.
+PLANNED_END
+PLANNED_BEGIN feat-winamp-seek-clamp
+TITLE fix/seek-clamp
+TYPE BUG_FIX
+DESC Clamp%0020seek%0020position%0020to%0020[0,%0020durationSec]
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n2%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-synth-audio
+COMMENT 1798095750000 the-moon Linked%0020to%0020DeltaVCS%0020subfeature%0020n3/c-n3%0020(Bug%0020Fix%0020on%0020n2).
+PLANNED_END
+PLANNED_BEGIN feat-winamp-audio-system-mixer
+TITLE fix/audio-system-mixer
+TYPE BUG_FIX
+DESC Route%002044100%0020Hz%0020stereo%0020PCM%0020through%0020OS%0020default%0020software%0020mixer%0020so%0020system%0020volume%0020works
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n6%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-audio-output
+COMMENT 1798096200000 the-moon Linked%0020to%0020DeltaVCS%0020subfeature%0020n7/c-n7%0020(Bug%0020Fix%0020on%0020n6).
+PLANNED_END
+PLANNED_BEGIN feat-winamp-audio-mixer-fallback-route-pcm-through-pulseaudio-pipewire-fall-back-across-mixers-live-output-switch
+TITLE fix/audio-mixer-fallback:%0020route%0020PCM%0020through%0020PulseAudio/PipeWire,%0020fall%0020back%0020across%0020mixers,%0020live%0020output%0020switch
+TYPE BUG_FIX
+DESC Fix%0020silence:%0020play%0020through%0020the%0020OS%0020sound%0020server%0020and%0020fall%0020back%0020across%0020outputs
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n8%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-dockable-panels
+COMMENT 1798151099612 the-moon Linked%0020to%0020DeltaVCS%0020subfeature%0020n9/c-n9%0020(Bug%0020Fix%0020on%0020n8).
+PLANNED_END
+PLANNED_BEGIN feat-winamp-reconcile-fix-aware-materialization-of-n11-apply-the-shared-compactui-compactaudio-refactor-on-top-of-the-bug-fixed-compactamp-sources-since-the-n11-feature-patch-is-written-against-the-classic-raw-n10-tree
+TITLE Reconcile%0020FIX_AWARE%0020materialization%0020of%0020n11:%0020apply%0020the%0020shared%0020compactui.CompactAudio%0020refactor%0020on%0020top%0020of%0020the%0020bug-fixed%0020CompactAmp%0020sources,%0020since%0020the%0020n11%0020feature%0020patch%0020is%0020written%0020against%0020the%0020classic%0020RAW%0020n10%0020tree
+TYPE BUG_FIX
+DESC Reconcile%0020FIX_AWARE%0020materialization%0020of%0020n11:%0020apply%0020the%0020shared%0020compactui.CompactAudio%0020refactor%0020on%0020top%0020of%0020the%0020bug-fixed%0020CompactAmp%0020sources,%0020since%0020the%0020n11%0020feature%0020patch%0020is%0020written%0020against%0020the%0020classic%0020RAW%0020n10%0020tree
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n11%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-winamp-shared-compactaudio-output
+COMMENT 1798167947338 the-moon Linked%0020to%0020DeltaVCS%0020subfeature%0020n12/c-n12%0020(Bug%0020Fix%0020on%0020n11).
+PLANNED_END

@@ -4,6 +4,7 @@ NAME feature/dockable-panels
 DESC Magnetically%0020dockable%0020Main/EQ/Playlist%0020panels%0020with%0020real%0020TreeView%0020playlist%0020and%002010-band%0020EQ
 BASE n6
 COMMIT_BEGIN c-n8 1798096500000 the-moon Compose%0020Winamp%0020as%00203%0020magnetically%0020dockable%0020CompactUi%0020panels%0020(Main,%002010-band%0020EQ,%0020TreeView%0020Playlist)
+FEATURE_ID feat-winamp-dockable-panels
 PATCH_BEGIN Playlist.java
 HUNK_BEGIN 2 1 2 5
 CB package%0020project;

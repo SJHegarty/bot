@@ -4,6 +4,7 @@ TARGET n2
 SUMMARY fix/upright-chr-sprites
 CREATED 1798172184734
 COMMIT_BEGIN c-n7 1798172184734 the-moon Fix%0020sideways%0020worms:%0020read%0020LIERO.CHR%0020sprites%0020column-major%0020so%0020they%0020stand%0020upright
+FEATURE_ID feat-liero-upright-chr-sprites
 PATCH_BEGIN LieroSprites.java
 HUNK_BEGIN 61 1 61 2
 CB %0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020size;%0020y++)%0020{

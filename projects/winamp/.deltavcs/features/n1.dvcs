@@ -4,6 +4,7 @@ NAME feature/player-ui
 DESC Add%0020CompactUi%0020Winamp-style%0020deck%0020layout
 BASE n0
 COMMIT_BEGIN c-n1 1798095660000 the-moon Add%0020CompactUi%0020Winamp-style%0020deck%0020layout
+FEATURE_ID feat-winamp-player-ui
 PATCH_BEGIN UiLayout.java
 HUNK_BEGIN 2 1 2 10
 CB package%0020project;

@@ -4,6 +4,7 @@ NAME feature/room-reverb
 DESC Freeverb-style%0020stereo%0020room%0020reverb%0020for%0020song%0020arrangements,%0020scaled%0020by%0020the%0020SPACE%0020control
 BASE n6
 COMMIT_BEGIN c-n7 1798163338595 the-moon Stereo%0020room%0020reverb%0020for%0020song%0020arrangements
+FEATURE_ID feat-grooverack-room-reverb
 PATCH_BEGIN SynthAudio.java
 HUNK_BEGIN 385 0 385 1
 CB %0009%0009int%0020timpNext%0020=%00200;

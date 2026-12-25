@@ -3,6 +3,7 @@ FEATURE n0
 NAME root
 DESC Project%0020scaffold:%0020CompactRack%0020Lo-Fi%0020Groovebox
 COMMIT_BEGIN c-n0 1798159094372 studio Project%0020scaffold:%0020CompactRack%0020Lo-Fi%0020Groovebox
+FEATURE_ID feat-grooverack-root
 PATCH_BEGIN GrooveboxApp.java
 HUNK_BEGIN 0 0 0 49
 AD package%0020project;

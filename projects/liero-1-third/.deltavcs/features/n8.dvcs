@@ -5,6 +5,7 @@ TYPE BUG_FIX
 PARENT n6
 DESC Fix%0020worm%0020aiming%0020locked%0020upward:%0020LIERO.EXE%0020SINTAB%0020is%0020128%0020interleaved%0020(cos,%0020sin)%0020pairs,%0020so%0020cosTable/sinTable%0020now%0020read%0020sintab[(angle%0020&%0020127)%0020*%00202]%0020and%0020sintab[(angle%0020&%0020127)%0020*%00202%0020+%00201]%0020(0=down,%002032=left,%002064=up,%002096=right);%0020CPU%0020AI%0020target%0020angle%0020now%0020uses%0020Math.atan2(-ideltaX,%0020ideltaY)%0020in%0020Liero's%0020down-based%0020128-step%0020convention%0020instead%0020of%0020standard%0020Math.atan2(ideltaY,%0020ideltaX)
 COMMIT_BEGIN c-n8 1798177091878 grok-bot[monkey] Fix%0020worm%0020aiming%0020locked%0020upward:%0020LIERO.EXE%0020SINTAB%0020is%0020128%0020interleaved%0020(cos,%0020sin)%0020pairs,%0020so%0020cosTable/sinTable%0020now%0020read%0020sintab[(angle%0020&%0020127)%0020*%00202]%0020and%0020sintab[(angle%0020&%0020127)%0020*%00202%0020+%00201]%0020(0=down,%002032=left,%002064=up,%002096=right);%0020CPU%0020AI%0020target%0020angle%0020now%0020uses%0020Math.atan2(-ideltaX,%0020ideltaY)%0020in%0020Liero's%0020down-based%0020128-step%0020convention%0020instead%0020of%0020standard%0020Math.atan2(ideltaY,%0020ideltaX)
+FEATURE_ID feat-liero13-worm-aiming-sintab-interleave-and-ai-angle
 PATCH_BEGIN LieroExeData.java
 HUNK_BEGIN 339 1 339 1
 CB ~

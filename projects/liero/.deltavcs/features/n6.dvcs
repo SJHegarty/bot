@@ -4,6 +4,7 @@ NAME feature/worm-ai
 DESC Add%0020autonomous%0020AI%0020vs%0020AI%0020worm%0020combat%0020&%0020P1%0020controls
 BASE n5
 COMMIT_BEGIN c-n6 1798092300000 the-moon Add%0020autonomous%0020AI%0020vs%0020AI%0020worm%0020combat%0020&%0020P1%0020controls
+FEATURE_ID feat-liero-worm-ai
 PATCH_BEGIN LieroGame.java
 HUNK_BEGIN 1 23 1 119
 CB package%0020project;
