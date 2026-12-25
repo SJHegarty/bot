@@ -241,7 +241,17 @@ public final class RepoState {
 					+ (fn.isSubfeature() ? " on " + fn.parentFeatureId().value() : "")
 					+ ", which is not linked to any planned feature in FEATURE_DAG.dvcs. "
 					+ "Shown so its files and side-by-side diffs stay browsable on the Capabilities page.";
-			dag.put(id, new PlannedFeature(id, title, fn.type(), desc, reason, new ArrayList<>(deps)));
+			long surfacedCreatedAt = Long.MAX_VALUE;
+			for (DeltaCommit c : fn.commits()) {
+				if (isUnlinked(c) && c.createdAtMs() > 0L && c.createdAtMs() < surfacedCreatedAt) {
+					surfacedCreatedAt = c.createdAtMs();
+				}
+			}
+			PlannedFeature surfaced = new PlannedFeature(id, title, fn.type(), desc, reason, new ArrayList<>(deps));
+			if (surfacedCreatedAt != Long.MAX_VALUE) {
+				surfaced = surfaced.withCreatedAtEpochMs(surfacedCreatedAt);
+			}
+			dag.put(id, surfaced);
 			added = true;
 		}
 		if (!added) {

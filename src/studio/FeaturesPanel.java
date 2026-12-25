@@ -77,6 +77,7 @@ public final class FeaturesPanel extends JPanel {
 	private final CompactUi.TextField depsField = CompactUi.textField("dep-id-1, dep-id-2 (optional)");
 	private final CompactUi.TextField descField = CompactUi.textField("What this feature does");
 	private final CompactUi.TextField reasonField = CompactUi.textField("Why it exists / architectural rationale");
+	private final CompactUi.TextField priorityField = CompactUi.textField("0");
 	private final CompactUi.Label formErrorLabel = CompactUi.label("");
 
 	// Selected feature details
@@ -310,6 +311,8 @@ public final class FeaturesPanel extends JPanel {
 		depsField.setPreferredSize(new Dimension(180, 20));
 		descField.setPreferredSize(new Dimension(260, 20));
 		reasonField.setPreferredSize(new Dimension(260, 20));
+		priorityField.setPreferredSize(new Dimension(60, 20));
+		priorityField.text("0");
 
 		c.gridy = 0;
 		c.gridx = 0; c.weightx = 0; newFeatureForm.add(formLbl("ID:"), c);
@@ -328,8 +331,10 @@ public final class FeaturesPanel extends JPanel {
 
 		c.gridy = 2;
 		c.gridx = 0; c.weightx = 0; newFeatureForm.add(formLbl("REASON:"), c);
-		c.gridx = 1; c.gridwidth = 4; c.weightx = 0.85; newFeatureForm.add(reasonField, c);
+		c.gridx = 1; c.gridwidth = 2; c.weightx = 0.6; newFeatureForm.add(reasonField, c);
 		c.gridwidth = 1;
+		c.gridx = 3; c.weightx = 0; newFeatureForm.add(formLbl("PRIORITY:"), c);
+		c.gridx = 4; c.weightx = 0.1; newFeatureForm.add(priorityField, c);
 		c.gridx = 5; c.weightx = 0.15;
 		CompactUi.Button addBtn = compactBtn("ADD FEATURE", 108, this::submitNewFeatureForm);
 		newFeatureForm.add(addBtn, c);
@@ -394,13 +399,18 @@ public final class FeaturesPanel extends JPanel {
 					if (!d.isEmpty()) deps.add(d);
 				}
 			}
-			PlannedFeature pf = new PlannedFeature(id, title, type, desc, reason, deps);
+			String rawPriority = priorityField.text().trim();
+			int priority = rawPriority.isEmpty() ? 0 : Integer.parseInt(rawPriority);
+			PlannedFeature pf = new PlannedFeature(id, title, type, desc, reason, deps)
+					.withPriority(priority)
+					.withCreatedAtEpochMs(System.currentTimeMillis());
 			addPlannedFeature(pf);
 			idField.text("");
 			titleField.text("");
 			descField.text("");
 			reasonField.text("");
 			depsField.text("");
+			priorityField.text("0");
 			formErrorLabel.text("");
 			newFeatureToggleBtn.on(false);
 			newFeatureForm.setVisible(false);
@@ -434,7 +444,8 @@ public final class FeaturesPanel extends JPanel {
 		RepoState repo = actions.repo();
 		if (repo == null) return;
 		FeatureDag dag = repo.featureDag();
-		List<PlannedFeature> ordered = dag.topologicalOrder();
+		// Capabilities list: feature priority (highest first), then creation time (newest first).
+		List<PlannedFeature> ordered = dag.displayOrder(repo);
 
 		// Remove stale selections
 		checkedFeatureIds.retainAll(dag.features().keySet());
@@ -563,6 +574,16 @@ public final class FeaturesPanel extends JPanel {
 		return changedFilesTree;
 	}
 
+	/** Formats an epoch-millis creation time for display, or "unknown" when unset. */
+	private static String createdText(long epochMs) {
+		return epochMs > 0L ? COMMENT_TIME_FMT.format(Instant.ofEpochMilli(epochMs)) : "unknown";
+	}
+
+	/** Feature ids in the order currently displayed in the features list. */
+	public List<String> displayedFeatureIds() {
+		return featureList.items.stream().map(PlannedFeature::id).toList();
+	}
+
 	private void updateSelectedFeatureView() {
 		RepoState repo = actions.repo();
 		if (repo == null || selectedFeatureId == null) {
@@ -584,7 +605,9 @@ public final class FeaturesPanel extends JPanel {
 		detailMetaLabel.text("ID: " + pf.id()
 				+ "   |   STATUS: " + (currentLinkedCommits.isEmpty()
 				? "PLANNED (0 commits)"
-				: "IMPLEMENTED (" + currentLinkedCommits.size() + " commit" + (currentLinkedCommits.size() == 1 ? "" : "s") + ")"));
+				: "IMPLEMENTED (" + currentLinkedCommits.size() + " commit" + (currentLinkedCommits.size() == 1 ? "" : "s") + ")")
+				+ "   |   PRIORITY: " + pf.priority()
+				+ "   |   CREATED: " + createdText(FeatureDag.effectiveCreatedAt(pf, repo)));
 
 		StringBuilder sb = new StringBuilder();
 		sb.append("DESCRIPTION:\n").append(pf.description().isEmpty() ? "(none)" : pf.description()).append("\n\n");
@@ -906,9 +929,12 @@ public final class FeaturesPanel extends JPanel {
 				g.setFont(CompactUi.font(9, false));
 				g.setColor(commits > 0 ? CompactUi.ACCENT : CompactUi.TEXT_DIM);
 				String status = commits > 0 ? (commits + (commits == 1 ? " commit" : " commits")) : "planned";
+				String prText = pf.priority() != 0 ? "  [P" + pf.priority() + "]" : "";
+				long createdAt = repo == null ? pf.createdAtEpochMs() : FeatureDag.effectiveCreatedAt(pf, repo);
+				String createdText = createdAt > 0L ? "  " + createdText(createdAt) : "";
 				String cmText = pf.comments().isEmpty() ? "" : "  [" + pf.comments().size() + "c]";
 				String depText = pf.dependsOn().isEmpty() ? "" : "  <- " + String.join(", ", pf.dependsOn());
-				g.drawString(pf.id() + "  [" + status + "]" + cmText + depText, 28, y + 34);
+				g.drawString(pf.id() + "  [" + status + "]" + prText + createdText + cmText + depText, 28, y + 34);
 
 				g.setColor(CompactUi.EDGE_LO);
 				g.drawLine(0, y + ROW_H - 1, w, y + ROW_H - 1);

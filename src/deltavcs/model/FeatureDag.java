@@ -2,6 +2,7 @@ package deltavcs.model;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -125,6 +126,64 @@ public final class FeatureDag {
 	public FeatureDag withFeatureComment(String featureId, FeatureComment comment) {
 		PlannedFeature existing = get(featureId);
 		return withFeature(existing.withAddedComment(comment));
+	}
+
+	/**
+	 * Effective creation time of a feature for display ordering: its stored {@code createdAtEpochMs} when set
+	 * ({@code > 0}), otherwise the earliest linked commit timestamp in {@code repo}, otherwise the earliest
+	 * comment timestamp, otherwise {@code 0}.
+	 */
+	public static long effectiveCreatedAt(PlannedFeature feature, RepoState repo) {
+		Objects.requireNonNull(feature, "feature cannot be null");
+		if (feature.createdAtEpochMs() > 0L) {
+			return feature.createdAtEpochMs();
+		}
+		long earliest = Long.MAX_VALUE;
+		if (repo != null) {
+			for (RepoState.LinkedCommit lc : repo.commitsForPlannedFeature(feature.id())) {
+				long ts = lc.commit().createdAtMs();
+				if (ts > 0L && ts < earliest) {
+					earliest = ts;
+				}
+			}
+		}
+		if (earliest == Long.MAX_VALUE) {
+			for (FeatureComment cm : feature.comments()) {
+				long ts = cm.createdAtMs();
+				if (ts > 0L && ts < earliest) {
+					earliest = ts;
+				}
+			}
+		}
+		return earliest == Long.MAX_VALUE ? 0L : earliest;
+	}
+
+	/**
+	 * Display ordering for the Capabilities features list: priority descending, then effective creation time
+	 * descending (newest first), then feature id ascending as a deterministic tie-breaker.
+	 */
+	public static Comparator<PlannedFeature> displayOrderComparator(RepoState repo) {
+		return (a, b) -> {
+			int byPriority = Integer.compare(b.priority(), a.priority());
+			if (byPriority != 0) {
+				return byPriority;
+			}
+			int byCreated = Long.compare(effectiveCreatedAt(b, repo), effectiveCreatedAt(a, repo));
+			if (byCreated != 0) {
+				return byCreated;
+			}
+			return a.id().compareTo(b.id());
+		};
+	}
+
+	/**
+	 * All planned features in display order (priority descending, effective creation time descending, id ascending).
+	 * Unlike {@link #topologicalOrder()}, this is purely presentational and does not respect dependencies.
+	 */
+	public List<PlannedFeature> displayOrder(RepoState repo) {
+		List<PlannedFeature> ordered = new ArrayList<>(features.values());
+		ordered.sort(displayOrderComparator(repo));
+		return List.copyOf(ordered);
 	}
 
 	/**

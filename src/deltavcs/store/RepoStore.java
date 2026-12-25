@@ -164,6 +164,12 @@ public final class RepoStore {
 			for (String dep : pf.dependsOn()) {
 				sb.append("DEP ").append(escape(dep)).append("\n");
 			}
+			if (pf.priority() != 0) {
+				sb.append("PRIORITY ").append(pf.priority()).append("\n");
+			}
+			if (pf.createdAtEpochMs() > 0L) {
+				sb.append("CREATED_AT ").append(pf.createdAtEpochMs()).append("\n");
+			}
 			for (FeatureComment cm : pf.comments()) {
 				sb.append("COMMENT ")
 						.append(cm.createdAtMs()).append(" ")
@@ -188,6 +194,8 @@ public final class RepoStore {
 				String reason = "";
 				List<String> deps = new ArrayList<>();
 				List<FeatureComment> comments = new ArrayList<>();
+				int priority = 0;
+				long createdAt = 0L;
 				i++;
 				while (i < lines.size() && !lines.get(i).equals("PLANNED_END")) {
 					String pl = lines.get(i);
@@ -201,6 +209,10 @@ public final class RepoStore {
 						reason = unescape(pl.substring(7));
 					} else if (pl.startsWith("DEP ")) {
 						deps.add(unescape(pl.substring(4)));
+					} else if (pl.startsWith("PRIORITY ")) {
+						priority = Integer.parseInt(pl.substring(9).trim());
+					} else if (pl.startsWith("CREATED_AT ")) {
+						createdAt = Long.parseLong(pl.substring(11).trim());
 					} else if (pl.startsWith("COMMENT ")) {
 						String[] cp = pl.split(" ", 4);
 						if (cp.length == 4) {
@@ -212,7 +224,7 @@ public final class RepoStore {
 					}
 					i++;
 				}
-				parsed.add(new PlannedFeature(id, title, type, desc, reason, deps, comments));
+				parsed.add(new PlannedFeature(id, title, type, desc, reason, deps, comments, priority, createdAt));
 			}
 			i++;
 		}

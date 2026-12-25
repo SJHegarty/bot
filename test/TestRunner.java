@@ -48,6 +48,7 @@ public final class TestRunner {
 		FeatureDagTests.verifyStudioFeaturesPage(workspaceRoot);
 		CapabilitiesFallbackTests.verifyProjectCapabilitiesCoverCommits(workspaceRoot);
 		CapabilitiesFallbackTests.verifyUnlinkedCommitsSurfaceWithoutFeatureDag(workspaceRoot);
+		FeatureOrderingTests.verifyFeatureOrdering(workspaceRoot);
 		CompactUiWidgetTests.verifyTabBar();
 		StudioShellTests.verifyStudioTopTabs(workspaceRoot);
 		StudioShellTests.verifyRuntimeKeyboardFocus(workspaceRoot);
