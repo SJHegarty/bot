@@ -1,0 +1,80 @@
+FORMAT 1
+FEATURE n1
+NAME feature/blank-app-empty-frame
+DESC feature/blank-app-empty-frame
+BASE n0
+COMMIT_BEGIN c-n1 1798169755195 studio feature/blank-app-empty-frame
+PATCH_BEGIN BlankApp.java
+HUNK_BEGIN 11 2 11 2
+CB ~
+CB /**
+RM %0020*%0020Minimal,%0020empty%0020CompactUi%0020starter%0020application:%0020one%0020dockable%0020panel%0020on%0020a%0020DockDesktop.
+RM %0020*%0020Iterate%0020from%0020here.
+AD %0020*%0020Minimal,%0020empty%0020CompactUi%0020starter%0020application:%0020a%0020bare%0020DockDesktop%0020canvas%0020with%0020no%0020panels,
+AD %0020*%0020title%0020bars,%0020or%0020widgets.%0020Iterate%0020from%0020here.
+CA %0020*/
+CA public%0020final%0020class%0020BlankApp%0020implements%0020StudioApp%0020{
+HUNK_END
+HUNK_BEGIN 17 1 17 0
+CB %0009private%0020StudioContext%0020ctx;
+CB %0009private%0020CompactUi.DockDesktop%0020desktop;
+RM %0009private%0020CompactUi.DockPanel%0020mainPanel;
+CA ~
+CA %0009@Override
+HUNK_END
+HUNK_BEGIN 26 0 25 1
+CB ~
+CB %0009private%0020void%0020buildUi()%0020{
+AD %0009%0009//%0020Bare%0020empty%0020canvas:%0020no%0020dock%0020panels,%0020title%0020bars,%0020or%0020widgets.%0020Add%0020panels%0020here.
+CA %0009%0009desktop%0020=%0020CompactUi.dockDesktop();
+CA %0009%0009desktop.setPreferredSize(new%0020Dimension(UiLayout.WINDOW_WIDTH,%0020UiLayout.WINDOW_HEIGHT));
+HUNK_END
+HUNK_BEGIN 28 3 28 0
+CB %0009%0009desktop%0020=%0020CompactUi.dockDesktop();
+CB %0009%0009desktop.setPreferredSize(new%0020Dimension(UiLayout.WINDOW_WIDTH,%0020UiLayout.WINDOW_HEIGHT));
+RM ~
+RM %0009%0009//%0020Single%0020empty%0020primary%0020panel;%0020add%0020widgets%0020and%0020further%0020panels%0020here.
+RM %0009%0009mainPanel%0020=%0020desktop.addPanel("main",%0020UiLayout.WINDOW_TITLE,%00208,%00208,%0020240,%0020140,%0020true);
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 56 4 53 0
+CB %0009}
+CB ~
+RM %0009public%0020CompactUi.DockPanel%0020mainPanel()%0020{
+RM %0009%0009return%0020mainPanel;
+RM %0009}
+RM ~
+CA %0009@Override
+CA %0009public%0020String%0020statusLine()%0020{
+HUNK_END
+PATCH_END
+KEY 30 DELETE 241 BlankApp.java one%0020dockable%0020panel%0020on%0020a%0020DockDesktop.%000A%0020*%0020Iterate%0020from%0020here.%000A%0020*/%000Apublic%0020final%0020class%0020BlankApp%0020implements%0020StudioApp%0020{%000A%0009private%0020StudioContext%0020ctx;%000A%0009private%0020CompactUi.DockDesktop%0020desktop;%000A%0009private%0020CompactUi.DockPanel%0020mainPanel;%000A%000A%0009@Override%000A%0009public%0020void%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009buildUi();%000A%0009}%000A%000A%0009private%0020void%0020buildUi()%0020{%000A%0009%0009desktop%0020=%0020CompactUi.dockDesktop();%000A%0009%0009desktop.setPreferredSize(new%0020Dimension(UiLayout.WINDOW_WIDTH,%0020UiLayout.WINDOW_HEIGHT));%000A%000A%0009%0009//%0020Single%0020empty%0020primary%0020panel;%0020add%0020widgets%0020and%0020further%0020panels%0020here.%000A%0009%0009mainPanel%0020=%0020desktop.addPanel("main",%0020UiLayout.WINDOW_TITLE,%00208,%00208,%0020240,%0020140,%0020true);%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020step(double%0020dt)%0020{%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009if%0020(desktop%0020==%0020null)%0020{%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009desktop.setSize(Math.max(w,%0020UiLayout.WINDOW_WIDTH),%0020Math.max(h,%0020UiLayout.WINDOW_HEIGHT));%000A%0009%0009CompactUi.layoutTree(desktop);%000A%0009%0009desktop.printAll(g);%000A%0009}%000A%000A%0009@Override%000A%0009public%0020JComponent%0020createView()%0020{%000A%0009%0009return%0020desktop;%000A%0009}%000A%000A%0009public%0020CompactUi.DockDesktop%0020desktop()%0020{%000A%0009%0009return%0020desktop;%000A%0009}%000A%000A%0009public%0020CompactUi.DockPanel%0020mainPanel()%0020{%000A%0009%0009return%0020mainPanel
+KEY 50 INSERT 241 BlankApp.java a%0020bare%0020DockDesktop%0020canvas%0020with%0020no%0020pa
+KEY 70 INSERT 277 BlankApp.java nels,%000A%0020*%0020title%0020bars,%0020or%0020widgets.%0020Ite
+KEY 90 INSERT 313 BlankApp.java rate%0020from%0020here.%000A%0020*/%000Apublic%0020final%0020cla
+KEY 110 INSERT 349 BlankApp.java ss%0020BlankApp%0020implements%0020StudioApp%0020{%000A%0009
+KEY 130 INSERT 385 BlankApp.java private%0020StudioContext%0020ctx;%000A%0009private%0020
+KEY 150 INSERT 421 BlankApp.java CompactUi.DockDesktop%0020desktop;%000A%000A%0009@Ov
+KEY 170 INSERT 457 BlankApp.java erride%000A%0009public%0020void%0020init(StudioConte
+KEY 190 INSERT 493 BlankApp.java xt%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009buildU
+KEY 210 INSERT 529 BlankApp.java i();%000A%0009}%000A%000A%0009private%0020void%0020buildUi()%0020{%000A%0009
+KEY 230 INSERT 565 BlankApp.java %0009//%0020Bare%0020empty%0020canvas:%0020no%0020dock%0020panel
+KEY 250 INSERT 601 BlankApp.java s,%0020title%0020bars,%0020or%0020widgets.%0020Add%0020panel
+KEY 270 INSERT 637 BlankApp.java s%0020here.%000A%0009%0009desktop%0020=%0020CompactUi.dockDe
+KEY 290 INSERT 673 BlankApp.java sktop();%000A%0009%0009desktop.setPreferredSize(
+KEY 310 INSERT 709 BlankApp.java new%0020Dimension(UiLayout.WINDOW_WIDTH,
+KEY 330 INSERT 745 BlankApp.java %0020UiLayout.WINDOW_HEIGHT));%000A%0009}%000A%000A%0009@Ove
+KEY 350 INSERT 781 BlankApp.java rride%000A%0009public%0020void%0020step(double%0020dt)%0020{
+KEY 370 INSERT 817 BlankApp.java %000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020render(
+KEY 390 INSERT 853 BlankApp.java Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009if%0020(
+KEY 410 INSERT 889 BlankApp.java desktop%0020==%0020null)%0020{%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009
+KEY 430 INSERT 925 BlankApp.java desktop.setSize(Math.max(w,%0020UiLayout
+KEY 450 INSERT 961 BlankApp.java .WINDOW_WIDTH),%0020Math.max(h,%0020UiLayout
+KEY 470 INSERT 997 BlankApp.java .WINDOW_HEIGHT));%000A%0009%0009CompactUi.layout
+KEY 490 INSERT 1033 BlankApp.java Tree(desktop);%000A%0009%0009desktop.printAll(g)
+KEY 510 INSERT 1069 BlankApp.java ;%000A%0009}%000A%000A%0009@Override%000A%0009public%0020JComponent%0020
+KEY 530 INSERT 1105 BlankApp.java createView()%0020{%000A%0009%0009return%0020desktop;%000A%0009}%000A
+KEY 550 INSERT 1141 BlankApp.java %000A%0009public%0020CompactUi.DockDesktop%0020deskt
+KEY 570 INSERT 1177 BlankApp.java op()%0020{%000A%0009%0009return%0020desktop
+COMMIT_END

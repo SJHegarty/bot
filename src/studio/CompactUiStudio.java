@@ -106,8 +106,22 @@ public final class CompactUiStudio {
 	private Timer appLoop;
 	private JPanel runtimePanel;
 	private JPanel studioRoot;
-	/** Top-bar tab strip: APP | CAPABILITIES | CODE | UI BUILDER | DELTA-DAG. */
+	/** Top-bar primary tab strip: APP | CAPABILITIES (exactly two tabs). */
 	private CompactUi.TabBar topTabs;
+	/** Minimal top-bar project selector (switch between Blank App, Winamp, Liero, GrooveRack, ...). */
+	private CompactUi.Dropdown projectSelector;
+	private final List<Path> selectorProjects = new ArrayList<>();
+	private boolean syncingSelector = false;
+	/** Slim top bar hosting the project selector and the two primary tabs. */
+	private JPanel topBar;
+	/** Card deck below the top bar: the full-bleed APP host, or the CAPABILITIES workbench (dock desktop). */
+	private CardLayout shellCards;
+	private JPanel shellDeck;
+	/** Inner workbench tab strip inside CAPABILITIES: CAPABILITIES | CODE | UI BUILDER | DELTA-DAG. */
+	private CompactUi.TabBar workbenchTabs;
+	/** Explorer bounds saved while a workbench screen hides the project file tree. */
+	private Rectangle explorerBoundsBeforeHidden;
+	private static final String CARD_WORKBENCH = "WORKBENCH";
 	/** Centre-deck card hosting the live application view while the APP tab is active. */
 	private JPanel appHost;
 	/** The CompactUi dock desktop hosting every studio pane. */
@@ -451,8 +465,46 @@ public final class CompactUiStudio {
 			JPanel root = new JPanel(new BorderLayout());
 			root.setBackground(CompactUi.BG_LO);
 
+			// Slim top bar: minimal project selector + the two primary tabs APP | CAPABILITIES.
+			topBar = new JPanel(null) {
+				@Override protected void paintComponent(java.awt.Graphics g0) {
+					Graphics2D g = (Graphics2D) g0.create();
+					int w = getWidth(), h = getHeight();
+					g.setPaint(new GradientPaint(0, 0, CompactUi.TITLE_TOP, 0, h, CompactUi.TITLE_BOT));
+					g.fillRect(0, 0, w, h);
+					g.setColor(CompactUi.BG_LO);
+					g.drawLine(0, h - 1, w, h - 1);
+					g.dispose();
+				}
+			};
+			topBar.setPreferredSize(new Dimension(1300, TOPBAR_H));
+			projectSelector = new CompactUi.Dropdown(new String[0], idx -> {
+				if (syncingSelector || idx == null || idx < 0 || idx >= selectorProjects.size()) return;
+				Path dir = selectorProjects.get(idx);
+				if (project != null && dir.equals(project.dir())) return;
+				try {
+					openProject(dir);
+					if (frame != null) frame.setTitle("CompactUi Studio — " + project.name());
+				} catch (IOException ex) {
+					JOptionPane.showMessageDialog(frame, "Failed to open project: " + ex.getMessage());
+				}
+			});
+			projectSelector.setBounds(6, 4, 190, 18);
+			topBar.add(projectSelector);
+			topTabs = CompactUi.tabBar(TAB_APP, TAB_CAPABILITIES);
+			topTabs.setBounds(206, 4, 220, 18);
+			topTabs.setSelectedId(TAB_APP);
+			topTabs.onSelect(id -> switchTab(TAB_APP.equals(id) ? TAB_APP : TAB_CAPABILITIES));
+			topBar.add(topTabs);
+			root.add(topBar, BorderLayout.NORTH);
+
+			shellCards = new CardLayout();
+			shellDeck = new JPanel(shellCards);
+			shellDeck.setBackground(CompactUi.LCD_BG);
+			root.add(shellDeck, BorderLayout.CENTER);
+
 			dockDesktop = CompactUi.dockDesktop();
-			root.add(dockDesktop, BorderLayout.CENTER);
+			shellDeck.add(dockDesktop, CARD_WORKBENCH);
 
 			// Toolbar pane (anchor): CompactUi buttons for build / project / screen switching.
 			toolbarPanel = dockDesktop.addPanel("toolbar", "COMPACTUI STUDIO", 0, 0, 1300, TOOLBAR_H, true);
@@ -463,11 +515,11 @@ public final class CompactUiStudio {
 			});
 			CompactUi.Button btnOpen = toolbarPanel.button(114, 19, 112, 17, "OPEN PROJECT...", this::promptOpenProject);
 			CompactUi.Button btnNew = toolbarPanel.button(230, 19, 96, 17, "NEW PROJECT", this::promptNewProject);
-			topTabs = toolbarPanel.tabBar(334, 18, 420, 18);
-			topTabs.addTab(TAB_APP, "APP").addTab(TAB_CAPABILITIES, "CAPABILITIES").addTab("CODE", "CODE")
+			workbenchTabs = toolbarPanel.tabBar(334, 18, 420, 18);
+			workbenchTabs.addTab(TAB_CAPABILITIES, "CAPABILITIES").addTab("CODE", "CODE")
 				.addTab("UI", "UI BUILDER").addTab("DAG", "DELTA-DAG");
-			topTabs.setSelectedId(TAB_APP);
-			topTabs.onSelect(this::switchTab);
+			workbenchTabs.setSelectedId(TAB_CAPABILITIES);
+			workbenchTabs.onSelect(this::switchTab);
 			recLabel = toolbarPanel.label(766, 23, 220, "REC: 0 evts").color(new Color(0xFF7B7B));
 
 			// Project / file explorer pane.
@@ -503,7 +555,7 @@ public final class CompactUiStudio {
 			explorerContent.add(filesSection, BorderLayout.CENTER);
 
 			// Main pane: Code IDE / UI Builder / Delta-DAG deck.
-			editorPanel = dockDesktop.addPanel("editor", "APP / CAPABILITIES / CODE / UI BUILDER / DELTA-DAG", 210, TOOLBAR_H, 600, 560, false);
+			editorPanel = dockDesktop.addPanel("editor", "CAPABILITIES / CODE / UI BUILDER / DELTA-DAG", 210, TOOLBAR_H, 600, 560, false);
 			editorPanel.minSize(220, 140);
 			JPanel editorContent = dockContent(editorPanel);
 			centerCards = new CardLayout();
@@ -568,7 +620,7 @@ public final class CompactUiStudio {
 
 			appHost = new JPanel(new BorderLayout());
 			appHost.setBackground(CompactUi.LCD_BG);
-			centerDeck.add(appHost, TAB_APP);
+			shellDeck.add(appHost, TAB_APP);
 			centerDeck.add(codeEditor, "CODE");
 			centerDeck.add(uiBuilderPanel, "UI");
 			featuresPanel = new FeaturesPanel(new FeaturesPanel.Actions() {
@@ -656,7 +708,9 @@ public final class CompactUiStudio {
 				@Override
 				public boolean dispatchKeyEvent(KeyEvent e) {
 					// Keys aimed at the top-bar tab strip navigate tabs instead of driving the live app.
-					boolean tabsFocused = topTabs != null && topTabs.isFocusOwner();
+					boolean tabsFocused = (topTabs != null && topTabs.isFocusOwner())
+							|| (workbenchTabs != null && workbenchTabs.isFocusOwner())
+							|| (projectSelector != null && projectSelector.isFocusOwner());
 					if (activeApp != null && context != null && !tabsFocused && !codeEditor.widget().isFocusOwner()) {
 						if (e.getID() == KeyEvent.KEY_PRESSED) {
 							context.setKeyDown(e.getKeyCode(), true);
@@ -671,10 +725,12 @@ public final class CompactUiStudio {
 			});
 
 			appLoop = new Timer(16, e -> {
-				if (activeApp != null) {
-					activeApp.step(1.0 / 60.0);
+				// Snapshot the live app: a project switch on another thread may clear it mid-tick.
+				StudioApp app = activeApp;
+				if (app != null) {
+					app.step(1.0 / 60.0);
 					if (activeAppView != null) activeAppView.repaint(); else runtimeCanvas.repaint();
-					statusReadout.text("HEAD=" + checkedOutNode.value() + " (" + checkoutMode + ") | " + activeApp.statusLine());
+					statusReadout.text("HEAD=" + checkedOutNode.value() + " (" + checkoutMode + ") | " + app.statusLine());
 				}
 			});
 			appLoop.start();
@@ -684,6 +740,7 @@ public final class CompactUiStudio {
 	}
 
 	private static final int TOOLBAR_H = 40;
+	private static final int TOPBAR_H = 26;
 
 	private CompactUi.Label sectionLabel(String text) {
 		CompactUi.Label l = explorerPanel.label(0, 0, 100, text);
@@ -738,13 +795,19 @@ public final class CompactUiStudio {
 			int right = Math.max(280, Math.min(620, Math.round(W * 0.38f)));
 			int console = Math.max(80, Math.min(220, Math.round(H * 0.17f)));
 			boolean history = hidesSideRuntime(activeTab);
+			boolean noExplorer = !showsExplorer(activeTab);
 			int rightW = history ? 0 : right;
+			int leftW = noExplorer ? 0 : left;
 			toolbarPanel.setPanelBounds(0, 0, W, TOOLBAR_H);
 			explorerPanel.setPanelBounds(0, TOOLBAR_H, left, H - TOOLBAR_H);
-			editorPanel.setPanelBounds(left, TOOLBAR_H, W - left - rightW, H - TOOLBAR_H - console);
+			if (noExplorer) {
+				explorerBoundsBeforeHidden = new Rectangle(0, TOOLBAR_H, left, H - TOOLBAR_H);
+				explorerPanel.setPanelVisible(false);
+			}
+			editorPanel.setPanelBounds(leftW, TOOLBAR_H, W - leftW - rightW, H - TOOLBAR_H - console);
 			runtimeDock.setPanelBounds(W - right, TOOLBAR_H, right, H - TOOLBAR_H - console);
 			if (history) runtimeBoundsBeforeHistory = new Rectangle(W - right, TOOLBAR_H, right, H - TOOLBAR_H - console);
-			consolePanel.setPanelBounds(left, H - console, W - left, console);
+			consolePanel.setPanelBounds(leftW, H - console, W - leftW, console);
 		} else if (W != laidOutW || H != laidOutH) {
 			// The toolbar keeps its fixed height; the panes below it share the remaining height.
 			double sx = W / (double) laidOutW;
@@ -752,6 +815,8 @@ public final class CompactUiStudio {
 			for (CompactUi.DockPanel p : dockDesktop.panels()) {
 				Rectangle b = (p == runtimeDock && !p.isVisible() && runtimeBoundsBeforeHistory != null)
 						? runtimeBoundsBeforeHistory
+						: (p == explorerPanel && !p.isVisible() && explorerBoundsBeforeHidden != null)
+						? explorerBoundsBeforeHidden
 						: new Rectangle(p.panelX(), p.panelY(), p.panelW(), p.isShaded() ? p.panelH() : p.getHeight());
 				int nx = (int) Math.round(b.x * sx);
 				int ny = TOOLBAR_H + (int) Math.round((b.y - TOOLBAR_H) * sy);
@@ -763,6 +828,9 @@ public final class CompactUiStudio {
 					p.setPanelBounds(nx, ny, nw, nh);
 				} else {
 					p.setPanelBounds(nx, ny, nw, nh);
+				}
+				if (p == explorerPanel && !p.isVisible() && explorerBoundsBeforeHidden != null) {
+					explorerBoundsBeforeHidden = new Rectangle(nx, ny, nw, nh);
 				}
 			}
 		}
@@ -785,6 +853,23 @@ public final class CompactUiStudio {
 	public boolean isAppLoopRunning() { return appLoop != null && appLoop.isRunning(); }
 	public boolean isHistoryPaused() { return historyPaused; }
 	public CompactUi.TabBar topTabs() { return topTabs; }
+	/** Inner workbench tab strip (CAPABILITIES | CODE | UI BUILDER | DELTA-DAG) inside the CAPABILITIES tab. */
+	public CompactUi.TabBar workbenchTabs() { return workbenchTabs; }
+	public CompactUi.Dropdown projectSelector() { return projectSelector; }
+	public JPanel topBar() { return topBar; }
+	/** The primary top-level tab currently shown: APP or CAPABILITIES. */
+	public String activePrimaryTab() { return TAB_APP.equals(activeTab) ? TAB_APP : TAB_CAPABILITIES; }
+	/** True when the CAPABILITIES workbench (dock desktop with IDE panes) is showing below the top bar. */
+	public boolean isWorkbenchVisible() { return dockDesktop != null && dockDesktop.isVisible() && shellDeck != null && dockDesktop.getParent() == shellDeck; }
+	/** True when the project explorer / file tree pane is showing. */
+	public boolean isExplorerVisible() { return explorerPanel != null && explorerPanel.isVisible(); }
+	/** True when only the top bar and the full-bleed application host are showing. */
+	public boolean isAppOnlyView() {
+		if (studioRoot == null || appHost == null || topBar == null) return false;
+		if (!appHost.isVisible() || (dockDesktop != null && dockDesktop.isVisible())) return false;
+		if (runtimeHost == null || runtimeHost.getParent() != appHost) return false;
+		return appHost.getWidth() >= shellDeck.getWidth() && appHost.getY() == 0;
+	}
 	public JPanel appHost() { return appHost; }
 	/** True when the live application view is mounted in the centre APP card. */
 	public boolean isAppViewInCentre() { return runtimeHost != null && appHost != null && runtimeHost.getParent() == appHost; }
@@ -807,13 +892,19 @@ public final class CompactUiStudio {
 		return TAB_APP.equals(tab) || TAB_CAPABILITIES.equals(tab) || "DAG".equals(tab);
 	}
 
+	/** Workbench screens that show the project explorer / file tree: CODE and UI BUILDER. */
+	static boolean showsExplorer(String tab) {
+		return "CODE".equals(tab) || "UI".equals(tab);
+	}
+
 	public FeaturesPanel featuresPanel() { return featuresPanel; }
 	public DagPanel dagPanel() { return dagPanel; }
 
 	/**
-	 * Switches the centre deck between "APP", "CAPABILITIES" (alias "FEATURES"), "CODE", "UI" and "DAG".
-	 * APP moves the live application view into the centre pane and hides the side viewport so the running
-	 * application is shown in full focus. CAPABILITIES and DELTA-DAG also hide the side viewport so the
+	 * Switches between "APP", "CAPABILITIES" (alias "FEATURES"), "CODE", "UI" and "DAG".
+	 * APP shows only the running application, full-bleed below the slim top bar, with the whole IDE
+	 * workbench hidden. CAPABILITIES, CODE, UI and DAG show the workbench with the top-level CAPABILITIES
+	 * tab selected and the matching inner workbench sub-tab. CAPABILITIES and DELTA-DAG also hide the side viewport so the
 	 * capabilities / history screens use the full width. The live project only ticks on APP and UI BUILDER;
 	 * CODE, CAPABILITIES and DELTA-DAG pause it (loop timer + generic "pause" control) so it is not ticking
 	 * or playing sound, and returning to a live screen resumes playback only if it was playing before.
@@ -832,10 +923,15 @@ public final class CompactUiStudio {
 		if ("UI".equals(tab) && uiBuilderPanel != null) uiBuilderPanel.refresh();
 		if ("DAG".equals(tab) && dagPanel != null) dagPanel.refresh();
 		if (TAB_CAPABILITIES.equals(tab) && featuresPanel != null) featuresPanel.refresh();
-		placeRuntimeHost(TAB_APP.equals(tab));
-		if (centerCards != null && centerDeck != null) centerCards.show(centerDeck, tab);
+		boolean app = TAB_APP.equals(tab);
+		placeRuntimeHost(app);
+		if (centerCards != null && centerDeck != null && !app) centerCards.show(centerDeck, tab);
+		if (shellCards != null && shellDeck != null) shellCards.show(shellDeck, app ? TAB_APP : CARD_WORKBENCH);
 		if (runtimePanel != null) {
 			applyRuntimeVisibilityForHistory(hidesSideRuntime(tab));
+		}
+		if (explorerPanel != null) {
+			applyExplorerVisibility(!showsExplorer(tab));
 		}
 		if (live && !wasLive) {
 			resumeRuntimeFromHistory();
@@ -911,7 +1007,49 @@ public final class CompactUiStudio {
 	}
 
 	private void highlightActiveTab() {
-		if (topTabs != null) topTabs.setSelectedId(activeTab);
+		if (topTabs != null) topTabs.setSelectedId(activePrimaryTab());
+		if (workbenchTabs != null && !TAB_APP.equals(activeTab)) workbenchTabs.setSelectedId(activeTab);
+	}
+
+	/**
+	 * Hides the project explorer / file tree on the CAPABILITIES and DELTA-DAG workbench screens (and while the
+	 * APP tab shows the bare application), letting the editor and console panes grow into its strip when they
+	 * sit flush against it; restores the saved arrangement on CODE / UI BUILDER.
+	 */
+	private void applyExplorerVisibility(boolean hide) {
+		CompactUi.DockPanel ex = explorerPanel;
+		if (hide) {
+			if (ex.isVisible()) {
+				explorerBoundsBeforeHidden = new Rectangle(ex.panelX(), ex.panelY(), ex.panelW(), ex.panelH());
+				Rectangle eb = explorerBoundsBeforeHidden;
+				for (CompactUi.DockPanel p : new CompactUi.DockPanel[]{editorPanel, consolePanel}) {
+					boolean touchesRight = Math.abs(p.panelX() - (eb.x + eb.width)) <= CompactUi.DockDesktop.SNAP_DIST;
+					boolean overlapsY = p.panelY() < eb.y + eb.height && p.panelY() + p.panelH() > eb.y;
+					if (touchesRight && overlapsY) {
+						p.setPanelBounds(eb.x, p.panelY(), p.panelX() + p.panelW() - eb.x, p.panelH());
+					}
+				}
+				ex.setPanelVisible(false);
+			}
+		} else if (!ex.isVisible()) {
+			if (explorerBoundsBeforeHidden != null) {
+				Rectangle eb = explorerBoundsBeforeHidden;
+				for (CompactUi.DockPanel p : new CompactUi.DockPanel[]{editorPanel, consolePanel}) {
+					boolean extended = Math.abs(p.panelX() - eb.x) <= CompactUi.DockDesktop.SNAP_DIST
+							&& p.panelX() + p.panelW() > eb.x + eb.width;
+					boolean overlapsY = p.panelY() < eb.y + eb.height && p.panelY() + p.panelH() > eb.y;
+					if (extended && overlapsY) {
+						p.setPanelBounds(eb.x + eb.width, p.panelY(), p.panelX() + p.panelW() - (eb.x + eb.width), p.panelH());
+					}
+				}
+				ex.setPanelBounds(eb.x, eb.y, eb.width, eb.height);
+			}
+			ex.setPanelVisible(true);
+			explorerBoundsBeforeHidden = null;
+		}
+		for (CompactUi.DockPanel p : dockDesktop.panels()) fitDockContent(p);
+		dockDesktop.revalidate();
+		dockDesktop.repaint();
 	}
 
 	private void promptOpenProject() {
@@ -1050,6 +1188,14 @@ public final class CompactUiStudio {
 		}
 	}
 
+	private String projectLabel(Path dir) {
+		try {
+			return ProjectLoader.load(dir).name();
+		} catch (Exception ex) {
+			return String.valueOf(dir.getFileName());
+		}
+	}
+
 	private void syncUiFromState() {
 		if (projectTree != null) {
 			CompactUi.TreeNode<Path> rootNode = CompactUi.node("workspace/", null);
@@ -1058,6 +1204,25 @@ public final class CompactUiStudio {
 				rootNode.add(CompactUi.node(label, p));
 			}
 			projectTree.roots(List.of(rootNode)).expandAll().highlightValue(project.dir());
+		}
+		if (projectSelector != null) {
+			syncingSelector = true;
+			try {
+				selectorProjects.clear();
+				List<String> labels = new ArrayList<>();
+				for (Path p : discoveredProjects) {
+					selectorProjects.add(p);
+					labels.add(p.equals(workspaceRoot) ? "Studio IDE" : projectLabel(p));
+				}
+				if (project != null && !selectorProjects.contains(project.dir())) {
+					selectorProjects.add(project.dir());
+					labels.add(project.name());
+				}
+				projectSelector.setItems(labels);
+				if (project != null) projectSelector.setSelectedIndex(selectorProjects.indexOf(project.dir()));
+			} finally {
+				syncingSelector = false;
+			}
 		}
 		if (fileTree != null) {
 			List<String> files = new ArrayList<>(new TreeSet<>(workingFiles.keySet()));

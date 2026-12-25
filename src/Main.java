@@ -384,7 +384,10 @@ public final class Main {
 			app.init(new StudioContext(proj.dir(), 1337L));
 			JComponent view = app.createView();
 			if (view instanceof CompactUi.DockDesktop dd) {
-				check(!dd.panels().isEmpty(), "Dockable app " + proj.name() + " exposes >= 1 dockable panel");
+				// Blank App is intentionally a bare, empty frame (no dock panels) when run.
+				if (!"Blank App".equals(proj.name())) {
+					check(!dd.panels().isEmpty(), "Dockable app " + proj.name() + " exposes >= 1 dockable panel");
+				}
 			}
 			app.dispose();
 			try {
@@ -803,8 +806,8 @@ public final class Main {
 		CompactUi.DockDesktop desktop = studio.dockDesktop();
 		check(desktop != null, "Studio shell creates a CompactUi.DockDesktop");
 		check(javax.swing.SwingUtilities.isDescendingFrom(desktop, root), "DockDesktop is mounted in the studio root");
-		check(desktop.getWidth() == root.getWidth() && desktop.getHeight() == root.getHeight(),
-				"DockDesktop fills the studio root: " + desktop.getWidth() + "x" + desktop.getHeight());
+		check(desktop.getWidth() == root.getWidth() && desktop.getHeight() == root.getHeight() - studio.topBar().getHeight(),
+				"Workbench DockDesktop fills the studio root below the slim top bar: " + desktop.getWidth() + "x" + desktop.getHeight());
 		String[] ids = {"toolbar", "explorer", "editor", "runtime", "console"};
 		for (String id : ids) {
 			CompactUi.DockPanel p = studio.studioDockPanel(id);
@@ -914,7 +917,7 @@ public final class Main {
 			CompactUi.layoutTree(root);
 		});
 		javax.swing.SwingUtilities.invokeAndWait(() -> { });
-		check(desktop.getWidth() == 1500 && desktop.getHeight() == 900, "DockDesktop follows the studio root size");
+		check(desktop.getWidth() == 1500 && desktop.getHeight() == 900 - studio.topBar().getHeight(), "Workbench DockDesktop follows the studio root size below the top bar");
 		check(toolbar.panelW() == 1500, "Toolbar follows the desktop width after resize");
 		// Coupled docked-wall resizing means the explorer width before scaling is whatever the wall drags left it at.
 		check(Math.abs(explorer.panelW() - Math.round(explorerBeforeScale * 1500 / 1300.0)) <= 2,
@@ -922,7 +925,7 @@ public final class Main {
 		check(explorer.panelX() == 0 && explorer.panelY() == toolbar.panelH(), "Explorer stays flush under the toolbar after resize");
 		check(Math.abs(runtime.panelX() + runtime.panelW() - 1500) <= 2,
 				"Runtime pane still reaches the right desktop edge after resize: " + (runtime.panelX() + runtime.panelW()));
-		check(Math.abs(explorer.panelY() + explorer.panelH() - 900) <= 2,
+		check(Math.abs(explorer.panelY() + explorer.panelH() - desktop.getHeight()) <= 2,
 				"Explorer still reaches the bottom desktop edge after resize: " + (explorer.panelY() + explorer.panelH()));
 
 		// 6. DELTA-DAG still hides and pauses the runtime pane, and restores it.
@@ -1918,72 +1921,142 @@ public final class Main {
 			CompactUi.layoutTree(root);
 		});
 		check("Blank App".equals(studio.project().name()), "Studio opened Blank App, got " + studio.project().name());
-		CompactUi.TabBar tabs = studio.topTabs();
-		check(tabs != null && tabs.getParent() == studio.studioDockPanel("toolbar"), "Studio top bar hosts a CompactUi.TabBar");
-		check(tabs.tabIds().equals(List.of("APP", "CAPABILITIES", "CODE", "UI", "DAG")), "Top-bar tab order is APP | CAPABILITIES | CODE | UI BUILDER | DELTA-DAG: " + tabs.tabIds());
-		check("CAPABILITIES".equals(tabs.tabLabel(1)) && "UI BUILDER".equals(tabs.tabLabel(3)) && "DELTA-DAG".equals(tabs.tabLabel(4)), "Top-bar tabs carry the expected labels");
-		check("APP".equals(studio.activeTab()) && "APP".equals(tabs.selectedId()), "Studio opens Blank App on the APP tab");
-		check(studio.isAppViewInCentre() && studio.isAppLoopRunning(), "APP tab shows the live application in the centre and runs it");
-		check(!studio.isRuntimeViewportVisible(), "APP tab hides the side runtime viewport so the application is in full focus");
-		check(studio.activeApp() != null && studio.activeApp().createView() != null, "Blank App provides its live DockDesktop view");
 
-		// Mouse click on the CAPABILITIES tab in the top bar.
+		// 1. The top bar has exactly two primary tabs: APP | CAPABILITIES, plus the minimal project selector.
+		CompactUi.TabBar tabs = studio.topTabs();
+		check(tabs != null && tabs.getParent() == studio.topBar(), "Studio top bar hosts the primary CompactUi.TabBar");
+		check(tabs.tabCount() == 2 && tabs.tabIds().equals(List.of("APP", "CAPABILITIES")),
+				"Top-level TabBar has exactly 2 tabs (APP, CAPABILITIES): " + tabs.tabIds());
+		check("APP".equals(tabs.tabLabel(0)) && "CAPABILITIES".equals(tabs.tabLabel(1)), "Top-bar tabs are labelled APP and CAPABILITIES");
+		CompactUi.Dropdown selector = studio.projectSelector();
+		check(selector != null && selector.getParent() == studio.topBar(), "Top bar keeps the minimal project selector");
+		check("Blank App".equals(selector.selectedItem()), "Project selector shows the open project, got " + selector.selectedItem());
+		check(selector.itemCount() == studio.discoveredProjects().size() && selector.items().contains("Blank App"),
+				"Project selector lists every discovered project: " + selector.items());
+		check(studio.topBar().getParent() == root && studio.topBar().getY() == 0, "Top bar sits at the top of the Studio window");
+
+		// 2. APP: only the running application, full-bleed below the top bar; IDE workbench hidden; live loop runs.
+		check("APP".equals(studio.activeTab()) && "APP".equals(tabs.selectedId()), "Studio opens Blank App on the APP tab");
+		check(studio.isAppViewInCentre() && studio.isAppLoopRunning(), "APP tab shows the live application and runs it");
+		check(!studio.isWorkbenchVisible(), "APP hides the IDE workbench (file tree, editor, builder, console, commit controls)");
+		check(studio.isAppOnlyView(), "APP shows only the application host at full width below the top bar");
+		check(studio.appHost().getWidth() == root.getWidth(), "APP application host spans the full window width: " + studio.appHost().getWidth());
+		check(studio.appHost().getHeight() == root.getHeight() - studio.topBar().getHeight(), "APP application host fills everything below the top bar");
+		check(!studio.studioDockPanel("explorer").isShowing() || !studio.isWorkbenchVisible(), "Project file tree is not shown on APP");
+		check(studio.activeApp() != null && studio.activeApp().createView() != null, "Blank App provides its live view");
+		for (String id : List.of("toolbar", "explorer", "editor", "console")) {
+			CompactUi.DockPanel p = studio.studioDockPanel(id);
+			check(!javax.swing.SwingUtilities.isDescendingFrom(p, root) || !studio.dockDesktop().isVisible(),
+					"Workbench pane '" + id + "' is hidden while APP is active");
+		}
+
+		// 3. Mouse click on the CAPABILITIES tab in the top bar.
 		final int DOWN = java.awt.event.MouseEvent.BUTTON1_DOWN_MASK;
-		CompactUi.DockDesktop desk = studio.dockDesktop();
-		java.awt.Point origin = javax.swing.SwingUtilities.convertPoint(tabs, 0, 0, desk);
 		java.awt.Rectangle rc = tabs.tabBounds(1);
-		java.awt.Component hit = routeMouse(desk, java.awt.event.MouseEvent.MOUSE_PRESSED, origin.x + rc.x + rc.width / 2, origin.y + 9, DOWN);
-		sendTo(desk, hit, java.awt.event.MouseEvent.MOUSE_RELEASED, origin.x + rc.x + rc.width / 2, origin.y + 9, 0);
-		check(hit == tabs, "Click on the top bar lands on the TabBar, got " + hit.getClass().getSimpleName());
-		check("CAPABILITIES".equals(studio.activeTab()), "Clicking CAPABILITIES switches Studio to the capabilities page, got " + studio.activeTab());
+		int cx = rc.x + rc.width / 2, cy = rc.y + rc.height / 2;
+		java.awt.Component hit = javax.swing.SwingUtilities.getDeepestComponentAt(tabs, cx, cy);
+		check(hit == tabs, "Click on the top bar lands on the TabBar");
+		tabs.dispatchEvent(new java.awt.event.MouseEvent(tabs, java.awt.event.MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(), DOWN, cx, cy, 1, false, java.awt.event.MouseEvent.BUTTON1));
+		tabs.dispatchEvent(new java.awt.event.MouseEvent(tabs, java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, cx, cy, 1, false, java.awt.event.MouseEvent.BUTTON1));
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+			root.setSize(1360, 820);
+			CompactUi.layoutTree(root);
+		});
+		check("CAPABILITIES".equals(studio.activeTab()), "Clicking CAPABILITIES switches Studio to the capabilities workbench, got " + studio.activeTab());
+		check(studio.isWorkbenchVisible() && !studio.isAppOnlyView(), "CAPABILITIES shows the Studio workbench");
 		check(!studio.isAppLoopRunning() && studio.isHistoryPaused(), "CAPABILITIES pauses the live project");
 		check(!studio.isAppViewInCentre(), "CAPABILITIES returns the application view to the side viewport host");
-		check(studio.featuresPanel() != null && studio.featuresPanel().isVisible() && studio.featuresPanel().getWidth() > 0,
-				"FeaturesPanel backs the CAPABILITIES tab and is the visible centre card");
+		check(studio.featuresPanel() != null && studio.featuresPanel().isShowing() || (studio.featuresPanel().isVisible() && studio.featuresPanel().getWidth() > 0),
+				"FeaturesPanel backs the CAPABILITIES sub-tab and is visible by default");
+		check(!studio.isExplorerVisible(), "CAPABILITIES (Feature DAG) hides the project file tree");
 
-		// Keyboard navigation on the strip drives Studio tabs.
-		tabs.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
-		check("CODE".equals(studio.activeTab()) && "CODE".equals(tabs.selectedId()), "Right arrow moves from CAPABILITIES to CODE");
+		// 4. Inner workbench sub-tabs: CAPABILITIES | CODE | UI BUILDER | DELTA-DAG.
+		CompactUi.TabBar inner = studio.workbenchTabs();
+		check(inner != null && inner.getParent() == studio.studioDockPanel("toolbar"), "Workbench toolbar hosts the inner CompactUi.TabBar");
+		check(inner.tabIds().equals(List.of("CAPABILITIES", "CODE", "UI", "DAG")), "Inner workbench tabs are CAPABILITIES | CODE | UI BUILDER | DELTA-DAG: " + inner.tabIds());
+		check("CAPABILITIES".equals(inner.tabLabel(0)) && "UI BUILDER".equals(inner.tabLabel(2)) && "DELTA-DAG".equals(inner.tabLabel(3)), "Inner tabs carry the expected labels");
+		check("CAPABILITIES".equals(inner.selectedId()), "Inner strip highlights CAPABILITIES by default");
+
+		inner.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
+		check("CODE".equals(studio.activeTab()) && "CODE".equals(inner.selectedId()), "Right arrow moves from CAPABILITIES to CODE");
+		check("CAPABILITIES".equals(tabs.selectedId()) && "CAPABILITIES".equals(studio.activePrimaryTab()), "CODE keeps the top-level CAPABILITIES tab selected");
 		check(!studio.isAppLoopRunning(), "CODE pauses the live project");
 		check(studio.isRuntimeViewportVisible() && !studio.isAppViewInCentre(), "CODE shows the editor with the side runtime viewport");
-		tabs.keyPressed(java.awt.event.KeyEvent.VK_END);
+		check(studio.isExplorerVisible(), "CODE shows the project file tree");
+		inner.keyPressed(java.awt.event.KeyEvent.VK_END);
 		check("DAG".equals(studio.activeTab()), "End moves to DELTA-DAG");
 		check(!studio.isAppLoopRunning() && !studio.isRuntimeViewportVisible(), "DELTA-DAG pauses the project and hides the side viewport");
-		tabs.keyPressed(java.awt.event.KeyEvent.VK_HOME);
-		check("APP".equals(studio.activeTab()), "Home moves back to APP");
-		check(studio.isAppLoopRunning() && studio.isAppViewInCentre() && !studio.isRuntimeViewportVisible(), "APP resumes the live project in the centre");
-		tabs.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
-		tabs.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
-		tabs.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
+		check(!studio.isExplorerVisible(), "DELTA-DAG hides the project file tree");
+		check("CAPABILITIES".equals(tabs.selectedId()), "DELTA-DAG keeps the top-level CAPABILITIES tab selected");
+		inner.keyPressed(java.awt.event.KeyEvent.VK_HOME);
+		check("CAPABILITIES".equals(studio.activeTab()), "Home moves back to the CAPABILITIES sub-tab");
+		check(!studio.isAppLoopRunning() && studio.featuresPanel().isVisible(), "CAPABILITIES sub-tab shows FeaturesPanel with the project paused");
+		inner.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
+		inner.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
 		check("UI".equals(studio.activeTab()), "Arrow navigation reaches UI BUILDER");
 		check(studio.isAppLoopRunning() && studio.isRuntimeViewportVisible(), "UI BUILDER keeps the live preview running beside the builder");
-		tabs.keyPressed(java.awt.event.KeyEvent.VK_LEFT);
+		check(studio.isExplorerVisible(), "UI BUILDER shows the project file tree");
+		inner.keyPressed(java.awt.event.KeyEvent.VK_LEFT);
 		check("CODE".equals(studio.activeTab()) && !studio.isAppLoopRunning(), "Left arrow returns to CODE and pauses the project");
 
-		// Switching projects from any tab, landing cleanly in APP and CAPABILITIES.
+		// Top-level keyboard: Right from APP selects CAPABILITIES; Left returns to APP.
+		studio.switchTab("APP");
+		tabs.keyPressed(java.awt.event.KeyEvent.VK_RIGHT);
+		check("CAPABILITIES".equals(studio.activePrimaryTab()) && studio.isWorkbenchVisible(), "Top-bar Right arrow moves from APP to CAPABILITIES");
+		tabs.keyPressed(java.awt.event.KeyEvent.VK_LEFT);
+		check("APP".equals(studio.activeTab()) && studio.isAppOnlyView() && studio.isAppLoopRunning(), "Top-bar Left arrow returns to the bare APP view and resumes the project");
+
+		// Programmatic navigation to CODE / UI / DAG activates the top-level CAPABILITIES tab and the inner sub-tab.
+		for (String sub : List.of("CODE", "UI", "DAG", "CAPABILITIES")) {
+			studio.switchTab("APP");
+			studio.switchTab(sub);
+			check(sub.equals(studio.activeTab()), "switchTab(" + sub + ") selects " + sub);
+			check("CAPABILITIES".equals(tabs.selectedId()) && studio.isWorkbenchVisible(), "switchTab(" + sub + ") activates the top-level CAPABILITIES tab");
+			check(sub.equals(inner.selectedId()), "switchTab(" + sub + ") selects the inner " + sub + " sub-tab, got " + inner.selectedId());
+		}
+		studio.switchTab("FEATURES");
+		check("CAPABILITIES".equals(studio.activeTab()) && "CAPABILITIES".equals(inner.selectedId()), "FEATURES alias selects the CAPABILITIES sub-tab");
+
+		// 5. Project switching (including Blank App) from every screen keeps the screen and stays smooth.
 		for (String from : List.of("CODE", "DAG", "CAPABILITIES", "UI", "APP")) {
 			studio.switchTab(from);
 			for (String proj : List.of("winamp", "blank-app", "grooverack", "liero")) {
 				studio.openProject(workspaceRoot.resolve("projects").resolve(proj));
+				javax.swing.SwingUtilities.invokeAndWait(() -> CompactUi.layoutTree(root));
 				check(from.equals(studio.activeTab()), "Opening " + proj + " keeps the " + from + " tab, got " + studio.activeTab());
 				check(studio.activeApp() != null, proj + " compiled and runs after switching from " + from);
+				check(studio.project().name().equals(selector.selectedItem()), "Project selector follows opening " + proj + ": " + selector.selectedItem());
 				boolean live = "APP".equals(from) || "UI".equals(from);
 				check(studio.isAppLoopRunning() == live, "Loop state after opening " + proj + " on " + from + " matches live=" + live);
+				if ("APP".equals(from)) {
+					check(studio.isAppOnlyView(), "APP stays a bare full-width application view after opening " + proj);
+				} else {
+					check(studio.isWorkbenchVisible(), "Workbench stays visible on " + from + " after opening " + proj);
+				}
 			}
 		}
+		// Selecting a project through the top-bar selector opens it.
+		int winampIdx = studio.discoveredProjects().indexOf(workspaceRoot.resolve("projects").resolve("winamp"));
+		check(winampIdx >= 0, "Project selector lists Winamp: " + selector.items());
+		studio.openProject(workspaceRoot.resolve("projects").resolve("blank-app"));
+		studio.switchTab("APP");
+		check(selector.selectedIndex() == studio.discoveredProjects().indexOf(workspaceRoot.resolve("projects").resolve("blank-app")),
+				"Project selector highlights Blank App");
+		studio.openProject(workspaceRoot.resolve("projects").resolve("winamp"));
+		check(selector.selectedIndex() == winampIdx && studio.isAppOnlyView(), "Selector follows the open project (Winamp) and APP stays bare");
 		studio.openProject(workspaceRoot.resolve("projects").resolve("blank-app"));
 		studio.switchTab("CAPABILITIES");
 		check("CAPABILITIES".equals(studio.activeTab()) && studio.repo().featureDag() != null, "Blank App opens cleanly in CAPABILITIES");
-		studio.switchTab("FEATURES");
-		check("CAPABILITIES".equals(studio.activeTab()), "FEATURES alias selects CAPABILITIES");
 		studio.switchTab("APP");
 		check("APP".equals(studio.activeTab()) && studio.isAppViewInCentre() && studio.isAppLoopRunning(), "Blank App opens cleanly in APP");
 		check("APP".equals(tabs.selectedId()), "Top-bar strip highlight follows programmatic tab switches");
+		check("Blank App".equals(selector.selectedItem()), "Project selector returns to Blank App");
 		boolean threw = false;
 		try { studio.switchTab("NOPE"); } catch (IllegalArgumentException ex) { threw = true; }
 		check(threw, "Unknown tab ids are rejected");
-		System.out.println("[PASS] Studio top-bar CompactUi.TabBar (APP | CAPABILITIES | CODE | UI BUILDER | DELTA-DAG): mouse and keyboard switching, "
-				+ "APP shows Blank App's live view in full focus, runtime ticks only on APP / UI BUILDER, and project switching from every tab works");
+		System.out.println("[PASS] Studio two-tab top bar (APP | CAPABILITIES) with project selector: APP shows only the running application full-bleed, "
+				+ "CAPABILITIES sequesters the workbench with inner CAPABILITIES | CODE | UI BUILDER | DELTA-DAG sub-tabs, "
+				+ "runtime ticks only on APP / UI BUILDER, and project switching from every screen works");
 	}
 
 	private static void check(boolean condition, String msg) {

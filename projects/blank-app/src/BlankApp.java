@@ -9,13 +9,12 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 
 /**
- * Minimal, empty CompactUi starter application: one dockable panel on a DockDesktop.
- * Iterate from here.
+ * Minimal, empty CompactUi starter application: a bare DockDesktop canvas with no panels,
+ * title bars, or widgets. Iterate from here.
  */
 public final class BlankApp implements StudioApp {
 	private StudioContext ctx;
 	private CompactUi.DockDesktop desktop;
-	private CompactUi.DockPanel mainPanel;
 
 	@Override
 	public void init(StudioContext ctx) {
@@ -24,11 +23,9 @@ public final class BlankApp implements StudioApp {
 	}
 
 	private void buildUi() {
+		// Bare empty canvas: no dock panels, title bars, or widgets. Add panels here.
 		desktop = CompactUi.dockDesktop();
 		desktop.setPreferredSize(new Dimension(UiLayout.WINDOW_WIDTH, UiLayout.WINDOW_HEIGHT));
-
-		// Single empty primary panel; add widgets and further panels here.
-		mainPanel = desktop.addPanel("main", UiLayout.WINDOW_TITLE, 8, 8, 240, 140, true);
 	}
 
 	@Override
@@ -52,10 +49,6 @@ public final class BlankApp implements StudioApp {
 
 	public CompactUi.DockDesktop desktop() {
 		return desktop;
-	}
-
-	public CompactUi.DockPanel mainPanel() {
-		return mainPanel;
 	}
 
 	@Override
