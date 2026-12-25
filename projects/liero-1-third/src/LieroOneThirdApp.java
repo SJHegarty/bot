@@ -1,5 +1,6 @@
 package project;
 
+import compactui.CompactUi;
 import studio.StudioApp;
 import studio.StudioContext;
 
@@ -189,7 +190,15 @@ public final class LieroOneThirdApp implements StudioApp {
 		switch (state) {
 			case MAIN_MENU -> menus.render();
 			case WEAPON_SELECT -> weapSel.render();
-			case IN_GAME -> game.renderInGame();
+			case IN_GAME -> {
+				// The live host shows the sliding-seam close / expand transition; direct renderInGame() calls stay settled.
+				game.setViewportTransitionsEnabled(true);
+				try {
+					game.renderInGame();
+				} finally {
+					game.setViewportTransitionsEnabled(false);
+				}
+			}
 		}
 		renderCompositeFrame(g, width, height);
 	}
@@ -226,8 +235,19 @@ public final class LieroOneThirdApp implements StudioApp {
 		return game != null && state == State.IN_GAME;
 	}
 
-	/** Center column rectangle {x, y, w, h}: the game framebuffer scaled to fit the panel by aspect ratio, centred. */
-	public int[] centerRect(int panelW, int panelH) {
+	/** Thickness of the CompactUi dividers between the match panels. */
+	public static final int DIVIDER = 6;
+
+	private CompactUi.SplitPane outerSplit;
+	private CompactUi.SplitPane innerSplit;
+	private CompactUi.SplitPane centerSplit;
+	private CompactUi.Panel leftPane, rightPane, gridPane, minimapPane;
+	private int[] laidLeft, laidRight, laidCenter, laidGrid, laidMinimap;
+	private int laidW = -1, laidH = -1;
+	private boolean laidPanels;
+
+	/** Classic aspect-fit rectangle of the whole framebuffer (menus / weapon select, and the match centre column size). */
+	private int[] classicCenterRect(int panelW, int panelH) {
 		int fbW = Math.max(1, vga.width);
 		int fbH = Math.max(1, vga.height);
 		double scale = Math.min((double) panelW / fbW, (double) panelH / fbH);
@@ -238,40 +258,200 @@ public final class LieroOneThirdApp implements StudioApp {
 		return new int[] {centerX, centerY, centerW, centerH};
 	}
 
-	/** Left panel rectangle {x, y, w, h}: full window height, all width left of the center column. */
-	public int[] leftPanelRect(int panelW, int panelH) {
-		int[] c = centerRect(panelW, panelH);
-		return new int[] {0, 0, Math.max(0, c[0]), panelH};
+	private void ensurePanelTree() {
+		if (outerSplit != null) return;
+		leftPane = CompactUi.panel(null);
+		rightPane = CompactUi.panel(null);
+		gridPane = CompactUi.panel(null);
+		minimapPane = CompactUi.panel(null);
+		leftPane.setBackground(PANEL_BG);
+		rightPane.setBackground(PANEL_BG);
+		gridPane.setBackground(Color.BLACK);
+		minimapPane.setBackground(Color.BLACK);
+		// Centre column: splitscreen grid above the tiled minimap, separated by a CompactUi divider.
+		centerSplit = CompactUi.splitPane(false, gridPane, minimapPane).dividerSize(DIVIDER).minSizes(0, 0);
+		// Centre column beside the right scoreboard.
+		innerSplit = CompactUi.splitPane(true, centerSplit, rightPane).minSizes(0, 0);
+		// Left full-level zoom beside the rest.
+		outerSplit = CompactUi.splitPane(true, leftPane, innerSplit).minSizes(0, 0);
+		outerSplit.setBackground(BACKDROP);
+		// Extensibility hook: while Liero's sliding-seam viewport transition runs, ask CompactUi for more frames.
+		CompactUi.setLayoutTransitionHook(outerSplit, (c, frame, now) -> game != null && game.viewportTransitionActive());
 	}
 
-	/** Right panel rectangle {x, y, w, h}: full window height, all width right of the center column. */
+	private static int[] absBounds(java.awt.Component c, java.awt.Component root) {
+		int x = 0, y = 0;
+		for (java.awt.Component k = c; k != null && k != root; k = k.getParent()) {
+			x += k.getX();
+			y += k.getY();
+		}
+		return new int[] {x, y, c.getWidth(), c.getHeight()};
+	}
+
+	/**
+	 * Lays out the CompactUi match panel tree for a panel size: left zoom | centre column (grid / minimap) | scoreboard.
+	 * The centre column keeps the classic aspect-fit size and position; the CompactUi dividers are taken out of the
+	 * side panels beside it.
+	 */
+	private void layoutPanels(int panelW, int panelH) {
+		boolean panels = panelsActive();
+		if (laidW == panelW && laidH == panelH && laidPanels == panels && laidCenter != null && vga.width == laidFbW && vga.height == laidFbH) return;
+		ensurePanelTree();
+		int[] c = classicCenterRect(panelW, panelH);
+		if (!panels) {
+			laidCenter = c;
+			laidLeft = new int[] {0, 0, Math.max(0, c[0]), panelH};
+			int x = c[0] + c[2];
+			laidRight = new int[] {x, 0, Math.max(0, panelW - x), panelH};
+			laidGrid = c;
+			laidMinimap = null;
+		} else {
+			int leftW = Math.max(0, c[0]);
+			int rightX = c[0] + c[2];
+			int rightW = Math.max(0, panelW - rightX);
+			boolean showLeft = leftW >= LEFT_PANEL_MIN_W;
+			boolean showRight = rightW >= RIGHT_PANEL_MIN_W;
+			outerSplit.setBounds(0, 0, panelW, panelH);
+			if (showLeft) {
+				outerSplit.dividerSize(DIVIDER);
+				outerSplit.dividerLocation(leftW - DIVIDER);
+			} else {
+				outerSplit.dividerSize(1);
+				outerSplit.dividerLocation(0);
+			}
+			outerSplit.doLayout();
+			innerSplit.dividerSize(showRight ? DIVIDER : 1);
+			innerSplit.dividerLocation(showRight ? c[2] : innerSplit.getWidth());
+			innerSplit.doLayout();
+			int gridH = Math.max(1, game.gridHeight());
+			int fbH = Math.max(1, vga.height);
+			int colH = centerSplit.getHeight();
+			int contentH = Math.max(1, colH - DIVIDER);
+			int gridPanelH = Math.max(1, (int) Math.round(contentH * (double) gridH / fbH));
+			centerSplit.dividerSize(DIVIDER);
+			centerSplit.dividerLocation(gridPanelH);
+			centerSplit.doLayout();
+			CompactUi.layoutTree(outerSplit);
+			laidLeft = showLeft ? absBounds(leftPane, outerSplit) : new int[] {0, 0, 0, panelH};
+			laidRight = showRight ? absBounds(rightPane, outerSplit) : new int[] {panelW, 0, 0, panelH};
+			laidCenter = absBounds(centerSplit, outerSplit);
+			laidGrid = absBounds(gridPane, outerSplit);
+			laidMinimap = absBounds(minimapPane, outerSplit);
+		}
+		laidW = panelW;
+		laidH = panelH;
+		laidPanels = panels;
+		laidFbW = vga.width;
+		laidFbH = vga.height;
+	}
+
+	private int laidFbW = -1, laidFbH = -1;
+
+	/** Center column rectangle {x, y, w, h}: the splitscreen grid, the CompactUi divider and the minimap band. */
+	public int[] centerRect(int panelW, int panelH) {
+		if (vga == null) return new int[] {0, 0, panelW, panelH};
+		layoutPanels(panelW, panelH);
+		return laidCenter.clone();
+	}
+
+	/** Left panel rectangle {x, y, w, h}: the CompactUi panel left of the centre column's divider. */
+	public int[] leftPanelRect(int panelW, int panelH) {
+		if (vga == null) return new int[] {0, 0, 0, panelH};
+		layoutPanels(panelW, panelH);
+		return laidLeft.clone();
+	}
+
+	/** Right panel rectangle {x, y, w, h}: the CompactUi panel right of the centre column's divider. */
 	public int[] rightPanelRect(int panelW, int panelH) {
-		int[] c = centerRect(panelW, panelH);
-		int x = c[0] + c[2];
-		return new int[] {x, 0, Math.max(0, panelW - x), panelH};
+		if (vga == null) return new int[] {panelW, 0, 0, panelH};
+		layoutPanels(panelW, panelH);
+		return laidRight.clone();
+	}
+
+	/** Splitscreen grid panel rectangle {x, y, w, h}, or the centre column outside a match. */
+	public int[] gridPanelRect(int panelW, int panelH) {
+		layoutPanels(panelW, panelH);
+		return laidGrid == null ? null : laidGrid.clone();
+	}
+
+	/** Minimap panel rectangle {x, y, w, h} below the CompactUi grid/minimap divider, or {@code null}. */
+	public int[] minimapPanelRect(int panelW, int panelH) {
+		layoutPanels(panelW, panelH);
+		return laidMinimap == null ? null : laidMinimap.clone();
+	}
+
+	/** The CompactUi split tree hosting the match panels (root split), laid out for the given size. */
+	public javax.swing.JComponent matchPanelTree(int panelW, int panelH) {
+		layoutPanels(panelW, panelH);
+		return outerSplit;
+	}
+
+	/** Destination rectangle {x, y, w, h} of a framebuffer region fitted (uniform scale, centred) into a panel. */
+	private static int[] fitRect(int[] panel, int srcW, int srcH) {
+		if (panel == null || panel[2] <= 0 || panel[3] <= 0) return new int[] {0, 0, 0, 0};
+		double scale = Math.min((double) panel[2] / Math.max(1, srcW), (double) panel[3] / Math.max(1, srcH));
+		int w = Math.max(1, (int) Math.round(srcW * scale));
+		int h = Math.max(1, (int) Math.round(srcH * scale));
+		return new int[] {panel[0] + (panel[2] - w) / 2, panel[1] + (panel[3] - h) / 2, w, h};
+	}
+
+	/** Where the splitscreen grid image is drawn inside the grid panel. */
+	public int[] gridImageRect(int panelW, int panelH) {
+		layoutPanels(panelW, panelH);
+		return fitRect(laidGrid, vga.width, Math.max(1, game.gridHeight()));
+	}
+
+	/** Where the minimap band image is drawn inside the minimap panel. */
+	public int[] minimapImageRect(int panelW, int panelH) {
+		layoutPanels(panelW, panelH);
+		int gridH = Math.max(1, game.gridHeight());
+		return fitRect(laidMinimap, vga.width, Math.max(1, vga.height - gridH));
 	}
 
 	/**
 	 * Paints the whole host panel: menus / weapon select show the classic framebuffer centred on a dark backdrop;
-	 * a match shows the center column with the full-height hover-zoom panel on the left and scoreboard on the right.
+	 * a match shows the CompactUi panel tree with the full-height world-zoom panel on the left, the centre column
+	 * (splitscreen grid above the minimap) and the scoreboard on the right, separated by CompactUi dividers.
 	 */
 	public void renderCompositeFrame(Graphics2D g2, int panelW, int panelH) {
 		g2.setColor(BACKDROP);
 		g2.fillRect(0, 0, panelW, panelH);
 		if (game == null || vga == null || panelW <= 0 || panelH <= 0) return;
 		BufferedImage fb = vga.getImage();
-		int[] c = centerRect(panelW, panelH);
-		Object oldInterp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
-		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-		g2.drawImage(fb, c[0], c[1], c[0] + c[2], c[1] + c[3], 0, 0, vga.width, vga.height, null);
-		if (oldInterp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
 		lastScoreboardRows.clear();
 		lastZoomRect = null;
-		if (!panelsActive()) return;
-		int[] left = leftPanelRect(panelW, panelH);
-		int[] right = rightPanelRect(panelW, panelH);
-		if (left[2] >= LEFT_PANEL_MIN_W) drawHoverZoomPanel(g2, left, fb);
-		if (right[2] >= RIGHT_PANEL_MIN_W) drawScoreboardPanel(g2, right);
+		Object oldInterp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+		if (!panelsActive()) {
+			int[] c = classicCenterRect(panelW, panelH);
+			g2.drawImage(fb, c[0], c[1], c[0] + c[2], c[1] + c[3], 0, 0, vga.width, vga.height, null);
+			if (oldInterp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
+			return;
+		}
+		layoutPanels(panelW, panelH);
+		// CompactUi paints the panel backgrounds and the dividers between left zoom, grid, minimap and scoreboard.
+		outerSplit.printAll(g2);
+		CompactUi.runLayoutTransition(outerSplit);
+
+		int gridH = Math.max(1, game.gridHeight());
+		int[] gi = gridImageRect(panelW, panelH);
+		if (gi[2] > 0 && gi[3] > 0) {
+			Shape clip = g2.getClip();
+			g2.clipRect(laidGrid[0], laidGrid[1], laidGrid[2], laidGrid[3]);
+			g2.drawImage(fb, gi[0], gi[1], gi[0] + gi[2], gi[1] + gi[3], 0, 0, vga.width, gridH, null);
+			g2.setClip(clip);
+		}
+		int bandH = vga.height - gridH;
+		int[] mi = minimapImageRect(panelW, panelH);
+		if (bandH > 0 && mi[2] > 0 && mi[3] > 0) {
+			Shape clip = g2.getClip();
+			g2.clipRect(laidMinimap[0], laidMinimap[1], laidMinimap[2], laidMinimap[3]);
+			g2.drawImage(fb, mi[0], mi[1], mi[0] + mi[2], mi[1] + mi[3], 0, gridH, vga.width, vga.height, null);
+			g2.setClip(clip);
+		}
+		if (oldInterp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
+		if (laidLeft[2] >= LEFT_PANEL_MIN_W - DIVIDER) drawHoverZoomPanel(g2, laidLeft, fb);
+		if (laidRight[2] >= RIGHT_PANEL_MIN_W - DIVIDER) drawScoreboardPanel(g2, laidRight);
 	}
 
 	/**
@@ -280,13 +460,13 @@ public final class LieroOneThirdApp implements StudioApp {
 	 */
 	public int handleMouseMove(int mx, int my, int panelW, int panelH) {
 		if (game == null || vga == null || !panelsActive()) return game == null ? 0 : game.hoveredWormIndex();
-		int[] c = centerRect(panelW, panelH);
-		if (mx < c[0] || my < c[1] || mx >= c[0] + c[2] || my >= c[1] + c[3]) {
+		int[] gi = gridImageRect(panelW, panelH);
+		if (gi[2] <= 0 || gi[3] <= 0 || mx < gi[0] || my < gi[1] || mx >= gi[0] + gi[2] || my >= gi[1] + gi[3]) {
 			zoomMouseInside = false;
 			return game.hoveredWormIndex();
 		}
-		int fbX = (int) Math.floor((mx - c[0]) * (double) vga.width / c[2]);
-		int fbY = (int) Math.floor((my - c[1]) * (double) vga.height / c[3]);
+		int fbX = (int) Math.floor((mx - gi[0]) * (double) vga.width / gi[2]);
+		int fbY = (int) Math.floor((my - gi[1]) * (double) Math.max(1, game.gridHeight()) / gi[3]);
 		int owner = game.wormAtFramebufferPoint(fbX, fbY);
 		zoomMouseInside = owner >= 0;
 		zoomMouseFbX = fbX;
@@ -354,10 +534,8 @@ public final class LieroOneThirdApp implements StudioApp {
 		int px = left[0], py = left[1], pw = left[2], ph = left[3];
 		g2.setColor(PANEL_BG);
 		g2.fillRect(px, py, pw, ph);
-		g2.setColor(PANEL_BORDER);
-		g2.fillRect(px + pw - 1, py, 1, ph);
 
-		int innerW = pw - 1;
+		int innerW = pw;
 		int[] focus = game.worldZoomFocus(zoomMouseInside, zoomMouseFbX, zoomMouseFbY);
 		int worm = focus[2];
 		if (worm >= game.worms.size()) return;
@@ -432,13 +610,11 @@ public final class LieroOneThirdApp implements StudioApp {
 		int px = right[0], py = right[1], pw = right[2], ph = right[3];
 		g2.setColor(PANEL_BG);
 		g2.fillRect(px, py, pw, ph);
-		g2.setColor(PANEL_BORDER);
-		g2.fillRect(px, py, 1, ph);
 
 		List<LieroGame.Worm> ranked = game.rankedWorms();
 		int n = ranked.size();
-		int innerX = px + 1;
-		int innerW = pw - 1;
+		int innerX = px;
+		int innerW = pw;
 		int pad = Math.max(6, Math.min(18, innerW / 30));
 
 		// Header.

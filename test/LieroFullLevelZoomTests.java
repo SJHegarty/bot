@@ -120,9 +120,11 @@ final class LieroFullLevelZoomTests {
 
 	/** Panel point for a framebuffer point in the centre column. */
 	static int[] panelPoint(App a, double fbX, double fbY, int w, int h) throws Exception {
-		int[] c = rect(a, "centerRect", w, h);
-		int fbW = (Integer) get(a.vga, "width"), fbH = (Integer) get(a.vga, "height");
-		return new int[] {c[0] + (int) Math.floor(fbX * c[2] / fbW), c[1] + (int) Math.floor(fbY * c[3] / fbH)};
+		// n30: the grid is drawn in its own CompactUi panel above the grid/minimap divider.
+		int[] c = rect(a, "gridImageRect", w, h);
+		int fbW = (Integer) get(a.vga, "width");
+		int gridH = (Integer) a.game.getClass().getMethod("gridHeight").invoke(a.game);
+		return new int[] {c[0] + (int) Math.floor(fbX * c[2] / fbW), c[1] + (int) Math.floor(fbY * c[3] / gridH)};
 	}
 
 	static int wrap(int x) {
@@ -142,7 +144,7 @@ final class LieroFullLevelZoomTests {
 				int[] zoom = call(a.app, "zoomImageRect");
 				int[] left = rect(a, "leftPanelRect", size[0], size[1]);
 				TestSupport.check(zoom != null, tag + " left world zoom drawn");
-				TestSupport.check(zoom[0] == 0 && zoom[2] == left[2] - 1 && zoom[1] + zoom[3] == size[1],
+				TestSupport.check(zoom[0] == 0 && zoom[2] == left[2] && zoom[1] + zoom[3] == size[1],
 						tag + " zoom canvas spans the full left panel width and reaches the bottom " + Arrays.toString(zoom)
 								+ " left " + Arrays.toString(left));
 				int scale = (Integer) a.app.getClass().getMethod("zoomScale").invoke(a.app);

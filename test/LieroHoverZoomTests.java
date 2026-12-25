@@ -121,9 +121,11 @@ final class LieroHoverZoomTests {
 
 	/** Panel point at the centre of a worm's viewport in the centre column. */
 	static int[] viewportCentre(App a, int worm, int w, int h) throws Exception {
-		int[] c = rect(a, "centerRect", w, h);
+		// n30: the grid is drawn in its own CompactUi panel above the grid/minimap divider.
+		int[] c = rect(a, "gridImageRect", w, h);
 		int[] vp = (int[]) a.game.getClass().getMethod("viewportRect", int.class).invoke(a.game, worm);
-		int fbW = (Integer) get(a.vga, "width"), fbH = (Integer) get(a.vga, "height");
+		int fbW = (Integer) get(a.vga, "width");
+		int fbH = (Integer) a.game.getClass().getMethod("gridHeight").invoke(a.game);
 		int mx = c[0] + (int) ((vp[0] + vp[2] / 2.0) * c[2] / fbW);
 		int my = c[1] + (int) ((vp[1] + vp[3] / 2.0) * c[3] / fbH);
 		return new int[] {mx, my};
@@ -161,9 +163,9 @@ final class LieroHoverZoomTests {
 			int[] c = rect(a, "centerRect", 1920, 1080);
 			int[] l = rect(a, "leftPanelRect", 1920, 1080);
 			int[] r = rect(a, "rightPanelRect", 1920, 1080);
-			TestSupport.check(l[0] == 0 && l[1] == 0 && l[2] == c[0] && l[3] == 1080,
+			TestSupport.check(l[0] == 0 && l[1] == 0 && l[2] == c[0] - 6 && l[3] == 1080,
 					tag + " left panel spans x 0.." + c[0] + " and the full height (got " + Arrays.toString(l) + ")");
-			TestSupport.check(r[0] == c[0] + c[2] && r[1] == 0 && r[0] + r[2] == 1920 && r[3] == 1080,
+			TestSupport.check(r[0] == c[0] + c[2] + 6 && r[1] == 0 && r[0] + r[2] == 1920 && r[3] == 1080,
 					tag + " right panel spans x " + (c[0] + c[2]) + "..1920 and the full height (got " + Arrays.toString(r) + ")");
 			TestSupport.check(Math.abs(c[3] - 1080) <= 1 && c[1] >= 0 && c[1] <= 1,
 					tag + " centre column spans the full height (got " + Arrays.toString(c) + ")");
@@ -182,7 +184,7 @@ final class LieroHoverZoomTests {
 		TestSupport.check(zoom != null, tag + " left panel draws the zoomed viewport");
 		int[] left = rect(a, "leftPanelRect", W, H);
 		// n28: the world zoom fills the whole left panel below the compact header (no letterboxing).
-		TestSupport.check(zoom[0] == left[0] && zoom[2] == left[2] - 1 && zoom[1] > 0 && zoom[1] + zoom[3] == H,
+		TestSupport.check(zoom[0] == left[0] && zoom[2] == left[2] && zoom[1] > 0 && zoom[1] + zoom[3] == H,
 				tag + " world zoom fills the left panel below the header " + Arrays.toString(zoom) + " left " + Arrays.toString(left));
 		long prev = hashRegion(first, zoom);
 		Set<Long> hashes = new HashSet<>();

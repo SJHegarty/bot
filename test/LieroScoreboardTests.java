@@ -227,7 +227,7 @@ final class LieroScoreboardTests {
 		int[] c = panel(h, "centerRect", 1920, 1080);
 		int gridW = call(h.game, "gridWidth");
 		TestSupport.check((Integer) get(h.vga, "width") == gridW && gridW == 640, "in-game framebuffer width equals the 640px grid (no baked sidebar)");
-		TestSupport.check(right[0] == c[0] + c[2] && right[3] == 1080 && right[2] >= 96, "right scoreboard panel is full height right of the centre " + Arrays.toString(right));
+		TestSupport.check(right[0] == c[0] + c[2] + 6 && right[3] == 1080 && right[2] >= 96, "right scoreboard panel is full height right of the centre " + Arrays.toString(right));
 		int drawn = 0;
 		for (int y = 0; y < 1080; y++) for (int x = right[0] + 1; x < 1920; x++) if (img.getRGB(x, y) != 0xFF101218 && img.getRGB(x, y) != 0xFF08080A) drawn++;
 		TestSupport.check(drawn > 300, "right panel contains scoreboard pixels (" + drawn + ")");

@@ -2303,8 +2303,12 @@ public final class LieroGame {
 		// uniform 2px gaps around every (possibly merged) viewport.
 		vga.fillRectRgb(0, 0, builtCols * 160, builtRows * 200, 0xFF000000);
 
-		for (Viewport v : viewports) {
-			v.draw(this, vga, true);
+		if (viewportTransitionsEnabled && transitionActive) {
+			drawViewportTransition();
+		} else {
+			for (Viewport v : viewports) {
+				v.draw(this, vga, true);
+			}
 		}
 
 		// Dedicated minimap band underneath the splitscreen grid (nothing is drawn over the viewports).
@@ -2346,6 +2350,8 @@ public final class LieroGame {
 		layoutCols = cols;
 		layoutRows = rows;
 		applyViewportRects();
+		transitionActive = false;
+		transitionFrame = 0;
 	}
 
 	/**
@@ -2357,6 +2363,12 @@ public final class LieroGame {
 		if (layoutCols != builtCols || layoutRows != builtRows || ownedCells.length != worms.size()) {
 			resetViewportLayout();
 		}
+		// Snapshot the displayed rectangles, ownership and elimination state before the change so the sliding-seam
+		// close / expand transition can start from what is currently on screen.
+		int[][] shownBefore = currentTransitionRects();
+		int[][] ownedBefore = new int[ownedCells.length][];
+		for (int i = 0; i < ownedCells.length; i++) ownedBefore[i] = ownedCells[i] == null ? null : ownedCells[i].clone();
+		boolean[] elimBefore = layoutEliminated.clone();
 		boolean changed = false;
 		for (int i = 0; i < worms.size(); i++) {
 			boolean out = isEliminated(worms.get(i));
@@ -2389,6 +2401,7 @@ public final class LieroGame {
 		}
 		expandViewports();
 		applyViewportRects();
+		beginViewportTransition(shownBefore, ownedBefore, elimBefore);
 	}
 
 	/** Candidate expansion directions in deterministic tie-break order: right, down, left, up. */
@@ -2518,6 +2531,210 @@ public final class LieroGame {
 		updateViewportLayout();
 		if (row < 0 || col < 0 || row >= cellOwner.length || col >= cellOwner[row].length) return -1;
 		return cellOwner[row][col];
+	}
+
+	// ---- Sliding-seam viewport close / expand transition (presentation only) ------------------------------------
+
+	/** Length of the sliding-seam close / expand transition in rendered frames (~18 frames, about 300ms at 60 FPS). */
+	public static final int VIEWPORT_TRANSITION_FRAMES = 18;
+	/** Close edges of a dying viewport: the edge that slides toward the opposite one. */
+	public static final int CLOSE_LEFT = 0, CLOSE_RIGHT = 1, CLOSE_TOP = 2, CLOSE_BOTTOM = 3, CLOSE_CENTER = 4;
+
+	/** When true, {@link #renderInGame()} draws and advances in-progress viewport transitions. */
+	private boolean viewportTransitionsEnabled;
+	private boolean transitionActive;
+	private int transitionFrame;
+	/** Per worm rectangle {x, y, w, h} shown when the transition started. */
+	private int[][] transitionFrom = new int[0][];
+	/** Per worm target rectangle {x, y, w, h} (zero-sized for eliminated worms). */
+	private int[][] transitionTo = new int[0][];
+	/** Per worm close edge ({@link #CLOSE_LEFT}..) for worms that lost their viewport, else -1. */
+	private int[] transitionCloseEdge = new int[0];
+	/** Per worm rectangle actually drawn by the last transition frame. */
+	private int[][] transitionShown = new int[0][];
+
+	public void setViewportTransitionsEnabled(boolean enabled) {
+		this.viewportTransitionsEnabled = enabled;
+	}
+
+	public boolean viewportTransitionsEnabled() {
+		return viewportTransitionsEnabled;
+	}
+
+	/** True while a sliding-seam close / expand transition is in progress. */
+	public boolean viewportTransitionActive() {
+		return transitionActive;
+	}
+
+	/** Frames elapsed in the current transition (0..{@link #VIEWPORT_TRANSITION_FRAMES}). */
+	public int viewportTransitionFrame() {
+		return transitionActive ? transitionFrame : VIEWPORT_TRANSITION_FRAMES;
+	}
+
+	/** Eased progress 0..1 of the current transition (1 when none is in progress). */
+	public double viewportTransitionProgress() {
+		if (!transitionActive) return 1.0;
+		return compactui.CompactUi.transitionProgress(transitionFrame, VIEWPORT_TRANSITION_FRAMES);
+	}
+
+	/** Rectangle {x, y, w, h} worm {@code i} was drawn with in the last transition frame, or its logical rectangle. */
+	public int[] viewportTransitionRect(int i) {
+		if (transitionActive && i >= 0 && i < transitionShown.length && transitionShown[i] != null) return transitionShown[i].clone();
+		return viewportRect(i);
+	}
+
+	/** Close edge of worm {@code i} in the current transition, or -1. */
+	public int viewportTransitionCloseEdge(int i) {
+		if (!transitionActive || i < 0 || i >= transitionCloseEdge.length) return -1;
+		return transitionCloseEdge[i];
+	}
+
+	/** Ends any in-progress transition immediately (the next frame shows the logical layout). */
+	public void finishViewportTransition() {
+		transitionActive = false;
+		transitionFrame = 0;
+	}
+
+	/** Logical rectangle of every worm's viewport right now. */
+	private int[][] logicalViewportRects() {
+		int[][] out = new int[viewports.size()][];
+		for (int i = 0; i < viewports.size(); i++) {
+			Viewport v = viewports.get(i);
+			out[i] = new int[] {v.rectX1, v.rectY1, Math.max(0, v.rectW), Math.max(0, v.rectH)};
+		}
+		return out;
+	}
+
+	/** Rectangles currently displayed: interpolated transition rectangles while a transition runs, else logical. */
+	private int[][] currentTransitionRects() {
+		int[][] logical = logicalViewportRects();
+		if (!transitionActive) return logical;
+		double t = viewportTransitionProgress();
+		int[][] out = new int[logical.length][];
+		for (int i = 0; i < logical.length; i++) out[i] = transitionRectAt(i, t, logical[i]);
+		return out;
+	}
+
+	private int[] transitionRectAt(int i, double t, int[] logical) {
+		if (i >= transitionFrom.length || transitionFrom[i] == null) return logical;
+		int[] from = transitionFrom[i];
+		if (transitionCloseEdge[i] >= 0) return shrinkRect(from, transitionCloseEdge[i], t);
+		int[] to = transitionTo[i] != null ? transitionTo[i] : logical;
+		java.awt.Rectangle r = compactui.CompactUi.interpolateBounds(
+				new java.awt.Rectangle(from[0], from[1], from[2], from[3]),
+				new java.awt.Rectangle(to[0], to[1], to[2], to[3]), t);
+		return new int[] {r.x, r.y, r.width, r.height};
+	}
+
+	/** Shrinks {@code from} along the close axis: the sliding edge moves until it meets the opposite border. */
+	static int[] shrinkRect(int[] from, int edge, double t) {
+		int x = from[0], y = from[1], w = from[2], h = from[3];
+		switch (edge) {
+			case CLOSE_LEFT -> {
+				int nw = (int) Math.round(w * (1.0 - t));
+				x += w - nw;
+				w = nw;
+			}
+			case CLOSE_RIGHT -> w = (int) Math.round(w * (1.0 - t));
+			case CLOSE_TOP -> {
+				int nh = (int) Math.round(h * (1.0 - t));
+				y += h - nh;
+				h = nh;
+			}
+			case CLOSE_BOTTOM -> h = (int) Math.round(h * (1.0 - t));
+			default -> {
+				int nw = (int) Math.round(w * (1.0 - t));
+				int nh = (int) Math.round(h * (1.0 - t));
+				x += (w - nw) / 2;
+				y += (h - nh) / 2;
+				w = nw;
+				h = nh;
+			}
+		}
+		return new int[] {x, y, Math.max(0, w), Math.max(0, h)};
+	}
+
+	/** Starts a transition from the rectangles shown before a layout change to the new logical layout. */
+	private void beginViewportTransition(int[][] shownBefore, int[][] ownedBefore, boolean[] elimBefore) {
+		int n = viewports.size();
+		int[][] target = logicalViewportRects();
+		transitionFrom = new int[n][];
+		transitionTo = new int[n][];
+		transitionCloseEdge = new int[n];
+		transitionShown = new int[n][];
+		Arrays.fill(transitionCloseEdge, -1);
+		boolean any = false;
+		for (int i = 0; i < n; i++) {
+			int[] from = i < shownBefore.length && shownBefore[i] != null ? shownBefore[i].clone() : target[i].clone();
+			transitionFrom[i] = from;
+			transitionTo[i] = target[i].clone();
+			boolean out = isEliminated(worms.get(i));
+			boolean wasOut = i < elimBefore.length && elimBefore[i];
+			if (out && !wasOut && from[2] > 0 && from[3] > 0) {
+				transitionCloseEdge[i] = closeEdgeFor(i, ownedBefore);
+				any = true;
+			} else if (out) {
+				transitionFrom[i] = new int[] {from[0], from[1], 0, 0};
+			} else if (!Arrays.equals(from, target[i])) {
+				any = true;
+			}
+		}
+		transitionActive = any;
+		transitionFrame = 0;
+	}
+
+	/**
+	 * Close edge for newly eliminated worm {@code i}: the edge facing the living worm that claimed its former cells,
+	 * so the dying panel slides away from the expanding neighbour. Unclaimed cells shrink toward their centre.
+	 */
+	private int closeEdgeFor(int i, int[][] ownedBefore) {
+		int[] o = i < ownedBefore.length ? ownedBefore[i] : null;
+		if (o == null) return CLOSE_CENTER;
+		int claimant = -1;
+		for (int r = o[1]; r <= o[3] && claimant < 0; r++) {
+			for (int c = o[0]; c <= o[2] && claimant < 0; c++) {
+				if (r < cellOwner.length && c < cellOwner[r].length && cellOwner[r][c] >= 0 && cellOwner[r][c] != i) claimant = cellOwner[r][c];
+			}
+		}
+		if (claimant < 0 || claimant >= ownedBefore.length || ownedBefore[claimant] == null) return CLOSE_CENTER;
+		int[] k = ownedBefore[claimant];
+		if (k[2] < o[0]) return CLOSE_LEFT;    // neighbour on the left expands right: dying left border slides right
+		if (k[0] > o[2]) return CLOSE_RIGHT;   // neighbour on the right expands left
+		if (k[3] < o[1]) return CLOSE_TOP;     // neighbour above expands down
+		if (k[1] > o[3]) return CLOSE_BOTTOM;  // neighbour below expands up
+		return CLOSE_CENTER;
+	}
+
+	/** Draws dying viewports shrinking along their close axis, then living viewports wiping over them. */
+	private void drawViewportTransition() {
+		double t = viewportTransitionProgress();
+		int[][] logical = logicalViewportRects();
+		int n = viewports.size();
+		if (transitionShown.length != n) transitionShown = new int[n][];
+		for (int pass = 0; pass < 2; pass++) {
+			for (int i = 0; i < n; i++) {
+				boolean dying = i < transitionCloseEdge.length && transitionCloseEdge[i] >= 0;
+				if ((pass == 0) != dying) continue;
+				if (!dying && isEliminated(worms.get(i))) continue;
+				int[] r = transitionRectAt(i, t, logical[i]);
+				transitionShown[i] = r;
+				if (r[2] <= 0 || r[3] <= 0) continue;
+				Viewport v = viewports.get(i);
+				int sx = v.rectX1, sy = v.rectY1, sw = v.rectW, sh = v.rectH;
+				v.setRect(r[0], r[1], r[2], r[3], level.width, level.height);
+				try {
+					v.draw(this, vga, true);
+				} finally {
+					v.setRect(sx, sy, sw, sh, level.width, level.height);
+				}
+			}
+		}
+		if (transitionFrame >= VIEWPORT_TRANSITION_FRAMES) {
+			transitionActive = false;
+			transitionFrame = 0;
+		} else {
+			transitionFrame++;
+		}
 	}
 
 	// ---- Full-level world zoom for the host's left panel ---------------------------------------------------------
