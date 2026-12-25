@@ -340,10 +340,9 @@ final class LieroViewportExpansionTests {
 		a.app.getClass().getMethod("renderCompositeFrame", Graphics2D.class, int.class, int.class).invoke(a.app, g, 1920, 1080);
 		g.dispose();
 		int[] zoom = (int[]) a.app.getClass().getMethod("zoomImageRect").invoke(a.app);
-		TestSupport.check(zoom != null, "left zoom panel draws the expanded hovered viewport");
-		double want = r9[2] / (double) r9[3];
-		double got = zoom[2] / (double) zoom[3];
-		TestSupport.check(Math.abs(got - want) < 0.03, "zoom panel aspect-fits the expanded viewport " + Arrays.toString(r9) + " (zoom " + Arrays.toString(zoom) + ")");
+		TestSupport.check(zoom != null, "left zoom panel draws the world zoom for the expanded hovered viewport");
+		// n28: the left panel is a full-level world zoom filling the whole panel below the header.
+		TestSupport.check(zoom[1] > 0 && zoom[1] + zoom[3] == 1080, "world zoom fills the left panel height (zoom " + Arrays.toString(zoom) + ")");
 		int[] left = (int[]) a.app.getClass().getMethod("leftPanelRect", int.class, int.class).invoke(a.app, 1920, 1080);
 		TestSupport.check(zoom[0] >= left[0] && zoom[0] + zoom[2] <= left[0] + left[2] && zoom[1] >= 0 && zoom[1] + zoom[3] <= 1080,
 				"zoomed expanded viewport lies inside the left panel");

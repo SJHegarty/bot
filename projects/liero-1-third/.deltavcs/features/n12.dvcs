@@ -2,8 +2,8 @@ FORMAT 1
 FEATURE n12
 NAME feature/named-resource-files
 TYPE REFACTOR
-DESC Move%0020Liero%00201%2153%0020embedded%0020LIERO.EXE%0020data%0020out%0020of%0020Java%0020source%0020into%0020named-property%0020resource%0020files%0020under%0020resources/%0020(weapons.cfg,%0020nobjects.cfg,%0020sobjects.cfg,%0020misc.cfg,%0020graphics/palette.cfg,%0020graphics/tables.cfg,%0020graphics/font.cfg);%0020LieroExeData.embedded()%0020loads%0020them%0020through%0020the%0020strict%0020LieroResourceLoader,%0020which%0020rejects%0020unknown,%0020missing,%0020duplicate%0020or%0020malformed%0020properties,%0020with%0020bit-for-bit%0020identical%0020data
 PARENT n7
+DESC Move%0020Liero%00201%2153%0020embedded%0020LIERO.EXE%0020data%0020out%0020of%0020Java%0020source%0020into%0020named-property%0020resource%0020files%0020under%0020resources/%0020(weapons.cfg,%0020nobjects.cfg,%0020sobjects.cfg,%0020misc.cfg,%0020graphics/palette.cfg,%0020graphics/tables.cfg,%0020graphics/font.cfg);%0020LieroExeData.embedded()%0020loads%0020them%0020through%0020the%0020strict%0020LieroResourceLoader,%0020which%0020rejects%0020unknown,%0020missing,%0020duplicate%0020or%0020malformed%0020properties,%0020with%0020bit-for-bit%0020identical%0020data
 COMMIT_BEGIN c-n12 1798180021399 grok-bot[prime] Move%0020Liero%00201%2153%0020embedded%0020LIERO.EXE%0020data%0020out%0020of%0020Java%0020source%0020into%0020named-property%0020resource%0020files%0020under%0020resources/%0020(weapons.cfg,%0020nobjects.cfg,%0020sobjects.cfg,%0020misc.cfg,%0020graphics/palette.cfg,%0020graphics/tables.cfg,%0020graphics/font.cfg);%0020LieroExeData.embedded()%0020loads%0020them%0020through%0020the%0020strict%0020LieroResourceLoader,%0020which%0020rejects%0020unknown,%0020missing,%0020duplicate%0020or%0020malformed%0020properties,%0020with%0020bit-for-bit%0020identical%0020data
 FEATURE_ID feat-liero13-named-resource-files
 PATCH_BEGIN LieroEmbeddedGraphics.java

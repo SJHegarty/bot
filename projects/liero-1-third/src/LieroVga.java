@@ -179,6 +179,15 @@ public final class LieroVga {
 		resetClip();
 	}
 
+	/** Copies the palette (incl. fade / flash) and worm colour ramps of another framebuffer, e.g. for the world zoom. */
+	public void copyDisplayFrom(LieroVga src) {
+		origpal.copyFrom(src.origpal);
+		pal.copyFrom(src.pal);
+		wormRamps = src.wormRamps;
+		screenFlash = src.screenFlash;
+		activatePalette();
+	}
+
 	public void resetPalette(Palette newPal) {
 		origpal.copyFrom(newPal);
 	}

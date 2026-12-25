@@ -1509,6 +1509,23 @@ public final class LieroGame {
 				drawClassicHud(game, vga);
 			}
 
+			drawWorld(game, vga, overlayHud);
+
+			if (overlayHud) {
+				drawOverlayHud(game, vga);
+			}
+		}
+
+		/**
+		 * Draws only the world (terrain, entities, and local explosion flashes) clipped to this
+		 * viewport rectangle, with no HUD. Used by the full-level world zoom in the host's left panel.
+		 */
+		void drawWorldOnly(LieroGame game, LieroVga vga) {
+			if (rectW <= 0 || rectH <= 0) return;
+			drawWorld(game, vga, true);
+		}
+
+		private void drawWorld(LieroGame game, LieroVga vga, boolean overlayHud) {
 			// Viewport clipped world rendering
 			vga.setClip(rectX1, rectY1, rectW, rectH);
 			int offsY = rectY1 - y;
@@ -1549,10 +1566,6 @@ public final class LieroGame {
 			}
 
 			vga.resetClip();
-
-			if (overlayHud) {
-				drawOverlayHud(game, vga);
-			}
 		}
 
 		/** Draws respawn cursor, banners and all world entities for one wrapped copy (see {@link #wrapCopyShift}). */
@@ -2494,6 +2507,86 @@ public final class LieroGame {
 		updateViewportLayout();
 		if (row < 0 || col < 0 || row >= cellOwner.length || col >= cellOwner[row].length) return -1;
 		return cellOwner[row][col];
+	}
+
+	// ---- Full-level world zoom for the host's left panel ---------------------------------------------------------
+
+	private LieroVga zoomVga;
+	private Viewport zoomViewport;
+	/** Last rendered world zoom: {focusX, focusY, viewW, viewH, cameraX, cameraY, scale-independent flag mouse}. */
+	private int[] lastWorldZoom;
+
+	/**
+	 * World focus {worldX, worldY, worm, followsMouse} for the left world zoom panel.
+	 * When {@code mouseInside} and the framebuffer point lies on a living worm's (possibly expanded) viewport,
+	 * the focus is the mouse's world position inside that viewport (horizontal wraparound applied). Otherwise the
+	 * focus is the tracked worm's world position (last hovered living worm, or the highest-ranked living worm).
+	 */
+	public int[] worldZoomFocus(boolean mouseInside, int fbX, int fbY) {
+		if (mouseInside) {
+			int owner = wormAtFramebufferPoint(fbX, fbY);
+			if (owner >= 0 && owner < viewports.size() && owner < worms.size() && !isEliminated(worms.get(owner))) {
+				Viewport v = viewports.get(owner);
+				if (v.rectW > 0 && v.rectH > 0) {
+					int wx = level.wrapX(v.x + (fbX - v.rectX1));
+					int wy = v.y + (fbY - v.rectY1);
+					wy = Math.max(0, Math.min(level.height - 1, wy));
+					return new int[] {wx, wy, owner, 1};
+				}
+			}
+		}
+		int worm = hoveredWormIndex();
+		if (worms.isEmpty()) return new int[] {0, 0, 0, 0};
+		worm = Math.max(0, Math.min(worms.size() - 1, worm));
+		Worm w = worms.get(worm);
+		int wy = Math.max(0, Math.min(level.height - 1, ftoi(w.y)));
+		return new int[] {level.wrapX(ftoi(w.x)), wy, worm, 0};
+	}
+
+	/**
+	 * Renders a {@code viewW} x {@code viewH} world-pixel view of the complete live level (terrain tiled across the
+	 * horizontal wraparound seam, worms, ropes, projectiles, particles, explosions, bonuses/flags and local explosion
+		 * flashes, without HUD) centred on world ({@code focusX}, {@code focusY}). Views taller than the level centre it
+	 * vertically with black bars. Uses the same 32-bit RGB pipeline and palette as the viewports, and never advances
+	 * the game's random generator (laser sights use it while drawing).
+	 */
+	public java.awt.image.BufferedImage renderWorldZoom(int focusX, int focusY, int viewW, int viewH, int wormIndex) {
+		viewW = Math.max(1, viewW);
+		viewH = Math.max(1, viewH);
+		if (zoomVga == null) zoomVga = new LieroVga(exe);
+		zoomVga.resize(viewW, viewH);
+		zoomVga.copyDisplayFrom(vga);
+		// Pure black so rows above/below the level (and anything undrawn) stay black.
+		Arrays.fill(zoomVga.screen, (byte) 0);
+		Arrays.fill(zoomVga.rgbScreen, 0xFF000000);
+		if (worms.isEmpty()) return zoomVga.getImage();
+		wormIndex = Math.max(0, Math.min(worms.size() - 1, wormIndex));
+		Worm worm = worms.get(wormIndex);
+		if (zoomViewport == null || zoomViewport.worm != worm) {
+			zoomViewport = new Viewport(0, 0, viewW, viewH, 0, worm, level.width, level.height);
+		} else {
+			zoomViewport.setRect(0, 0, viewW, viewH, level.width, level.height);
+		}
+		zoomViewport.x = level.wrapX(focusX - (viewW >> 1));
+		if (viewH >= level.height) {
+			zoomViewport.y = -((viewH - level.height) >> 1);
+		} else {
+			int y = focusY - (viewH >> 1);
+			zoomViewport.y = Math.max(0, Math.min(level.height - viewH, y));
+		}
+		long savedRand = rand.state();
+		try {
+			zoomViewport.drawWorldOnly(this, zoomVga);
+		} finally {
+			rand.restore(savedRand);
+		}
+		lastWorldZoom = new int[] {focusX, focusY, viewW, viewH, zoomViewport.x, zoomViewport.y};
+		return zoomVga.getImage();
+	}
+
+	/** {focusX, focusY, viewW, viewH, cameraX, cameraY} of the last {@link #renderWorldZoom} call, or {@code null}. */
+	public int[] lastWorldZoom() {
+		return lastWorldZoom == null ? null : lastWorldZoom.clone();
 	}
 
 	// ---- Scoreboard / hover state exposed to the host window ------------------------------------------------------

@@ -180,9 +180,10 @@ final class LieroHoverZoomTests {
 		BufferedImage first = frame(a, W, H);
 		int[] zoom = (int[]) a.app.getClass().getMethod("zoomImageRect").invoke(a.app);
 		TestSupport.check(zoom != null, tag + " left panel draws the zoomed viewport");
-		TestSupport.check(Math.abs(zoom[2] / (double) zoom[3] - 158.0 / 198.0) < 0.02, tag + " zoom keeps the 158:198 aspect ratio " + Arrays.toString(zoom));
 		int[] left = rect(a, "leftPanelRect", W, H);
-		TestSupport.check(zoom[0] >= left[0] && zoom[0] + zoom[2] <= left[0] + left[2], tag + " zoomed image lies inside the left panel");
+		// n28: the world zoom fills the whole left panel below the compact header (no letterboxing).
+		TestSupport.check(zoom[0] == left[0] && zoom[2] == left[2] - 1 && zoom[1] > 0 && zoom[1] + zoom[3] == H,
+				tag + " world zoom fills the left panel below the header " + Arrays.toString(zoom) + " left " + Arrays.toString(left));
 		long prev = hashRegion(first, zoom);
 		Set<Long> hashes = new HashSet<>();
 		hashes.add(prev);
@@ -196,30 +197,11 @@ final class LieroHoverZoomTests {
 			TestSupport.check(hsh != prev, tag + " left zoom image changes when hovering viewport " + t);
 			hashes.add(hsh);
 			prev = hsh;
-			// The zoomed image is the hovered viewport: compare against a nearest-neighbour scale of that sub-region.
-			int[] vp = (int[]) a.game.getClass().getMethod("viewportRect", int.class).invoke(a.game, t);
-			int[] fb = (int[]) get(a.vga, "rgbScreen");
-			int fbW = (Integer) get(a.vga, "width");
-			int match = 0, total = 0;
-			for (int y = 2; y < zoom[3] - 2; y += 3) {
-				for (int x = 2; x < zoom[2] - 2; x += 3) {
-					int sx = vp[0] + (int) ((x + 0.5) * vp[2] / zoom[2]);
-					int sy = vp[1] + (int) ((y + 0.5) * vp[3] / zoom[3]);
-					int want = fb[sy * fbW + sx];
-					int gotPx = img.getRGB(zoom[0] + x, zoom[1] + y);
-					// Allow neighbouring source pixels because of sampling rounding at block edges.
-					boolean ok = false;
-					for (int dy = -1; dy <= 1 && !ok; dy++) for (int dx = -1; dx <= 1 && !ok; dx++) {
-						int qx = Math.max(vp[0], Math.min(vp[0] + vp[2] - 1, sx + dx));
-						int qy = Math.max(vp[1], Math.min(vp[1] + vp[3] - 1, sy + dy));
-						if (fb[qy * fbW + qx] == want && (gotPx & 0xFFFFFF) == (want & 0xFFFFFF)) ok = true;
-						if ((gotPx & 0xFFFFFF) == (fb[qy * fbW + qx] & 0xFFFFFF)) ok = true;
-					}
-					if (ok) match++;
-					total++;
-				}
-			}
-			TestSupport.check(match >= total * 0.9, tag + " zoom shows viewport " + t + " pixels (" + match + "/" + total + " sampled pixels match)");
+			// n28: the left panel shows the full-level world zoom; its content must change with the hovered worm
+			// and contain live terrain (checked in detail by LieroFullLevelZoomTests).
+			int nonBlack = 0;
+			for (int y = zoom[1]; y < zoom[1] + zoom[3]; y += 4) for (int x = zoom[0]; x < zoom[0] + zoom[2]; x += 4) if ((img.getRGB(x, y) & 0xFFFFFF) != 0) nonBlack++;
+			TestSupport.check(nonBlack > 100, tag + " world zoom shows level content for worm " + t + " (" + nonBlack + ")");
 		}
 		// Moving outside the grid (side panels, minimap band) keeps the last hovered worm.
 		int last = hovered(a);

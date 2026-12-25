@@ -13,6 +13,7 @@ import java.awt.Graphics2D;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.awt.event.AWTEventListener;
@@ -36,8 +37,8 @@ import java.util.Set;
  *   3. LieroInput (DOS 177-scancode keyboard matrix + 70 Hz step loop)
  *
  * During a match the host window uses a full-height 3-panel widescreen layout: the splitscreen grid and its
- * matching-width tiled minimap are centred at full scale, a live nearest-neighbour zoom of the hovered worm's
- * viewport fills the space on the left, and the always-visible live scoreboard fills the space on the right.
+ * matching-width tiled minimap are centred at full scale, a live nearest-neighbour world zoom of the complete level
+ * (centred on the mouse inside the hovered viewport, or on the tracked worm) fills the space on the left, and the always-visible live scoreboard fills the space on the right.
  */
 public final class LieroOneThirdApp implements StudioApp {
 
@@ -213,6 +214,12 @@ public final class LieroOneThirdApp implements StudioApp {
 	private final List<int[]> lastScoreboardRows = new ArrayList<>();
 	private int lastScoreboardColumns = 1;
 	private int[] lastZoomRect;
+	/** True while the mouse is over a living worm's viewport in the centre column. */
+	private boolean zoomMouseInside;
+	/** Framebuffer point of the mouse while {@link #zoomMouseInside}. */
+	private int zoomMouseFbX, zoomMouseFbY;
+	private int lastZoomScale = 1;
+	private int[] lastZoomFocus;
 
 	/** True while the match layout (center grid + side panels) is shown. */
 	public boolean panelsActive() {
@@ -274,10 +281,32 @@ public final class LieroOneThirdApp implements StudioApp {
 	public int handleMouseMove(int mx, int my, int panelW, int panelH) {
 		if (game == null || vga == null || !panelsActive()) return game == null ? 0 : game.hoveredWormIndex();
 		int[] c = centerRect(panelW, panelH);
-		if (mx < c[0] || my < c[1] || mx >= c[0] + c[2] || my >= c[1] + c[3]) return game.hoveredWormIndex();
+		if (mx < c[0] || my < c[1] || mx >= c[0] + c[2] || my >= c[1] + c[3]) {
+			zoomMouseInside = false;
+			return game.hoveredWormIndex();
+		}
 		int fbX = (int) Math.floor((mx - c[0]) * (double) vga.width / c[2]);
 		int fbY = (int) Math.floor((my - c[1]) * (double) vga.height / c[3]);
+		int owner = game.wormAtFramebufferPoint(fbX, fbY);
+		zoomMouseInside = owner >= 0;
+		zoomMouseFbX = fbX;
+		zoomMouseFbY = fbY;
 		return game.updateHoverAtFramebufferPoint(fbX, fbY);
+	}
+
+	/** True while the left world zoom follows the mouse position inside a living worm's viewport. */
+	public boolean zoomFollowsMouse() {
+		return zoomMouseInside;
+	}
+
+	/** Integer nearest-neighbour scale the left world zoom last used. */
+	public int zoomScale() {
+		return lastZoomScale;
+	}
+
+	/** {worldX, worldY, worm, followsMouse} the left world zoom was last centred on, or {@code null}. */
+	public int[] zoomFocus() {
+		return lastZoomFocus == null ? null : lastZoomFocus.clone();
 	}
 
 	public int hoveredWormIndex() {
@@ -317,7 +346,10 @@ public final class LieroOneThirdApp implements StudioApp {
 		return new Color(argb, true);
 	}
 
-	/** Left panel: header for the hovered worm plus its viewport scaled up with nearest-neighbour sampling. */
+	/**
+	 * Left panel: header for the tracked worm plus a nearest-neighbour zoom of the complete live level, centred on
+	 * the mouse's world position while the mouse is inside a living worm's viewport, otherwise on the tracked worm.
+	 */
 	private void drawHoverZoomPanel(Graphics2D g2, int[] left, BufferedImage fb) {
 		int px = left[0], py = left[1], pw = left[2], ph = left[3];
 		g2.setColor(PANEL_BG);
@@ -326,9 +358,9 @@ public final class LieroOneThirdApp implements StudioApp {
 		g2.fillRect(px + pw - 1, py, 1, ph);
 
 		int innerW = pw - 1;
-		int worm = game.hoveredWormIndex();
-		int[] vp = game.viewportRect(worm);
-		if (vp == null || vp[2] <= 0 || vp[3] <= 0 || worm >= game.worms.size()) return;
+		int[] focus = game.worldZoomFocus(zoomMouseInside, zoomMouseFbX, zoomMouseFbY);
+		int worm = focus[2];
+		if (worm >= game.worms.size()) return;
 		LieroGame.Worm w = game.worms.get(worm);
 		boolean out = game.isEliminated(w);
 
@@ -365,27 +397,34 @@ public final class LieroOneThirdApp implements StudioApp {
 		g2.setColor(out ? TEXT_DIM : TEXT_WHITE);
 		g2.drawString(ellipsize(sfm, stats, avail), tx, line1 + sfm.getAscent() + 3);
 
-		// Zoom area below the header: fit the 158x198 viewport, preserving aspect ratio, centred.
-		int areaX = px + 4;
-		int areaY = py + headerH + 4;
-		int areaW = innerW - 8;
-		int areaH = ph - headerH - 8;
+		// Zoom area below the header: the whole area shows world context.
+		int areaX = px;
+		int areaY = py + headerH;
+		int areaW = innerW;
+		int areaH = ph - headerH;
 		if (areaW <= 0 || areaH <= 0) return;
-		double z = Math.min((double) areaW / vp[2], (double) areaH / vp[3]);
-		int zw = Math.max(1, (int) Math.floor(vp[2] * z));
-		int zh = Math.max(1, (int) Math.floor(vp[3] * z));
-		int zx = areaX + (areaW - zw) / 2;
-		int zy = areaY + (areaH - zh) / 2;
-		int sx1 = Math.max(0, vp[0]), sy1 = Math.max(0, vp[1]);
-		int sx2 = Math.min(fb.getWidth(), vp[0] + vp[2]), sy2 = Math.min(fb.getHeight(), vp[1] + vp[3]);
-		if (sx2 <= sx1 || sy2 <= sy1) return;
+		// Crisp integer scale large enough that the visible world height never exceeds the 350px level height,
+		// so every pixel of the zoom canvas (full width and full height below the header) is live level terrain.
+		int levelH = LieroLevel.HEIGHT;
+		int scale = Math.max(3, (areaH + levelH - 1) / levelH);
+		while ((areaH + scale - 1) / scale > levelH) scale++;
+		int viewW = (areaW + scale - 1) / scale;
+		int viewH = (areaH + scale - 1) / scale;
+		BufferedImage world = game.renderWorldZoom(focus[0], focus[1], viewW, viewH, worm);
+		int zw = viewW * scale;
+		int zh = viewH * scale;
+		int zx = areaX - (zw - areaW) / 2;
+		int zy = areaY - (zh - areaH) / 2;
+		Shape oldClip = g2.getClip();
+		g2.clipRect(areaX, areaY, areaW, areaH);
 		Object oldInterp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
 		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-		g2.drawImage(fb, zx, zy, zx + zw, zy + zh, sx1, sy1, sx2, sy2, null);
+		g2.drawImage(world, zx, zy, zx + zw, zy + zh, 0, 0, viewW, viewH, null);
 		if (oldInterp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
-		g2.setColor(rgb(game.wormBaseRgb(worm)));
-		g2.drawRect(zx - 1, zy - 1, zw + 1, zh + 1);
-		lastZoomRect = new int[] {zx, zy, zw, zh};
+		g2.setClip(oldClip);
+		lastZoomRect = new int[] {areaX, areaY, areaW, areaH};
+		lastZoomScale = scale;
+		lastZoomFocus = focus;
 	}
 
 	/** Right panel: always-visible live scoreboard filling the full height and available width. */

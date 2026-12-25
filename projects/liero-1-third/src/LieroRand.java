@@ -27,6 +27,16 @@ public final class LieroRand {
 		return curSeed;
 	}
 
+	/** Current generator state (for saving / restoring around extra draws). */
+	public long state() {
+		return curSeed;
+	}
+
+	/** Restores a generator state previously returned by {@link #state()}. */
+	public void restore(long state) {
+		this.curSeed = state & 0xFFFFFFFFL;
+	}
+
 	public int nextInt(int max) {
 		if (max <= 0) return 0;
 		long v = next() * (max & 0xFFFFFFFFL);
