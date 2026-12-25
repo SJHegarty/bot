@@ -1,0 +1,198 @@
+FORMAT 1
+FEATURE n31
+NAME feature/bordered-worm-viewport-panels
+TYPE FEATURE
+PARENT n30
+DESC Liero%00201%2153%0020bordered%0020CompactUi%0020worm%0020viewport%0020panels%0020(n31%0020FEATURE%0020on%0020n30):%0020each%0020living%0020worm%0020viewport%0020is%0020backed%0020by%0020its%0020own%0020CompactUi.Panel%0020laid%0020out%0020over%0020the%0020grid%0020image%0020and%0020framed%0020with%0020a%0020CompactUi%0020bevel%0020border%0020(EDGE_HI%0020highlight%0020on%0020the%0020top/left%0020edges,%0020EDGE_LO%0020shadow%0020on%0020the%0020bottom/right%0020edges),%0020the%0020hovered/selected%0020worm's%0020panel%0020gets%0020a%0020brighter%0020CompactUi%0020ACCENT%0020frame%0020with%0020an%0020inner%0020TITLE_TEXT%0020highlight%0020ring,%0020and%0020unclaimed%0020dead%0020cells%0020keep%0020a%0020subtle%0020sunken%0020CompactUi%0020frame%0020on%0020black;%0020during%0020the%002018-frame%0020sliding-seam%0020close/expand%0020wipe%0020the%0020shrinking%0020eliminated%0020worm's%0020panel%0020keeps%0020its%0020own%0020frame%0020so%0020its%0020borders%0020visibly%0020slide%0020together%0020until%0020they%0020overlap,%0020and%0020the%0020expanding%0020neighbour's%0020framed%0020panel%0020is%0020drawn%0020afterwards%0020and%0020wipes%0020over%0020it;%0020presentation%0020only,%0020hover%0020hit-testing,%0020full-level%0020left%0020zoom,%0020minimap%0020and%0020scoreboard%0020unchanged;%0020scoreboard%0020LIVES%0020column%0020and%0020left%0020zoom%0020header%0020clamp%0020displayed%0020lives%0020to%0020Math.max(0,%0020worm.lives)%0020so%0020eliminated%0020worms%0020show%00200%0020instead%0020of%0020-1;%0020LieroCompactUiMigrationTests%0020verify%0020the%0020per-worm%0020CompactUi%0020panels,%0020bevel/accent%0020borders,%0020borders%0020during%0020the%0020wipe%0020and%0020the%00200-lives%0020display
+COMMIT_BEGIN c-n31 1798196596855 grok-bot[prime] Liero%00201%2153%0020bordered%0020CompactUi%0020worm%0020viewport%0020panels%0020(n31%0020FEATURE%0020on%0020n30)
+FEATURE_ID feat-liero13-bordered-worm-viewport-panels
+PATCH_BEGIN LieroOneThirdApp.java
+HUNK_BEGIN 443 0 443 2
+CB %0009%0009%0009g2.setClip(clip);
+CB %0009%0009}
+AD %0009%0009//%0020Each%0020worm%0020viewport%0020is%0020its%0020own%0020bordered%0020CompactUi%0020panel%0020(borders%0020follow%0020the%0020sliding-seam%0020close%0020/%0020expand%0020wipe).
+AD %0009%0009if%0020(gi[2]%0020>%00200%0020&&%0020gi[3]%0020>%00200)%0020drawWormViewportPanels(g2,%0020gi,%0020gridH);
+CA %0009%0009int%0020bandH%0020=%0020vga.height%0020-%0020gridH;
+CA %0009%0009int[]%0020mi%0020=%0020minimapImageRect(panelW,%0020panelH);
+HUNK_END
+HUNK_BEGIN 456 1 458 134
+CB %0009}
+CB ~
+RM %0009/**
+AD %0009//%0020----%0020Individual%0020bordered%0020CompactUi%0020panels%0020for%0020each%0020worm%0020viewport%0020----------------------------------------------
+AD ~
+AD %0009/**%0020One%0020CompactUi.Panel%0020per%0020worm%0020viewport%0020(index%0020=%0020worm%0020index),%0020laid%0020out%0020over%0020the%0020grid%0020image%0020every%0020frame.%0020*/
+AD %0009private%0020final%0020List<CompactUi.Panel>%0020wormViewportPanels%0020=%0020new%0020ArrayList<>();
+AD %0009/**%0020Panel-coordinate%0020rectangle%0020{x,%0020y,%0020w,%0020h}%0020of%0020each%0020worm%0020viewport%0020panel%0020as%0020last%0020drawn,%0020or%0020{@code%0020null}%0020when%0020hidden.%0020*/
+AD %0009private%0020final%0020List<int[]>%0020wormViewportPanelRects%0020=%0020new%0020ArrayList<>();
+AD %0009/**%0020Panel-coordinate%0020rectangles%0020of%0020the%0020framed%0020unclaimed%0020(black)%0020cells%0020as%0020last%0020drawn.%0020*/
+AD %0009private%0020final%0020List<int[]>%0020unclaimedCellPanelRects%0020=%0020new%0020ArrayList<>();
+AD ~
+AD %0009/**%0020Normal%0020worm%0020viewport%0020panel%0020border:%0020CompactUi%0020bevel%0020highlight%0020/%0020shadow.%0020*/
+AD %0009public%0020static%0020final%0020int%0020VIEWPORT_BORDER_HI%0020=%0020CompactUi.EDGE_HI.getRGB();
+AD %0009public%0020static%0020final%0020int%0020VIEWPORT_BORDER_LO%0020=%0020CompactUi.EDGE_LO.getRGB();
+AD %0009/**%0020Border%0020of%0020the%0020hovered%0020/%0020selected%0020worm's%0020viewport%0020panel:%0020CompactUi%0020accent.%0020*/
+AD %0009public%0020static%0020final%0020int%0020VIEWPORT_BORDER_ACCENT%0020=%0020CompactUi.ACCENT.getRGB();
+AD ~
+AD %0009private%0020void%0020syncWormViewportPanels()%0020{
+AD %0009%0009int%0020n%0020=%0020game%0020==%0020null%0020?%00200%0020:%0020game.worms.size();
+AD %0009%0009while%0020(wormViewportPanels.size()%0020<%0020n)%0020wormViewportPanels.add(CompactUi.panel(null));
+AD %0009%0009while%0020(wormViewportPanels.size()%0020>%0020n)%0020wormViewportPanels.remove(wormViewportPanels.size()%0020-%00201);
+AD %0009%0009while%0020(wormViewportPanelRects.size()%0020<%0020n)%0020wormViewportPanelRects.add(null);
+AD %0009%0009while%0020(wormViewportPanelRects.size()%0020>%0020n)%0020wormViewportPanelRects.remove(wormViewportPanelRects.size()%0020-%00201);
+AD %0009}
+AD ~
+AD %0009/**%0020The%0020CompactUi%0020panel%0020backing%0020worm%0020{@code%0020i}'s%0020viewport,%0020or%0020{@code%0020null}.%0020*/
+AD %0009public%0020CompactUi.Panel%0020wormViewportPanel(int%0020i)%0020{
+AD %0009%0009syncWormViewportPanels();
+AD %0009%0009return%0020i%0020>=%00200%0020&&%0020i%0020<%0020wormViewportPanels.size()%0020?%0020wormViewportPanels.get(i)%0020:%0020null;
+AD %0009}
+AD ~
+AD %0009/**%0020Number%0020of%0020CompactUi%0020worm%0020viewport%0020panels%0020(one%0020per%0020worm).%0020*/
+AD %0009public%0020int%0020wormViewportPanelCount()%0020{
+AD %0009%0009syncWormViewportPanels();
+AD %0009%0009return%0020wormViewportPanels.size();
+AD %0009}
+AD ~
+AD %0009/**%0020Panel-coordinate%0020rectangle%0020{x,%0020y,%0020w,%0020h}%0020of%0020worm%0020{@code%0020i}'s%0020bordered%0020viewport%0020panel%0020as%0020last%0020drawn,%0020or%0020{@code%0020null}.%0020*/
+AD %0009public%0020int[]%0020wormViewportPanelRect(int%0020i)%0020{
+AD %0009%0009syncWormViewportPanels();
+AD %0009%0009int[]%0020r%0020=%0020i%0020>=%00200%0020&&%0020i%0020<%0020wormViewportPanelRects.size()%0020?%0020wormViewportPanelRects.get(i)%0020:%0020null;
+AD %0009%0009return%0020r%0020==%0020null%0020?%0020null%0020:%0020r.clone();
+AD %0009}
+AD ~
+AD %0009/**%0020Panel-coordinate%0020rectangles%0020of%0020the%0020framed%0020unclaimed%0020(black)%0020cells%0020as%0020last%0020drawn.%0020*/
+AD %0009public%0020List<int[]>%0020unclaimedCellPanelRects()%0020{
+AD %0009%0009List<int[]>%0020out%0020=%0020new%0020ArrayList<>();
+AD %0009%0009for%0020(int[]%0020r%0020:%0020unclaimedCellPanelRects)%0020out.add(r.clone());
+AD %0009%0009return%0020out;
+AD %0009}
+AD ~
+AD %0009/**%0020Maps%0020a%0020framebuffer%0020rectangle%0020{x,%0020y,%0020w,%0020h}%0020of%0020the%0020splitscreen%0020grid%0020onto%0020panel%0020coordinates%0020of%0020the%0020grid%0020image.%0020*/
+AD %0009private%0020static%0020int[]%0020mapGridRect(int[]%0020gi,%0020int%0020gridH,%0020int%0020fbW,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009double%0020sx%0020=%0020(double)%0020gi[2]%0020/%0020Math.max(1,%0020fbW);
+AD %0009%0009double%0020sy%0020=%0020(double)%0020gi[3]%0020/%0020Math.max(1,%0020gridH);
+AD %0009%0009int%0020x0%0020=%0020gi[0]%0020+%0020(int)%0020Math.round(x%0020*%0020sx);
+AD %0009%0009int%0020y0%0020=%0020gi[1]%0020+%0020(int)%0020Math.round(y%0020*%0020sy);
+AD %0009%0009int%0020x1%0020=%0020gi[0]%0020+%0020(int)%0020Math.round((x%0020+%0020w)%0020*%0020sx);
+AD %0009%0009int%0020y1%0020=%0020gi[1]%0020+%0020(int)%0020Math.round((y%0020+%0020h)%0020*%0020sy);
+AD %0009%0009return%0020new%0020int[]%0020{x0,%0020y0,%0020Math.max(1,%0020x1%0020-%0020x0),%0020Math.max(1,%0020y1%0020-%0020y0)};
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Draws%0020every%0020worm%0020viewport%0020as%0020its%0020own%0020bordered%0020CompactUi%0020panel:%0020a%0020CompactUi%0020bevel%0020frame%0020(highlight%0020on%0020the%0020top%0020/
+AD %0009%0020*%0020left%0020edges,%0020shadow%0020on%0020the%0020bottom%0020/%0020right%0020edges)%0020around%0020each%0020living%0020worm's%0020viewport,%0020and%0020a%0020brighter%0020CompactUi
+AD %0009%0020*%0020accent%0020frame%0020with%0020a%0020highlight%0020ring%0020around%0020the%0020hovered%0020/%0020selected%0020worm's%0020panel.%0020During%0020the%0020sliding-seam%0020close%0020/
+AD %0009%0020*%0020expand%0020wipe%0020the%0020shrinking%0020eliminated%0020worm's%0020panel%0020keeps%0020its%0020own%0020frame,%0020so%0020its%0020borders%0020visibly%0020slide%0020together,
+AD %0009%0020*%0020while%0020the%0020expanding%0020neighbour's%0020framed%0020panel%0020is%0020drawn%0020afterwards%0020and%0020wipes%0020over%0020it.%0020Unclaimed%0020dead%0020cells%0020keep%0020a
+AD %0009%0020*%0020subtle%0020sunken%0020CompactUi%0020frame%0020on%0020black.%0020Presentation%0020only:%0020hover%0020hit-testing%0020still%0020maps%0020through%0020the%0020grid%0020image.
+AD %0009%0020*/
+AD %0009private%0020void%0020drawWormViewportPanels(Graphics2D%0020g2,%0020int[]%0020gi,%0020int%0020gridH)%0020{
+AD %0009%0009syncWormViewportPanels();
+AD %0009%0009unclaimedCellPanelRects.clear();
+AD %0009%0009int%0020n%0020=%0020wormViewportPanels.size();
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020n;%0020i++)%0020wormViewportPanelRects.set(i,%0020null);
+AD %0009%0009if%0020(n%0020==%00200%0020||%0020game.viewports.isEmpty())%0020return;
+AD %0009%0009int%0020fbW%0020=%0020Math.max(1,%0020vga.width);
+AD %0009%0009Shape%0020clip%0020=%0020g2.getClip();
+AD %0009%0009g2.clipRect(laidGrid[0],%0020laidGrid[1],%0020laidGrid[2],%0020laidGrid[3]);
+AD %0009%0009try%0020{
+AD %0009%0009%0009//%0020Unclaimed%0020cells%0020of%0020eliminated%0020worms:%0020subtle%0020sunken%0020frame,%0020still%0020black%0020inside.
+AD %0009%0009%0009int%0020cols%0020=%0020Math.max(1,%0020game.splitCols());
+AD %0009%0009%0009int%0020rows%0020=%0020Math.max(1,%0020game.splitRows());
+AD %0009%0009%0009for%0020(int%0020r%0020=%00200;%0020r%0020<%0020rows;%0020r++)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020c%0020=%00200;%0020c%0020<%0020cols;%0020c++)%0020{
+AD %0009%0009%0009%0009%0009if%0020(game.cellOwnerAt(r,%0020c)%0020>=%00200)%0020continue;
+AD %0009%0009%0009%0009%0009int[]%0020cell%0020=%0020mapGridRect(gi,%0020gridH,%0020fbW,%0020c%0020*%0020160%0020+%00201,%0020r%0020*%0020200%0020+%00201,%0020158,%0020198);
+AD %0009%0009%0009%0009%0009unclaimedCellPanelRects.add(cell);
+AD %0009%0009%0009%0009%0009if%0020(cell[2]%0020>=%00203%0020&&%0020cell[3]%0020>=%00203)%0020CompactUi.bevel(g2,%0020cell[0],%0020cell[1],%0020cell[2],%0020cell[3],%0020true);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009int%0020hovered%0020=%0020n%0020>%00201%0020?%0020game.hoveredWormIndex()%0020:%0020-1;
+AD %0009%0009%0009boolean%0020transition%0020=%0020game.viewportTransitionActive();
+AD %0009%0009%0009//%0020Pass%00200:%0020panels%0020of%0020worms%0020closing%0020(shrinking)%0020in%0020the%0020current%0020transition.%0020Pass%00201:%0020living%0020panels%0020on%0020top.
+AD %0009%0009%0009for%0020(int%0020pass%0020=%00200;%0020pass%0020<%00202;%0020pass++)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020n;%0020i++)%0020{
+AD %0009%0009%0009%0009%0009boolean%0020dying%0020=%0020transition%0020&&%0020game.viewportTransitionCloseEdge(i)%0020>=%00200;
+AD %0009%0009%0009%0009%0009if%0020((pass%0020==%00200)%0020!=%0020dying)%0020continue;
+AD %0009%0009%0009%0009%0009LieroGame.Worm%0020w%0020=%0020game.worms.get(i);
+AD %0009%0009%0009%0009%0009if%0020(!dying%0020&&%0020game.isEliminated(w))%0020continue;
+AD %0009%0009%0009%0009%0009int[]%0020vr%0020=%0020game.viewportTransitionRect(i);
+AD %0009%0009%0009%0009%0009if%0020(vr%0020==%0020null%0020||%0020vr[2]%0020<=%00200%0020||%0020vr[3]%0020<=%00200)%0020continue;
+AD %0009%0009%0009%0009%0009int[]%0020pr%0020=%0020mapGridRect(gi,%0020gridH,%0020fbW,%0020vr[0],%0020vr[1],%0020vr[2],%0020vr[3]);
+AD %0009%0009%0009%0009%0009wormViewportPanelRects.set(i,%0020pr);
+AD %0009%0009%0009%0009%0009CompactUi.Panel%0020panel%0020=%0020wormViewportPanels.get(i);
+AD %0009%0009%0009%0009%0009panel.setBounds(pr[0],%0020pr[1],%0020pr[2],%0020pr[3]);
+AD %0009%0009%0009%0009%0009drawWormPanelBorder(g2,%0020pr,%0020!dying%0020&&%0020i%0020==%0020hovered);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}%0020finally%0020{
+AD %0009%0009%0009g2.setClip(clip);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020CompactUi-styled%0020frame%0020on%0020a%0020worm%0020viewport%0020panel%0020rectangle%0020(the%0020frame%0020sits%0020on%0020the%0020panel's%0020outer%0020pixel%0020ring).%0020*/
+AD %0009private%0020static%0020void%0020drawWormPanelBorder(Graphics2D%0020g2,%0020int[]%0020r,%0020boolean%0020selected)%0020{
+AD %0009%0009int%0020x%0020=%0020r[0],%0020y%0020=%0020r[1],%0020w%0020=%0020r[2],%0020h%0020=%0020r[3];
+AD %0009%0009if%0020(w%0020<=%00202%0020||%0020h%0020<=%00202)%0020{
+AD %0009%0009%0009//%0020Borders%0020have%0020slid%0020together:%0020the%0020collapsed%0020panel%0020is%0020covered%0020by%0020its%0020own%0020frame.
+AD %0009%0009%0009g2.setColor(selected%0020?%0020CompactUi.ACCENT%0020:%0020CompactUi.EDGE_HI);
+AD %0009%0009%0009g2.fillRect(x,%0020y,%0020w,%0020h);
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009if%0020(selected)%0020{
+AD %0009%0009%0009g2.setColor(CompactUi.ACCENT);
+AD %0009%0009%0009g2.drawRect(x,%0020y,%0020w%0020-%00201,%0020h%0020-%00201);
+AD %0009%0009%0009if%0020(w%0020>=%00206%0020&&%0020h%0020>=%00206)%0020{
+AD %0009%0009%0009%0009g2.setColor(CompactUi.TITLE_TEXT);
+AD %0009%0009%0009%0009g2.drawRect(x%0020+%00201,%0020y%0020+%00201,%0020w%0020-%00203,%0020h%0020-%00203);
+AD %0009%0009%0009}
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009CompactUi.bevel(g2,%0020x,%0020y,%0020w,%0020h,%0020false);
+AD %0009}
+AD ~
+AD %0009/**
+CA %0009%0020*%0020Mouse%0020moved%0020inside%0020the%0020host%0020panel%0020(panel%0020coordinates).%0020Over%0020a%0020viewport%0020cell%0020in%0020the%0020center%0020column%0020this%0020selects
+CA %0009%0020*%0020that%0020worm%0020for%0020the%0020left%0020zoom%0020panel;%0020anywhere%0020else%0020the%0020last%0020hovered%0020worm%0020is%0020kept.
+HUNK_END
+PATCH_END
+KEY 100 DELETE 16898 LieroOneThirdApp.java int%0020bandH%0020=%0020vga.height%0020-%0020gridH;%000A%0009%0009int[]%0020mi%0020=%0020minimapImageRect(panelW,%0020panelH);%000A%0009%0009if%0020(bandH%0020>%00200%0020&&%0020mi[2]%0020>%00200%0020&&%0020mi[3]%0020>%00200)%0020{%000A%0009%0009%0009Shape%0020clip%0020=%0020g2.getClip();%000A%0009%0009%0009g2.clipRect(laidMinimap[0],%0020laidMinimap[1],%0020laidMinimap[2],%0020laidMinimap[3]);%000A%0009%0009%0009g2.drawImage(fb,%0020mi[0],%0020mi[1],%0020mi[0]%0020+%0020mi[2],%0020mi[1]%0020+%0020mi[3],%00200,%0020gridH,%0020vga.width,%0020vga.height,%0020null);%000A%0009%0009%0009g2.setClip(clip);%000A%0009%0009}%000A%0009%0009if%0020(oldInterp%0020!=%0020null)%0020g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION,%0020oldInterp);%000A%0009%0009if%0020(laidLeft[2]%0020>=%0020LEFT_PANEL_MIN_W%0020-%0020DIVIDER)%0020drawHoverZoomPanel(g2,%0020laidLeft,%0020fb);%000A%0009%0009if%0020(laidRight[2]%0020>=%0020RIGHT_PANEL_MIN_W%0020-%0020DIVIDER)%0020drawScoreboardPanel(g2,%0020laidRight
+KEY 140 INSERT 16898 LieroOneThirdApp.java //%0020Each%0020worm%0020viewport%0020is%0020its%0020own%0020bordered%0020CompactUi%0020panel%0020(borders%0020follow%0020the%0020sliding-seam%0020close%0020/%0020expand%0020wipe).%000A%0009%0009if%0020(gi[2]%0020>%00200%0020&&%0020gi[3]%0020>%00200)%0020drawWormViewportPanels(g2,%0020gi,%0020gridH);%000A%0009%0009int%0020bandH%0020=%0020vga.
+KEY 155 INSERT 17098 LieroOneThirdApp.java height%0020-%0020gridH;%000A%0009%0009int[]%0020mi%0020=%0020minimapImageRect(panelW,%0020panelH);%000A%0009%0009if%0020(bandH%0020>%00200%0020&&%0020mi[2]%0020>%00200%0020&&%0020mi[3]%0020>%00200)%0020{%000A%0009%0009%0009Shape%0020clip%0020=%0020g2.getClip();%000A%0009%0009%0009g2.clipRect(laidMinimap[0],%0020laidMinimap[1],%0020laidMinimap[2],
+KEY 170 INSERT 17298 LieroOneThirdApp.java %0020laidMinimap[3]);%000A%0009%0009%0009g2.drawImage(fb,%0020mi[0],%0020mi[1],%0020mi[0]%0020+%0020mi[2],%0020mi[1]%0020+%0020mi[3],%00200,%0020gridH,%0020vga.width,%0020vga.height,%0020null);%000A%0009%0009%0009g2.setClip(clip);%000A%0009%0009}%000A%0009%0009if%0020(oldInterp%0020!=%0020null)%0020g2.setRenderingHint(Renderin
+KEY 185 INSERT 17498 LieroOneThirdApp.java gHints.KEY_INTERPOLATION,%0020oldInterp);%000A%0009%0009if%0020(laidLeft[2]%0020>=%0020LEFT_PANEL_MIN_W%0020-%0020DIVIDER)%0020drawHoverZoomPanel(g2,%0020laidLeft,%0020fb);%000A%0009%0009if%0020(laidRight[2]%0020>=%0020RIGHT_PANEL_MIN_W%0020-%0020DIVIDER)%0020drawScoreboardPanel(g2,%0020
+KEY 200 INSERT 17698 LieroOneThirdApp.java laidRight);%000A%0009}%000A%000A%0009//%0020----%0020Individual%0020bordered%0020CompactUi%0020panels%0020for%0020each%0020worm%0020viewport%0020----------------------------------------------%000A%000A%0009/**%0020One%0020CompactUi.Panel%0020per%0020worm%0020viewport%0020(index%0020=%0020worm%0020index),%0020la
+KEY 215 INSERT 17898 LieroOneThirdApp.java id%0020out%0020over%0020the%0020grid%0020image%0020every%0020frame.%0020*/%000A%0009private%0020final%0020List<CompactUi.Panel>%0020wormViewportPanels%0020=%0020new%0020ArrayList<>();%000A%0009/**%0020Panel-coordinate%0020rectangle%0020{x,%0020y,%0020w,%0020h}%0020of%0020each%0020worm%0020viewport%0020panel%0020as%0020last
+KEY 230 INSERT 18098 LieroOneThirdApp.java %0020drawn,%0020or%0020{@code%0020null}%0020when%0020hidden.%0020*/%000A%0009private%0020final%0020List<int[]>%0020wormViewportPanelRects%0020=%0020new%0020ArrayList<>();%000A%0009/**%0020Panel-coordinate%0020rectangles%0020of%0020the%0020framed%0020unclaimed%0020(black)%0020cells%0020as%0020last%0020drawn.%0020*/%000A
+KEY 245 INSERT 18298 LieroOneThirdApp.java %0009private%0020final%0020List<int[]>%0020unclaimedCellPanelRects%0020=%0020new%0020ArrayList<>();%000A%000A%0009/**%0020Normal%0020worm%0020viewport%0020panel%0020border:%0020CompactUi%0020bevel%0020highlight%0020/%0020shadow.%0020*/%000A%0009public%0020static%0020final%0020int%0020VIEWPORT_BORDER_HI%0020=%0020Co
+KEY 260 INSERT 18498 LieroOneThirdApp.java mpactUi.EDGE_HI.getRGB();%000A%0009public%0020static%0020final%0020int%0020VIEWPORT_BORDER_LO%0020=%0020CompactUi.EDGE_LO.getRGB();%000A%0009/**%0020Border%0020of%0020the%0020hovered%0020/%0020selected%0020worm's%0020viewport%0020panel:%0020CompactUi%0020accent.%0020*/%000A%0009public%0020static%0020fin
+KEY 275 INSERT 18698 LieroOneThirdApp.java al%0020int%0020VIEWPORT_BORDER_ACCENT%0020=%0020CompactUi.ACCENT.getRGB();%000A%000A%0009private%0020void%0020syncWormViewportPanels()%0020{%000A%0009%0009int%0020n%0020=%0020game%0020==%0020null%0020?%00200%0020:%0020game.worms.size();%000A%0009%0009while%0020(wormViewportPanels.size()%0020<%0020n)%0020wormViewpor
+KEY 290 INSERT 18898 LieroOneThirdApp.java tPanels.add(CompactUi.panel(null));%000A%0009%0009while%0020(wormViewportPanels.size()%0020>%0020n)%0020wormViewportPanels.remove(wormViewportPanels.size()%0020-%00201);%000A%0009%0009while%0020(wormViewportPanelRects.size()%0020<%0020n)%0020wormViewportPanelRects
+KEY 305 INSERT 19098 LieroOneThirdApp.java .add(null);%000A%0009%0009while%0020(wormViewportPanelRects.size()%0020>%0020n)%0020wormViewportPanelRects.remove(wormViewportPanelRects.size()%0020-%00201);%000A%0009}%000A%000A%0009/**%0020The%0020CompactUi%0020panel%0020backing%0020worm%0020{@code%0020i}'s%0020viewport,%0020or%0020{@code%0020null
+KEY 320 INSERT 19298 LieroOneThirdApp.java }.%0020*/%000A%0009public%0020CompactUi.Panel%0020wormViewportPanel(int%0020i)%0020{%000A%0009%0009syncWormViewportPanels();%000A%0009%0009return%0020i%0020>=%00200%0020&&%0020i%0020<%0020wormViewportPanels.size()%0020?%0020wormViewportPanels.get(i)%0020:%0020null;%000A%0009}%000A%000A%0009/**%0020Number%0020of%0020CompactUi%0020w
+KEY 335 INSERT 19498 LieroOneThirdApp.java orm%0020viewport%0020panels%0020(one%0020per%0020worm).%0020*/%000A%0009public%0020int%0020wormViewportPanelCount()%0020{%000A%0009%0009syncWormViewportPanels();%000A%0009%0009return%0020wormViewportPanels.size();%000A%0009}%000A%000A%0009/**%0020Panel-coordinate%0020rectangle%0020{x,%0020y,%0020w,%0020h}%0020of%0020worm%0020{
+KEY 350 INSERT 19698 LieroOneThirdApp.java @code%0020i}'s%0020bordered%0020viewport%0020panel%0020as%0020last%0020drawn,%0020or%0020{@code%0020null}.%0020*/%000A%0009public%0020int[]%0020wormViewportPanelRect(int%0020i)%0020{%000A%0009%0009syncWormViewportPanels();%000A%0009%0009int[]%0020r%0020=%0020i%0020>=%00200%0020&&%0020i%0020<%0020wormViewportPanelRects.size()%0020?
+KEY 365 INSERT 19898 LieroOneThirdApp.java %0020wormViewportPanelRects.get(i)%0020:%0020null;%000A%0009%0009return%0020r%0020==%0020null%0020?%0020null%0020:%0020r.clone();%000A%0009}%000A%000A%0009/**%0020Panel-coordinate%0020rectangles%0020of%0020the%0020framed%0020unclaimed%0020(black)%0020cells%0020as%0020last%0020drawn.%0020*/%000A%0009public%0020List<int[]>%0020unclaimed
+KEY 380 INSERT 20098 LieroOneThirdApp.java CellPanelRects()%0020{%000A%0009%0009List<int[]>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(int[]%0020r%0020:%0020unclaimedCellPanelRects)%0020out.add(r.clone());%000A%0009%0009return%0020out;%000A%0009}%000A%000A%0009/**%0020Maps%0020a%0020framebuffer%0020rectangle%0020{x,%0020y,%0020w,%0020h}%0020of%0020the%0020splitscr
+KEY 395 INSERT 20298 LieroOneThirdApp.java een%0020grid%0020onto%0020panel%0020coordinates%0020of%0020the%0020grid%0020image.%0020*/%000A%0009private%0020static%0020int[]%0020mapGridRect(int[]%0020gi,%0020int%0020gridH,%0020int%0020fbW,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009double%0020sx%0020=%0020(double)%0020gi[2]%0020/%0020Math.max(1,%0020fbW);%000A%0009%0009d
+KEY 410 INSERT 20498 LieroOneThirdApp.java ouble%0020sy%0020=%0020(double)%0020gi[3]%0020/%0020Math.max(1,%0020gridH);%000A%0009%0009int%0020x0%0020=%0020gi[0]%0020+%0020(int)%0020Math.round(x%0020*%0020sx);%000A%0009%0009int%0020y0%0020=%0020gi[1]%0020+%0020(int)%0020Math.round(y%0020*%0020sy);%000A%0009%0009int%0020x1%0020=%0020gi[0]%0020+%0020(int)%0020Math.round((x%0020+%0020w)%0020*%0020sx);%000A%0009%0009int%0020y1%0020=%0020
+KEY 425 INSERT 20698 LieroOneThirdApp.java gi[1]%0020+%0020(int)%0020Math.round((y%0020+%0020h)%0020*%0020sy);%000A%0009%0009return%0020new%0020int[]%0020{x0,%0020y0,%0020Math.max(1,%0020x1%0020-%0020x0),%0020Math.max(1,%0020y1%0020-%0020y0)};%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Draws%0020every%0020worm%0020viewport%0020as%0020its%0020own%0020bordered%0020CompactUi%0020panel:%0020a%0020CompactUi
+KEY 440 INSERT 20898 LieroOneThirdApp.java %0020bevel%0020frame%0020(highlight%0020on%0020the%0020top%0020/%000A%0009%0020*%0020left%0020edges,%0020shadow%0020on%0020the%0020bottom%0020/%0020right%0020edges)%0020around%0020each%0020living%0020worm's%0020viewport,%0020and%0020a%0020brighter%0020CompactUi%000A%0009%0020*%0020accent%0020frame%0020with%0020a%0020highlight%0020ring%0020around%0020the%0020
+KEY 455 INSERT 21098 LieroOneThirdApp.java hovered%0020/%0020selected%0020worm's%0020panel.%0020During%0020the%0020sliding-seam%0020close%0020/%000A%0009%0020*%0020expand%0020wipe%0020the%0020shrinking%0020eliminated%0020worm's%0020panel%0020keeps%0020its%0020own%0020frame,%0020so%0020its%0020borders%0020visibly%0020slide%0020together,%000A%0009%0020*%0020while%0020the%0020expandi
+KEY 470 INSERT 21298 LieroOneThirdApp.java ng%0020neighbour's%0020framed%0020panel%0020is%0020drawn%0020afterwards%0020and%0020wipes%0020over%0020it.%0020Unclaimed%0020dead%0020cells%0020keep%0020a%000A%0009%0020*%0020subtle%0020sunken%0020CompactUi%0020frame%0020on%0020black.%0020Presentation%0020only:%0020hover%0020hit-testing%0020still%0020maps%0020through%0020the%0020g
+KEY 485 INSERT 21498 LieroOneThirdApp.java rid%0020image.%000A%0009%0020*/%000A%0009private%0020void%0020drawWormViewportPanels(Graphics2D%0020g2,%0020int[]%0020gi,%0020int%0020gridH)%0020{%000A%0009%0009syncWormViewportPanels();%000A%0009%0009unclaimedCellPanelRects.clear();%000A%0009%0009int%0020n%0020=%0020wormViewportPanels.size();%000A%0009%0009for%0020(in
+KEY 500 INSERT 21698 LieroOneThirdApp.java t%0020i%0020=%00200;%0020i%0020<%0020n;%0020i++)%0020wormViewportPanelRects.set(i,%0020null);%000A%0009%0009if%0020(n%0020==%00200%0020||%0020game.viewports.isEmpty())%0020return;%000A%0009%0009int%0020fbW%0020=%0020Math.max(1,%0020vga.width);%000A%0009%0009Shape%0020clip%0020=%0020g2.getClip();%000A%0009%0009g2.clipRect(laidGrid[0],%0020
+KEY 515 INSERT 21898 LieroOneThirdApp.java laidGrid[1],%0020laidGrid[2],%0020laidGrid[3]);%000A%0009%0009try%0020{%000A%0009%0009%0009//%0020Unclaimed%0020cells%0020of%0020eliminated%0020worms:%0020subtle%0020sunken%0020frame,%0020still%0020black%0020inside.%000A%0009%0009%0009int%0020cols%0020=%0020Math.max(1,%0020game.splitCols());%000A%0009%0009%0009int%0020rows%0020=%0020Math.max(
+KEY 530 INSERT 22098 LieroOneThirdApp.java 1,%0020game.splitRows());%000A%0009%0009%0009for%0020(int%0020r%0020=%00200;%0020r%0020<%0020rows;%0020r++)%0020{%000A%0009%0009%0009%0009for%0020(int%0020c%0020=%00200;%0020c%0020<%0020cols;%0020c++)%0020{%000A%0009%0009%0009%0009%0009if%0020(game.cellOwnerAt(r,%0020c)%0020>=%00200)%0020continue;%000A%0009%0009%0009%0009%0009int[]%0020cell%0020=%0020mapGridRect(gi,%0020gridH,%0020fbW,%0020c%0020*%0020160%0020+%00201
+KEY 545 INSERT 22298 LieroOneThirdApp.java ,%0020r%0020*%0020200%0020+%00201,%0020158,%0020198);%000A%0009%0009%0009%0009%0009unclaimedCellPanelRects.add(cell);%000A%0009%0009%0009%0009%0009if%0020(cell[2]%0020>=%00203%0020&&%0020cell[3]%0020>=%00203)%0020CompactUi.bevel(g2,%0020cell[0],%0020cell[1],%0020cell[2],%0020cell[3],%0020true);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009int%0020hovered%0020=%0020n%0020>%0020
+KEY 560 INSERT 22498 LieroOneThirdApp.java 1%0020?%0020game.hoveredWormIndex()%0020:%0020-1;%000A%0009%0009%0009boolean%0020transition%0020=%0020game.viewportTransitionActive();%000A%0009%0009%0009//%0020Pass%00200:%0020panels%0020of%0020worms%0020closing%0020(shrinking)%0020in%0020the%0020current%0020transition.%0020Pass%00201:%0020living%0020panels%0020on%0020top.%000A%0009%0009
+KEY 575 INSERT 22698 LieroOneThirdApp.java %0009for%0020(int%0020pass%0020=%00200;%0020pass%0020<%00202;%0020pass++)%0020{%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020n;%0020i++)%0020{%000A%0009%0009%0009%0009%0009boolean%0020dying%0020=%0020transition%0020&&%0020game.viewportTransitionCloseEdge(i)%0020>=%00200;%000A%0009%0009%0009%0009%0009if%0020((pass%0020==%00200)%0020!=%0020dying)%0020continue;%000A%0009%0009%0009%0009%0009Lie
+KEY 590 INSERT 22898 LieroOneThirdApp.java roGame.Worm%0020w%0020=%0020game.worms.get(i);%000A%0009%0009%0009%0009%0009if%0020(!dying%0020&&%0020game.isEliminated(w))%0020continue;%000A%0009%0009%0009%0009%0009int[]%0020vr%0020=%0020game.viewportTransitionRect(i);%000A%0009%0009%0009%0009%0009if%0020(vr%0020==%0020null%0020||%0020vr[2]%0020<=%00200%0020||%0020vr[3]%0020<=%00200)%0020continue;%000A%0009%0009%0009%0009%0009in
+KEY 605 INSERT 23098 LieroOneThirdApp.java t[]%0020pr%0020=%0020mapGridRect(gi,%0020gridH,%0020fbW,%0020vr[0],%0020vr[1],%0020vr[2],%0020vr[3]);%000A%0009%0009%0009%0009%0009wormViewportPanelRects.set(i,%0020pr);%000A%0009%0009%0009%0009%0009CompactUi.Panel%0020panel%0020=%0020wormViewportPanels.get(i);%000A%0009%0009%0009%0009%0009panel.setBounds(pr[0],%0020pr[1],%0020pr[
+KEY 620 INSERT 23298 LieroOneThirdApp.java 2],%0020pr[3]);%000A%0009%0009%0009%0009%0009drawWormPanelBorder(g2,%0020pr,%0020!dying%0020&&%0020i%0020==%0020hovered);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009g2.setClip(clip);%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020CompactUi-styled%0020frame%0020on%0020a%0020worm%0020viewport%0020panel%0020rectangle%0020(the%0020frame%0020si
+KEY 635 INSERT 23498 LieroOneThirdApp.java ts%0020on%0020the%0020panel's%0020outer%0020pixel%0020ring).%0020*/%000A%0009private%0020static%0020void%0020drawWormPanelBorder(Graphics2D%0020g2,%0020int[]%0020r,%0020boolean%0020selected)%0020{%000A%0009%0009int%0020x%0020=%0020r[0],%0020y%0020=%0020r[1],%0020w%0020=%0020r[2],%0020h%0020=%0020r[3];%000A%0009%0009if%0020(w%0020<=%00202%0020||%0020h%0020<=%00202)%0020{%000A%0009%0009%0009
+KEY 650 INSERT 23698 LieroOneThirdApp.java //%0020Borders%0020have%0020slid%0020together:%0020the%0020collapsed%0020panel%0020is%0020covered%0020by%0020its%0020own%0020frame.%000A%0009%0009%0009g2.setColor(selected%0020?%0020CompactUi.ACCENT%0020:%0020CompactUi.EDGE_HI);%000A%0009%0009%0009g2.fillRect(x,%0020y,%0020w,%0020h);%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009if%0020(select
+KEY 665 INSERT 23898 LieroOneThirdApp.java ed)%0020{%000A%0009%0009%0009g2.setColor(CompactUi.ACCENT);%000A%0009%0009%0009g2.drawRect(x,%0020y,%0020w%0020-%00201,%0020h%0020-%00201);%000A%0009%0009%0009if%0020(w%0020>=%00206%0020&&%0020h%0020>=%00206)%0020{%000A%0009%0009%0009%0009g2.setColor(CompactUi.TITLE_TEXT);%000A%0009%0009%0009%0009g2.drawRect(x%0020+%00201,%0020y%0020+%00201,%0020w%0020-%00203,%0020h%0020-%00203);%000A%0009%0009%0009}%000A%0009%0009%0009retur
+KEY 680 INSERT 24098 LieroOneThirdApp.java n;%000A%0009%0009}%000A%0009%0009CompactUi.bevel(g2,%0020x,%0020y,%0020w,%0020h,%0020false
+COMMIT_END

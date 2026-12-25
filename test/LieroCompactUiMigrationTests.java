@@ -15,7 +15,7 @@ import javax.swing.JComponent;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
-/** Verifies the Liero 1⅓ CompactUi match panel migration (n30) and the sliding-seam viewport close / expand transition. */
+/** Verifies the Liero 1⅓ CompactUi match panel migration (n30), the sliding-seam viewport close / expand transition and the bordered CompactUi worm viewport panels (n31). */
 final class LieroCompactUiMigrationTests {
 	private LieroCompactUiMigrationTests() {}
 
@@ -277,6 +277,127 @@ final class LieroCompactUiMigrationTests {
 		System.out.println("  CompactUi layout transition hook: per-frame invocation, relayout requests, bounds interpolation");
 	}
 
+
+	static int px(BufferedImage img, int x, int y) {
+		return img.getRGB(x, y) | 0xFF000000;
+	}
+
+	static int colour(String field) throws Exception {
+		return cls("LieroOneThirdApp").getField(field).getInt(null) | 0xFF000000;
+	}
+
+	static int[] panelRect(App a, int worm) throws Exception {
+		return (int[]) call(a.app, "wormViewportPanelRect", new Class<?>[] {int.class}, worm);
+	}
+
+	static boolean eliminated(App a, int worm) throws Exception {
+		return (Boolean) call(a.game, "isEliminated", new Class<?>[] {cls("LieroGame$Worm")}, worms(a.game).get(worm));
+	}
+
+	/** Each living worm viewport is backed by its own bordered CompactUi.Panel; the hovered one gets the accent frame. */
+	static void verifyBorderedWormPanels(Path proj, int cols, int rows) throws Exception {
+		String tag = cols + "x" + rows;
+		App a = newApp(proj, cols, rows);
+		int W = 1920, H = 1080;
+		BufferedImage img = liveFrame(a, W, H);
+		int n = worms(a.game).size();
+		int count = (Integer) call(a.app, "wormViewportPanelCount", new Class<?>[0]);
+		TestSupport.check(count == n, tag + " one CompactUi worm viewport panel per worm (" + count + " of " + n + ")");
+		int hi = colour("VIEWPORT_BORDER_HI"), lo = colour("VIEWPORT_BORDER_LO"), accent = colour("VIEWPORT_BORDER_ACCENT");
+		int hovered = (Integer) call(a.game, "hoveredWormIndex", new Class<?>[0]);
+		int checked = 0;
+		for (int i = 0; i < n; i++) {
+			Object panel = call(a.app, "wormViewportPanel", new Class<?>[] {int.class}, i);
+			TestSupport.check(panel != null && panel.getClass().getName().equals("compactui.CompactUi$Panel"),
+					tag + " worm " + i + " viewport is backed by a CompactUi.Panel");
+			int[] pr = panelRect(a, i);
+			if (eliminated(a, i)) {
+				TestSupport.check(pr == null, tag + " eliminated worm " + i + " has no viewport panel");
+				continue;
+			}
+			int[] lr = logical(a, i);
+			TestSupport.check(pr != null && lr[2] > 0, tag + " living worm " + i + " viewport panel drawn");
+			java.awt.Rectangle b = ((java.awt.Component) panel).getBounds();
+			TestSupport.check(b.x == pr[0] && b.y == pr[1] && b.width == pr[2] && b.height == pr[3],
+					tag + " worm " + i + " CompactUi panel bounds follow its viewport " + b + " vs " + s(pr));
+			int mx = pr[0] + pr[2] / 2, my = pr[1] + pr[3] / 2;
+			int top = px(img, mx, pr[1]), left = px(img, pr[0], my);
+			int bottom = px(img, mx, pr[1] + pr[3] - 1), right = px(img, pr[0] + pr[2] - 1, my);
+			if (i == hovered && n > 1) {
+				TestSupport.check(top == accent && left == accent && bottom == accent && right == accent,
+						tag + " hovered worm " + i + " panel has the CompactUi accent border");
+			} else {
+				TestSupport.check(top == hi && left == hi, tag + " worm " + i + " panel top/left CompactUi highlight border (got "
+						+ Integer.toHexString(top) + ", " + Integer.toHexString(left) + ")");
+				TestSupport.check(bottom == lo && right == lo, tag + " worm " + i + " panel bottom/right CompactUi shadow border");
+			}
+			checked++;
+		}
+		TestSupport.check(checked > 0, tag + " checked bordered worm viewport panels");
+		System.out.println("  " + tag + ": " + checked + " worm viewports each framed as its own CompactUi panel (hovered " + hovered + " accented)");
+	}
+
+	/** During the sliding-seam wipe the shrinking dying panel and the expanding neighbour both keep their own borders. */
+	static void verifyBorderedSlide(Path proj, int victim) throws Exception {
+		String tag = "slide worm " + victim;
+		App a = newApp(proj, 8, 4);
+		int W = 1920, H = 1080;
+		liveFrame(a, W, H);
+		eliminate(a, victim);
+		TestSupport.check(active(a), tag + " elimination starts the sliding-seam transition");
+		int neighbour = -1;
+		for (int i = 0; i < worms(a.game).size(); i++) {
+			if (i == victim) continue;
+			int[] o = (int[]) call(a.game, "viewportCellRect", new Class<?>[] {int.class}, i);
+			if (o != null && (o[2] - o[0] + 1) * (o[3] - o[1] + 1) > 1) { neighbour = i; break; }
+		}
+		int hi = colour("VIEWPORT_BORDER_HI"), lo = colour("VIEWPORT_BORDER_LO"), accent = colour("VIEWPORT_BORDER_ACCENT");
+		int framesSeen = 0;
+		int prevSpan = Integer.MAX_VALUE;
+		while (active(a) && framesSeen < 40) {
+			BufferedImage img = liveFrame(a, W, H);
+			if (!active(a)) break;
+			int[] d = panelRect(a, victim);
+			if (d == null || d[2] <= 2 || d[3] <= 2) continue;
+			framesSeen++;
+			TestSupport.check(d[2] <= prevSpan, tag + " dying panel keeps shrinking (" + d[2] + " after " + prevSpan + ")");
+			prevSpan = d[2];
+			int my = d[1] + d[3] / 2;
+			// The dying panel's own left/right borders slide toward each other.
+			int dl = px(img, d[0], my), dr = px(img, d[0] + d[2] - 1, my);
+			boolean leftBorder = dl == hi || dl == lo || dl == accent;
+			boolean rightBorder = dr == hi || dr == lo || dr == accent;
+			// The expanding neighbour is drawn on top and may already cover part of the dying panel.
+			int[] np = neighbour >= 0 ? panelRect(a, neighbour) : null;
+			boolean leftCovered = np != null && d[0] >= np[0] && d[0] < np[0] + np[2];
+			boolean rightCovered = np != null && d[0] + d[2] - 1 >= np[0] && d[0] + d[2] - 1 < np[0] + np[2];
+			TestSupport.check(leftBorder || leftCovered, tag + " dying panel keeps its left border while shrinking (" + Integer.toHexString(dl) + ") " + s(d));
+			TestSupport.check(rightBorder || rightCovered, tag + " dying panel keeps its right border while shrinking (" + Integer.toHexString(dr) + ") " + s(d));
+			if (np != null) {
+				int ny = np[1] + np[3] / 2;
+				int nl = px(img, np[0], ny), nr = px(img, np[0] + np[2] - 1, ny);
+				TestSupport.check((nl == hi || nl == accent) && (nr == lo || nr == accent),
+						tag + " expanding neighbour panel keeps its own border during the wipe " + s(np));
+			}
+		}
+		TestSupport.check(framesSeen >= 8, tag + " dying panel observed across the wipe (" + framesSeen + " frames)");
+		TestSupport.check(panelRect(a, victim) == null, tag + " dying panel is gone once the wipe settles");
+		System.out.println("  " + tag + ": dying panel and expanding neighbour " + neighbour + " kept their CompactUi borders over " + framesSeen + " frames");
+	}
+
+	/** Eliminated worms display 0 lives (never -1) in the scoreboard LIVES column and the left zoom header. */
+	static void verifyEliminatedLivesDisplay(Path proj) throws Exception {
+		App a = newApp(proj, 4, 4);
+		Object w = worms(a.game).get(3);
+		set(w, "lives", -1);
+		String score = (String) call(a.game, "scoreboardScore", new Class<?>[] {cls("LieroGame$Worm")}, w);
+		TestSupport.check(score.endsWith("L:0") && !score.contains("-1"), "left zoom header clamps eliminated lives to 0 (got " + score + ")");
+		String src = Files.readString(proj.resolve("src/LieroOneThirdApp.java"));
+		TestSupport.check(src.contains("Integer.toString(Math.max(0, w.lives))"), "scoreboard LIVES column clamps displayed lives to Math.max(0, worm.lives)");
+		liveFrame(a, 1920, 1080);
+		System.out.println("  eliminated worm lives display clamped to 0 (header " + score + ")");
+	}
+
 	static void verifyMigration(Path workspaceRoot) throws Exception {
 		Path proj = workspaceRoot.resolve("projects/liero-1-third");
 		compileProject(proj);
@@ -289,6 +410,11 @@ final class LieroCompactUiMigrationTests {
 		verifySlide(proj, 2, 1, 0, 1);
 		verifySlide(proj, 4, 4, 5, -1);
 		verifySlide(proj, 8, 8, 27, -1);
+		verifyBorderedWormPanels(proj, 8, 4);
+		verifyBorderedWormPanels(proj, 4, 4);
+		verifyBorderedSlide(proj, 3);
+		verifyBorderedSlide(proj, 11);
+		verifyEliminatedLivesDisplay(proj);
 		System.out.println("[PASS] Liero 1⅓ CompactUi panel migration: CompactUi split panels/dividers and sliding-seam close/expand transition");
 	}
 }

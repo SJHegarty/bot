@@ -441,6 +441,8 @@ public final class LieroOneThirdApp implements StudioApp {
 			g2.drawImage(fb, gi[0], gi[1], gi[0] + gi[2], gi[1] + gi[3], 0, 0, vga.width, gridH, null);
 			g2.setClip(clip);
 		}
+		// Each worm viewport is its own bordered CompactUi panel (borders follow the sliding-seam close / expand wipe).
+		if (gi[2] > 0 && gi[3] > 0) drawWormViewportPanels(g2, gi, gridH);
 		int bandH = vga.height - gridH;
 		int[] mi = minimapImageRect(panelW, panelH);
 		if (bandH > 0 && mi[2] > 0 && mi[3] > 0) {
@@ -452,6 +454,139 @@ public final class LieroOneThirdApp implements StudioApp {
 		if (oldInterp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
 		if (laidLeft[2] >= LEFT_PANEL_MIN_W - DIVIDER) drawHoverZoomPanel(g2, laidLeft, fb);
 		if (laidRight[2] >= RIGHT_PANEL_MIN_W - DIVIDER) drawScoreboardPanel(g2, laidRight);
+	}
+
+	// ---- Individual bordered CompactUi panels for each worm viewport ----------------------------------------------
+
+	/** One CompactUi.Panel per worm viewport (index = worm index), laid out over the grid image every frame. */
+	private final List<CompactUi.Panel> wormViewportPanels = new ArrayList<>();
+	/** Panel-coordinate rectangle {x, y, w, h} of each worm viewport panel as last drawn, or {@code null} when hidden. */
+	private final List<int[]> wormViewportPanelRects = new ArrayList<>();
+	/** Panel-coordinate rectangles of the framed unclaimed (black) cells as last drawn. */
+	private final List<int[]> unclaimedCellPanelRects = new ArrayList<>();
+
+	/** Normal worm viewport panel border: CompactUi bevel highlight / shadow. */
+	public static final int VIEWPORT_BORDER_HI = CompactUi.EDGE_HI.getRGB();
+	public static final int VIEWPORT_BORDER_LO = CompactUi.EDGE_LO.getRGB();
+	/** Border of the hovered / selected worm's viewport panel: CompactUi accent. */
+	public static final int VIEWPORT_BORDER_ACCENT = CompactUi.ACCENT.getRGB();
+
+	private void syncWormViewportPanels() {
+		int n = game == null ? 0 : game.worms.size();
+		while (wormViewportPanels.size() < n) wormViewportPanels.add(CompactUi.panel(null));
+		while (wormViewportPanels.size() > n) wormViewportPanels.remove(wormViewportPanels.size() - 1);
+		while (wormViewportPanelRects.size() < n) wormViewportPanelRects.add(null);
+		while (wormViewportPanelRects.size() > n) wormViewportPanelRects.remove(wormViewportPanelRects.size() - 1);
+	}
+
+	/** The CompactUi panel backing worm {@code i}'s viewport, or {@code null}. */
+	public CompactUi.Panel wormViewportPanel(int i) {
+		syncWormViewportPanels();
+		return i >= 0 && i < wormViewportPanels.size() ? wormViewportPanels.get(i) : null;
+	}
+
+	/** Number of CompactUi worm viewport panels (one per worm). */
+	public int wormViewportPanelCount() {
+		syncWormViewportPanels();
+		return wormViewportPanels.size();
+	}
+
+	/** Panel-coordinate rectangle {x, y, w, h} of worm {@code i}'s bordered viewport panel as last drawn, or {@code null}. */
+	public int[] wormViewportPanelRect(int i) {
+		syncWormViewportPanels();
+		int[] r = i >= 0 && i < wormViewportPanelRects.size() ? wormViewportPanelRects.get(i) : null;
+		return r == null ? null : r.clone();
+	}
+
+	/** Panel-coordinate rectangles of the framed unclaimed (black) cells as last drawn. */
+	public List<int[]> unclaimedCellPanelRects() {
+		List<int[]> out = new ArrayList<>();
+		for (int[] r : unclaimedCellPanelRects) out.add(r.clone());
+		return out;
+	}
+
+	/** Maps a framebuffer rectangle {x, y, w, h} of the splitscreen grid onto panel coordinates of the grid image. */
+	private static int[] mapGridRect(int[] gi, int gridH, int fbW, int x, int y, int w, int h) {
+		double sx = (double) gi[2] / Math.max(1, fbW);
+		double sy = (double) gi[3] / Math.max(1, gridH);
+		int x0 = gi[0] + (int) Math.round(x * sx);
+		int y0 = gi[1] + (int) Math.round(y * sy);
+		int x1 = gi[0] + (int) Math.round((x + w) * sx);
+		int y1 = gi[1] + (int) Math.round((y + h) * sy);
+		return new int[] {x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)};
+	}
+
+	/**
+	 * Draws every worm viewport as its own bordered CompactUi panel: a CompactUi bevel frame (highlight on the top /
+	 * left edges, shadow on the bottom / right edges) around each living worm's viewport, and a brighter CompactUi
+	 * accent frame with a highlight ring around the hovered / selected worm's panel. During the sliding-seam close /
+	 * expand wipe the shrinking eliminated worm's panel keeps its own frame, so its borders visibly slide together,
+	 * while the expanding neighbour's framed panel is drawn afterwards and wipes over it. Unclaimed dead cells keep a
+	 * subtle sunken CompactUi frame on black. Presentation only: hover hit-testing still maps through the grid image.
+	 */
+	private void drawWormViewportPanels(Graphics2D g2, int[] gi, int gridH) {
+		syncWormViewportPanels();
+		unclaimedCellPanelRects.clear();
+		int n = wormViewportPanels.size();
+		for (int i = 0; i < n; i++) wormViewportPanelRects.set(i, null);
+		if (n == 0 || game.viewports.isEmpty()) return;
+		int fbW = Math.max(1, vga.width);
+		Shape clip = g2.getClip();
+		g2.clipRect(laidGrid[0], laidGrid[1], laidGrid[2], laidGrid[3]);
+		try {
+			// Unclaimed cells of eliminated worms: subtle sunken frame, still black inside.
+			int cols = Math.max(1, game.splitCols());
+			int rows = Math.max(1, game.splitRows());
+			for (int r = 0; r < rows; r++) {
+				for (int c = 0; c < cols; c++) {
+					if (game.cellOwnerAt(r, c) >= 0) continue;
+					int[] cell = mapGridRect(gi, gridH, fbW, c * 160 + 1, r * 200 + 1, 158, 198);
+					unclaimedCellPanelRects.add(cell);
+					if (cell[2] >= 3 && cell[3] >= 3) CompactUi.bevel(g2, cell[0], cell[1], cell[2], cell[3], true);
+				}
+			}
+			int hovered = n > 1 ? game.hoveredWormIndex() : -1;
+			boolean transition = game.viewportTransitionActive();
+			// Pass 0: panels of worms closing (shrinking) in the current transition. Pass 1: living panels on top.
+			for (int pass = 0; pass < 2; pass++) {
+				for (int i = 0; i < n; i++) {
+					boolean dying = transition && game.viewportTransitionCloseEdge(i) >= 0;
+					if ((pass == 0) != dying) continue;
+					LieroGame.Worm w = game.worms.get(i);
+					if (!dying && game.isEliminated(w)) continue;
+					int[] vr = game.viewportTransitionRect(i);
+					if (vr == null || vr[2] <= 0 || vr[3] <= 0) continue;
+					int[] pr = mapGridRect(gi, gridH, fbW, vr[0], vr[1], vr[2], vr[3]);
+					wormViewportPanelRects.set(i, pr);
+					CompactUi.Panel panel = wormViewportPanels.get(i);
+					panel.setBounds(pr[0], pr[1], pr[2], pr[3]);
+					drawWormPanelBorder(g2, pr, !dying && i == hovered);
+				}
+			}
+		} finally {
+			g2.setClip(clip);
+		}
+	}
+
+	/** CompactUi-styled frame on a worm viewport panel rectangle (the frame sits on the panel's outer pixel ring). */
+	private static void drawWormPanelBorder(Graphics2D g2, int[] r, boolean selected) {
+		int x = r[0], y = r[1], w = r[2], h = r[3];
+		if (w <= 2 || h <= 2) {
+			// Borders have slid together: the collapsed panel is covered by its own frame.
+			g2.setColor(selected ? CompactUi.ACCENT : CompactUi.EDGE_HI);
+			g2.fillRect(x, y, w, h);
+			return;
+		}
+		if (selected) {
+			g2.setColor(CompactUi.ACCENT);
+			g2.drawRect(x, y, w - 1, h - 1);
+			if (w >= 6 && h >= 6) {
+				g2.setColor(CompactUi.TITLE_TEXT);
+				g2.drawRect(x + 1, y + 1, w - 3, h - 3);
+			}
+			return;
+		}
+		CompactUi.bevel(g2, x, y, w, h, false);
 	}
 
 	/**
