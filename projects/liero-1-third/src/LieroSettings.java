@@ -20,9 +20,11 @@ public final class LieroSettings {
 	public static final int GM_SIMPLE_CTF = 3;
 
 	public static final int SELECTABLE_WEAPONS = 5;
-	/** Maximum worms / splitscreen cells (4x4 grid). */
-	public static final int MAX_WORMS = 16;
-	public static final int MAX_SPLIT = 4;
+	/** Maximum worms / splitscreen cells (8x8 grid). */
+	public static final int MAX_WORMS = 64;
+	public static final int MAX_SPLIT = 8;
+	public static final int MAX_SPLIT_COLS = MAX_SPLIT;
+	public static final int MAX_SPLIT_ROWS = MAX_SPLIT;
 	/** Optional LIERO.OPT extension (after the legacy 155 bytes): "L13S" cols rows. */
 	private static final byte[] SPLIT_EXT_MAGIC = {'L', '1', '3', 'S'};
 	public static final int[] WORM_ANIM_TAB = {0, 7, 0, 14};
@@ -66,9 +68,9 @@ public final class LieroSettings {
 
 	public final WormSettings[] wormSettings = new WormSettings[MAX_WORMS];
 
-	/** Splitscreen grid columns (1..4, default 2). */
+	/** Splitscreen grid columns (1..8, default 2). */
 	public int splitCols = 2;
-	/** Splitscreen grid rows (1..4, default 1). splitCols * splitRows is kept >= 2. */
+	/** Splitscreen grid rows (1..8, default 1). splitCols * splitRows is kept >= 2. */
 	public int splitRows = 1;
 
 	/** Number of worms in a match: one per splitscreen cell. */
@@ -87,33 +89,68 @@ public final class LieroSettings {
 		splitRows = rows;
 	}
 
-	/** Distinct vibrant worm colours (6-bit RGB) for worms 3..16. */
-	private static final int[][] EXTRA_WORM_RGB = {
-		{63, 12, 12}, // red
-		{63, 56, 8},  // yellow
-		{8, 56, 63},  // cyan
-		{56, 16, 63}, // purple
-		{63, 32, 4},  // orange
-		{63, 24, 48}, // pink
-		{40, 63, 40}, // light green
-		{63, 63, 63}, // white
-		{32, 40, 63}, // light blue
-		{48, 32, 12}, // tan
-		{20, 63, 48}, // turquoise
-		{63, 40, 24}, // peach
-		{36, 20, 63}, // violet
-		{50, 63, 12}, // lime
+	/**
+	 * Palette index of each extra worm (worms 3..64), one flat shade per worm. The 256-colour palette only
+	 * has the 46 unused entries 188..233, so the remaining 16 slots come from palette indices that no
+	 * terrain, sprite, effect, HUD element, menu or weapon-select screen draws and that no colour-cycling
+	 * animation rotates (verified by scanning rendered frames), all with material flags 0.
+	 */
+	private static final int[] EXTRA_WORM_PALETTE = {
+		188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203,
+		204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219,
+		220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233,
+		181, 182, 183, 172, 173, 174, 175, 142, 143, 144, 145, 146, 149, 132, 119, 105
 	};
 
 	/**
-	 * Palette base index of a worm's colour ramp (5 shades: base-2..base+2).
-	 * Worms 1 and 2 keep the classic 32 / 41; worms 3..16 use the unused 188..233 range,
-	 * three shades each (dark, base, light).
+	 * Three-sine-wave colour wheel for {@code 0 <= theta < 2*pi}: R = sin(theta), G = sin(theta + 120deg),
+	 * B = sin(theta + 240deg), mapping -1 to 0 and +1 to 255.
+	 */
+	public static int[] sineWheelRgb255(double theta) {
+		return new int[] {
+			wheelComponent(Math.sin(theta)),
+			wheelComponent(Math.sin(theta + 2.0 * Math.PI / 3.0)),
+			wheelComponent(Math.sin(theta + 4.0 * Math.PI / 3.0))
+		};
+	}
+
+	/** {@link #sineWheelRgb255} scaled to Liero's 6-bit VGA components (0..63). */
+	public static int[] sineWheelVga6(double theta) {
+		int[] c = sineWheelRgb255(theta);
+		return new int[] {
+			(int) Math.round(c[0] * 63.0 / 255.0),
+			(int) Math.round(c[1] * 63.0 / 255.0),
+			(int) Math.round(c[2] * 63.0 / 255.0)
+		};
+	}
+
+	private static int wheelComponent(double v) {
+		return (int) Math.round((v + 1.0) * 0.5 * 255.0);
+	}
+
+	/** Golden angle (radians): successive multiples spread hues so consecutive worm indices contrast strongly. */
+	private static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
+
+	/** Colour-wheel angle for extra worm {@code index} (2..63): golden-angle steps around [0, 2*pi). */
+	public static double wormWheelTheta(int index) {
+		double t = ((index - 2) * GOLDEN_ANGLE) % (2.0 * Math.PI);
+		return t < 0 ? t + 2.0 * Math.PI : t;
+	}
+
+	/**
+	 * Palette index of a worm's colour. Worms 1 and 2 keep the classic 5-shade ramps at 32 / 41;
+	 * worms 3..64 each own one dedicated palette entry.
 	 */
 	public static int wormColourBase(int index) {
 		if (index == 0) return 32;
 		if (index == 1) return 41;
-		return 189 + (index - 2) * 3;
+		return EXTRA_WORM_PALETTE[index - 2];
+	}
+
+	/** Palette index used for a worm's name / label text (classic worms use the lighter shade base+1). */
+	public static int wormTextColour(int index) {
+		int base = wormColourBase(index);
+		return index < 2 ? base + 1 : base;
 	}
 
 	public LieroSettings() {
@@ -145,14 +182,14 @@ public final class LieroSettings {
 		wormSettings[0].name = "PLAYER 1";
 		wormSettings[1].name = "PLAYER 2";
 
-		// Worms 3..16: CPU by default, distinct colours, P1-style controls if switched to Human.
+		// Worms 3..64: CPU by default, sine-wheel colours, P1-style controls if switched to Human.
 		for (int i = 2; i < MAX_WORMS; i++) {
 			WormSettings ws = wormSettings[i];
 			ws.controller = 1;
 			ws.colour = wormColourBase(i);
 			ws.selWeapX = 50;
 			System.arraycopy(defControls[0], 0, ws.controls, 0, 7);
-			System.arraycopy(EXTRA_WORM_RGB[i - 2], 0, ws.rgb, 0, 3);
+			System.arraycopy(sineWheelVga6(wormWheelTheta(i)), 0, ws.rgb, 0, 3);
 			for (int j = 0; j < SELECTABLE_WEAPONS; j++) {
 				ws.weapons[j] = (i * 5 + j) % 40;
 			}

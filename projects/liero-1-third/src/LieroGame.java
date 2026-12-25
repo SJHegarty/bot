@@ -592,7 +592,7 @@ public final class LieroGame {
 					y += itof(1);
 				}
 				if (++trials >= 50000) break;
-			} while (!game.checkRespawnPosition(this, tempX, tempY, ftoi(x), ftoi(y)));
+			} while (!game.respawnPositionAllowed(this, tempX, tempY, ftoi(x), ftoi(y), game.spawnEnemyDist(trials)));
 
 			killedTimer = -1;
 		}
@@ -1880,13 +1880,46 @@ public final class LieroGame {
 		this.settings = settings;
 		this.rand.seed(seed);
 
-		for (int i = 0; i < MAX_WOBJECTS; i++) wobjects.add(new WObject());
-		for (int i = 0; i < MAX_NOBJECTS; i++) nobjects.add(new NObject());
-		for (int i = 0; i < MAX_SOBJECTS; i++) sobjects.add(new SObject());
-		for (int i = 0; i < MAX_BOBJECTS; i++) bobjects.add(new BObject());
+		resizeObjectPools(2);
 		for (int i = 0; i < MAX_BONUSES; i++) bonuses.add(new Bonus());
 
 		initWorms();
+	}
+
+	/** Largest object-pool multiplier: 64 worms get 32x the classic capacities. */
+	public static final int MAX_POOL_SCALE = 32;
+
+	/**
+	 * Object-pool multiplier for a worm count: classic capacities for 2 worms, growing proportionally
+	 * (worms / 2) up to {@link #MAX_POOL_SCALE}, so large matches do not starve projectiles or effects.
+	 */
+	public static int objectPoolScale(int wormCount) {
+		return Math.min(MAX_POOL_SCALE, Math.max(1, wormCount / 2));
+	}
+
+	/** Grows or shrinks the wobject / nobject / sobject / bobject pools to the capacity for {@code wormCount} worms. */
+	private void resizeObjectPools(int wormCount) {
+		int scale = objectPoolScale(wormCount);
+		resizePool(wobjects, MAX_WOBJECTS * scale, WObject::new, o -> o.used);
+		resizePool(nobjects, MAX_NOBJECTS * scale, NObject::new, o -> o.used);
+		resizePool(sobjects, MAX_SOBJECTS * scale, SObject::new, o -> o.used);
+		resizePool(bobjects, MAX_BOBJECTS * scale, BObject::new, o -> o.used);
+	}
+
+	/** Resizes a pool; when shrinking, used objects from the removed tail are moved into free kept slots. */
+	private static <T> void resizePool(List<T> pool, int target, java.util.function.Supplier<T> factory,
+			java.util.function.Predicate<T> used) {
+		while (pool.size() < target) pool.add(factory.get());
+		if (pool.size() <= target) return;
+		int free = 0;
+		for (int i = target; i < pool.size(); i++) {
+			T o = pool.get(i);
+			if (!used.test(o)) continue;
+			while (free < target && used.test(pool.get(free))) free++;
+			if (free >= target) break;
+			pool.set(free, o);
+		}
+		while (pool.size() > target) pool.remove(pool.size() - 1);
 	}
 
 	/** Grid the current worms/viewports were built for. */
@@ -1901,6 +1934,7 @@ public final class LieroGame {
 		int count = settings.wormCount();
 		builtCols = cols;
 		builtRows = rows;
+		resizeObjectPools(count);
 		for (int i = 0; i < count; i++) {
 			// wormSoundId is a mixer sound tag (not a channel index); 22/23 stay as in classic 2x1.
 			Worm w = new Worm(settings.wormSettings[i], i, 22 + i);
@@ -1947,13 +1981,11 @@ public final class LieroGame {
 	public void applyWormColours() {
 		vga.origpal.setWormColours(32, settings.wormSettings[0].rgb);
 		vga.origpal.setWormColours(41, settings.wormSettings[1].rgb);
-		// Worms 3..16: 3-shade ramps (dark, base, light) in the unused palette range 188..230.
+		// Worms 3..64: one dedicated flat palette entry each, coloured from the sine-wave colour wheel.
 		for (int i = 2; i < LieroSettings.MAX_WORMS; i++) {
 			int base = LieroSettings.wormColourBase(i);
 			int[] c = settings.wormSettings[i].rgb;
-			vga.origpal.scaleAdd(base - 1, c, 40, 0);
 			vga.origpal.scaleAdd(base, c, 64, 0);
-			vga.origpal.scaleAdd(base + 1, c, 40, 1500);
 		}
 		vga.pal.copyFrom(vga.origpal);
 		vga.activatePalette();
@@ -2162,7 +2194,7 @@ public final class LieroGame {
 			}
 			String title = winner.settings.name + " WINS!";
 			int tw = vga.getTextWidth(exe, title);
-			vga.drawText(exe, title, cx - tw / 2, cy - 30, winner.settings.colour + 1);
+			vga.drawText(exe, title, cx - tw / 2, cy - 30, LieroSettings.wormTextColour(worms.indexOf(winner)));
 			String sub = "PRESS ENTER OR ESC";
 			int sw = vga.getTextWidth(exe, sub);
 			vga.drawText(exe, sub, cx - sw / 2, cy - 10, 50);
@@ -2227,9 +2259,19 @@ public final class LieroGame {
 	/** Vertical margin (including the 1px frame) above and below the minimap inside its band. */
 	static final int MINIMAP_BAND_MARGIN = 4;
 
-	/** Width of the dedicated minimap: 40% of the framebuffer width, clamped to 126..252 (half of 504). */
+	/** Largest minimap width on wide grids (about 320x222, keeping the level aspect ratio). */
+	static final int MINIMAP_MAX_WIDTH_WIDE = 320;
+
+	/**
+	 * Width of the dedicated minimap: 40% of the framebuffer width, clamped to 126..252 (half of 504) for grids
+	 * up to 640px wide; wider grids (5..8 columns) grow linearly from 252 up to 320 at 1280px.
+	 */
 	public int minimapWidth() {
-		return Math.min(252, Math.max(126, (builtCols * 160 * 4) / 10));
+		int fbW = builtCols * 160;
+		int base = Math.min(252, Math.max(126, (fbW * 4) / 10));
+		if (fbW <= 640) return base;
+		int grown = 252 + (fbW - 640) * (MINIMAP_MAX_WIDTH_WIDE - 252) / (8 * 160 - 640);
+		return Math.min(MINIMAP_MAX_WIDTH_WIDE, Math.max(252, grown));
 	}
 
 	/** Height of the dedicated minimap, keeping the level's 504x350 aspect ratio (at least 88px). */
@@ -2341,7 +2383,7 @@ public final class LieroGame {
 				if (t >= worms.size()) continue;
 				int fx = mapX + (ftoi(o.x) * mapW) / level.width;
 				int fy = mapY + (ftoi(o.y) * mapH) / level.height;
-				drawMinimapDot(mapX, mapY, mapW, mapH, fx, fy, dot, worms.get(t).settings.colour + 1);
+				drawMinimapDot(mapX, mapY, mapW, mapH, fx, fy, dot, LieroSettings.wormTextColour(t));
 			}
 		}
 		for (Worm w : worms) {
@@ -2689,6 +2731,26 @@ public final class LieroGame {
 	 * or with rock in the spawn footprint [x-3..x+3) x [y-4..y+4) clamped to the level bounds.
 	 */
 	public boolean checkRespawnPosition(Worm self, int oldX, int oldY, int x, int y) {
+		return respawnPositionAllowed(self, oldX, oldY, x, y, exe.wormMinSpawnDistEnemy);
+	}
+
+	/**
+	 * Enemy spawn distance used by {@code beginRespawn} after {@code trials} attempts. Up to 4 worms keep the
+	 * classic {@code wormMinSpawnDistEnemy}. For more worms it scales by sqrt(4 / worms) (never below 8), and
+	 * relaxes further after 500 trials (half) and 2000 trials (a quarter, at least 4) so crowded levels still
+	 * respawn quickly instead of exhausting the 50,000-trial limit.
+	 */
+	int spawnEnemyDist(int trials) {
+		int n = worms.size();
+		int base = exe.wormMinSpawnDistEnemy;
+		if (n <= 4) return base;
+		int dist = Math.max(8, (int) Math.round(base * Math.sqrt(4.0 / n)));
+		if (trials > 2000) return Math.max(4, dist / 4);
+		if (trials > 500) return Math.max(4, dist / 2);
+		return dist;
+	}
+
+	private boolean respawnPositionAllowed(Worm self, int oldX, int oldY, int x, int y, int enemyDist) {
 		int deltaX = oldX - x;
 		int deltaY = oldY - y;
 		if (Math.abs(deltaX) <= exe.wormMinSpawnDistLast && Math.abs(deltaY) <= exe.wormMinSpawnDistLast) {
@@ -2698,7 +2760,7 @@ public final class LieroGame {
 			if (other == self) continue;
 			int enemyDX = ftoi(other.x) - x;
 			int enemyDY = ftoi(other.y) - y;
-			if (Math.abs(enemyDX) <= exe.wormMinSpawnDistEnemy && Math.abs(enemyDY) <= exe.wormMinSpawnDistEnemy) {
+			if (Math.abs(enemyDX) <= enemyDist && Math.abs(enemyDY) <= enemyDist) {
 				return false;
 			}
 		}
@@ -2717,36 +2779,36 @@ public final class LieroGame {
 	}
 
 	private WObject allocWObject() {
-		for (int i = 0; i < MAX_WOBJECTS; i++) {
+		for (int i = 0; i < wobjects.size(); i++) {
 			WObject o = wobjects.get(i);
 			if (!o.used) return o;
 		}
-		WObject o = wobjects.get(wobjCursor++ % MAX_WOBJECTS);
+		WObject o = wobjects.get(Math.floorMod(wobjCursor++, wobjects.size()));
 		return o;
 	}
 
 	private NObject allocNObject() {
-		for (int i = 0; i < MAX_NOBJECTS; i++) {
+		for (int i = 0; i < nobjects.size(); i++) {
 			NObject o = nobjects.get(i);
 			if (!o.used) return o;
 		}
-		return nobjects.get(nobjCursor++ % MAX_NOBJECTS);
+		return nobjects.get(Math.floorMod(nobjCursor++, nobjects.size()));
 	}
 
 	private SObject allocSObject() {
-		for (int i = 0; i < MAX_SOBJECTS; i++) {
+		for (int i = 0; i < sobjects.size(); i++) {
 			SObject o = sobjects.get(i);
 			if (!o.used) return o;
 		}
-		return sobjects.get(sobjCursor++ % MAX_SOBJECTS);
+		return sobjects.get(Math.floorMod(sobjCursor++, sobjects.size()));
 	}
 
 	private BObject allocBObject() {
-		for (int i = 0; i < MAX_BOBJECTS; i++) {
+		for (int i = 0; i < bobjects.size(); i++) {
 			BObject o = bobjects.get(i);
 			if (!o.used) return o;
 		}
-		return bobjects.get(bobjCursor++ % MAX_BOBJECTS);
+		return bobjects.get(Math.floorMod(bobjCursor++, bobjects.size()));
 	}
 
 	private Bonus allocBonus() {

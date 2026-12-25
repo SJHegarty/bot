@@ -14,7 +14,7 @@ import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
 /**
- * Liero 1⅓ splitscreen: 2x1 (classic 320-wide, 2 worms) up to 4x4 (640x800, 16 worms), configured by
+ * Liero 1⅓ splitscreen: 2x1 (classic 320-wide, 2 worms) up to 8x8 (1280x1600 grid, 64 worms), configured by
  * SPLITSCREEN COLS / SPLITSCREEN ROWS in the Options menu and persisted as an optional LIERO.OPT extension.
  */
 final class LieroSplitscreenTests {
@@ -146,6 +146,7 @@ final class LieroSplitscreenTests {
 	static int[] expectedMinimap(int cols, int levelW, int levelH) {
 		int fbW = cols * 160;
 		int mw = Math.min(252, Math.max(126, (fbW * 4) / 10));
+		if (fbW > 640) mw = Math.min(320, 252 + (fbW - 640) * (320 - 252) / (1280 - 640));
 		int mh = Math.max(88, (mw * levelH + levelW / 2) / levelW);
 		return new int[] {mw, mh};
 	}
@@ -188,13 +189,25 @@ final class LieroSplitscreenTests {
 
 			List<Object> viewports = list(game, "viewports");
 			byte[] withMap = renderScreen(game, s.vga);
+			// Laser sights flicker randomly between renders; a second map-on render identifies those pixels.
+			byte[] withMapAgain = renderScreen(game, s.vga);
+			for (int rep = 0; rep < 6; rep++) {
+				byte[] again = renderScreen(game, s.vga);
+				for (int k = 0; k < again.length; k++) if (again[k] != withMap[k]) withMapAgain[k] = (byte) (withMap[k] + 1);
+			}
 			set(s.settings, "map", false);
 			byte[] noMap = renderScreen(game, s.vga);
+			byte[] noMapAgain = renderScreen(game, s.vga);
+			for (int rep = 0; rep < 6; rep++) {
+				byte[] again = renderScreen(game, s.vga);
+				for (int k = 0; k < again.length; k++) if (again[k] != noMap[k]) noMapAgain[k] = (byte) (noMap[k] + 1);
+			}
 			set(s.settings, "map", true);
 			int diffInGrid = 0;
 			for (int y = 0; y < rows * 200; y++) {
 				for (int x = 0; x < w; x++) {
-					if (withMap[y * w + x] != noMap[y * w + x]) diffInGrid++;
+					int k = y * w + x;
+					if (withMap[k] != noMap[k] && withMap[k] == withMapAgain[k] && noMap[k] == noMapAgain[k]) diffInGrid++;
 				}
 			}
 			TestSupport.check(diffInGrid == 0, tag + " no minimap overlay is drawn inside the splitscreen viewports ("
@@ -614,5 +627,214 @@ final class LieroSplitscreenTests {
 		verifyGrid(assets, 4, 4, workspaceRoot.resolve("preview-liero-4x4-overlay.png"));
 		verifyMenuConfiguresSplitscreen(assets);
 		verifyUnifiedRespawnCheck(assets);
+		verifySineWheelColours();
+		verifyGrid(assets, 8, 8, workspaceRoot.resolve("preview-liero-8x8.png"));
+		verifyEightByEight(assets);
+		verifyMenuCyclesToEight(assets);
+	}
+
+	static int[] sineRgb(double theta) throws Exception {
+		return (int[]) cls("LieroSettings").getMethod("sineWheelRgb255", double.class).invoke(null, theta);
+	}
+
+	static void checkRgb(int[] got, int r, int g, int b, String tag) {
+		TestSupport.check(got[0] == r && got[1] == g && got[2] == b,
+				tag + " sine wheel rgb " + r + "," + g + "," + b + " (got " + got[0] + "," + got[1] + "," + got[2] + ")");
+	}
+
+	/** Three-sine colour wheel values at key angles, 6-bit scaling, and distinct colours for worms 3..64. */
+	static void verifySineWheelColours() throws Exception {
+		double pi = Math.PI;
+		checkRgb(sineRgb(0), 128, 238, 17, "theta 0");
+		checkRgb(sineRgb(pi / 2), 255, 64, 64, "theta pi/2");
+		checkRgb(sineRgb(2 * pi / 3), 238, 17, 127, "theta 2pi/3");
+		checkRgb(sineRgb(pi), 128, 17, 238, "theta pi");
+		checkRgb(sineRgb(4 * pi / 3), 17, 127, 238, "theta 4pi/3");
+		checkRgb(sineRgb(3 * pi / 2), 0, 191, 191, "theta 3pi/2");
+		for (int k = 0; k < 360; k++) {
+			double th = k * 2 * pi / 360;
+			int[] c = sineRgb(th);
+			for (int j = 0; j < 3; j++) {
+				double expect = (Math.sin(th + j * 2 * pi / 3) + 1.0) * 0.5 * 255.0;
+				TestSupport.check(Math.abs(c[j] - expect) <= 0.5 + 1e-9, "wheel component follows (sin+1)/2*255 at " + k + " deg");
+			}
+		}
+		int[] v6 = (int[]) cls("LieroSettings").getMethod("sineWheelVga6", double.class).invoke(null, pi / 2);
+		TestSupport.check(v6[0] == 63 && v6[1] == 16 && v6[2] == 16, "sineWheelVga6 scales 255,64,64 to 63,16,16 (got "
+				+ v6[0] + "," + v6[1] + "," + v6[2] + ")");
+
+		Object settings = cls("LieroSettings").getConstructor().newInstance();
+		Object[] ws = (Object[]) get(settings, "wormSettings");
+		TestSupport.check(ws.length == 64, "settings hold 64 worm slots (got " + ws.length + ")");
+		int[] p1 = (int[]) get(ws[0], "rgb"), p2 = (int[]) get(ws[1], "rgb");
+		TestSupport.check(p1[0] == 26 && p1[1] == 26 && p1[2] == 63 && p2[0] == 15 && p2[1] == 43 && p2[2] == 15,
+				"P1/P2 keep classic default colours");
+		java.util.Set<Integer> bases = new java.util.HashSet<>();
+		java.util.Set<String> rgbs = new java.util.HashSet<>();
+		for (int i = 0; i < 64; i++) {
+			int base = (Integer) cls("LieroSettings").getMethod("wormColourBase", int.class).invoke(null, i);
+			TestSupport.check(base >= 0 && base < 256, "worm " + (i + 1) + " palette index in 0..255");
+			bases.add(base);
+			int[] c = (int[]) get(ws[i], "rgb");
+			rgbs.add(c[0] + "," + c[1] + "," + c[2]);
+			if (i >= 2) {
+				double th = (Double) cls("LieroSettings").getMethod("wormWheelTheta", int.class).invoke(null, i);
+				int[] w6 = (int[]) cls("LieroSettings").getMethod("sineWheelVga6", double.class).invoke(null, th);
+				TestSupport.check(c[0] == w6[0] && c[1] == w6[1] && c[2] == w6[2], "worm " + (i + 1) + " uses its sine-wheel colour");
+				TestSupport.check((Integer) get(ws[i], "colour") == base, "worm " + (i + 1) + " colour index is its palette slot");
+			}
+		}
+		TestSupport.check(bases.size() == 64, "all 64 worms own distinct palette indices (got " + bases.size() + ")");
+		TestSupport.check(rgbs.size() == 64, "all 64 worms have distinct 6-bit colours (got " + rgbs.size() + ")");
+		System.out.println("  sine wheel: 64 distinct worm colours and palette slots");
+	}
+
+	/** 8x8 specifics: scaled pools, palette integrity after ticking, and fast respawn of all 64 worms. */
+	static void verifyEightByEight(Path assets) throws Exception {
+		Sim s = newSim(assets, 4242L);
+		setGrid(s, 8, 8);
+		startGame(s);
+		Object game = s.game;
+		game.getClass().getMethod("resizeForGame").invoke(game);
+		int scale = (Integer) cls("LieroGame").getMethod("objectPoolScale", int.class).invoke(null, 64);
+		TestSupport.check(scale == 32, "64 worms scale object pools 32x (got " + scale + ")");
+		TestSupport.check((Integer) cls("LieroGame").getMethod("objectPoolScale", int.class).invoke(null, 2) == 1,
+				"2 worms keep classic object pool capacities");
+		String[] names = {"wobjects", "nobjects", "sobjects", "bobjects"};
+		int[] baseSizes = {600, 600, 700, 700};
+		for (int i = 0; i < 4; i++) {
+			int n = list(game, names[i]).size();
+			TestSupport.check(n == baseSizes[i] * 32, "8x8 " + names[i] + " pool is " + (baseSizes[i] * 32) + " (got " + n + ")");
+		}
+		List<Object> worms = list(game, "worms");
+		TestSupport.check(worms.size() == 64 && list(game, "viewports").size() == 64, "8x8 has 64 worms and 64 viewports");
+
+		Method pf = game.getClass().getMethod("processFrame");
+		long t0 = System.nanoTime();
+		for (int t = 0; t < 1500; t++) pf.invoke(game);
+		game.getClass().getMethod("renderInGame").invoke(game);
+		long ms = (System.nanoTime() - t0) / 1_000_000;
+
+		// Palette integrity: every extra worm's palette entry still holds its own sine-wheel colour.
+		Object origpal = get(s.vga, "origpal");
+		int[] pr = (int[]) get(origpal, "r"), pg = (int[]) get(origpal, "g"), pb = (int[]) get(origpal, "b");
+		Object[] ws = (Object[]) get(s.settings, "wormSettings");
+		for (int i = 2; i < 64; i++) {
+			int base = (Integer) get(ws[i], "colour");
+			int[] c = (int[]) get(ws[i], "rgb");
+			TestSupport.check(pr[base] == c[0] && pg[base] == c[1] && pb[base] == c[2],
+					"worm " + (i + 1) + " palette entry " + base + " keeps its colour after ticking");
+		}
+		// Classic P1 base colour untouched.
+		TestSupport.check((Integer) get(ws[0], "colour") == 32 && (Integer) get(ws[1], "colour") == 41, "P1/P2 keep palette bases 32/41");
+
+		// Fast respawn: time the spawn search (beginRespawn) for every worm; it must not burn the 50,000-trial cap.
+		Method beginRespawn = null;
+		for (Method m : worms.get(0).getClass().getMethods()) if (m.getName().equals("beginRespawn")) beginRespawn = m;
+		TestSupport.check(beginRespawn != null, "Worm.beginRespawn available");
+		long r0 = System.nanoTime();
+		for (int round = 0; round < 5; round++) {
+			for (Object w : worms) beginRespawn.invoke(w, game);
+		}
+		long respawnMs = (System.nanoTime() - r0) / 1_000_000;
+		int inside = 0;
+		java.util.Set<String> spots = new java.util.HashSet<>();
+		for (Object w : worms) {
+			int wx = ((Integer) get(w, "x")) >> 16, wy = ((Integer) get(w, "y")) >> 16;
+			if (wx >= 0 && wx < 504 && wy >= 0 && wy < 350) inside++;
+			spots.add(wx + "," + wy);
+		}
+		TestSupport.check(inside == 64, "8x8 respawn places every worm inside the level (" + inside + "/64)");
+		TestSupport.check(spots.size() >= 48, "8x8 respawn spreads worms across distinct spots (" + spots.size() + " distinct)");
+		TestSupport.check(respawnMs < 5000, "8x8 respawn search for 64 worms x 5 rounds is fast (" + respawnMs + " ms)");
+		Method dist = game.getClass().getDeclaredMethod("spawnEnemyDist", int.class);
+		dist.setAccessible(true);
+		int d64 = (Integer) dist.invoke(game, 0);
+		int distEnemy = (Integer) get(s.exe, "wormMinSpawnDistEnemy");
+		TestSupport.check(d64 < distEnemy && d64 >= 8, "8x8 enemy spawn distance scales down from " + distEnemy + " to " + d64);
+		System.out.println("  8x8: pools x" + scale + ", 1500 ticks in " + ms + " ms, 320 respawn searches in " + respawnMs
+				+ " ms, enemy spawn dist " + d64 + ", distinct spots " + spots.size());
+
+		// Pools shrink back to classic size when returning to 2x1.
+		setGrid(s, 2, 1);
+		game.getClass().getMethod("syncSplitGrid").invoke(game);
+		TestSupport.check(list(game, "wobjects").size() == 600 && list(game, "bobjects").size() == 700,
+				"returning to 2x1 restores classic pool capacities");
+	}
+
+	/** Options menu cycles SPLITSCREEN COLS / ROWS through 1..8 and LIERO.OPT round-trips 8x8. */
+	static void verifyMenuCyclesToEight(Path assets) throws Exception {
+		Sim s = newSim(assets, 99L);
+		Object menus = cls("LieroMenus").getConstructors()[0].newInstance(s.game, s.assets);
+		menus.getClass().getMethod("enter", boolean.class).invoke(menus, false);
+		Method tick = menus.getClass().getMethod("tick");
+		press(s.input, "DOS_DOWN");
+		tick.invoke(menus);
+		press(s.input, "DOS_ENTER");
+		tick.invoke(menus);
+		int colsItem = cls("LieroMenus").getField("OPT_SPLIT_COLS").getInt(null);
+		for (int i = 0; i < colsItem; i++) {
+			press(s.input, "DOS_DOWN");
+			tick.invoke(menus);
+		}
+		java.util.Set<Integer> seenCols = new java.util.TreeSet<>();
+		for (int i = 0; i < 8; i++) {
+			press(s.input, "DOS_RIGHT");
+			tick.invoke(menus);
+			seenCols.add((Integer) get(s.settings, "splitCols"));
+		}
+		TestSupport.check(seenCols.equals(java.util.Set.of(1, 2, 3, 4, 5, 6, 7, 8)) && (Integer) get(s.settings, "splitCols") == 2,
+				"SPLITSCREEN COLS cycles 1..8 and wraps back to 2 (saw " + seenCols + ")");
+		press(s.input, "DOS_DOWN");
+		tick.invoke(menus);
+		// Cycling cols through 1x1 bumped rows to 2 (a match needs 2 cells); start the row cycle from a known 2.
+		int rowStart = (Integer) get(s.settings, "splitRows");
+		java.util.Set<Integer> seenRows = new java.util.TreeSet<>();
+		for (int i = 0; i < 8; i++) {
+			press(s.input, "DOS_RIGHT");
+			tick.invoke(menus);
+			seenRows.add((Integer) get(s.settings, "splitRows"));
+		}
+		TestSupport.check(seenRows.equals(java.util.Set.of(1, 2, 3, 4, 5, 6, 7, 8)) && (Integer) get(s.settings, "splitRows") == rowStart,
+				"SPLITSCREEN ROWS cycles 1..8 and wraps back to " + rowStart + " (saw " + seenRows + ")");
+		// Back to cols: set cols to 2 and rows to 1.
+		press(s.input, "DOS_UP");
+		tick.invoke(menus);
+		while ((Integer) get(s.settings, "splitCols") != 2) {
+			press(s.input, "DOS_RIGHT");
+			tick.invoke(menus);
+		}
+		press(s.input, "DOS_DOWN");
+		tick.invoke(menus);
+		while ((Integer) get(s.settings, "splitRows") != 1) {
+			press(s.input, "DOS_RIGHT");
+			tick.invoke(menus);
+		}
+		// Set 8x8: cols 2 -> 8 is 6 rights (2..8), rows 1 -> 8 is 7 rights.
+		press(s.input, "DOS_UP");
+		tick.invoke(menus);
+		for (int i = 0; i < 6; i++) {
+			press(s.input, "DOS_RIGHT");
+			tick.invoke(menus);
+		}
+		press(s.input, "DOS_DOWN");
+		tick.invoke(menus);
+		for (int i = 0; i < 7; i++) {
+			press(s.input, "DOS_RIGHT");
+			tick.invoke(menus);
+		}
+		int cols = (Integer) get(s.settings, "splitCols"), rows = (Integer) get(s.settings, "splitRows");
+		TestSupport.check(cols == 8 && rows == 8, "Options menu sets splitscreen to 8x8 (got " + cols + "x" + rows + ")");
+		Path tmp = Files.createTempDirectory("liero13-opt8");
+		Path opt = tmp.resolve("LIERO.OPT");
+		cls("LieroSettings").getMethod("save", Path.class).invoke(s.settings, opt);
+		Object reloaded = cls("LieroSettings").getConstructor().newInstance();
+		Object rand = cls("LieroRand").getConstructor(long.class).newInstance(1L);
+		cls("LieroSettings").getMethod("load", Path.class, Path.class, rand.getClass()).invoke(reloaded, opt, assets.resolve("NAMES.DAT"), rand);
+		TestSupport.check((Integer) get(reloaded, "splitCols") == 8 && (Integer) get(reloaded, "splitRows") == 8,
+				"reloaded LIERO.OPT restores 8x8 splitscreen");
+		startGame(s);
+		s.game.getClass().getMethod("resizeForGame").invoke(s.game);
+		TestSupport.check(list(s.game, "worms").size() == 64, "8x8 match from menu has 64 worms");
 	}
 }

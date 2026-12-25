@@ -85,9 +85,9 @@ public final class LieroSprites {
 	}
 
 	/**
-	 * Builds recoloured worm sprites for worms 3..16 from worm 1's frames.
-	 * Source shades 30..34 are mapped onto the worm's 3-shade palette ramp
-	 * (base-1 dark, base, base+1 light) allocated by {@link LieroSettings#wormColourBase}.
+	 * Builds recoloured worm sprites for worms 3..64 from worm 1's frames.
+	 * Source shades 30..34 are mapped onto the worm's single dedicated palette entry
+	 * allocated by {@link LieroSettings#wormColourBase}.
 	 */
 	public void buildExtraWormSprites() {
 		for (int wi = 2; wi < LieroSettings.MAX_WORMS; wi++) {
@@ -99,8 +99,7 @@ public final class LieroSprites {
 					for (int i = 0; i < src.length; i++) {
 						int pix = src[i] & 0xFF;
 						if (pix >= 30 && pix <= 34) {
-							int shade = pix <= 31 ? base - 1 : (pix == 32 ? base : base + 1);
-							dst[i] = (byte) shade;
+							dst[i] = (byte) base;
 						} else {
 							dst[i] = (byte) pix;
 						}
