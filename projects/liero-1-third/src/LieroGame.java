@@ -1716,6 +1716,11 @@ public final class LieroGame {
 				}
 			}
 
+			// Localized explosion flashes light the world around each blast (clipped to this viewport).
+			if (overlayHud) {
+				game.drawLocalFlashes(vga, this);
+			}
+
 			vga.resetClip();
 
 			if (overlayHud) {
@@ -1889,6 +1894,30 @@ public final class LieroGame {
 	public final List<WObject> wobjects = new ArrayList<>();
 	public final List<NObject> nobjects = new ArrayList<>();
 	public final List<SObject> sobjects = new ArrayList<>();
+
+	// ---- Localized explosion flashes (world space, drawn per viewport) ---------------------------
+
+	/** Upper bound on simultaneously active local explosion flashes. */
+	public static final int MAX_LOCAL_FLASHES = 64;
+	/** Smallest / largest local flash radius in world pixels. */
+	static final int LOCAL_FLASH_MIN_RADIUS = 40;
+	static final int LOCAL_FLASH_MAX_RADIUS = 140;
+	/** Warm white explosion light. */
+	static final int LOCAL_FLASH_RGB = 0xFFF4DC;
+
+	/** A radial explosion flash anchored at a world position; fades out over its duration. */
+	static final class LocalFlash {
+		int x, y;
+		int intensity, maxIntensity;
+		int radius;
+		int ticksLeft, duration;
+	}
+
+	private final LocalFlash[] localFlashes = new LocalFlash[MAX_LOCAL_FLASHES];
+	private int localFlashCount = 0;
+	{
+		for (int i = 0; i < MAX_LOCAL_FLASHES; i++) localFlashes[i] = new LocalFlash();
+	}
 	public final List<BObject> bobjects = new ArrayList<>();
 	public final List<Bonus> bonuses = new ArrayList<>();
 
@@ -2120,6 +2149,7 @@ public final class LieroGame {
 	}
 
 	public void clearEntities() {
+		clearLocalFlashes();
 		for (WObject o : wobjects) o.used = false;
 		for (NObject o : nobjects) o.used = false;
 		for (SObject o : sobjects) o.used = false;
@@ -2129,6 +2159,8 @@ public final class LieroGame {
 
 	public void processFrame() {
 		cycles++;
+		// Local explosion flashes from earlier ticks fade; flashes spawned later in this tick stay at full strength.
+		decayLocalFlashes();
 
 		// Tab toggles the live scoreboard overlay during active gameplay.
 		if (input.testKeyOnce(LieroInput.DOS_TAB) && !gameOver) {
@@ -2188,14 +2220,9 @@ public final class LieroGame {
 			createBonus();
 		}
 
-		// Screen flash decay
-		if (vga.screenFlash > 0) {
-			vga.pal.copyFrom(vga.origpal);
-			vga.pal.lightUp(Math.min(32, vga.screenFlash));
-			vga.screenFlash--;
-		} else {
-			vga.pal.copyFrom(vga.origpal);
-		}
+		// Explosion flashes are local (world space, per viewport); the global palette is never lit up by them.
+		vga.screenFlash = 0;
+		vga.pal.copyFrom(vga.origpal);
 		vga.activatePalette();
 
 		if (isGameOver()) {
@@ -2835,6 +2862,137 @@ public final class LieroGame {
 		}
 	}
 
+	// ---- Localized explosion flashes ------------------------------------------------------------------------
+
+	/** Radius in world pixels of a local flash for an explosion with flash strength {@code flash} and blast range. */
+	static int localFlashRadius(int flash, int detectRange) {
+		int r = 28 + flash * 9 + Math.max(0, detectRange);
+		return Math.max(LOCAL_FLASH_MIN_RADIUS, Math.min(LOCAL_FLASH_MAX_RADIUS, r));
+	}
+
+	/** Number of local explosion flashes currently active. */
+	public int activeLocalFlashCount() {
+		return localFlashCount;
+	}
+
+	/** Removes every active local explosion flash. */
+	public void clearLocalFlashes() {
+		localFlashCount = 0;
+	}
+
+	/**
+	 * Spawns a localized explosion flash at world ({@code worldX}, {@code worldY}) with the given flash
+	 * strength (Liero sObject flash values are 3..8). Does not touch the global screen flash / palette.
+	 */
+	public void triggerLocalFlash(int worldX, int worldY, int intensity) {
+		spawnLocalFlash(worldX, worldY, intensity, Math.max(0, intensity) * 2);
+	}
+
+	void spawnLocalFlash(int worldX, int worldY, int flash, int detectRange) {
+		if (flash <= 0) return;
+		LocalFlash f;
+		if (localFlashCount < MAX_LOCAL_FLASHES) {
+			f = localFlashes[localFlashCount++];
+		} else {
+			// Pool full: recycle the weakest (then oldest) flash.
+			f = localFlashes[0];
+			for (int i = 1; i < localFlashCount; i++) {
+				if (localFlashes[i].intensity <= f.intensity) f = localFlashes[i];
+			}
+		}
+		f.x = wrapX(worldX);
+		f.y = worldY;
+		f.maxIntensity = flash;
+		f.intensity = flash;
+		f.duration = Math.max(3, flash);
+		f.ticksLeft = f.duration;
+		f.radius = localFlashRadius(flash, detectRange);
+	}
+
+	/** Fades every local flash by one tick and drops the ones that have finished. */
+	void decayLocalFlashes() {
+		int w = 0;
+		for (int i = 0; i < localFlashCount; i++) {
+			LocalFlash f = localFlashes[i];
+			f.ticksLeft--;
+			if (f.ticksLeft <= 0) continue;
+			f.intensity = Math.max(1, (f.maxIntensity * f.ticksLeft + f.duration / 2) / f.duration);
+			if (w != i) {
+				LocalFlash tmp = localFlashes[w];
+				localFlashes[w] = f;
+				localFlashes[i] = tmp;
+			}
+			w++;
+		}
+		localFlashCount = w;
+	}
+
+	/** Centre strength (0..255) of a flash at its current intensity. */
+	static int localFlashPeak(LocalFlash f) {
+		if (f.maxIntensity <= 0) return 0;
+		int full = Math.min(255, 150 + f.maxIntensity * 13);
+		return full * f.intensity / f.maxIntensity;
+	}
+
+	/**
+	 * Draws all active local explosion flashes into one viewport: smooth quadratic radial falloff
+	 * {@code (1 - d/r)^2 * peak}, horizontal distance measured across the left/right seam, clipped strictly
+	 * to the viewport rectangle. Viewports whose visible world rectangle misses a flash are untouched.
+	 */
+	void drawLocalFlashes(LieroVga vga, Viewport v) {
+		if (localFlashCount == 0) return;
+		int lw = level.width;
+		int vx = level.wrapX(v.x);
+		int rx1 = v.rectX1, ry1 = v.rectY1;
+		int rx2 = v.rectX1 + v.rectW, ry2 = v.rectY1 + v.rectH;
+		rx1 = Math.max(0, rx1);
+		ry1 = Math.max(0, ry1);
+		rx2 = Math.min(vga.width, rx2);
+		ry2 = Math.min(vga.height, ry2);
+		if (rx1 >= rx2 || ry1 >= ry2) return;
+		vga.setClip(rx1, ry1, rx2 - rx1, ry2 - ry1);
+		for (int i = 0; i < localFlashCount; i++) {
+			LocalFlash f = localFlashes[i];
+			int r = f.radius;
+			if (r <= 0) continue;
+			int peak = localFlashPeak(f);
+			if (peak <= 0) continue;
+			// Vertical quick reject against the viewport's visible world rows [v.y, v.y + rectH).
+			if (f.y + r <= v.y || f.y - r >= v.y + v.rectH) continue;
+			// Horizontal quick reject: wrapped distance from the viewport centre to the flash.
+			int centreToFlash = wrappedDeltaX(vx + (v.rectW >> 1), f.x);
+			if (Math.abs(centreToFlash) >= (v.rectW >> 1) + r + 1 && lw > v.rectW) continue;
+
+			int py0 = Math.max(ry1, ry1 + (f.y - r + 1 - v.y));
+			int py1 = Math.min(ry2, ry1 + (f.y + r - v.y));
+			int r2 = r * r;
+			for (int py = py0; py < py1; py++) {
+				int dy = (v.y + (py - ry1)) - f.y;
+				int dy2 = dy * dy;
+				if (dy2 >= r2) continue;
+				int halfW = (int) Math.sqrt(r2 - dy2 - 1) + 1;
+				// Screen x of the flash centre in this viewport (shortest wrapped offset).
+				int cx = v.rectX1 + wrappedDeltaX(vx, f.x);
+				// cx uses the shortest wrapped offset, so it is the flash image nearest this viewport; the
+				// copies one level width to either side only matter if the viewport is wider than the level.
+				for (int k = -1; k <= 1; k++) {
+					if (k != 0 && lw >= v.rectW + 2 * r) continue;
+					int ccx = cx + k * lw;
+					int px0 = Math.max(rx1, ccx - halfW + 1);
+					int px1 = Math.min(rx2, ccx + halfW);
+					for (int px = px0; px < px1; px++) {
+						int dx = px - ccx;
+						int d2 = dx * dx + dy2;
+						if (d2 >= r2) continue;
+						double t = 1.0 - Math.sqrt(d2) / r;
+						int amount = (int) Math.round(t * t * peak);
+						if (amount > 0) vga.addLightRgb(px, py, LOCAL_FLASH_RGB, amount);
+					}
+				}
+			}
+		}
+	}
+
 	public void createSObject(int id, int x, int y, Worm owner) {
 		if (id < 0 || id >= exe.sObjects.length) return;
 		LieroExeData.SObjectType t = exe.sObjects[id];
@@ -2855,8 +3013,8 @@ public final class LieroGame {
 				if (itof(t.shake) > v.shake) v.shake = itof(t.shake);
 			}
 		}
-		if (t.flash > vga.screenFlash) {
-			vga.screenFlash = t.flash;
+		if (t.flash > 0) {
+			spawnLocalFlash(x, y, t.flash, t.detectRange);
 		}
 
 		if (t.damage > 0) {
