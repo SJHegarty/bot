@@ -102,6 +102,23 @@ public final class FeaturesPanel extends JPanel {
 			java.util.Map.of(), java.util.Map.of(), List.of());
 	private String selectedFile;
 
+	// Diff navigation bar (PREV / NEXT diff hunk + hunk position) left of the "ASSOCIATED SOURCE CHANGES" header
+	/** Context rows kept above the target hunk when jumping to it. */
+	static final int DIFF_NAV_CONTEXT_ROWS = 2;
+	private final CompactUi.Button prevDiffBtn = CompactUi.button("PREV", null);
+	private final CompactUi.Button nextDiffBtn = CompactUi.button("NEXT", null);
+	private final CompactUi.Label diffHunkLabel = CompactUi.label("0/0");
+	private CompactUi.Label changesHdr;
+	private JPanel diffNavBar;
+	/** Start row of each contiguous run of changed rows in the displayed side-by-side diff. */
+	private List<Integer> diffHunkStarts = List.of();
+	/** Currently navigated hunk (0-based), or -1 before the first jump / when there are no hunks. */
+	private int currentDiffHunk = -1;
+	/** Identity of the displayed diff (feature, commit, file) so refreshes of the same diff keep the hunk position. */
+	private String displayedDiffKey;
+	/** Vertical scroll offset (px) last requested by diff navigation, kept even when the view is not laid out yet. */
+	private int diffNavScrollY;
+
 	/**
 	 * Identifies a row of the associated-changes tree: {@code file == null} is a commit node,
 	 * otherwise a changed-file leaf under the commit at {@code commitIndex}.
@@ -245,11 +262,11 @@ public final class FeaturesPanel extends JPanel {
 		changesCard.setBackground(CompactUi.BG_LO);
 		changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
 
-		CompactUi.Label changesHdr = CompactUi.label("  ASSOCIATED SOURCE CHANGES: SIDE-BY-SIDE SYNTAX DIFF");
+		changesHdr = CompactUi.label("ASSOCIATED SOURCE CHANGES: SIDE-BY-SIDE SYNTAX DIFF");
 		changesHdr.setFont(CompactUi.font(9, true));
 		changesHdr.color(CompactUi.TEXT_DIM);
 		changesHdr.setPreferredSize(new Dimension(300, 18));
-		changesCard.add(changesHdr, BorderLayout.NORTH);
+		changesCard.add(buildDiffNavHeader(), BorderLayout.NORTH);
 
 		// Associated commits & changed files: small titled card under the feature list
 		JPanel changesTreeCard = new JPanel(new BorderLayout(0, 3));
@@ -356,6 +373,34 @@ public final class FeaturesPanel extends JPanel {
 		CompactUi.Button b = CompactUi.button(text, action);
 		b.setPreferredSize(new Dimension(w, 20));
 		return b;
+	}
+
+	/**
+	 * Header row of the associated-changes card: a compact diff-navigation bar
+	 * ({@code [PREV] [NEXT] 1/3}) immediately to the left of the "ASSOCIATED SOURCE CHANGES" label.
+	 */
+	private JPanel buildDiffNavHeader() {
+		JPanel header = new JPanel(new BorderLayout(4, 0));
+		header.setOpaque(false);
+		diffNavBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 1));
+		diffNavBar.setOpaque(false);
+		diffNavBar.setBorder(BorderFactory.createEmptyBorder(0, 3, 0, 0));
+		prevDiffBtn.setPreferredSize(new Dimension(36, 16));
+		nextDiffBtn.setPreferredSize(new Dimension(36, 16));
+		prevDiffBtn.setToolTipText("Previous difference (wraps to the last)");
+		nextDiffBtn.setToolTipText("Next difference (wraps to the first)");
+		prevDiffBtn.onClick(this::prevDiff);
+		nextDiffBtn.onClick(this::nextDiff);
+		diffHunkLabel.setFont(CompactUi.font(9, true));
+		diffHunkLabel.color(CompactUi.ACCENT);
+		diffHunkLabel.setPreferredSize(new Dimension(30, 16));
+		diffNavBar.add(prevDiffBtn);
+		diffNavBar.add(nextDiffBtn);
+		diffNavBar.add(diffHunkLabel);
+		header.add(diffNavBar, BorderLayout.WEST);
+		header.add(changesHdr, BorderLayout.CENTER);
+		updateDiffNavControls();
+		return header;
 	}
 
 	/** Header label above a pure CompactUi {@link CompactUi.ScrollView} around one diff pane. */
@@ -788,6 +833,7 @@ public final class FeaturesPanel extends JPanel {
 		rightHeader.text(lc.nodeName() + " :: " + ch.changedFiles().size() + " file" + (ch.changedFiles().size() == 1 ? "" : "s") + " changed");
 		leftPane.rows(rows, "");
 		rightPane.rows(rows, "");
+		resetDiffNavigation(null);
 	}
 
 	/** Index of the linked commit currently shown (selected commit node or the commit owning the selected file), or -1. */
@@ -814,7 +860,142 @@ public final class FeaturesPanel extends JPanel {
 		rightHeader.text("AFTER " + commitId + " :: " + selectedFile + " (" + diff.hunks().size() + " hunks)");
 		leftPane.rows(diff.rows(), "");
 		rightPane.rows(diff.rows(), "");
+		resetDiffNavigation(selectedFeatureId + "|" + selectedCommitIndex + "|" + selectedFile);
 	}
+
+	// ---- Diff navigation -------------------------------------------------------------------------------------
+
+	/**
+	 * Start row index of each contiguous run of changed (non-{@link SideBySideDiff.Kind#EQUAL}) rows
+	 * in an aligned side-by-side diff. Returns an empty list for {@code null}, empty or unchanged diffs.
+	 */
+	public static List<Integer> diffHunkStartRows(List<SideBySideDiff.Row> rows) {
+		List<Integer> starts = new ArrayList<>();
+		if (rows == null) return starts;
+		boolean inHunk = false;
+		for (int i = 0; i < rows.size(); i++) {
+			boolean changed = rows.get(i).changed();
+			if (changed && !inHunk) starts.add(i);
+			inHunk = changed;
+		}
+		return starts;
+	}
+
+	/**
+	 * Next hunk index after {@code current} among {@code count} hunks, wrapping from the last back to the first.
+	 * From "no hunk selected" (-1) this is the first hunk; returns -1 when there are no hunks.
+	 */
+	public static int nextDiffHunkIndex(int current, int count) {
+		if (count <= 0) return -1;
+		if (current < 0) return 0;
+		return (current + 1) % count;
+	}
+
+	/**
+	 * Previous hunk index before {@code current} among {@code count} hunks, wrapping from the first back to the last.
+	 * From "no hunk selected" (-1) this is the last hunk; returns -1 when there are no hunks.
+	 */
+	public static int prevDiffHunkIndex(int current, int count) {
+		if (count <= 0) return -1;
+		if (current < 0) return count - 1;
+		return (current - 1 + count) % count;
+	}
+
+	/** Vertical scroll offset (px) that places {@code row} near the top of the viewport with a small context margin. */
+	public static int diffNavScrollYForRow(int row) {
+		return Math.max(0, row - DIFF_NAV_CONTEXT_ROWS) * DagPanel.DiffPane.ROW_H;
+	}
+
+	/**
+	 * Recomputes the hunks of the currently displayed diff. When {@code key} identifies a different
+	 * feature/commit/file than before (or is {@code null} for a cleared diff) the hunk position resets to
+	 * "none selected" and both diff panes scroll back to the top; a refresh of the same diff keeps its position.
+	 */
+	private void resetDiffNavigation(String key) {
+		diffHunkStarts = key == null ? List.of() : diffHunkStartRows(leftPane.rows());
+		boolean sameDiff = key != null && key.equals(displayedDiffKey);
+		displayedDiffKey = key;
+		if (!sameDiff) {
+			currentDiffHunk = -1;
+			leftPane.currentHunk(-1);
+			rightPane.currentHunk(-1);
+			scrollDiffPanesTo(0);
+		} else if (currentDiffHunk >= diffHunkStarts.size()) {
+			currentDiffHunk = -1;
+		}
+		updateDiffNavControls();
+	}
+
+	/** Jump to the next diff hunk in the displayed file, wrapping from the last hunk back to the first. */
+	public void nextDiff() {
+		jumpToDiffHunk(nextDiffHunkIndex(currentDiffHunk, diffHunkStarts.size()));
+	}
+
+	/** Jump to the previous diff hunk in the displayed file, wrapping from the first hunk back to the last. */
+	public void prevDiff() {
+		jumpToDiffHunk(prevDiffHunkIndex(currentDiffHunk, diffHunkStarts.size()));
+	}
+
+	private void jumpToDiffHunk(int hunk) {
+		if (hunk < 0 || hunk >= diffHunkStarts.size()) return;
+		currentDiffHunk = hunk;
+		leftPane.currentHunk(hunk);
+		rightPane.currentHunk(hunk);
+		scrollDiffPanesTo(diffNavScrollYForRow(diffHunkStarts.get(hunk)));
+		updateDiffNavControls();
+	}
+
+	/** Scrolls the synchronized left/right diff panes to the same vertical offset. */
+	private void scrollDiffPanesTo(int y) {
+		diffNavScrollY = Math.max(0, y);
+		for (CompactUi.ScrollView sp : diffScrolls) sp.setScrollY(diffNavScrollY);
+	}
+
+	private void updateDiffNavControls() {
+		int n = diffHunkStarts.size();
+		diffHunkLabel.text((currentDiffHunk < 0 ? 0 : currentDiffHunk + 1) + "/" + n);
+		prevDiffBtn.setEnabled(n > 0);
+		nextDiffBtn.setEnabled(n > 0);
+		prevDiffBtn.repaint();
+		nextDiffBtn.repaint();
+	}
+
+	/** Start rows of the diff hunks in the currently displayed side-by-side diff. */
+	public List<Integer> diffHunkStarts() {
+		return List.copyOf(diffHunkStarts);
+	}
+
+	/** Currently navigated diff hunk (0-based), or -1 before any jump / when there are no hunks. */
+	public int currentDiffHunkIndex() {
+		return currentDiffHunk;
+	}
+
+	/** Hunk-position indicator text shown beside the navigation buttons, e.g. {@code "1/3"} or {@code "0/0"}. */
+	public String diffHunkIndicatorText() {
+		return diffHunkLabel.text();
+	}
+
+	/** Vertical scroll offset (px) of the left diff pane. */
+	public int diffScrollY() {
+		return diffScrolls.isEmpty() ? 0 : diffScrolls.get(0).scrollY();
+	}
+
+	/** Vertical scroll offset (px) of the right diff pane. */
+	public int rightDiffScrollY() {
+		return diffScrolls.size() < 2 ? 0 : diffScrolls.get(1).scrollY();
+	}
+
+	/** Vertical scroll offset (px) last requested by diff navigation (independent of viewport layout). */
+	public int diffNavScrollY() {
+		return diffNavScrollY;
+	}
+
+	public CompactUi.Button prevDiffButton() { return prevDiffBtn; }
+	public CompactUi.Button nextDiffButton() { return nextDiffBtn; }
+	public CompactUi.Label diffHunkIndicator() { return diffHunkLabel; }
+	public CompactUi.Label associatedChangesHeader() { return changesHdr; }
+	/** Container holding the PREV / NEXT buttons and the hunk indicator. */
+	public JPanel diffNavBar() { return diffNavBar; }
 
 	private void clearDiff(String msg) {
 		currentChanges = new DagEngine.FeatureSourceChanges(java.util.Map.of(), java.util.Map.of(), List.of());
@@ -824,6 +1005,7 @@ public final class FeaturesPanel extends JPanel {
 		rightHeader.text("AFTER");
 		leftPane.rows(List.of(), msg);
 		rightPane.rows(List.of(), msg);
+		resetDiffNavigation(null);
 	}
 
 	private static Color badgeColor(FeatureType type) {

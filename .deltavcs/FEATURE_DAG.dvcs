@@ -93,3 +93,12 @@ DEP feat-studio-deltavcs-resources-tracking
 CREATED_AT 1798182195882
 COMMENT 1798182195882 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n39/c-n39.
 PLANNED_END
+PLANNED_BEGIN feat-studio-features-diff-navigation
+TITLE Add%0020a%0020compact%0020diff%0020navigation%0020bar%0020to%0020the%0020Capabilities%0020associated-source-changes%0020header:%0020PREV%0020and%0020NEXT%0020CompactUi%0020buttons%0020plus%0020a%0020hunk-position%0020indicator%0020(e.g.%00201/3,%00200/0)%0020immediately%0020left%0020of%0020ASSOCIATED%0020SOURCE%0020CHANGES;%0020hunks%0020are%0020contiguous%0020runs%0020of%0020changed%0020rows%0020in%0020the%0020displayed%0020side-by-side%0020diff;%0020NEXT/PREV%0020jump%0020to%0020the%0020next/previous%0020hunk%0020with%0020wrap-around,%0020switching%0020file%0020or%0020feature%0020resets%0020the%0020hunk%0020position%0020and%0020scrolls%0020to%0020the%0020top,%0020and%0020both%0020synchronized%0020diff%0020panes%0020scroll%0020so%0020the%0020target%0020hunk%0020sits%0020near%0020the%0020top%0020with%00202%0020rows%0020of%0020context;%0020add%0020DiffNavigationTests
+TYPE FEATURE
+DESC Add%0020a%0020compact%0020diff%0020navigation%0020bar%0020to%0020the%0020Capabilities%0020associated-source-changes%0020header:%0020PREV%0020and%0020NEXT%0020CompactUi%0020buttons%0020plus%0020a%0020hunk-position%0020indicator%0020(e.g.%00201/3,%00200/0)%0020immediately%0020left%0020of%0020ASSOCIATED%0020SOURCE%0020CHANGES;%0020hunks%0020are%0020contiguous%0020runs%0020of%0020changed%0020rows%0020in%0020the%0020displayed%0020side-by-side%0020diff;%0020NEXT/PREV%0020jump%0020to%0020the%0020next/previous%0020hunk%0020with%0020wrap-around,%0020switching%0020file%0020or%0020feature%0020resets%0020the%0020hunk%0020position%0020and%0020scrolls%0020to%0020the%0020top,%0020and%0020both%0020synchronized%0020diff%0020panes%0020scroll%0020so%0020the%0020target%0020hunk%0020sits%0020near%0020the%0020top%0020with%00202%0020rows%0020of%0020context;%0020add%0020DiffNavigationTests
+REASON Recorded%0020as%0020n40%0020(feature/features-diff-navigation)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-studio-capabilities-feature-ordering
+CREATED_AT 1798182548564
+COMMENT 1798182548564 grok-bot[monkey] Linked%0020to%0020DeltaVCS%0020commit%0020n40/c-n40.
+PLANNED_END

@@ -1,0 +1,1290 @@
+FORMAT 1
+FEATURE n40
+NAME feature/features-diff-navigation
+TYPE FEATURE
+DESC Add%0020a%0020compact%0020diff%0020navigation%0020bar%0020to%0020the%0020Capabilities%0020associated-source-changes%0020header:%0020PREV%0020and%0020NEXT%0020CompactUi%0020buttons%0020plus%0020a%0020hunk-position%0020indicator%0020(e.g.%00201/3,%00200/0)%0020immediately%0020left%0020of%0020ASSOCIATED%0020SOURCE%0020CHANGES;%0020hunks%0020are%0020contiguous%0020runs%0020of%0020changed%0020rows%0020in%0020the%0020displayed%0020side-by-side%0020diff;%0020NEXT/PREV%0020jump%0020to%0020the%0020next/previous%0020hunk%0020with%0020wrap-around,%0020switching%0020file%0020or%0020feature%0020resets%0020the%0020hunk%0020position%0020and%0020scrolls%0020to%0020the%0020top,%0020and%0020both%0020synchronized%0020diff%0020panes%0020scroll%0020so%0020the%0020target%0020hunk%0020sits%0020near%0020the%0020top%0020with%00202%0020rows%0020of%0020context;%0020add%0020DiffNavigationTests
+BASE n39
+COMMIT_BEGIN c-n40 1798182548564 grok-bot[monkey] Add%0020a%0020compact%0020diff%0020navigation%0020bar%0020to%0020the%0020Capabilities%0020associated-source-changes%0020header:%0020PREV%0020and%0020NEXT%0020CompactUi%0020buttons%0020plus%0020a%0020hunk-position%0020indicator%0020(e.g.%00201/3,%00200/0)%0020immediately%0020left%0020of%0020ASSOCIATED%0020SOURCE%0020CHANGES;%0020hunks%0020are%0020contiguous%0020runs%0020of%0020changed%0020rows%0020in%0020the%0020displayed%0020side-by-side%0020diff;%0020NEXT/PREV%0020jump%0020to%0020the%0020next/previous%0020hunk%0020with%0020wrap-around,%0020switching%0020file%0020or%0020feature%0020resets%0020the%0020hunk%0020position%0020and%0020scrolls%0020to%0020the%0020top,%0020and%0020both%0020synchronized%0020diff%0020panes%0020scroll%0020so%0020the%0020target%0020hunk%0020sits%0020near%0020the%0020top%0020with%00202%0020rows%0020of%0020context;%0020add%0020DiffNavigationTests
+FEATURE_ID feat-studio-features-diff-navigation
+PATCH_BEGIN studio/FeaturesPanel.java
+HUNK_BEGIN 104 0 104 17
+CB %0009private%0020String%0020selectedFile;
+CB ~
+AD %0009//%0020Diff%0020navigation%0020bar%0020(PREV%0020/%0020NEXT%0020diff%0020hunk%0020+%0020hunk%0020position)%0020left%0020of%0020the%0020"ASSOCIATED%0020SOURCE%0020CHANGES"%0020header
+AD %0009/**%0020Context%0020rows%0020kept%0020above%0020the%0020target%0020hunk%0020when%0020jumping%0020to%0020it.%0020*/
+AD %0009static%0020final%0020int%0020DIFF_NAV_CONTEXT_ROWS%0020=%00202;
+AD %0009private%0020final%0020CompactUi.Button%0020prevDiffBtn%0020=%0020CompactUi.button("PREV",%0020null);
+AD %0009private%0020final%0020CompactUi.Button%0020nextDiffBtn%0020=%0020CompactUi.button("NEXT",%0020null);
+AD %0009private%0020final%0020CompactUi.Label%0020diffHunkLabel%0020=%0020CompactUi.label("0/0");
+AD %0009private%0020CompactUi.Label%0020changesHdr;
+AD %0009private%0020JPanel%0020diffNavBar;
+AD %0009/**%0020Start%0020row%0020of%0020each%0020contiguous%0020run%0020of%0020changed%0020rows%0020in%0020the%0020displayed%0020side-by-side%0020diff.%0020*/
+AD %0009private%0020List<Integer>%0020diffHunkStarts%0020=%0020List.of();
+AD %0009/**%0020Currently%0020navigated%0020hunk%0020(0-based),%0020or%0020-1%0020before%0020the%0020first%0020jump%0020/%0020when%0020there%0020are%0020no%0020hunks.%0020*/
+AD %0009private%0020int%0020currentDiffHunk%0020=%0020-1;
+AD %0009/**%0020Identity%0020of%0020the%0020displayed%0020diff%0020(feature,%0020commit,%0020file)%0020so%0020refreshes%0020of%0020the%0020same%0020diff%0020keep%0020the%0020hunk%0020position.%0020*/
+AD %0009private%0020String%0020displayedDiffKey;
+AD %0009/**%0020Vertical%0020scroll%0020offset%0020(px)%0020last%0020requested%0020by%0020diff%0020navigation,%0020kept%0020even%0020when%0020the%0020view%0020is%0020not%0020laid%0020out%0020yet.%0020*/
+AD %0009private%0020int%0020diffNavScrollY;
+AD ~
+CA %0009/**
+CA %0009%0020*%0020Identifies%0020a%0020row%0020of%0020the%0020associated-changes%0020tree:%0020{@code%0020file%0020==%0020null}%0020is%0020a%0020commit%0020node,
+HUNK_END
+HUNK_BEGIN 247 1 264 1
+CB %0009%0009changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+CB ~
+RM %0009%0009CompactUi.Label%0020changesHdr%0020=%0020CompactUi.label("%0020%0020ASSOCIATED%0020SOURCE%0020CHANGES:%0020SIDE-BY-SIDE%0020SYNTAX%0020DIFF");
+AD %0009%0009changesHdr%0020=%0020CompactUi.label("ASSOCIATED%0020SOURCE%0020CHANGES:%0020SIDE-BY-SIDE%0020SYNTAX%0020DIFF");
+CA %0009%0009changesHdr.setFont(CompactUi.font(9,%0020true));
+CA %0009%0009changesHdr.color(CompactUi.TEXT_DIM);
+HUNK_END
+HUNK_BEGIN 251 1 268 1
+CB %0009%0009changesHdr.color(CompactUi.TEXT_DIM);
+CB %0009%0009changesHdr.setPreferredSize(new%0020Dimension(300,%002018));
+RM %0009%0009changesCard.add(changesHdr,%0020BorderLayout.NORTH);
+AD %0009%0009changesCard.add(buildDiffNavHeader(),%0020BorderLayout.NORTH);
+CA ~
+CA %0009%0009//%0020Associated%0020commits%0020&%0020changed%0020files:%0020small%0020titled%0020card%0020under%0020the%0020feature%0020list
+HUNK_END
+HUNK_BEGIN 360 0 377 28
+CB %0009}
+CB ~
+AD %0009/**
+AD %0009%0020*%0020Header%0020row%0020of%0020the%0020associated-changes%0020card:%0020a%0020compact%0020diff-navigation%0020bar
+AD %0009%0020*%0020({@code%0020[PREV]%0020[NEXT]%00201/3})%0020immediately%0020to%0020the%0020left%0020of%0020the%0020"ASSOCIATED%0020SOURCE%0020CHANGES"%0020label.
+AD %0009%0020*/
+AD %0009private%0020JPanel%0020buildDiffNavHeader()%0020{
+AD %0009%0009JPanel%0020header%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00200));
+AD %0009%0009header.setOpaque(false);
+AD %0009%0009diffNavBar%0020=%0020new%0020JPanel(new%0020FlowLayout(FlowLayout.LEFT,%00202,%00201));
+AD %0009%0009diffNavBar.setOpaque(false);
+AD %0009%0009diffNavBar.setBorder(BorderFactory.createEmptyBorder(0,%00203,%00200,%00200));
+AD %0009%0009prevDiffBtn.setPreferredSize(new%0020Dimension(36,%002016));
+AD %0009%0009nextDiffBtn.setPreferredSize(new%0020Dimension(36,%002016));
+AD %0009%0009prevDiffBtn.setToolTipText("Previous%0020difference%0020(wraps%0020to%0020the%0020last)");
+AD %0009%0009nextDiffBtn.setToolTipText("Next%0020difference%0020(wraps%0020to%0020the%0020first)");
+AD %0009%0009prevDiffBtn.onClick(this::prevDiff);
+AD %0009%0009nextDiffBtn.onClick(this::nextDiff);
+AD %0009%0009diffHunkLabel.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009diffHunkLabel.color(CompactUi.ACCENT);
+AD %0009%0009diffHunkLabel.setPreferredSize(new%0020Dimension(30,%002016));
+AD %0009%0009diffNavBar.add(prevDiffBtn);
+AD %0009%0009diffNavBar.add(nextDiffBtn);
+AD %0009%0009diffNavBar.add(diffHunkLabel);
+AD %0009%0009header.add(diffNavBar,%0020BorderLayout.WEST);
+AD %0009%0009header.add(changesHdr,%0020BorderLayout.CENTER);
+AD %0009%0009updateDiffNavControls();
+AD %0009%0009return%0020header;
+AD %0009}
+AD ~
+CA %0009/**%0020Header%0020label%0020above%0020a%0020pure%0020CompactUi%0020{@link%0020CompactUi.ScrollView}%0020around%0020one%0020diff%0020pane.%0020*/
+CA %0009private%0020JPanel%0020wrapDiffPane(DagPanel.DiffPane%0020pane,%0020CompactUi.Label%0020header)%0020{
+HUNK_END
+HUNK_BEGIN 790 0 835 1
+CB %0009%0009leftPane.rows(rows,%0020"");
+CB %0009%0009rightPane.rows(rows,%0020"");
+AD %0009%0009resetDiffNavigation(null);
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 816 0 862 1
+CB %0009%0009leftPane.rows(diff.rows(),%0020"");
+CB %0009%0009rightPane.rows(diff.rows(),%0020"");
+AD %0009%0009resetDiffNavigation(selectedFeatureId%0020+%0020"|"%0020+%0020selectedCommitIndex%0020+%0020"|"%0020+%0020selectedFile);
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 818 0 865 134
+CB %0009}
+CB ~
+AD %0009//%0020----%0020Diff%0020navigation%0020-------------------------------------------------------------------------------------
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Start%0020row%0020index%0020of%0020each%0020contiguous%0020run%0020of%0020changed%0020(non-{@link%0020SideBySideDiff.Kind#EQUAL})%0020rows
+AD %0009%0020*%0020in%0020an%0020aligned%0020side-by-side%0020diff.%0020Returns%0020an%0020empty%0020list%0020for%0020{@code%0020null},%0020empty%0020or%0020unchanged%0020diffs.
+AD %0009%0020*/
+AD %0009public%0020static%0020List<Integer>%0020diffHunkStartRows(List<SideBySideDiff.Row>%0020rows)%0020{
+AD %0009%0009List<Integer>%0020starts%0020=%0020new%0020ArrayList<>();
+AD %0009%0009if%0020(rows%0020==%0020null)%0020return%0020starts;
+AD %0009%0009boolean%0020inHunk%0020=%0020false;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020rows.size();%0020i++)%0020{
+AD %0009%0009%0009boolean%0020changed%0020=%0020rows.get(i).changed();
+AD %0009%0009%0009if%0020(changed%0020&&%0020!inHunk)%0020starts.add(i);
+AD %0009%0009%0009inHunk%0020=%0020changed;
+AD %0009%0009}
+AD %0009%0009return%0020starts;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Next%0020hunk%0020index%0020after%0020{@code%0020current}%0020among%0020{@code%0020count}%0020hunks,%0020wrapping%0020from%0020the%0020last%0020back%0020to%0020the%0020first.
+AD %0009%0020*%0020From%0020"no%0020hunk%0020selected"%0020(-1)%0020this%0020is%0020the%0020first%0020hunk;%0020returns%0020-1%0020when%0020there%0020are%0020no%0020hunks.
+AD %0009%0020*/
+AD %0009public%0020static%0020int%0020nextDiffHunkIndex(int%0020current,%0020int%0020count)%0020{
+AD %0009%0009if%0020(count%0020<=%00200)%0020return%0020-1;
+AD %0009%0009if%0020(current%0020<%00200)%0020return%00200;
+AD %0009%0009return%0020(current%0020+%00201)%0020%0025%0020count;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Previous%0020hunk%0020index%0020before%0020{@code%0020current}%0020among%0020{@code%0020count}%0020hunks,%0020wrapping%0020from%0020the%0020first%0020back%0020to%0020the%0020last.
+AD %0009%0020*%0020From%0020"no%0020hunk%0020selected"%0020(-1)%0020this%0020is%0020the%0020last%0020hunk;%0020returns%0020-1%0020when%0020there%0020are%0020no%0020hunks.
+AD %0009%0020*/
+AD %0009public%0020static%0020int%0020prevDiffHunkIndex(int%0020current,%0020int%0020count)%0020{
+AD %0009%0009if%0020(count%0020<=%00200)%0020return%0020-1;
+AD %0009%0009if%0020(current%0020<%00200)%0020return%0020count%0020-%00201;
+AD %0009%0009return%0020(current%0020-%00201%0020+%0020count)%0020%0025%0020count;
+AD %0009}
+AD ~
+AD %0009/**%0020Vertical%0020scroll%0020offset%0020(px)%0020that%0020places%0020{@code%0020row}%0020near%0020the%0020top%0020of%0020the%0020viewport%0020with%0020a%0020small%0020context%0020margin.%0020*/
+AD %0009public%0020static%0020int%0020diffNavScrollYForRow(int%0020row)%0020{
+AD %0009%0009return%0020Math.max(0,%0020row%0020-%0020DIFF_NAV_CONTEXT_ROWS)%0020*%0020DagPanel.DiffPane.ROW_H;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Recomputes%0020the%0020hunks%0020of%0020the%0020currently%0020displayed%0020diff.%0020When%0020{@code%0020key}%0020identifies%0020a%0020different
+AD %0009%0020*%0020feature/commit/file%0020than%0020before%0020(or%0020is%0020{@code%0020null}%0020for%0020a%0020cleared%0020diff)%0020the%0020hunk%0020position%0020resets%0020to
+AD %0009%0020*%0020"none%0020selected"%0020and%0020both%0020diff%0020panes%0020scroll%0020back%0020to%0020the%0020top;%0020a%0020refresh%0020of%0020the%0020same%0020diff%0020keeps%0020its%0020position.
+AD %0009%0020*/
+AD %0009private%0020void%0020resetDiffNavigation(String%0020key)%0020{
+AD %0009%0009diffHunkStarts%0020=%0020key%0020==%0020null%0020?%0020List.of()%0020:%0020diffHunkStartRows(leftPane.rows());
+AD %0009%0009boolean%0020sameDiff%0020=%0020key%0020!=%0020null%0020&&%0020key.equals(displayedDiffKey);
+AD %0009%0009displayedDiffKey%0020=%0020key;
+AD %0009%0009if%0020(!sameDiff)%0020{
+AD %0009%0009%0009currentDiffHunk%0020=%0020-1;
+AD %0009%0009%0009leftPane.currentHunk(-1);
+AD %0009%0009%0009rightPane.currentHunk(-1);
+AD %0009%0009%0009scrollDiffPanesTo(0);
+AD %0009%0009}%0020else%0020if%0020(currentDiffHunk%0020>=%0020diffHunkStarts.size())%0020{
+AD %0009%0009%0009currentDiffHunk%0020=%0020-1;
+AD %0009%0009}
+AD %0009%0009updateDiffNavControls();
+AD %0009}
+AD ~
+AD %0009/**%0020Jump%0020to%0020the%0020next%0020diff%0020hunk%0020in%0020the%0020displayed%0020file,%0020wrapping%0020from%0020the%0020last%0020hunk%0020back%0020to%0020the%0020first.%0020*/
+AD %0009public%0020void%0020nextDiff()%0020{
+AD %0009%0009jumpToDiffHunk(nextDiffHunkIndex(currentDiffHunk,%0020diffHunkStarts.size()));
+AD %0009}
+AD ~
+AD %0009/**%0020Jump%0020to%0020the%0020previous%0020diff%0020hunk%0020in%0020the%0020displayed%0020file,%0020wrapping%0020from%0020the%0020first%0020hunk%0020back%0020to%0020the%0020last.%0020*/
+AD %0009public%0020void%0020prevDiff()%0020{
+AD %0009%0009jumpToDiffHunk(prevDiffHunkIndex(currentDiffHunk,%0020diffHunkStarts.size()));
+AD %0009}
+AD ~
+AD %0009private%0020void%0020jumpToDiffHunk(int%0020hunk)%0020{
+AD %0009%0009if%0020(hunk%0020<%00200%0020||%0020hunk%0020>=%0020diffHunkStarts.size())%0020return;
+AD %0009%0009currentDiffHunk%0020=%0020hunk;
+AD %0009%0009leftPane.currentHunk(hunk);
+AD %0009%0009rightPane.currentHunk(hunk);
+AD %0009%0009scrollDiffPanesTo(diffNavScrollYForRow(diffHunkStarts.get(hunk)));
+AD %0009%0009updateDiffNavControls();
+AD %0009}
+AD ~
+AD %0009/**%0020Scrolls%0020the%0020synchronized%0020left/right%0020diff%0020panes%0020to%0020the%0020same%0020vertical%0020offset.%0020*/
+AD %0009private%0020void%0020scrollDiffPanesTo(int%0020y)%0020{
+AD %0009%0009diffNavScrollY%0020=%0020Math.max(0,%0020y);
+AD %0009%0009for%0020(CompactUi.ScrollView%0020sp%0020:%0020diffScrolls)%0020sp.setScrollY(diffNavScrollY);
+AD %0009}
+AD ~
+AD %0009private%0020void%0020updateDiffNavControls()%0020{
+AD %0009%0009int%0020n%0020=%0020diffHunkStarts.size();
+AD %0009%0009diffHunkLabel.text((currentDiffHunk%0020<%00200%0020?%00200%0020:%0020currentDiffHunk%0020+%00201)%0020+%0020"/"%0020+%0020n);
+AD %0009%0009prevDiffBtn.setEnabled(n%0020>%00200);
+AD %0009%0009nextDiffBtn.setEnabled(n%0020>%00200);
+AD %0009%0009prevDiffBtn.repaint();
+AD %0009%0009nextDiffBtn.repaint();
+AD %0009}
+AD ~
+AD %0009/**%0020Start%0020rows%0020of%0020the%0020diff%0020hunks%0020in%0020the%0020currently%0020displayed%0020side-by-side%0020diff.%0020*/
+AD %0009public%0020List<Integer>%0020diffHunkStarts()%0020{
+AD %0009%0009return%0020List.copyOf(diffHunkStarts);
+AD %0009}
+AD ~
+AD %0009/**%0020Currently%0020navigated%0020diff%0020hunk%0020(0-based),%0020or%0020-1%0020before%0020any%0020jump%0020/%0020when%0020there%0020are%0020no%0020hunks.%0020*/
+AD %0009public%0020int%0020currentDiffHunkIndex()%0020{
+AD %0009%0009return%0020currentDiffHunk;
+AD %0009}
+AD ~
+AD %0009/**%0020Hunk-position%0020indicator%0020text%0020shown%0020beside%0020the%0020navigation%0020buttons,%0020e.g.%0020{@code%0020"1/3"}%0020or%0020{@code%0020"0/0"}.%0020*/
+AD %0009public%0020String%0020diffHunkIndicatorText()%0020{
+AD %0009%0009return%0020diffHunkLabel.text();
+AD %0009}
+AD ~
+AD %0009/**%0020Vertical%0020scroll%0020offset%0020(px)%0020of%0020the%0020left%0020diff%0020pane.%0020*/
+AD %0009public%0020int%0020diffScrollY()%0020{
+AD %0009%0009return%0020diffScrolls.isEmpty()%0020?%00200%0020:%0020diffScrolls.get(0).scrollY();
+AD %0009}
+AD ~
+AD %0009/**%0020Vertical%0020scroll%0020offset%0020(px)%0020of%0020the%0020right%0020diff%0020pane.%0020*/
+AD %0009public%0020int%0020rightDiffScrollY()%0020{
+AD %0009%0009return%0020diffScrolls.size()%0020<%00202%0020?%00200%0020:%0020diffScrolls.get(1).scrollY();
+AD %0009}
+AD ~
+AD %0009/**%0020Vertical%0020scroll%0020offset%0020(px)%0020last%0020requested%0020by%0020diff%0020navigation%0020(independent%0020of%0020viewport%0020layout).%0020*/
+AD %0009public%0020int%0020diffNavScrollY()%0020{
+AD %0009%0009return%0020diffNavScrollY;
+AD %0009}
+AD ~
+AD %0009public%0020CompactUi.Button%0020prevDiffButton()%0020{%0020return%0020prevDiffBtn;%0020}
+AD %0009public%0020CompactUi.Button%0020nextDiffButton()%0020{%0020return%0020nextDiffBtn;%0020}
+AD %0009public%0020CompactUi.Label%0020diffHunkIndicator()%0020{%0020return%0020diffHunkLabel;%0020}
+AD %0009public%0020CompactUi.Label%0020associatedChangesHeader()%0020{%0020return%0020changesHdr;%0020}
+AD %0009/**%0020Container%0020holding%0020the%0020PREV%0020/%0020NEXT%0020buttons%0020and%0020the%0020hunk%0020indicator.%0020*/
+AD %0009public%0020JPanel%0020diffNavBar()%0020{%0020return%0020diffNavBar;%0020}
+AD ~
+CA %0009private%0020void%0020clearDiff(String%0020msg)%0020{
+CA %0009%0009currentChanges%0020=%0020new%0020DagEngine.FeatureSourceChanges(java.util.Map.of(),%0020java.util.Map.of(),%0020List.of());
+HUNK_END
+HUNK_BEGIN 826 0 1007 1
+CB %0009%0009leftPane.rows(List.of(),%0020msg);
+CB %0009%0009rightPane.rows(List.of(),%0020msg);
+AD %0009%0009resetDiffNavigation(null);
+CA %0009}
+CA ~
+HUNK_END
+PATCH_END
+KEY 130 DELETE 4747 studio/FeaturesPanel.java **%000A%0009%0020*%0020Identifies%0020a%0020row%0020of%0020the%0020associated-changes%0020tree:%0020{@code%0020file%0020==%0020null}%0020is%0020a%0020commit%0020node,%000A%0009%0020*%0020otherwise%0020a%0020changed-file%0020leaf%0020under%0020the%0020commit%0020at%0020{@code%0020commitIndex}.%000A%0009%0020*/%000A%0009public%0020record%0020ChangeRef(int%0020commitIndex,%0020String%0020file)%0020{%000A%0009%0009public%0020boolean%0020isCommit()%0020{%0020return%0020file%0020==%0020null;%0020}%000A%0009}%000A%000A%0009//%0020Version%0020generator%0020output%0020banner%000A%0009private%0020final%0020List<CompactUi.ScrollView>%0020diffScrolls%0020=%0020new%0020ArrayList<>();%000A%0009private%0020final%0020JPanel%0020versionReportPanel%0020=%0020new%0020JPanel(new%0020BorderLayout(6,%00202));%000A%0009private%0020final%0020CompactUi.Label%0020versionReportTitle%0020=%0020CompactUi.label("CUSTOM%0020VERSION%0020GENERATOR");%000A%0009private%0020final%0020CompactUi.TextArea%0020versionReportArea%0020=%0020CompactUi.textArea();%000A%0009private%0020GeneratedVersionReport%0020lastReport;%000A%000A%0009public%0020FeaturesPanel(Actions%0020actions)%0020{%000A%0009%0009super(new%0020BorderLayout(4,%00204));%000A%0009%0009this.actions%0020=%0020actions;%000A%0009%0009setBackground(CompactUi.BG);%000A%0009%0009setBorder(BorderFactory.createEmptyBorder(4,%00204,%00204,%00204));%000A%000A%0009%0009//%0020Top%0020action%0020bar%000A%0009%0009JPanel%0020topBar%0020=%0020new%0020JPanel(new%0020BorderLayout(6,%00202));%000A%0009%0009topBar.setBackground(CompactUi.BG_LO);%000A%0009%0009topBar.setBorder(BorderFactory.createCompoundBorder(%000A%0009%0009%0009%0009BorderFactory.createLineBorder(CompactUi.EDGE_LO),%000A%0009%0009%0009%0009BorderFactory.createEmptyBorder(4,%00206,%00204,%00206)));%000A%000A%0009%0009headerLabel.setFont(CompactUi.font(10,%0020true));%000A%0009%0009headerLabel.color(CompactUi.TITLE_TEXT);%000A%0009%0009topBar.add(headerLabel,%0020BorderLayout.WEST);%000A%000A%0009%0009JPanel%0020btnRow%0020=%0020new%0020JPanel(new%0020FlowLayout(FlowLayout.RIGHT,%00204,%00200));%000A%0009%0009btnRow.setOpaque(false);%000A%0009%0009newFeatureToggleBtn%0020=%0020CompactUi.toggle("+%0020NEW%0020FEATURE",%0020false,%0020this::toggleNewFeatureForm);%000A%0009%0009newFeatureToggleBtn.setPreferredSize(new%0020Dimension(112,%002020));%000A%0009%0009CompactUi.Button%0020btnSelectAll%0020=%0020compactBtn("SELECT%0020ALL",%002084,%0020this::selectAllFeatures);%000A%0009%0009CompactUi.Button%0020btnClear%0020=%0020compactBtn("CLEAR%0020SEL",%002078,%0020this::clearSelection);%000A%0009%0009CompactUi.Button%0020btnGenerate%0020=%0020compactBtn("GENERATE%0020VERSION",%0020132,%0020()%0020->%0020generateSelectedVersion());%000A%0009%0009btnRow.add(newFeatureToggleBtn);%000A%0009%0009btnRow.add(btnSelectAll);%000A%0009%0009btnRow.add(btnClear);%000A%0009%0009btnRow.add(btnGenerate);%000A%0009%0009topBar.add(btnRow,%0020BorderLayout.EAST);%000A%000A%0009%0009versionStatusLabel.setFont(CompactUi.font(9,%0020false));%000A%0009%0009versionStatusLabel.color(CompactUi.ACCENT);%000A%0009%0009topBar.add(versionStatusLabel,%0020BorderLayout.SOUTH);%000A%0009%0009add(topBar,%0020BorderLayout.NORTH);%000A%000A%0009%0009//%0020Left%0020top:%0020Feature%0020DAG%0020list%0020with%0020checkboxes%000A%0009%0009JPanel%0020leftCol%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00203));%000A%0009%0009leftCol.setBackground(CompactUi.BG_LO);%000A%0009%0009leftCol.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));%000A%0009%0009leftCol.setPreferredSize(new%0020Dimension(300,%0020500));%000A%000A%0009%0009CompactUi.Label%0020listHeader%0020=%0020CompactUi.label("%0020%0020FEATURE%0020DAG%0020(CHECK%0020FOR%0020SUBSET,%0020CLICK%0020TO%0020INSPECT)");%000A%0009%0009listHeader.setFont(CompactUi.font(9,%0020true));%000A%0009%0009listHeader.color(CompactUi.TEXT_DIM);%000A%0009%0009listHeader.setPreferredSize(new%0020Dimension(280,%002018));%000A%0009%0009leftCol.add(listHeader,%0020BorderLayout.NORTH);%000A%000A%0009%0009CompactUi.ScrollView%0020listScroll%0020=%0020CompactUi.scrollView(featureList);%000A%0009%0009listScroll.horizontalPolicy(CompactUi.ScrollPolicy.NEVER);%000A%0009%0009listScroll.unitIncrement(ROW_H);%000A%0009%0009leftCol.add(listScroll,%0020BorderLayout.CENTER);%000A%000A%0009%0009//%0020Right:%0020inline%0020form%0020+%0020version%0020report%0020+%0020details/diff%0020split%000A%0009%0009JPanel%0020rightCol%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00204));%000A%0009%0009rightCol.setBackground(CompactUi.BG);%000A%000A%0009%0009//%0020Build%0020inline%0020new-feature%0020form%000A%0009%0009String[]%0020typeNames%0020=%0020Arrays.stream(FeatureType.values()).map(FeatureType::name).toArray(String[]::new);%000A%0009%0009typeDropdown%0020=%0020new%0020CompactUi.Dropdown(typeNames,%0020null);%000A%0009%0009typeDropdown.setPreferredSize(new%0020Dimension(120,%002020));%000A%0009%0009buildNewFeatureForm();%000A%0009%0009newFeatureForm.setVisible(false);%000A%000A%0009%0009//%0020Build%0020version%0020generator%0020report%0020banner%000A%0009%0009versionReportPanel.setBackground(CompactUi.LCD_BG);%000A%0009%0009versionReportPanel.setBorder(BorderFactory.createCompoundBorder(%000A%0009%0009%0009%0009BorderFactory.createLineBorder(CompactUi.ACCENT),%000A%0009%0009%0009%0009BorderFactory.createEmptyBorder(4,%00206,%00204,%00206)));%000A%0009%0009versionReportTitle.setFont(CompactUi.font(9,%0020true));%000A%0009%0009versionReportTitle.color(CompactUi.ACCENT);%000A%0009%0009CompactUi.Button%0020closeReport%0020=%0020compactBtn("HIDE",%002046,%0020()%0020->%0020{%000A%0009%0009%0009versionReportPanel.setVisible(false);%000A%0009%0009%0009revalidate();%000A%0009%0009});%000A%0009%0009JPanel%0020repHdr%0020=%0020new%0020JPanel(new%0020BorderLayout());%000A%0009%0009repHdr.setOpaque(false);%000A%0009%0009repHdr.add(versionReportTitle,%0020BorderLayout.WEST);%000A%0009%0009repHdr.add(closeReport,%0020BorderLayout.EAST);%000A%0009%0009versionReportArea.editable(false).wrap(true);%000A%0009%0009versionReportArea.setPreferredSize(new%0020Dimension(400,%002062));%000A%0009%0009versionReportPanel.add(repHdr,%0020BorderLayout.NORTH);%000A%0009%0009versionReportPanel.add(versionReportArea,%0020BorderLayout.CENTER);%000A%0009%0009versionReportPanel.setVisible(false);%000A%000A%0009%0009JPanel%0020topBanners%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00204));%000A%0009%0009topBanners.setOpaque(false);%000A%0009%0009topBanners.add(newFeatureForm,%0020BorderLayout.NORTH);%000A%0009%0009topBanners.add(versionReportPanel,%0020BorderLayout.SOUTH);%000A%0009%0009rightCol.add(topBanners,%0020BorderLayout.NORTH);%000A%000A%0009%0009//%0020Feature%0020detail%0020card%000A%0009%0009JPanel%0020detailCard%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00204));%000A%0009%0009detailCard.setBackground(CompactUi.BG_LO);%000A%0009%0009detailCard.setBorder(BorderFactory.createCompoundBorder(%000A%0009%0009%0009%0009BorderFactory.createLineBorder(CompactUi.EDGE_LO),%000A%0009%0009%0009%0009BorderFactory.createEmptyBorder(6,%00208,%00206,%00208)));%000A%000A%0009%0009JPanel%0020detailHeader%0020=%0020new%0020JPanel(new%0020BorderLayout(6,%00202));%000A%0009%0009detailHeader.setOpaque(false);%000A%0009%0009detailTitleLabel.setFont(CompactUi.font(12,%0020true));%000A%0009%0009detailTitleLabel.color(CompactUi.TITLE_TEXT);%000A%0009%0009detailMetaLabel.setFont(CompactUi.font(9,%0020false));%000A%0009%0009detailMetaLabel.color(CompactUi.ACCENT);%000A%0009%0009detailHeader.add(detailTitleLabel,%0020BorderLayout.NORTH);%000A%0009%0009detailHeader.add(detailMetaLabel,%0020BorderLayout.SOUTH);%000A%000A%0009%0009detailArea.editable(false).wrap(true);%000A%0009%0009detailArea.setPreferredSize(new%0020Dimension(500,%0020118));%000A%0009%0009JPanel%0020commentBar%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00200));%000A%0009%0009commentBar.setOpaque(false);%000A%0009%0009CompactUi.Label%0020cmLbl%0020=%0020CompactUi.label("COMMENT:");%000A%0009%0009cmLbl.setFont(CompactUi.font(9,%0020true));%000A%0009%0009cmLbl.color(CompactUi.TEXT_DIM);%000A%0009%0009commentField.setPreferredSize(new%0020Dimension(320,%002020));%000A%0009%0009CompactUi.Button%0020postBtn%0020=%0020compactBtn("POST%0020COMMENT",%0020104,%0020this::submitCommentFromField);%000A%0009%0009commentBar.add(cmLbl,%0020BorderLayout.WEST);%000A%0009%0009commentBar.add(commentField,%0020BorderLayout.CENTER);%000A%0009%0009commentBar.add(postBtn,%0020BorderLayout.EAST);%000A%000A%0009%0009detailCard.add(detailHeader,%0020BorderLayout.NORTH);%000A%0009%0009detailCard.add(detailArea,%0020BorderLayout.CENTER);%000A%0009%0009detailCard.add(commentBar,%0020BorderLayout.SOUTH);%000A%000A%0009%0009//%0020Associated%0020source%0020changes%0020panel%0020(changed%0020files%0020tree%0020+%0020side-by-side%0020diff)%000A%0009%0009JPanel%0020changesCard%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00202));%000A%0009%0009changesCard.setBackground(CompactUi.BG_LO);%000A%0009%0009changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));%000A%000A%0009%0009CompactUi.Label%0020changesHdr%0020=%0020CompactUi.label("%0020%0020ASSOCIATED%0020SOURCE%0020CHANGES:%0020SIDE-BY-SIDE%0020SYNTAX%0020DIFF");%000A%0009%0009changesHdr.setFont(CompactUi.font(9,%0020true));%000A%0009%0009changesHdr.color(CompactUi.TEXT_DIM);%000A%0009%0009changesHdr.setPreferredSize(new%0020Dimension(300,%002018));%000A%0009%0009changesCard.add(changesHdr,%0020BorderLayout.NORTH);%000A%000A%0009%0009//%0020Associated%0020commits%0020&%0020changed%0020files:%0020small%0020titled%0020card%0020under%0020the%0020feature%0020list%000A%0009%0009JPanel%0020changesTreeCard%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00203));%000A%0009%0009changesTreeCard.setBackground(CompactUi.BG_LO);%000A%0009%0009changesTreeCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));%000A%000A%0009%0009CompactUi.Label%0020changesTreeHdr%0020=%0020CompactUi.label("%0020%0020ASSOCIATED%0020COMMITS%0020&%0020CHANGED%0020FILES");%000A%0009%0009changesTreeHdr.setFont(CompactUi.font(9,%0020true));%000A%0009%0009changesTreeHdr.color(CompactUi.TEXT_DIM);%000A%0009%0009changesTreeHdr.setPreferredSize(new%0020Dimension(280,%002018));%000A%0009%0009changesTreeCard.add(changesTreeHdr,%0020BorderLayout.NORTH);%000A%000A%0009%0009changedFilesTree%0020=%0020CompactUi.treeView(this::onChangeTreeSelected);%000A%0009%0009changedFilesTree.setPreferredSize(new%0020Dimension(280,%0020200));%000A%0009%0009changesTreeCard.add(changedFilesTree,%0020BorderLayout.CENTER);%000A%000A%0009%0009JPanel%0020diffPair%0020=%0020new%0020JPanel(new%0020GridLayout(1,%00202,%00203,%00200));%000A%0009%0009diffPair.setBackground(CompactUi.BG_LO);%000A%0009%0009JPanel%0020leftScroll%0020=%0020wrapDiffPane(leftPane,%0020leftHeader);%000A%0009%0009JPanel%0020rightScroll%0020=%0020wrapDiffPane(rightPane,%0020rightHeader);%000A%0009%0009diffScrolls.get(0).syncScrollWith(diffScrolls.get(1));%000A%0009%0009diffPair.add(leftScroll);%000A%0009%0009diffPair.add(rightScroll);%000A%000A%0009%0009//%0020The%0020side-by-side%0020diff%0020takes%0020the%0020full%0020width%0020of%0020the%0020changes%0020card%000A%0009%0009changesCard.add(diffPair,%0020BorderLayout.CENTER);%000A%000A%0009%0009CompactUi.SplitPane%0020rightSplit%0020=%0020CompactUi.splitPane(false,%0020detailCard,%0020changesCard);%000A%0009%0009rightSplit.dividerLocation(195);%000A%0009%0009rightSplit.dividerSize(6);%000A%0009%0009rightSplit.setBackground(CompactUi.BG);%000A%0009%0009rightCol.add(rightSplit,%0020BorderLayout.CENTER);%000A%000A%0009%0009//%0020Left%0020column:%0020feature%0020list%0020on%0020top,%0020associated%0020commits%0020&%0020changed%0020files%0020underneath%000A%0009%0009CompactUi.SplitPane%0020leftSplit%0020=%0020CompactUi.splitPane(false,%0020leftCol,%0020changesTreeCard);%000A%0009%0009leftSplit.dividerRatio(0.55);%000A%0009%0009leftSplit.dividerSize(6);%000A%0009%0009leftSplit.minSizes(120,%002080);%000A%0009%0009leftSplit.setBackground(CompactUi.BG);%000A%000A%0009%0009CompactUi.SplitPane%0020mainSplit%0020=%0020CompactUi.splitPane(true,%0020leftSplit,%0020rightCol);%000A%0009%0009mainSplit.dividerRatio(0.28);%000A%0009%0009mainSplit.dividerSize(6);%000A%0009%0009mainSplit.setBackground(CompactUi.BG);%000A%0009%0009add(mainSplit,%0020BorderLayout.CENTER);%000A%0009}%000A%000A%0009private%0020void%0020buildNewFeatureForm()%0020{%000A%0009%0009newFeatureForm.setBackground(CompactUi.BG_HI);%000A%0009%0009newFeatureForm.setBorder(BorderFactory.createCompoundBorder(%000A%0009%0009%0009%0009BorderFactory.createLineBorder(CompactUi.ACCENT),%000A%0009%0009%0009%0009BorderFactory.createEmptyBorder(6,%00208,%00206,%00208)));%000A%0009%0009GridBagConstraints%0020c%0020=%0020new%0020GridBagConstraints();%000A%0009%0009c.insets%0020=%0020new%0020Insets(2,%00204,%00202,%00204);%000A%0009%0009c.fill%0020=%0020GridBagConstraints.HORIZONTAL;%000A%000A%0009%0009idField.setPreferredSize(new%0020Dimension(140,%002020));%000A%0009%0009titleField.setPreferredSize(new%0020Dimension(180,%002020));%000A%0009%0009depsField.setPreferredSize(new%0020Dimension(180,%002020));%000A%0009%0009descField.setPreferredSize(new%0020Dimension(260,%002020));%000A%0009%0009reasonField.setPreferredSize(new%0020Dimension(260,%002020));%000A%0009%0009priorityField.setPreferredSize(new%0020Dimension(60,%002020));%000A%0009%0009priorityField.text("0");%000A%000A%0009%0009c.gridy%0020=%00200;%000A%0009%0009c.gridx%0020=%00200;%0020c.weightx%0020=%00200;%0020newFeatureForm.add(formLbl("ID:"),%0020c);%000A%0009%0009c.gridx%0020=%00201;%0020c.weightx%0020=%00200.25;%0020newFeatureForm.add(idField,%0020c);%000A%0009%0009c.gridx%0020=%00202;%0020c.weightx%0020=%00200;%0020newFeatureForm.add(formLbl("TITLE:"),%0020c);%000A%0009%0009c.gridx%0020=%00203;%0020c.weightx%0020=%00200.35;%0020newFeatureForm.add(titleField,%0020c);%000A%0009%0009c.gridx%0020=%00204;%0020c.weightx%0020=%00200;%0020newFeatureForm.add(formLbl("TYPE:"),%0020c);%000A%0009%0009c.gridx%0020=%00205;%0020c.weightx%0020=%00200.2;%0020newFeatureForm.add(typeDropdown,%0020c);%000A%000A%0009%0009c.gridy%0020=%00201;%000A%0009%0009c.gridx%0020=%00200;%0020c.weightx%0020=%00200;%0020newFeatureForm.add(formLbl("DESC:"),%0020c);%000A%0009%0009c.gridx%0020=%00201;%0020c.gridwidth%0020=%00203;%0020c.weightx%0020=%00200.6;%0020newFeatureForm.add(descField,%0020c);%000A%0009%0009c.gridwidth%0020=%00201;%000A%0009%0009c.gridx%0020=%00204;%0020c.weightx%0020=%00200;%0020newFeatureForm.add(formLbl("DEPS:"),%0020c);%000A%0009%0009c.gridx%0020=%00205;%0020c.weightx%0020=%00200.4;%0020newFeatureForm.add(depsField,%0020c);%000A%000A%0009%0009c.gridy%0020=%00202;%000A%0009%0009c.gridx%0020=%00200;%0020c.weightx%0020=%00200;%0020newFeatureForm.add(formLbl("REASON:"),%0020c);%000A%0009%0009c.gridx%0020=%00201;%0020c.gridwidth%0020=%00202;%0020c.weightx%0020=%00200.6;%0020newFeatureForm.add(reasonField,%0020c);%000A%0009%0009c.gridwidth%0020=%00201;%000A%0009%0009c.gridx%0020=%00203;%0020c.weightx%0020=%00200;%0020newFeatureForm.add(formLbl("PRIORITY:"),%0020c);%000A%0009%0009c.gridx%0020=%00204;%0020c.weightx%0020=%00200.1;%0020newFeatureForm.add(priorityField,%0020c);%000A%0009%0009c.gridx%0020=%00205;%0020c.weightx%0020=%00200.15;%000A%0009%0009CompactUi.Button%0020addBtn%0020=%0020compactBtn("ADD%0020FEATURE",%0020108,%0020this::submitNewFeatureForm);%000A%0009%0009newFeatureForm.add(addBtn,%0020c);%000A%000A%0009%0009formErrorLabel.setFont(CompactUi.font(9,%0020false));%000A%0009%0009formErrorLabel.color(new%0020Color(0xFF7B7B));%000A%0009%0009c.gridy%0020=%00203;%0020c.gridx%0020=%00200;%0020c.gridwidth%0020=%00206;%0020c.weightx%0020=%00201.0;%000A%0009%0009newFeatureForm.add(formErrorLabel,%0020c);%000A%0009}%000A%000A%0009private%0020static%0020CompactUi.Label%0020formLbl(String%0020text)%0020{%000A%0009%0009CompactUi.Label%0020l%0020=%0020CompactUi.label(text);%000A%0009%0009l.setFont(CompactUi.font(9,%0020true));%000A%0009%0009l.color(CompactUi.TEXT_DIM);%000A%0009%0009return%0020l;%000A%0009}%000A%000A%0009private%0020static%0020CompactUi.Button%0020compactBtn(String%0020text,%0020int%0020w,%0020Runnable%0020action)%0020{%000A%0009%0009CompactUi.Button%0020b%0020=%0020CompactUi.button(text,%0020action);%000A%0009%0009b.setPreferredSize(new%0020Dimension(w,%002020));%000A%0009%0009return%0020b;%000A%0009}%000A%000A%0009/**%0020Header%0020label%0020above%0020a%0020pure%0020CompactUi%0020{@link%0020CompactUi.ScrollView}%0020around%0020one%0020diff%0020pane.%0020*/%000A%0009private%0020JPanel%0020wrapDiffPane(DagPanel.DiffPane%0020pane,%0020CompactUi.Label%0020header)%0020{%000A%0009%0009header.setFont(CompactUi.font(9,%0020true));%000A%0009%0009header.color(CompactUi.TITLE_TEXT);%000A%0009%0009header.setOpaque(true);%000A%0009%0009header.setBackground(CompactUi.BG_HI);%000A%0009%0009header.setBorder(BorderFactory.createEmptyBorder(2,%00206,%00202,%00206));%000A%0009%0009CompactUi.ScrollView%0020sp%0020=%0020CompactUi.scrollView(pane);%000A%0009%0009sp.viewBackground(CompactUi.LCD_BG);%000A%0009%0009sp.unitIncrement(DagPanel.DiffPane.ROW_H);%000A%0009%0009diffScrolls.add(sp);%000A%0009%0009JPanel%0020p%0020=%0020new%0020JPanel(new%0020BorderLayout());%000A%0009%0009p.setBackground(CompactUi.LCD_BG);%000A%0009%0009p.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));%000A%0009%0009p.add(header,%0020BorderLayout.NORTH);%000A%0009%0009p.add(sp,%0020BorderLayout.CENTER);%000A%0009%0009return%0020p;%000A%0009}%000A%000A%0009private%0020void%0020toggleNewFeatureForm(boolean%0020open)%0020{%000A%0009%0009newFeatureForm.setVisible(open);%000A%0009%0009formErrorLabel.text("");%000A%0009%0009revalidate();%000A%0009%0009repaint();%000A%0009}%000A%000A%0009private%0020void%0020submitNewFeatureForm()%0020{%000A%0009%0009try%0020{%000A%0009%0009%0009String%0020id%0020=%0020idField.text().trim();%000A%0009%0009%0009String%0020title%0020=%0020titleField.text().trim();%000A%0009%0009%0009String%0020desc%0020=%0020descField.text().trim();%000A%0009%0009%0009String%0020reason%0020=%0020reasonField.text().trim();%000A%0009%0009%0009FeatureType%0020type%0020=%0020FeatureType.valueOf(typeDropdown.selectedItem());%000A%0009%0009%0009List<String>%0020deps%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009String%0020rawDeps%0020=%0020depsField.text().trim();%000A%0009%0009%0009if%0020(!rawDeps.isEmpty())%0020{%000A%0009%0009%0009%0009for%0020(String%0020part%0020:%0020rawDeps.split(","))%0020{%000A%0009%0009%0009%0009%0009String%0020d%0020=%0020part.trim();%000A%0009%0009%0009%0009%0009if%0020(!d.isEmpty())%0020deps.add(d);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009String%0020rawPriority%0020=%0020priorityField.text().trim();%000A%0009%0009%0009int%0020priority%0020=%0020rawPriority.isEmpty()%0020?%00200%0020:%0020Integer.parseInt(rawPriority);%000A%0009%0009%0009PlannedFeature%0020pf%0020=%0020new%0020PlannedFeature(id,%0020title,%0020type,%0020desc,%0020reason,%0020deps)%000A%0009%0009%0009%0009%0009.withPriority(priority)%000A%0009%0009%0009%0009%0009.withCreatedAtEpochMs(System.currentTimeMillis());%000A%0009%0009%0009addPlannedFeature(pf);%000A%0009%0009%0009idField.text("");%000A%0009%0009%0009titleField.text("");%000A%0009%0009%0009descField.text("");%000A%0009%0009%0009reasonField.text("");%000A%0009%0009%0009depsField.text("");%000A%0009%0009%0009priorityField.text("0");%000A%0009%0009%0009formErrorLabel.text("");%000A%0009%0009%0009newFeatureToggleBtn.on(false);%000A%0009%0009%0009newFeatureForm.setVisible(false);%000A%0009%0009%0009revalidate();%000A%0009%0009}%0020catch%0020(RuntimeException%0020ex)%0020{%000A%0009%0009%0009formErrorLabel.text("Error:%0020"%0020+%0020ex.getMessage());%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020addPlannedFeature(PlannedFeature%0020pf)%0020{%000A%0009%0009actions.onAddPlannedFeature(pf);%000A%0009%0009selectedFeatureId%0020=%0020pf.id();%000A%0009%0009refresh();%000A%0009}%000A%000A%0009private%0020void%0020submitCommentFromField()%0020{%000A%0009%0009String%0020text%0020=%0020commentField.text().trim();%000A%0009%0009if%0020(text.isEmpty()%0020||%0020selectedFeatureId%0020==%0020null)%0020return;%000A%0009%0009addCommentToSelected("the-moon",%0020text);%000A%0009%0009commentField.text("");%000A%0009}%000A%000A%0009public%0020void%0020addCommentToSelected(String%0020author,%0020String%0020text)%0020{%000A%0009%0009if%0020(selectedFeatureId%0020==%0020null)%0020return;%000A%0009%0009FeatureComment%0020cm%0020=%0020new%0020FeatureComment(author,%0020Instant.now().toEpochMilli(),%0020text);%000A%0009%0009actions.onAddFeatureComment(selectedFeatureId,%0020cm);%000A%0009%0009refresh();%000A%0009}%000A%000A%0009public%0020void%0020refresh()%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(repo%0020==%0020null)%0020return;%000A%0009%0009FeatureDag%0020dag%0020=%0020repo.featureDag();%000A%0009%0009//%0020Capabilities%0020list:%0020feature%0020priority%0020(highest%0020first),%0020then%0020creation%0020time%0020(newest%0020first).%000A%0009%0009List<PlannedFeature>%0020ordered%0020=%0020dag.displayOrder(repo);%000A%000A%0009%0009//%0020Remove%0020stale%0020selections%000A%0009%0009checkedFeatureIds.retainAll(dag.features().keySet());%000A%0009%0009if%0020(selectedFeatureId%0020==%0020null%0020||%0020!dag.features().containsKey(selectedFeatureId))%0020{%000A%0009%0009%0009selectedFeatureId%0020=%0020ordered.isEmpty()%0020?%0020null%0020:%0020ordered.get(0).id();%000A%0009%0009}%000A%000A%0009%0009int%0020implemented%0020=%00200;%000A%0009%0009for%0020(PlannedFeature%0020pf%0020:%0020ordered)%0020{%000A%0009%0009%0009if%0020(!repo.commitsForPlannedFeature(pf.id()).isEmpty())%0020{%000A%0009%0009%0009%0009implemented++;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009headerLabel.text("PROJECT%0020FEATURES%0020DAG%0020("%0020+%0020ordered.size()%0020+%0020"%0020features,%0020"%000A%0009%0009%0009%0009+%0020implemented%0020+%0020"%0020with%0020commits,%0020"%0020+%0020checkedFeatureIds.size()%0020+%0020"%0020selected)");%000A%0009%0009featureList.setFeatures(ordered,%0020repo);%000A%0009%0009updateSelectedFeatureView();%000A%0009%0009revalidate();%000A%0009%0009repaint();%000A%0009}%000A%000A%0009public%0020void%0020selectFeature(String%0020featureId)%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(repo%0020!=%0020null%0020&&%0020repo.featureDag().features().containsKey(featureId))%0020{%000A%0009%0009%0009selectedFeatureId%0020=%0020featureId;%000A%0009%0009%0009updateSelectedFeatureView();%000A%0009%0009%0009featureList.repaint();%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020PlannedFeature%0020selectedFeature()%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(repo%0020==%0020null%0020||%0020selectedFeatureId%0020==%0020null)%0020return%0020null;%000A%0009%0009return%0020repo.featureDag().find(selectedFeatureId).orElse(null);%000A%0009}%000A%000A%0009public%0020void%0020toggleFeatureSelection(String%0020featureId)%0020{%000A%0009%0009if%0020(!checkedFeatureIds.add(featureId))%0020{%000A%0009%0009%0009checkedFeatureIds.remove(featureId);%000A%0009%0009}%000A%0009%0009refresh();%000A%0009}%000A%000A%0009public%0020Set<String>%0020selectedSubsetIds()%0020{%000A%0009%0009return%0020Set.copyOf(checkedFeatureIds);%000A%0009}%000A%000A%0009public%0020void%0020selectAllFeatures()%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(repo%0020==%0020null)%0020return;%000A%0009%0009checkedFeatureIds.clear();%000A%0009%0009checkedFeatureIds.addAll(repo.featureDag().features().keySet());%000A%0009%0009refresh();%000A%0009}%000A%000A%0009public%0020void%0020clearSelection()%0020{%000A%0009%0009checkedFeatureIds.clear();%000A%0009%0009refresh();%000A%0009}%000A%000A%0009public%0020GeneratedVersionReport%0020generateSelectedVersion()%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(repo%0020==%0020null)%0020return%0020null;%000A%0009%0009if%0020(checkedFeatureIds.isEmpty())%0020{%000A%0009%0009%0009versionStatusLabel.text("Select%0020at%0020least%0020one%0020feature%0020checkbox%0020[x]%0020before%0020generating%0020a%0020custom%0020version.");%000A%0009%0009%0009return%0020null;%000A%0009%0009}%000A%0009%0009DagEngine.SubsetVersionResult%0020subset%0020=%0020DagEngine.materializeFeatureSubset(%000A%0009%0009%0009%0009repo,%0020checkedFeatureIds);%000A%0009%0009InMemoryJavaCompiler.CompileResult%0020compile%0020=%0020subset.files().isEmpty()%000A%0009%0009%0009%0009?%0020null%000A%0009%0009%0009%0009:%0020InMemoryJavaCompiler.compile(subset.files());%000A%0009%0009lastReport%0020=%0020new%0020GeneratedVersionReport(subset,%0020compile);%000A%000A%0009%0009String%0020closureIds%0020=%0020subset.resolvedFeatures().stream()%000A%0009%0009%0009%0009.map(PlannedFeature::id)%000A%0009%0009%0009%0009.collect(Collectors.joining("%0020->%0020"));%000A%0009%0009StringBuilder%0020sb%0020=%0020new%0020StringBuilder();%000A%0009%0009sb.append("REQUESTED:%0020").append(String.join(",%0020",%0020subset.requestedFeatureIds())).append("\n");%000A%0009%0009sb.append("TRANSITIVE%0020CLOSURE%0020(").append(subset.resolvedFeatures().size()).append("):%0020").append(closureIds).append("\n");%000A%0009%0009sb.append("OVERLAPS:%0020").append(subset.overlaps().size())%000A%0009%0009%0009%0009.append("%0020|%0020PATCH%0020CONFLICTS:%0020").append(subset.conflicts().size())%000A%0009%0009%0009%0009.append("%0020|%0020MATERIALIZED%0020FILES:%0020").append(subset.files().size())%000A%0009%0009%0009%0009.append("%0020|%0020APPLIED%0020STEPS:%0020").append(subset.appliedSteps().size()).append("\n");%000A%0009%0009if%0020(!subset.overlaps().isEmpty())%0020{%000A%0009%0009%0009for%0020(PatchEngine.PatchOverlap%0020ov%0020:%0020subset.overlaps())%0020{%000A%0009%0009%0009%0009sb.append("%0020%0020[OVERLAP]%0020").append(ov.detail()).append("\n");%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(compile%0020!=%0020null)%0020{%000A%0009%0009%0009sb.append("IN-MEMORY%0020COMPILE:%0020").append(compile.success()%0020?%0020"PASS%0020%2014%0020"%0020:%0020"FAIL%0020%2014%0020")%000A%0009%0009%0009%0009%0009.append(compile.firstErrorSummary());%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009sb.append("IN-MEMORY%0020COMPILE:%0020(No%0020Java%0020files%0020materialized%0020%2014%0020selected%0020features%0020have%0020no%0020linked%0020commits%0020yet)");%000A%0009%0009}%000A%000A%0009%0009versionReportArea.text(sb.toString());%000A%0009%0009versionReportPanel.setVisible(true);%000A%0009%0009String%0020summary%0020=%0020"Custom%0020version:%0020"%0020+%0020subset.resolvedFeatures().size()%0020+%0020"%0020features%0020in%0020closure,%0020"%000A%0009%0009%0009%0009+%0020subset.overlaps().size()%0020+%0020"%0020overlaps,%0020"%0020+%0020subset.files().size()%0020+%0020"%0020files"%000A%0009%0009%0009%0009+%0020(compile%0020!=%0020null%0020?%0020(compile.success()%0020?%0020"%0020[COMPILE%0020PASS]"%0020:%0020"%0020[COMPILE%0020FAIL]")%0020:%0020"%0020[PLANNED%0020ONLY]");%000A%0009%0009versionStatusLabel.text(summary);%000A%0009%0009actions.onStatusMessage(summary);%000A%0009%0009revalidate();%000A%0009%0009repaint();%000A%0009%0009return%0020lastReport;%000A%0009}%000A%000A%0009public%0020GeneratedVersionReport%0020lastGeneratedReport()%0020{%000A%0009%0009return%0020lastReport;%000A%0009}%000A%000A%0009public%0020String%0020detailText()%0020{%000A%0009%0009return%0020detailArea.text();%000A%0009}%000A%000A%0009public%0020DagPanel.DiffPane%0020leftDiffPane()%0020{%000A%0009%0009return%0020leftPane;%000A%0009}%000A%000A%0009public%0020DagPanel.DiffPane%0020rightDiffPane()%0020{%000A%0009%0009return%0020rightPane;%000A%0009}%000A%000A%0009public%0020CompactUi.TreeView<ChangeRef>%0020changedFilesTree()%0020{%000A%0009%0009return%0020changedFilesTree;%000A%0009}%000A%000A%0009/**%0020Formats%0020an%0020epoch-millis%0020creation%0020time%0020for%0020display,%0020or%0020"unknown"%0020when%0020unset.%0020*/%000A%0009private%0020static%0020String%0020createdText(long%0020epochMs)%0020{%000A%0009%0009return%0020epochMs%0020>%00200L%0020?%0020COMMENT_TIME_FMT.format(Instant.ofEpochMilli(epochMs))%0020:%0020"unknown";%000A%0009}%000A%000A%0009/**%0020Feature%0020ids%0020in%0020the%0020order%0020currently%0020displayed%0020in%0020the%0020features%0020list.%0020*/%000A%0009public%0020List<String>%0020displayedFeatureIds()%0020{%000A%0009%0009return%0020featureList.items.stream().map(PlannedFeature::id).toList();%000A%0009}%000A%000A%0009private%0020void%0020updateSelectedFeatureView()%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(repo%0020==%0020null%0020||%0020selectedFeatureId%0020==%0020null)%0020{%000A%0009%0009%0009detailTitleLabel.text("No%0020planned%0020features%0020in%0020this%0020project%0020yet");%000A%0009%0009%0009detailMetaLabel.text("Click%0020'+%0020NEW%0020FEATURE'%0020to%0020define%0020this%0020project's%0020Feature%0020DAG.");%000A%0009%0009%0009detailArea.text("Planned%0020features%0020capture%0020what%0020each%0020capability%0020does,%0020why%0020it%0020exists%0020(architectural%0020reason),%0020"%000A%0009%0009%0009%0009%0009+%0020"which%0020other%0020features%0020it%0020depends%0020on,%0020and%0020all%0020commits%0020that%0020implement%0020it.");%000A%0009%0009%0009currentLinkedCommits%0020=%0020List.of();%000A%0009%0009%0009clearDiff("Select%0020or%0020add%0020a%0020feature%0020to%0020view%0020its%0020associated%0020source%0020changes.");%000A%0009%0009%0009return;%000A%0009%0009}%000A%000A%0009%0009FeatureDag%0020dag%0020=%0020repo.featureDag();%000A%0009%0009PlannedFeature%0020pf%0020=%0020dag.get(selectedFeatureId);%000A%0009%0009List<PlannedFeature>%0020dependents%0020=%0020dag.dependentsOf(pf.id());%000A%0009%0009currentLinkedCommits%0020=%0020repo.commitsForPlannedFeature(pf.id());%000A%000A%0009%0009detailTitleLabel.text(pf.title()%0020+%0020"%0020%0020["%0020+%0020pf.type().label().toUpperCase()%0020+%0020"]");%000A%0009%0009detailMetaLabel.text("ID:%0020"%0020+%0020pf.id()%000A%0009%0009%0009%0009+%0020"%0020%0020%0020|%0020%0020%0020STATUS:%0020"%0020+%0020(currentLinkedCommits.isEmpty()%000A%0009%0009%0009%0009?%0020"PLANNED%0020(0%0020commits)"%000A%0009%0009%0009%0009:%0020"IMPLEMENTED%0020("%0020+%0020currentLinkedCommits.size()%0020+%0020"%0020commit"%0020+%0020(currentLinkedCommits.size()%0020==%00201%0020?%0020""%0020:%0020"s")%0020+%0020")")%000A%0009%0009%0009%0009+%0020"%0020%0020%0020|%0020%0020%0020PRIORITY:%0020"%0020+%0020pf.priority()%000A%0009%0009%0009%0009+%0020"%0020%0020%0020|%0020%0020%0020CREATED:%0020"%0020+%0020createdText(FeatureDag.effectiveCreatedAt(pf,%0020repo)));%000A%000A%0009%0009StringBuilder%0020sb%0020=%0020new%0020StringBuilder();%000A%0009%0009sb.append("DESCRIPTION:\n").append(pf.description().isEmpty()%0020?%0020"(none)"%0020:%0020pf.description()).append("\n\n");%000A%0009%0009sb.append("REASON%0020/%0020ARCHITECTURAL%0020RATIONALE:\n").append(pf.reason().isEmpty()%0020?%0020"(none)"%0020:%0020pf.reason()).append("\n\n");%000A%0009%0009sb.append("DEPENDS%0020ON:%0020").append(pf.dependsOn().isEmpty()%0020?%0020"(root%0020%2014%0020no%0020dependencies)"%0020:%0020String.join(",%0020",%0020pf.dependsOn())).append("\n");%000A%0009%0009sb.append("REQUIRED%0020BY:%0020").append(dependents.isEmpty()%000A%0009%0009%0009%0009?%0020"(leaf%0020%2014%0020no%0020dependents)"%000A%0009%0009%0009%0009:%0020dependents.stream().map(PlannedFeature::id).collect(Collectors.joining(",%0020")));%000A%0009%0009if%0020(!currentLinkedCommits.isEmpty())%0020{%000A%0009%0009%0009sb.append("\nLINKED%0020COMMITS:");%000A%0009%0009%0009for%0020(RepoState.LinkedCommit%0020lc%0020:%0020currentLinkedCommits)%0020{%000A%0009%0009%0009%0009sb.append("\n%0020%0020-%0020[").append(lc.nodeId().value()).append("%0020/%0020").append(lc.commit().id().value())%000A%0009%0009%0009%0009%0009%0009.append("]%0020").append(lc.commit().message())%000A%0009%0009%0009%0009%0009%0009.append("%0020(").append(lc.commit().patches().size()).append("%0020files)");%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009sb.append("\n\nCOMMENTS%0020(").append(pf.comments().size()).append("):");%000A%0009%0009if%0020(pf.comments().isEmpty())%0020{%000A%0009%0009%0009sb.append("\n%0020%0020(No%0020comments%0020yet%0020%2014%0020post%0020one%0020below.)");%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009for%0020(FeatureComment%0020cm%0020:%0020pf.comments())%0020{%000A%0009%0009%0009%0009String%0020when%0020=%0020COMMENT_TIME_FMT.format(Instant.ofEpochMilli(cm.createdAtMs()));%000A%0009%0009%0009%0009sb.append("\n%0020%0020[").append(when).append("]%0020").append(cm.author()).append(":%0020").append(cm.text());%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009detailArea.text(sb.toString());%000A%000A%0009%0009rebuildCommitTree(repo);%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Rebuilds%0020the%0020associated-changes%0020tree%0020for%0020the%0020selected%0020feature:%0020one%0020top-level%0020node%0020per%0020linked%0020commit,%000A%0009%0020*%0020with%0020that%0020commit's%0020changed%0020files%0020as%0020leaves%0020underneath.%0020Commits%0020start%0020expanded;%0020the%0020first%0020changed%0020file%000A%0009%0020*%0020of%0020the%0020first%0020commit%0020is%0020selected%0020so%0020its%0020diff%0020shows%0020immediately.%0020When%0020the%0020same%0020feature%0020is%0020refreshed%000A%0009%0020*%0020(e.g.%0020after%0020posting%0020a%0020comment)%0020the%0020previous%0020expansion%0020and%0020selection%0020are%0020kept.%000A%0009%0020*/%000A%0009private%0020void%0020rebuildCommitTree(RepoState%0020repo)%0020{%000A%0009%0009if%0020(selectedFeatureId%0020==%0020null%0020||%0020currentLinkedCommits.isEmpty())%0020{%000A%0009%0009%0009treeFeatureId%0020=%0020null;%000A%0009%0009%0009commitChanges.clear();%000A%0009%0009%0009selectedCommitIndex%0020=%0020-1;%000A%0009%0009%0009clearDiff("Planned%0020feature%0020%2014%0020no%0020commits%0020linked%0020yet.\n"%000A%0009%0009%0009%0009%0009+%0020"Link%0020commits%0020to%0020'"%0020+%0020(selectedFeatureId%0020==%0020null%0020?%0020""%0020:%0020selectedFeatureId)%000A%0009%0009%0009%0009%0009+%0020"'%0020from%0020the%0020DELTA-DAG%0020commit%0020selector%0020to%0020inspect%0020source%0020changes%0020here.");%000A%0009%0009%0009return;%000A%0009%0009}%000A%000A%0009%0009boolean%0020sameFeature%0020=%0020selectedFeatureId.equals(treeFeatureId);%000A%0009%0009ChangeRef%0020previous%0020=%0020sameFeature%0020?%0020changedFilesTree.selectedValue()%0020:%0020null;%000A%0009%0009Set<String>%0020collapsed%0020=%0020new%0020LinkedHashSet<>();%000A%0009%0009if%0020(sameFeature)%0020{%000A%0009%0009%0009for%0020(CompactUi.TreeNode<ChangeRef>%0020root%0020:%0020changedFilesTree.roots())%0020{%000A%0009%0009%0009%0009if%0020(!root.expanded()%0020&&%0020root.value%0020!=%0020null)%0020collapsed.add(commitKey(root.value.commitIndex()));%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009commitChanges.clear();%000A%0009%0009List<CompactUi.TreeNode<ChangeRef>>%0020roots%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020currentLinkedCommits.size();%0020i++)%0020{%000A%0009%0009%0009RepoState.LinkedCommit%0020lc%0020=%0020currentLinkedCommits.get(i);%000A%0009%0009%0009DagEngine.FeatureSourceChanges%0020ch;%000A%0009%0009%0009try%0020{%000A%0009%0009%0009%0009ch%0020=%0020DagEngine.sourceChangesForCommit(repo,%0020lc.commit().id());%000A%0009%0009%0009}%0020catch%0020(RuntimeException%0020ex)%0020{%000A%0009%0009%0009%0009ch%0020=%0020new%0020DagEngine.FeatureSourceChanges(java.util.Map.of(),%0020java.util.Map.of(),%0020List.of());%000A%0009%0009%0009}%000A%0009%0009%0009commitChanges.add(ch);%000A%0009%0009%0009List<String>%0020files%0020=%0020ch.changedFiles();%000A%0009%0009%0009CompactUi.TreeNode<ChangeRef>%0020commitNode%0020=%0020CompactUi.node(commitLabel(lc,%0020files.size()),%0020new%0020ChangeRef(i,%0020null));%000A%0009%0009%0009for%0020(String%0020f%0020:%0020files)%0020{%000A%0009%0009%0009%0009commitNode.add(CompactUi.node(fileStatus(ch,%0020f)%0020+%0020"%0020%0020"%0020+%0020f,%0020new%0020ChangeRef(i,%0020f)));%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(files.isEmpty())%0020commitNode.branch(false);%000A%0009%0009%0009roots.add(commitNode);%000A%0009%0009}%000A%0009%0009treeFeatureId%0020=%0020selectedFeatureId;%000A%0009%0009changedFilesTree.roots(roots);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020roots.size();%0020i++)%0020{%000A%0009%0009%0009if%0020(!collapsed.contains(commitKey(i)))%0020changedFilesTree.expand(roots.get(i));%000A%0009%0009}%000A%000A%0009%0009CompactUi.TreeNode<ChangeRef>%0020target%0020=%0020previous%0020==%0020null%0020?%0020null%0020:%0020findRef(roots,%0020previous);%000A%0009%0009if%0020(target%0020==%0020null)%0020target%0020=%0020firstFileLeaf(roots);%000A%0009%0009if%0020(target%0020==%0020null%0020&&%0020!roots.isEmpty())%0020target%0020=%0020roots.get(0);%000A%0009%0009if%0020(target%0020==%0020null)%0020{%000A%0009%0009%0009selectedCommitIndex%0020=%0020-1;%000A%0009%0009%0009selectedFile%0020=%0020null;%000A%0009%0009%0009clearDiff("Linked%0020commits%0020have%0020no%0020file%0020deltas.");%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009//%0020Make%0020sure%0020the%0020restored%0020leaf%0020is%0020visible%0020even%0020if%0020its%0020commit%0020was%0020collapsed.%000A%0009%0009if%0020(target.parent()%0020!=%0020null%0020&&%0020!target.parent().expanded())%0020changedFilesTree.expand(target.parent());%000A%0009%0009changedFilesTree.select(target);%000A%0009}%000A%000A%0009private%0020String%0020commitKey(int%0020i)%0020{%000A%0009%0009if%0020(i%0020<%00200%0020||%0020i%0020>=%0020currentLinkedCommits.size())%0020return%0020"#"%0020+%0020i;%000A%0009%0009RepoState.LinkedCommit%0020lc%0020=%0020currentLinkedCommits.get(i);%000A%0009%0009return%0020lc.nodeId().value()%0020+%0020"/"%0020+%0020lc.commit().id().value()%0020+%0020"/"%0020+%0020lc.commitIndex();%000A%0009}%000A%000A%0009private%0020static%0020String%0020commitLabel(RepoState.LinkedCommit%0020lc,%0020int%0020fileCount)%0020{%000A%0009%0009String%0020msg%0020=%0020lc.commit().message().replace('\n',%0020'%0020').trim();%000A%0009%0009if%0020(msg.length()%0020>%002048)%0020msg%0020=%0020msg.substring(0,%002047)%0020+%0020"%2026";%000A%0009%0009String%0020tag%0020=%0020lc.isBugFix()%0020?%0020"BUG_FIX"%0020:%0020(lc.isSubfeature()%0020?%0020"SUBFEATURE:"%0020+%0020lc.featureType().name()%0020:%0020lc.featureType().name());%000A%0009%0009//%0020Count%0020comes%0020before%0020the%0020branch/message%0020so%0020it%0020stays%0020visible%0020when%0020the%0020tree%0020column%0020is%0020narrow.%000A%0009%0009String%0020branch%0020=%0020lc.nodeName();%000A%0009%0009if%0020(branch.startsWith("feature/"))%0020branch%0020=%0020branch.substring("feature/".length());%000A%0009%0009return%0020lc.nodeId().value()%0020+%0020"%0020%0020["%0020+%0020tag%0020+%0020"]%0020%0020"%0020+%0020fileCount%0020+%0020(fileCount%0020==%00201%0020?%0020"%0020file"%0020:%0020"%0020files")%000A%0009%0009%0009%0009+%0020"%0020%0020"%0020+%0020branch%0020+%0020(msg.isEmpty()%0020?%0020""%0020:%0020"%0020%0020%2014%0020"%0020+%0020msg);%000A%0009}%000A%000A%0009/**%0020"+"%0020added,%0020"-"%0020deleted,%0020"%007E"%0020modified,%0020judged%0020from%0020that%0020commit's%0020own%0020before/after%0020snapshots.%0020*/%000A%0009private%0020static%0020String%0020fileStatus(DagEngine.FeatureSourceChanges%0020ch,%0020String%0020file)%0020{%000A%0009%0009boolean%0020before%0020=%0020ch.beforeFiles().containsKey(file);%000A%0009%0009boolean%0020after%0020=%0020ch.afterFiles().containsKey(file);%000A%0009%0009if%0020(!before%0020&&%0020after)%0020return%0020"+";%000A%0009%0009if%0020(before%0020&&%0020!after)%0020return%0020"-";%000A%0009%0009return%0020"%007E";%000A%0009}%000A%000A%0009private%0020static%0020CompactUi.TreeNode<ChangeRef>%0020findRef(List<CompactUi.TreeNode<ChangeRef>>%0020nodes,%0020ChangeRef%0020ref)%0020{%000A%0009%0009for%0020(CompactUi.TreeNode<ChangeRef>%0020n%0020:%0020nodes)%0020{%000A%0009%0009%0009if%0020(ref.equals(n.value))%0020return%0020n;%000A%0009%0009%0009CompactUi.TreeNode<ChangeRef>%0020c%0020=%0020findRef(n.children(),%0020ref);%000A%0009%0009%0009if%0020(c%0020!=%0020null)%0020return%0020c;%000A%0009%0009}%000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009private%0020static%0020CompactUi.TreeNode<ChangeRef>%0020firstFileLeaf(List<CompactUi.TreeNode<ChangeRef>>%0020roots)%0020{%000A%0009%0009for%0020(CompactUi.TreeNode<ChangeRef>%0020c%0020:%0020roots)%0020{%000A%0009%0009%0009for%0020(CompactUi.TreeNode<ChangeRef>%0020leaf%0020:%0020c.children())%0020{%000A%0009%0009%0009%0009if%0020(leaf.value%0020!=%0020null%0020&&%0020!leaf.value.isCommit())%0020return%0020leaf;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009/**%0020File%0020leaf:%0020diff%0020of%0020that%0020file%0020in%0020that%0020commit.%0020Commit%0020node:%0020commit%0020summary.%0020*/%000A%0009private%0020void%0020onChangeTreeSelected(CompactUi.TreeNode<ChangeRef>%0020node)%0020{%000A%0009%0009if%0020(node%0020==%0020null%0020||%0020node.value%0020==%0020null)%0020return;%000A%0009%0009ChangeRef%0020ref%0020=%0020node.value;%000A%0009%0009if%0020(ref.commitIndex()%0020<%00200%0020||%0020ref.commitIndex()%0020>=%0020commitChanges.size())%0020return;%000A%0009%0009selectedCommitIndex%0020=%0020ref.commitIndex();%000A%0009%0009if%0020(ref.isCommit())%0020{%000A%0009%0009%0009selectedFile%0020=%0020null;%000A%0009%0009%0009showCommitSummary(ref.commitIndex());%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009selectedFile%0020=%0020ref.file();%000A%0009%0009%0009currentChanges%0020=%0020commitChanges.get(ref.commitIndex());%000A%0009%0009%0009renderFileDiff();%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020showCommitSummary(int%0020idx)%0020{%000A%0009%0009RepoState.LinkedCommit%0020lc%0020=%0020currentLinkedCommits.get(idx);%000A%0009%0009DagEngine.FeatureSourceChanges%0020ch%0020=%0020commitChanges.get(idx);%000A%0009%0009List<String>%0020lines%0020=%0020new%0020ArrayList<>();%000A%0009%0009String%0020kindLabel%0020=%0020lc.isBugFix()%0020?%0020"BUG_FIX%0020"%0020:%0020(lc.isSubfeature()%0020?%0020"SUBFEATURE["%0020+%0020lc.featureType().name()%0020+%0020"]%0020"%0020:%0020"FEATURE%0020");%000A%0009%0009lines.add(kindLabel%0020+%0020lc.nodeId().value()%0020+%0020"%0020%0020("%0020+%0020lc.commit().id().value()%0020+%0020")"%000A%0009%0009%0009%0009+%0020(lc.isSubfeature()%0020?%0020"%0020%0020->%0020"%0020+%0020lc.parentFeatureId().value()%0020:%0020""));%000A%0009%0009lines.add("Branch:%0020%0020"%0020+%0020lc.nodeName());%000A%0009%0009lines.add("Author:%0020%0020"%0020+%0020lc.commit().author()%0020+%0020"%0020%0020%0020%0020"%000A%0009%0009%0009%0009+%0020COMMENT_TIME_FMT.format(Instant.ofEpochMilli(lc.commit().createdAtMs())));%000A%0009%0009lines.add("Message:%0020"%0020+%0020lc.commit().message());%000A%0009%0009lines.add("");%000A%0009%0009lines.add("Changed%0020files%0020("%0020+%0020ch.changedFiles().size()%0020+%0020"):");%000A%0009%0009for%0020(String%0020f%0020:%0020ch.changedFiles())%0020{%000A%0009%0009%0009lines.add("%0020%0020"%0020+%0020fileStatus(ch,%0020f)%0020+%0020"%0020%0020"%0020+%0020f);%000A%0009%0009}%000A%0009%0009lines.add("");%000A%0009%0009lines.add("Click%0020a%0020file%0020under%0020this%0020commit%0020to%0020open%0020its%0020side-by-side%0020diff;%0020click%0020the%0020[+]/[-]%0020marker%0020to%0020collapse%0020or%0020expand.");%000A%0009%0009List<SideBySideDiff.Row>%0020rows%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(String%0020l%0020:%0020lines)%0020rows.add(new%0020SideBySideDiff.Row(0,%0020l,%00200,%0020l,%0020SideBySideDiff.Kind.EQUAL,%0020-1));%000A%0009%0009currentChanges%0020=%0020ch;%000A%0009%0009leftHeader.text("COMMIT%0020"%0020+%0020lc.nodeId().value()%0020+%0020"%0020::%0020SUMMARY");%000A%0009%0009rightHeader.text(lc.nodeName()%0020+%0020"%0020::%0020"%0020+%0020ch.changedFiles().size()%0020+%0020"%0020file"%0020+%0020(ch.changedFiles().size()%0020==%00201%0020?%0020""%0020:%0020"s")%0020+%0020"%0020changed");%000A%0009%0009leftPane.rows(rows,%0020"");%000A%0009%0009rightPane.rows(rows,%0020"");%000A%0009}%000A%000A%0009/**%0020Index%0020of%0020the%0020linked%0020commit%0020currently%0020shown%0020(selected%0020commit%0020node%0020or%0020the%0020commit%0020owning%0020the%0020selected%0020file),%0020or%0020-1.%0020*/%000A%0009public%0020int%0020selectedCommitIndex()%0020{%000A%0009%0009return%0020selectedCommitIndex;%000A%0009}%000A%000A%0009/**%0020Changed%0020file%0020currently%0020shown%0020in%0020the%0020diff%0020pane,%0020or%0020null%0020when%0020a%0020commit%0020summary%0020is%0020shown.%0020*/%000A%0009public%0020String%0020selectedChangedFile()%0020{%000A%0009%0009return%0020selectedFile;%000A%0009}%000A%000A%0009private%0020void%0020renderFileDiff()%0020{%000A%0009%0009if%0020(selectedFile%0020==%0020null)%0020{%000A%0009%0009%0009clearDiff("Select%0020a%0020changed%0020file%0020on%0020the%0020left%0020to%0020inspect%0020its%0020side-by-side%0020diff.");%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009String%0020before%0020=%0020currentChanges.beforeFiles().getOrDefault(selectedFile,%0020"");%000A%0009%0009String%0020after%0020=%0020currentChanges.afterFiles().getOrDefault(selectedFile,%0020"");%000A%0009%0009SideBySideDiff.Result%0020diff%0020=%0020SideBySideDiff.align(before,%0020after);%000A%0009%0009String%0020commitId%0020=%0020selectedCommitIndex%0020>=%00200%0020&&%0020selectedCommitIndex%0020<%0020currentLinkedCommits.size()%000A%0009%0009%0009%0009?%0020currentLinkedCommits.get(selectedCommitIndex).nodeId().value()%0020:%0020"?";%000A%0009%0009leftHeader.text("BEFORE%0020"%0020+%0020commitId%0020+%0020"%0020::%0020"%0020+%0020selectedFile);%000A%0009%0009rightHeader.text("AFTER%0020"%0020+%0020commitId%0020+%0020"%0020::%0020"%0020+%0020selectedFile%0020+%0020"%0020("%0020+%0020diff.hunks().size()%0020+%0020"%0020hunks)");%000A%0009%0009leftPane.rows(diff.rows(),%0020"");%000A%0009%0009rightPane.rows(diff.rows(),%0020"");%000A%0009}%000A%000A%0009private%0020void%0020clearDiff(String%0020msg)%0020{%000A%0009%0009currentChanges%0020=%0020new%0020DagEngine.FeatureSourceChanges(java.util.Map.of(),%0020java.util.Map.of(),%0020List.of());%000A%0009%0009selectedFile%0020=%0020null;%000A%0009%0009changedFilesTree.roots(List.of());%000A%0009%0009leftHeader.text("BEFORE");%000A%0009%0009rightHeader.text("AFTER");%000A%0009%0009leftPane.rows(List.of(),%0020msg);%000A%0009%0009rightPane.rows(List.of(),%0020msg
+KEY 150 INSERT 4747 studio/FeaturesPanel.java /%0020Diff%0020navigation%0020bar%0020(PREV%0020/%0020NEXT%0020d
+KEY 170 INSERT 4783 studio/FeaturesPanel.java iff%0020hunk%0020+%0020hunk%0020position)%0020left%0020of%0020th
+KEY 190 INSERT 4819 studio/FeaturesPanel.java e%0020"ASSOCIATED%0020SOURCE%0020CHANGES"%0020header
+KEY 210 INSERT 4855 studio/FeaturesPanel.java %000A%0009/**%0020Context%0020rows%0020kept%0020above%0020the%0020ta
+KEY 230 INSERT 4891 studio/FeaturesPanel.java rget%0020hunk%0020when%0020jumping%0020to%0020it.%0020*/%000A%0009st
+KEY 250 INSERT 4927 studio/FeaturesPanel.java atic%0020final%0020int%0020DIFF_NAV_CONTEXT_ROWS
+KEY 270 INSERT 4963 studio/FeaturesPanel.java %0020=%00202;%000A%0009private%0020final%0020CompactUi.Butto
+KEY 290 INSERT 4999 studio/FeaturesPanel.java n%0020prevDiffBtn%0020=%0020CompactUi.button("PR
+KEY 310 INSERT 5035 studio/FeaturesPanel.java EV",%0020null);%000A%0009private%0020final%0020CompactUi
+KEY 330 INSERT 5071 studio/FeaturesPanel.java .Button%0020nextDiffBtn%0020=%0020CompactUi.butt
+KEY 350 INSERT 5107 studio/FeaturesPanel.java on("NEXT",%0020null);%000A%0009private%0020final%0020Com
+KEY 370 INSERT 5143 studio/FeaturesPanel.java pactUi.Label%0020diffHunkLabel%0020=%0020Compact
+KEY 390 INSERT 5179 studio/FeaturesPanel.java Ui.label("0/0");%000A%0009private%0020CompactUi.
+KEY 410 INSERT 5215 studio/FeaturesPanel.java Label%0020changesHdr;%000A%0009private%0020JPanel%0020di
+KEY 430 INSERT 5251 studio/FeaturesPanel.java ffNavBar;%000A%0009/**%0020Start%0020row%0020of%0020each%0020con
+KEY 450 INSERT 5287 studio/FeaturesPanel.java tiguous%0020run%0020of%0020changed%0020rows%0020in%0020the%0020d
+KEY 470 INSERT 5323 studio/FeaturesPanel.java isplayed%0020side-by-side%0020diff.%0020*/%000A%0009priv
+KEY 490 INSERT 5359 studio/FeaturesPanel.java ate%0020List<Integer>%0020diffHunkStarts%0020=%0020L
+KEY 510 INSERT 5395 studio/FeaturesPanel.java ist.of();%000A%0009/**%0020Currently%0020navigated%0020h
+KEY 530 INSERT 5431 studio/FeaturesPanel.java unk%0020(0-based),%0020or%0020-1%0020before%0020the%0020firs
+KEY 550 INSERT 5467 studio/FeaturesPanel.java t%0020jump%0020/%0020when%0020there%0020are%0020no%0020hunks.%0020*/
+KEY 570 INSERT 5503 studio/FeaturesPanel.java %000A%0009private%0020int%0020currentDiffHunk%0020=%0020-1;%000A
+KEY 590 INSERT 5539 studio/FeaturesPanel.java %0009/**%0020Identity%0020of%0020the%0020displayed%0020diff%0020
+KEY 610 INSERT 5575 studio/FeaturesPanel.java (feature,%0020commit,%0020file)%0020so%0020refreshes
+KEY 630 INSERT 5611 studio/FeaturesPanel.java %0020of%0020the%0020same%0020diff%0020keep%0020the%0020hunk%0020posi
+KEY 650 INSERT 5647 studio/FeaturesPanel.java tion.%0020*/%000A%0009private%0020String%0020displayedDi
+KEY 670 INSERT 5683 studio/FeaturesPanel.java ffKey;%000A%0009/**%0020Vertical%0020scroll%0020offset%0020(
+KEY 690 INSERT 5719 studio/FeaturesPanel.java px)%0020last%0020requested%0020by%0020diff%0020navigatio
+KEY 710 INSERT 5755 studio/FeaturesPanel.java n,%0020kept%0020even%0020when%0020the%0020view%0020is%0020not%0020la
+KEY 730 INSERT 5791 studio/FeaturesPanel.java id%0020out%0020yet.%0020*/%000A%0009private%0020int%0020diffNavS
+KEY 750 INSERT 5827 studio/FeaturesPanel.java crollY;%000A%000A%0009/**%000A%0009%0020*%0020Identifies%0020a%0020row%0020o
+KEY 770 INSERT 5863 studio/FeaturesPanel.java f%0020the%0020associated-changes%0020tree:%0020{@cod
+KEY 790 INSERT 5899 studio/FeaturesPanel.java e%0020file%0020==%0020null}%0020is%0020a%0020commit%0020node,%000A%0009%0020
+KEY 810 INSERT 5935 studio/FeaturesPanel.java *%0020otherwise%0020a%0020changed-file%0020leaf%0020unde
+KEY 830 INSERT 5971 studio/FeaturesPanel.java r%0020the%0020commit%0020at%0020{@code%0020commitIndex}.
+KEY 850 INSERT 6007 studio/FeaturesPanel.java %000A%0009%0020*/%000A%0009public%0020record%0020ChangeRef(int%0020c
+KEY 870 INSERT 6043 studio/FeaturesPanel.java ommitIndex,%0020String%0020file)%0020{%000A%0009%0009public%0020
+KEY 890 INSERT 6079 studio/FeaturesPanel.java boolean%0020isCommit()%0020{%0020return%0020file%0020==%0020
+KEY 910 INSERT 6115 studio/FeaturesPanel.java null;%0020}%000A%0009}%000A%000A%0009//%0020Version%0020generator%0020ou
+KEY 930 INSERT 6151 studio/FeaturesPanel.java tput%0020banner%000A%0009private%0020final%0020List<Comp
+KEY 950 INSERT 6187 studio/FeaturesPanel.java actUi.ScrollView>%0020diffScrolls%0020=%0020new%0020
+KEY 970 INSERT 6223 studio/FeaturesPanel.java ArrayList<>();%000A%0009private%0020final%0020JPanel
+KEY 990 INSERT 6259 studio/FeaturesPanel.java %0020versionReportPanel%0020=%0020new%0020JPanel(new
+KEY 1010 INSERT 6295 studio/FeaturesPanel.java %0020BorderLayout(6,%00202));%000A%0009private%0020final
+KEY 1030 INSERT 6331 studio/FeaturesPanel.java %0020CompactUi.Label%0020versionReportTitle%0020
+KEY 1050 INSERT 6367 studio/FeaturesPanel.java =%0020CompactUi.label("CUSTOM%0020VERSION%0020GE
+KEY 1070 INSERT 6403 studio/FeaturesPanel.java NERATOR");%000A%0009private%0020final%0020CompactUi.
+KEY 1090 INSERT 6439 studio/FeaturesPanel.java TextArea%0020versionReportArea%0020=%0020Compact
+KEY 1110 INSERT 6475 studio/FeaturesPanel.java Ui.textArea();%000A%0009private%0020GeneratedVer
+KEY 1130 INSERT 6511 studio/FeaturesPanel.java sionReport%0020lastReport;%000A%000A%0009public%0020Feat
+KEY 1150 INSERT 6547 studio/FeaturesPanel.java uresPanel(Actions%0020actions)%0020{%000A%0009%0009super
+KEY 1170 INSERT 6583 studio/FeaturesPanel.java (new%0020BorderLayout(4,%00204));%000A%0009%0009this.act
+KEY 1190 INSERT 6619 studio/FeaturesPanel.java ions%0020=%0020actions;%000A%0009%0009setBackground(Comp
+KEY 1210 INSERT 6655 studio/FeaturesPanel.java actUi.BG);%000A%0009%0009setBorder(BorderFactory
+KEY 1230 INSERT 6691 studio/FeaturesPanel.java .createEmptyBorder(4,%00204,%00204,%00204));%000A%000A%0009%0009
+KEY 1250 INSERT 6727 studio/FeaturesPanel.java //%0020Top%0020action%0020bar%000A%0009%0009JPanel%0020topBar%0020=%0020
+KEY 1270 INSERT 6763 studio/FeaturesPanel.java new%0020JPanel(new%0020BorderLayout(6,%00202));%000A
+KEY 1290 INSERT 6799 studio/FeaturesPanel.java %0009%0009topBar.setBackground(CompactUi.BG_
+KEY 1310 INSERT 6835 studio/FeaturesPanel.java LO);%000A%0009%0009topBar.setBorder(BorderFactor
+KEY 1330 INSERT 6871 studio/FeaturesPanel.java y.createCompoundBorder(%000A%0009%0009%0009%0009BorderFa
+KEY 1350 INSERT 6907 studio/FeaturesPanel.java ctory.createLineBorder(CompactUi.EDG
+KEY 1370 INSERT 6943 studio/FeaturesPanel.java E_LO),%000A%0009%0009%0009%0009BorderFactory.createEmpty
+KEY 1390 INSERT 6979 studio/FeaturesPanel.java Border(4,%00206,%00204,%00206)));%000A%000A%0009%0009headerLabel
+KEY 1410 INSERT 7015 studio/FeaturesPanel.java .setFont(CompactUi.font(10,%0020true));%000A
+KEY 1430 INSERT 7051 studio/FeaturesPanel.java %0009%0009headerLabel.color(CompactUi.TITLE_
+KEY 1450 INSERT 7087 studio/FeaturesPanel.java TEXT);%000A%0009%0009topBar.add(headerLabel,%0020Bor
+KEY 1470 INSERT 7123 studio/FeaturesPanel.java derLayout.WEST);%000A%000A%0009%0009JPanel%0020btnRow%0020=%0020
+KEY 1490 INSERT 7159 studio/FeaturesPanel.java new%0020JPanel(new%0020FlowLayout(FlowLayout
+KEY 1510 INSERT 7195 studio/FeaturesPanel.java .RIGHT,%00204,%00200));%000A%0009%0009btnRow.setOpaque(f
+KEY 1530 INSERT 7231 studio/FeaturesPanel.java alse);%000A%0009%0009newFeatureToggleBtn%0020=%0020Compa
+KEY 1550 INSERT 7267 studio/FeaturesPanel.java ctUi.toggle("+%0020NEW%0020FEATURE",%0020false,%0020
+KEY 1570 INSERT 7303 studio/FeaturesPanel.java this::toggleNewFeatureForm);%000A%0009%0009newFe
+KEY 1590 INSERT 7339 studio/FeaturesPanel.java atureToggleBtn.setPreferredSize(new%0020
+KEY 1610 INSERT 7375 studio/FeaturesPanel.java Dimension(112,%002020));%000A%0009%0009CompactUi.But
+KEY 1630 INSERT 7411 studio/FeaturesPanel.java ton%0020btnSelectAll%0020=%0020compactBtn("SELEC
+KEY 1650 INSERT 7447 studio/FeaturesPanel.java T%0020ALL",%002084,%0020this::selectAllFeatures)
+KEY 1670 INSERT 7483 studio/FeaturesPanel.java ;%000A%0009%0009CompactUi.Button%0020btnClear%0020=%0020comp
+KEY 1690 INSERT 7519 studio/FeaturesPanel.java actBtn("CLEAR%0020SEL",%002078,%0020this::clearS
+KEY 1710 INSERT 7555 studio/FeaturesPanel.java election);%000A%0009%0009CompactUi.Button%0020btnGen
+KEY 1730 INSERT 7591 studio/FeaturesPanel.java erate%0020=%0020compactBtn("GENERATE%0020VERSION
+KEY 1750 INSERT 7627 studio/FeaturesPanel.java ",%0020132,%0020()%0020->%0020generateSelectedVersio
+KEY 1770 INSERT 7663 studio/FeaturesPanel.java n());%000A%0009%0009btnRow.add(newFeatureToggleB
+KEY 1790 INSERT 7699 studio/FeaturesPanel.java tn);%000A%0009%0009btnRow.add(btnSelectAll);%000A%0009%0009b
+KEY 1810 INSERT 7735 studio/FeaturesPanel.java tnRow.add(btnClear);%000A%0009%0009btnRow.add(bt
+KEY 1830 INSERT 7771 studio/FeaturesPanel.java nGenerate);%000A%0009%0009topBar.add(btnRow,%0020Bor
+KEY 1850 INSERT 7807 studio/FeaturesPanel.java derLayout.EAST);%000A%000A%0009%0009versionStatusLab
+KEY 1870 INSERT 7843 studio/FeaturesPanel.java el.setFont(CompactUi.font(9,%0020false))
+KEY 1890 INSERT 7879 studio/FeaturesPanel.java ;%000A%0009%0009versionStatusLabel.color(Compact
+KEY 1910 INSERT 7915 studio/FeaturesPanel.java Ui.ACCENT);%000A%0009%0009topBar.add(versionStat
+KEY 1930 INSERT 7951 studio/FeaturesPanel.java usLabel,%0020BorderLayout.SOUTH);%000A%0009%0009add(
+KEY 1950 INSERT 7987 studio/FeaturesPanel.java topBar,%0020BorderLayout.NORTH);%000A%000A%0009%0009//%0020L
+KEY 1970 INSERT 8023 studio/FeaturesPanel.java eft%0020top:%0020Feature%0020DAG%0020list%0020with%0020check
+KEY 1990 INSERT 8059 studio/FeaturesPanel.java boxes%000A%0009%0009JPanel%0020leftCol%0020=%0020new%0020JPanel(
+KEY 2010 INSERT 8095 studio/FeaturesPanel.java new%0020BorderLayout(0,%00203));%000A%0009%0009leftCol.s
+KEY 2030 INSERT 8131 studio/FeaturesPanel.java etBackground(CompactUi.BG_LO);%000A%0009%0009lef
+KEY 2050 INSERT 8167 studio/FeaturesPanel.java tCol.setBorder(BorderFactory.createL
+KEY 2070 INSERT 8203 studio/FeaturesPanel.java ineBorder(CompactUi.EDGE_LO));%000A%0009%0009lef
+KEY 2090 INSERT 8239 studio/FeaturesPanel.java tCol.setPreferredSize(new%0020Dimension(
+KEY 2110 INSERT 8275 studio/FeaturesPanel.java 300,%0020500));%000A%000A%0009%0009CompactUi.Label%0020listH
+KEY 2130 INSERT 8311 studio/FeaturesPanel.java eader%0020=%0020CompactUi.label("%0020%0020FEATURE%0020D
+KEY 2150 INSERT 8347 studio/FeaturesPanel.java AG%0020(CHECK%0020FOR%0020SUBSET,%0020CLICK%0020TO%0020INSPE
+KEY 2170 INSERT 8383 studio/FeaturesPanel.java CT)");%000A%0009%0009listHeader.setFont(CompactU
+KEY 2190 INSERT 8419 studio/FeaturesPanel.java i.font(9,%0020true));%000A%0009%0009listHeader.color
+KEY 2210 INSERT 8455 studio/FeaturesPanel.java (CompactUi.TEXT_DIM);%000A%0009%0009listHeader.s
+KEY 2230 INSERT 8491 studio/FeaturesPanel.java etPreferredSize(new%0020Dimension(280,%00201
+KEY 2250 INSERT 8527 studio/FeaturesPanel.java 8));%000A%0009%0009leftCol.add(listHeader,%0020Borde
+KEY 2270 INSERT 8563 studio/FeaturesPanel.java rLayout.NORTH);%000A%000A%0009%0009CompactUi.ScrollV
+KEY 2290 INSERT 8599 studio/FeaturesPanel.java iew%0020listScroll%0020=%0020CompactUi.scrollVie
+KEY 2310 INSERT 8635 studio/FeaturesPanel.java w(featureList);%000A%0009%0009listScroll.horizon
+KEY 2330 INSERT 8671 studio/FeaturesPanel.java talPolicy(CompactUi.ScrollPolicy.NEV
+KEY 2350 INSERT 8707 studio/FeaturesPanel.java ER);%000A%0009%0009listScroll.unitIncrement(ROW_
+KEY 2370 INSERT 8743 studio/FeaturesPanel.java H);%000A%0009%0009leftCol.add(listScroll,%0020Border
+KEY 2390 INSERT 8779 studio/FeaturesPanel.java Layout.CENTER);%000A%000A%0009%0009//%0020Right:%0020inline%0020
+KEY 2410 INSERT 8815 studio/FeaturesPanel.java form%0020+%0020version%0020report%0020+%0020details/diff
+KEY 2430 INSERT 8851 studio/FeaturesPanel.java %0020split%000A%0009%0009JPanel%0020rightCol%0020=%0020new%0020JPane
+KEY 2450 INSERT 8887 studio/FeaturesPanel.java l(new%0020BorderLayout(4,%00204));%000A%0009%0009rightCo
+KEY 2470 INSERT 8923 studio/FeaturesPanel.java l.setBackground(CompactUi.BG);%000A%000A%0009%0009//
+KEY 2490 INSERT 8959 studio/FeaturesPanel.java %0020Build%0020inline%0020new-feature%0020form%000A%0009%0009Str
+KEY 2510 INSERT 8995 studio/FeaturesPanel.java ing[]%0020typeNames%0020=%0020Arrays.stream(Feat
+KEY 2530 INSERT 9031 studio/FeaturesPanel.java ureType.values()).map(FeatureType::n
+KEY 2550 INSERT 9067 studio/FeaturesPanel.java ame).toArray(String[]::new);%000A%0009%0009typeD
+KEY 2570 INSERT 9103 studio/FeaturesPanel.java ropdown%0020=%0020new%0020CompactUi.Dropdown(typ
+KEY 2590 INSERT 9139 studio/FeaturesPanel.java eNames,%0020null);%000A%0009%0009typeDropdown.setPre
+KEY 2610 INSERT 9175 studio/FeaturesPanel.java ferredSize(new%0020Dimension(120,%002020));%000A
+KEY 2630 INSERT 9211 studio/FeaturesPanel.java %0009%0009buildNewFeatureForm();%000A%0009%0009newFeatur
+KEY 2650 INSERT 9247 studio/FeaturesPanel.java eForm.setVisible(false);%000A%000A%0009%0009//%0020Build
+KEY 2670 INSERT 9283 studio/FeaturesPanel.java %0020version%0020generator%0020report%0020banner%000A%0009%0009v
+KEY 2690 INSERT 9319 studio/FeaturesPanel.java ersionReportPanel.setBackground(Comp
+KEY 2710 INSERT 9355 studio/FeaturesPanel.java actUi.LCD_BG);%000A%0009%0009versionReportPanel.
+KEY 2730 INSERT 9391 studio/FeaturesPanel.java setBorder(BorderFactory.createCompou
+KEY 2750 INSERT 9427 studio/FeaturesPanel.java ndBorder(%000A%0009%0009%0009%0009BorderFactory.createLi
+KEY 2770 INSERT 9463 studio/FeaturesPanel.java neBorder(CompactUi.ACCENT),%000A%0009%0009%0009%0009Bord
+KEY 2790 INSERT 9499 studio/FeaturesPanel.java erFactory.createEmptyBorder(4,%00206,%00204,
+KEY 2810 INSERT 9535 studio/FeaturesPanel.java %00206)));%000A%0009%0009versionReportTitle.setFont(
+KEY 2830 INSERT 9571 studio/FeaturesPanel.java CompactUi.font(9,%0020true));%000A%0009%0009versionR
+KEY 2850 INSERT 9607 studio/FeaturesPanel.java eportTitle.color(CompactUi.ACCENT);%000A
+KEY 2870 INSERT 9643 studio/FeaturesPanel.java %0009%0009CompactUi.Button%0020closeReport%0020=%0020com
+KEY 2890 INSERT 9679 studio/FeaturesPanel.java pactBtn("HIDE",%002046,%0020()%0020->%0020{%000A%0009%0009%0009versi
+KEY 2910 INSERT 9715 studio/FeaturesPanel.java onReportPanel.setVisible(false);%000A%0009%0009%0009
+KEY 2930 INSERT 9751 studio/FeaturesPanel.java revalidate();%000A%0009%0009});%000A%0009%0009JPanel%0020repHdr%0020
+KEY 2950 INSERT 9787 studio/FeaturesPanel.java =%0020new%0020JPanel(new%0020BorderLayout());%000A%0009%0009
+KEY 2970 INSERT 9823 studio/FeaturesPanel.java repHdr.setOpaque(false);%000A%0009%0009repHdr.ad
+KEY 2990 INSERT 9859 studio/FeaturesPanel.java d(versionReportTitle,%0020BorderLayout.W
+KEY 3010 INSERT 9895 studio/FeaturesPanel.java EST);%000A%0009%0009repHdr.add(closeReport,%0020Bord
+KEY 3030 INSERT 9931 studio/FeaturesPanel.java erLayout.EAST);%000A%0009%0009versionReportArea.
+KEY 3050 INSERT 9967 studio/FeaturesPanel.java editable(false).wrap(true);%000A%0009%0009versio
+KEY 3070 INSERT 10003 studio/FeaturesPanel.java nReportArea.setPreferredSize(new%0020Dim
+KEY 3090 INSERT 10039 studio/FeaturesPanel.java ension(400,%002062));%000A%0009%0009versionReportPan
+KEY 3110 INSERT 10075 studio/FeaturesPanel.java el.add(repHdr,%0020BorderLayout.NORTH);%000A
+KEY 3130 INSERT 10111 studio/FeaturesPanel.java %0009%0009versionReportPanel.add(versionRepo
+KEY 3150 INSERT 10147 studio/FeaturesPanel.java rtArea,%0020BorderLayout.CENTER);%000A%0009%0009vers
+KEY 3170 INSERT 10183 studio/FeaturesPanel.java ionReportPanel.setVisible(false);%000A%000A%0009
+KEY 3190 INSERT 10219 studio/FeaturesPanel.java %0009JPanel%0020topBanners%0020=%0020new%0020JPanel(new%0020
+KEY 3210 INSERT 10255 studio/FeaturesPanel.java BorderLayout(0,%00204));%000A%0009%0009topBanners.se
+KEY 3230 INSERT 10291 studio/FeaturesPanel.java tOpaque(false);%000A%0009%0009topBanners.add(new
+KEY 3250 INSERT 10327 studio/FeaturesPanel.java FeatureForm,%0020BorderLayout.NORTH);%000A%0009%0009
+KEY 3270 INSERT 10363 studio/FeaturesPanel.java topBanners.add(versionReportPanel,%0020B
+KEY 3290 INSERT 10399 studio/FeaturesPanel.java orderLayout.SOUTH);%000A%0009%0009rightCol.add(t
+KEY 3310 INSERT 10435 studio/FeaturesPanel.java opBanners,%0020BorderLayout.NORTH);%000A%000A%0009%0009/
+KEY 3330 INSERT 10471 studio/FeaturesPanel.java /%0020Feature%0020detail%0020card%000A%0009%0009JPanel%0020detai
+KEY 3350 INSERT 10507 studio/FeaturesPanel.java lCard%0020=%0020new%0020JPanel(new%0020BorderLayout(
+KEY 3370 INSERT 10543 studio/FeaturesPanel.java 4,%00204));%000A%0009%0009detailCard.setBackground(C
+KEY 3390 INSERT 10579 studio/FeaturesPanel.java ompactUi.BG_LO);%000A%0009%0009detailCard.setBor
+KEY 3410 INSERT 10615 studio/FeaturesPanel.java der(BorderFactory.createCompoundBord
+KEY 3430 INSERT 10651 studio/FeaturesPanel.java er(%000A%0009%0009%0009%0009BorderFactory.createLineBord
+KEY 3450 INSERT 10687 studio/FeaturesPanel.java er(CompactUi.EDGE_LO),%000A%0009%0009%0009%0009BorderFac
+KEY 3470 INSERT 10723 studio/FeaturesPanel.java tory.createEmptyBorder(6,%00208,%00206,%00208)))
+KEY 3490 INSERT 10759 studio/FeaturesPanel.java ;%000A%000A%0009%0009JPanel%0020detailHeader%0020=%0020new%0020JPane
+KEY 3510 INSERT 10795 studio/FeaturesPanel.java l(new%0020BorderLayout(6,%00202));%000A%0009%0009detailH
+KEY 3530 INSERT 10831 studio/FeaturesPanel.java eader.setOpaque(false);%000A%0009%0009detailTitl
+KEY 3550 INSERT 10867 studio/FeaturesPanel.java eLabel.setFont(CompactUi.font(12,%0020tr
+KEY 3570 INSERT 10903 studio/FeaturesPanel.java ue));%000A%0009%0009detailTitleLabel.color(Compa
+KEY 3590 INSERT 10939 studio/FeaturesPanel.java ctUi.TITLE_TEXT);%000A%0009%0009detailMetaLabel.
+KEY 3610 INSERT 10975 studio/FeaturesPanel.java setFont(CompactUi.font(9,%0020false));%000A%0009
+KEY 3630 INSERT 11011 studio/FeaturesPanel.java %0009detailMetaLabel.color(CompactUi.ACC
+KEY 3650 INSERT 11047 studio/FeaturesPanel.java ENT);%000A%0009%0009detailHeader.add(detailTitle
+KEY 3670 INSERT 11083 studio/FeaturesPanel.java Label,%0020BorderLayout.NORTH);%000A%0009%0009detail
+KEY 3690 INSERT 11119 studio/FeaturesPanel.java Header.add(detailMetaLabel,%0020BorderLa
+KEY 3710 INSERT 11155 studio/FeaturesPanel.java yout.SOUTH);%000A%000A%0009%0009detailArea.editable(
+KEY 3730 INSERT 11191 studio/FeaturesPanel.java false).wrap(true);%000A%0009%0009detailArea.setP
+KEY 3750 INSERT 11227 studio/FeaturesPanel.java referredSize(new%0020Dimension(500,%0020118)
+KEY 3770 INSERT 11263 studio/FeaturesPanel.java );%000A%0009%0009JPanel%0020commentBar%0020=%0020new%0020JPanel(
+KEY 3790 INSERT 11299 studio/FeaturesPanel.java new%0020BorderLayout(4,%00200));%000A%0009%0009commentBa
+KEY 3810 INSERT 11335 studio/FeaturesPanel.java r.setOpaque(false);%000A%0009%0009CompactUi.Labe
+KEY 3830 INSERT 11371 studio/FeaturesPanel.java l%0020cmLbl%0020=%0020CompactUi.label("COMMENT:"
+KEY 3850 INSERT 11407 studio/FeaturesPanel.java );%000A%0009%0009cmLbl.setFont(CompactUi.font(9,
+KEY 3870 INSERT 11443 studio/FeaturesPanel.java %0020true));%000A%0009%0009cmLbl.color(CompactUi.TEX
+KEY 3890 INSERT 11479 studio/FeaturesPanel.java T_DIM);%000A%0009%0009commentField.setPreferredS
+KEY 3910 INSERT 11515 studio/FeaturesPanel.java ize(new%0020Dimension(320,%002020));%000A%0009%0009Compa
+KEY 3930 INSERT 11551 studio/FeaturesPanel.java ctUi.Button%0020postBtn%0020=%0020compactBtn("PO
+KEY 3950 INSERT 11587 studio/FeaturesPanel.java ST%0020COMMENT",%0020104,%0020this::submitCommen
+KEY 3970 INSERT 11623 studio/FeaturesPanel.java tFromField);%000A%0009%0009commentBar.add(cmLbl,
+KEY 3990 INSERT 11659 studio/FeaturesPanel.java %0020BorderLayout.WEST);%000A%0009%0009commentBar.ad
+KEY 4010 INSERT 11695 studio/FeaturesPanel.java d(commentField,%0020BorderLayout.CENTER)
+KEY 4030 INSERT 11731 studio/FeaturesPanel.java ;%000A%0009%0009commentBar.add(postBtn,%0020BorderLa
+KEY 4050 INSERT 11767 studio/FeaturesPanel.java yout.EAST);%000A%000A%0009%0009detailCard.add(detail
+KEY 4070 INSERT 11803 studio/FeaturesPanel.java Header,%0020BorderLayout.NORTH);%000A%0009%0009detai
+KEY 4090 INSERT 11839 studio/FeaturesPanel.java lCard.add(detailArea,%0020BorderLayout.C
+KEY 4110 INSERT 11875 studio/FeaturesPanel.java ENTER);%000A%0009%0009detailCard.add(commentBar,
+KEY 4130 INSERT 11911 studio/FeaturesPanel.java %0020BorderLayout.SOUTH);%000A%000A%0009%0009//%0020Associat
+KEY 4150 INSERT 11947 studio/FeaturesPanel.java ed%0020source%0020changes%0020panel%0020(changed%0020fil
+KEY 4170 INSERT 11983 studio/FeaturesPanel.java es%0020tree%0020+%0020side-by-side%0020diff)%000A%0009%0009JPane
+KEY 4190 INSERT 12019 studio/FeaturesPanel.java l%0020changesCard%0020=%0020new%0020JPanel(new%0020Borde
+KEY 4210 INSERT 12055 studio/FeaturesPanel.java rLayout(4,%00202));%000A%0009%0009changesCard.setBac
+KEY 4230 INSERT 12091 studio/FeaturesPanel.java kground(CompactUi.BG_LO);%000A%0009%0009changesC
+KEY 4250 INSERT 12127 studio/FeaturesPanel.java ard.setBorder(BorderFactory.createLi
+KEY 4270 INSERT 12163 studio/FeaturesPanel.java neBorder(CompactUi.EDGE_LO));%000A%000A%0009%0009cha
+KEY 4290 INSERT 12199 studio/FeaturesPanel.java ngesHdr%0020=%0020CompactUi.label("ASSOCIATE
+KEY 4310 INSERT 12235 studio/FeaturesPanel.java D%0020SOURCE%0020CHANGES:%0020SIDE-BY-SIDE%0020SYNTA
+KEY 4330 INSERT 12271 studio/FeaturesPanel.java X%0020DIFF");%000A%0009%0009changesHdr.setFont(Compa
+KEY 4350 INSERT 12307 studio/FeaturesPanel.java ctUi.font(9,%0020true));%000A%0009%0009changesHdr.co
+KEY 4370 INSERT 12343 studio/FeaturesPanel.java lor(CompactUi.TEXT_DIM);%000A%0009%0009changesHd
+KEY 4390 INSERT 12379 studio/FeaturesPanel.java r.setPreferredSize(new%0020Dimension(300
+KEY 4410 INSERT 12415 studio/FeaturesPanel.java ,%002018));%000A%0009%0009changesCard.add(buildDiffN
+KEY 4430 INSERT 12451 studio/FeaturesPanel.java avHeader(),%0020BorderLayout.NORTH);%000A%000A%0009%0009
+KEY 4450 INSERT 12487 studio/FeaturesPanel.java //%0020Associated%0020commits%0020&%0020changed%0020file
+KEY 4470 INSERT 12523 studio/FeaturesPanel.java s:%0020small%0020titled%0020card%0020under%0020the%0020featu
+KEY 4490 INSERT 12559 studio/FeaturesPanel.java re%0020list%000A%0009%0009JPanel%0020changesTreeCard%0020=%0020n
+KEY 4510 INSERT 12595 studio/FeaturesPanel.java ew%0020JPanel(new%0020BorderLayout(0,%00203));%000A%0009
+KEY 4530 INSERT 12631 studio/FeaturesPanel.java %0009changesTreeCard.setBackground(Compa
+KEY 4550 INSERT 12667 studio/FeaturesPanel.java ctUi.BG_LO);%000A%0009%0009changesTreeCard.setBo
+KEY 4570 INSERT 12703 studio/FeaturesPanel.java rder(BorderFactory.createLineBorder(
+KEY 4590 INSERT 12739 studio/FeaturesPanel.java CompactUi.EDGE_LO));%000A%000A%0009%0009CompactUi.La
+KEY 4610 INSERT 12775 studio/FeaturesPanel.java bel%0020changesTreeHdr%0020=%0020CompactUi.label
+KEY 4630 INSERT 12811 studio/FeaturesPanel.java ("%0020%0020ASSOCIATED%0020COMMITS%0020&%0020CHANGED%0020FIL
+KEY 4650 INSERT 12847 studio/FeaturesPanel.java ES");%000A%0009%0009changesTreeHdr.setFont(Compa
+KEY 4670 INSERT 12883 studio/FeaturesPanel.java ctUi.font(9,%0020true));%000A%0009%0009changesTreeHd
+KEY 4690 INSERT 12919 studio/FeaturesPanel.java r.color(CompactUi.TEXT_DIM);%000A%0009%0009chang
+KEY 4710 INSERT 12955 studio/FeaturesPanel.java esTreeHdr.setPreferredSize(new%0020Dimen
+KEY 4730 INSERT 12991 studio/FeaturesPanel.java sion(280,%002018));%000A%0009%0009changesTreeCard.ad
+KEY 4750 INSERT 13027 studio/FeaturesPanel.java d(changesTreeHdr,%0020BorderLayout.NORTH
+KEY 4770 INSERT 13063 studio/FeaturesPanel.java );%000A%000A%0009%0009changedFilesTree%0020=%0020CompactUi.t
+KEY 4790 INSERT 13099 studio/FeaturesPanel.java reeView(this::onChangeTreeSelected);
+KEY 4810 INSERT 13135 studio/FeaturesPanel.java %000A%0009%0009changedFilesTree.setPreferredSize
+KEY 4830 INSERT 13171 studio/FeaturesPanel.java (new%0020Dimension(280,%0020200));%000A%0009%0009changes
+KEY 4850 INSERT 13207 studio/FeaturesPanel.java TreeCard.add(changedFilesTree,%0020Borde
+KEY 4870 INSERT 13243 studio/FeaturesPanel.java rLayout.CENTER);%000A%000A%0009%0009JPanel%0020diffPair%0020
+KEY 4890 INSERT 13279 studio/FeaturesPanel.java =%0020new%0020JPanel(new%0020GridLayout(1,%00202,%00203,
+KEY 4910 INSERT 13315 studio/FeaturesPanel.java %00200));%000A%0009%0009diffPair.setBackground(Compa
+KEY 4930 INSERT 13351 studio/FeaturesPanel.java ctUi.BG_LO);%000A%0009%0009JPanel%0020leftScroll%0020=%0020w
+KEY 4950 INSERT 13387 studio/FeaturesPanel.java rapDiffPane(leftPane,%0020leftHeader);%000A%0009
+KEY 4970 INSERT 13423 studio/FeaturesPanel.java %0009JPanel%0020rightScroll%0020=%0020wrapDiffPane(r
+KEY 4990 INSERT 13459 studio/FeaturesPanel.java ightPane,%0020rightHeader);%000A%0009%0009diffScroll
+KEY 5010 INSERT 13495 studio/FeaturesPanel.java s.get(0).syncScrollWith(diffScrolls.
+KEY 5030 INSERT 13531 studio/FeaturesPanel.java get(1));%000A%0009%0009diffPair.add(leftScroll);
+KEY 5050 INSERT 13567 studio/FeaturesPanel.java %000A%0009%0009diffPair.add(rightScroll);%000A%000A%0009%0009//%0020
+KEY 5070 INSERT 13603 studio/FeaturesPanel.java The%0020side-by-side%0020diff%0020takes%0020the%0020full
+KEY 5090 INSERT 13639 studio/FeaturesPanel.java %0020width%0020of%0020the%0020changes%0020card%000A%0009%0009changes
+KEY 5110 INSERT 13675 studio/FeaturesPanel.java Card.add(diffPair,%0020BorderLayout.CENT
+KEY 5130 INSERT 13711 studio/FeaturesPanel.java ER);%000A%000A%0009%0009CompactUi.SplitPane%0020rightSpl
+KEY 5150 INSERT 13747 studio/FeaturesPanel.java it%0020=%0020CompactUi.splitPane(false,%0020deta
+KEY 5170 INSERT 13783 studio/FeaturesPanel.java ilCard,%0020changesCard);%000A%0009%0009rightSplit.d
+KEY 5190 INSERT 13819 studio/FeaturesPanel.java ividerLocation(195);%000A%0009%0009rightSplit.di
+KEY 5210 INSERT 13855 studio/FeaturesPanel.java viderSize(6);%000A%0009%0009rightSplit.setBackgr
+KEY 5230 INSERT 13891 studio/FeaturesPanel.java ound(CompactUi.BG);%000A%0009%0009rightCol.add(r
+KEY 5250 INSERT 13927 studio/FeaturesPanel.java ightSplit,%0020BorderLayout.CENTER);%000A%000A%0009%0009
+KEY 5270 INSERT 13963 studio/FeaturesPanel.java //%0020Left%0020column:%0020feature%0020list%0020on%0020top,
+KEY 5290 INSERT 13999 studio/FeaturesPanel.java %0020associated%0020commits%0020&%0020changed%0020files%0020
+KEY 5310 INSERT 14035 studio/FeaturesPanel.java underneath%000A%0009%0009CompactUi.SplitPane%0020lef
+KEY 5330 INSERT 14071 studio/FeaturesPanel.java tSplit%0020=%0020CompactUi.splitPane(false,%0020
+KEY 5350 INSERT 14107 studio/FeaturesPanel.java leftCol,%0020changesTreeCard);%000A%0009%0009leftSpl
+KEY 5370 INSERT 14143 studio/FeaturesPanel.java it.dividerRatio(0.55);%000A%0009%0009leftSplit.d
+KEY 5390 INSERT 14179 studio/FeaturesPanel.java ividerSize(6);%000A%0009%0009leftSplit.minSizes(
+KEY 5410 INSERT 14215 studio/FeaturesPanel.java 120,%002080);%000A%0009%0009leftSplit.setBackground(
+KEY 5430 INSERT 14251 studio/FeaturesPanel.java CompactUi.BG);%000A%000A%0009%0009CompactUi.SplitPan
+KEY 5450 INSERT 14287 studio/FeaturesPanel.java e%0020mainSplit%0020=%0020CompactUi.splitPane(tr
+KEY 5470 INSERT 14323 studio/FeaturesPanel.java ue,%0020leftSplit,%0020rightCol);%000A%0009%0009mainSpli
+KEY 5490 INSERT 14359 studio/FeaturesPanel.java t.dividerRatio(0.28);%000A%0009%0009mainSplit.di
+KEY 5510 INSERT 14395 studio/FeaturesPanel.java viderSize(6);%000A%0009%0009mainSplit.setBackgro
+KEY 5530 INSERT 14431 studio/FeaturesPanel.java und(CompactUi.BG);%000A%0009%0009add(mainSplit,%0020
+KEY 5550 INSERT 14467 studio/FeaturesPanel.java BorderLayout.CENTER);%000A%0009}%000A%000A%0009private%0020v
+KEY 5570 INSERT 14503 studio/FeaturesPanel.java oid%0020buildNewFeatureForm()%0020{%000A%0009%0009newFea
+KEY 5590 INSERT 14539 studio/FeaturesPanel.java tureForm.setBackground(CompactUi.BG_
+KEY 5610 INSERT 14575 studio/FeaturesPanel.java HI);%000A%0009%0009newFeatureForm.setBorder(Bord
+KEY 5630 INSERT 14611 studio/FeaturesPanel.java erFactory.createCompoundBorder(%000A%0009%0009%0009%0009
+KEY 5650 INSERT 14647 studio/FeaturesPanel.java BorderFactory.createLineBorder(Compa
+KEY 5670 INSERT 14683 studio/FeaturesPanel.java ctUi.ACCENT),%000A%0009%0009%0009%0009BorderFactory.crea
+KEY 5690 INSERT 14719 studio/FeaturesPanel.java teEmptyBorder(6,%00208,%00206,%00208)));%000A%0009%0009GridB
+KEY 5710 INSERT 14755 studio/FeaturesPanel.java agConstraints%0020c%0020=%0020new%0020GridBagConstra
+KEY 5730 INSERT 14791 studio/FeaturesPanel.java ints();%000A%0009%0009c.insets%0020=%0020new%0020Insets(2,%00204
+KEY 5750 INSERT 14827 studio/FeaturesPanel.java ,%00202,%00204);%000A%0009%0009c.fill%0020=%0020GridBagConstrain
+KEY 5770 INSERT 14863 studio/FeaturesPanel.java ts.HORIZONTAL;%000A%000A%0009%0009idField.setPreferr
+KEY 5790 INSERT 14899 studio/FeaturesPanel.java edSize(new%0020Dimension(140,%002020));%000A%0009%0009ti
+KEY 5810 INSERT 14935 studio/FeaturesPanel.java tleField.setPreferredSize(new%0020Dimens
+KEY 5830 INSERT 14971 studio/FeaturesPanel.java ion(180,%002020));%000A%0009%0009depsField.setPrefer
+KEY 5850 INSERT 15007 studio/FeaturesPanel.java redSize(new%0020Dimension(180,%002020));%000A%0009%0009d
+KEY 5870 INSERT 15043 studio/FeaturesPanel.java escField.setPreferredSize(new%0020Dimens
+KEY 5890 INSERT 15079 studio/FeaturesPanel.java ion(260,%002020));%000A%0009%0009reasonField.setPref
+KEY 5910 INSERT 15115 studio/FeaturesPanel.java erredSize(new%0020Dimension(260,%002020));%000A%0009
+KEY 5930 INSERT 15151 studio/FeaturesPanel.java %0009priorityField.setPreferredSize(new%0020
+KEY 5950 INSERT 15187 studio/FeaturesPanel.java Dimension(60,%002020));%000A%0009%0009priorityField.
+KEY 5970 INSERT 15223 studio/FeaturesPanel.java text("0");%000A%000A%0009%0009c.gridy%0020=%00200;%000A%0009%0009c.gridx
+KEY 5990 INSERT 15259 studio/FeaturesPanel.java %0020=%00200;%0020c.weightx%0020=%00200;%0020newFeatureForm.
+KEY 6010 INSERT 15295 studio/FeaturesPanel.java add(formLbl("ID:"),%0020c);%000A%0009%0009c.gridx%0020=%0020
+KEY 6030 INSERT 15331 studio/FeaturesPanel.java 1;%0020c.weightx%0020=%00200.25;%0020newFeatureForm.
+KEY 6050 INSERT 15367 studio/FeaturesPanel.java add(idField,%0020c);%000A%0009%0009c.gridx%0020=%00202;%0020c.we
+KEY 6070 INSERT 15403 studio/FeaturesPanel.java ightx%0020=%00200;%0020newFeatureForm.add(formLb
+KEY 6090 INSERT 15439 studio/FeaturesPanel.java l("TITLE:"),%0020c);%000A%0009%0009c.gridx%0020=%00203;%0020c.we
+KEY 6110 INSERT 15475 studio/FeaturesPanel.java ightx%0020=%00200.35;%0020newFeatureForm.add(tit
+KEY 6130 INSERT 15511 studio/FeaturesPanel.java leField,%0020c);%000A%0009%0009c.gridx%0020=%00204;%0020c.weight
+KEY 6150 INSERT 15547 studio/FeaturesPanel.java x%0020=%00200;%0020newFeatureForm.add(formLbl("T
+KEY 6170 INSERT 15583 studio/FeaturesPanel.java YPE:"),%0020c);%000A%0009%0009c.gridx%0020=%00205;%0020c.weightx
+KEY 6190 INSERT 15619 studio/FeaturesPanel.java %0020=%00200.2;%0020newFeatureForm.add(typeDropd
+KEY 6210 INSERT 15655 studio/FeaturesPanel.java own,%0020c);%000A%000A%0009%0009c.gridy%0020=%00201;%000A%0009%0009c.gridx%0020=
+KEY 6230 INSERT 15691 studio/FeaturesPanel.java %00200;%0020c.weightx%0020=%00200;%0020newFeatureForm.ad
+KEY 6250 INSERT 15727 studio/FeaturesPanel.java d(formLbl("DESC:"),%0020c);%000A%0009%0009c.gridx%0020=%0020
+KEY 6270 INSERT 15763 studio/FeaturesPanel.java 1;%0020c.gridwidth%0020=%00203;%0020c.weightx%0020=%00200.6;
+KEY 6290 INSERT 15799 studio/FeaturesPanel.java %0020newFeatureForm.add(descField,%0020c);%000A%0009
+KEY 6310 INSERT 15835 studio/FeaturesPanel.java %0009c.gridwidth%0020=%00201;%000A%0009%0009c.gridx%0020=%00204;%0020c.w
+KEY 6330 INSERT 15871 studio/FeaturesPanel.java eightx%0020=%00200;%0020newFeatureForm.add(formL
+KEY 6350 INSERT 15907 studio/FeaturesPanel.java bl("DEPS:"),%0020c);%000A%0009%0009c.gridx%0020=%00205;%0020c.we
+KEY 6370 INSERT 15943 studio/FeaturesPanel.java ightx%0020=%00200.4;%0020newFeatureForm.add(deps
+KEY 6390 INSERT 15979 studio/FeaturesPanel.java Field,%0020c);%000A%000A%0009%0009c.gridy%0020=%00202;%000A%0009%0009c.gridx
+KEY 6410 INSERT 16015 studio/FeaturesPanel.java %0020=%00200;%0020c.weightx%0020=%00200;%0020newFeatureForm.
+KEY 6430 INSERT 16051 studio/FeaturesPanel.java add(formLbl("REASON:"),%0020c);%000A%0009%0009c.grid
+KEY 6450 INSERT 16087 studio/FeaturesPanel.java x%0020=%00201;%0020c.gridwidth%0020=%00202;%0020c.weightx%0020=%0020
+KEY 6470 INSERT 16123 studio/FeaturesPanel.java 0.6;%0020newFeatureForm.add(reasonField,
+KEY 6490 INSERT 16159 studio/FeaturesPanel.java %0020c);%000A%0009%0009c.gridwidth%0020=%00201;%000A%0009%0009c.gridx%0020=%0020
+KEY 6510 INSERT 16195 studio/FeaturesPanel.java 3;%0020c.weightx%0020=%00200;%0020newFeatureForm.add
+KEY 6530 INSERT 16231 studio/FeaturesPanel.java (formLbl("PRIORITY:"),%0020c);%000A%0009%0009c.gridx
+KEY 6550 INSERT 16267 studio/FeaturesPanel.java %0020=%00204;%0020c.weightx%0020=%00200.1;%0020newFeatureFor
+KEY 6570 INSERT 16303 studio/FeaturesPanel.java m.add(priorityField,%0020c);%000A%0009%0009c.gridx%0020=
+KEY 6590 INSERT 16339 studio/FeaturesPanel.java %00205;%0020c.weightx%0020=%00200.15;%000A%0009%0009CompactUi.Bu
+KEY 6610 INSERT 16375 studio/FeaturesPanel.java tton%0020addBtn%0020=%0020compactBtn("ADD%0020FEATUR
+KEY 6630 INSERT 16411 studio/FeaturesPanel.java E",%0020108,%0020this::submitNewFeatureForm)
+KEY 6650 INSERT 16447 studio/FeaturesPanel.java ;%000A%0009%0009newFeatureForm.add(addBtn,%0020c);%000A%000A
+KEY 6670 INSERT 16483 studio/FeaturesPanel.java %0009%0009formErrorLabel.setFont(CompactUi.f
+KEY 6690 INSERT 16519 studio/FeaturesPanel.java ont(9,%0020false));%000A%0009%0009formErrorLabel.col
+KEY 6710 INSERT 16555 studio/FeaturesPanel.java or(new%0020Color(0xFF7B7B));%000A%0009%0009c.gridy%0020=
+KEY 6730 INSERT 16591 studio/FeaturesPanel.java %00203;%0020c.gridx%0020=%00200;%0020c.gridwidth%0020=%00206;%0020c.
+KEY 6750 INSERT 16627 studio/FeaturesPanel.java weightx%0020=%00201.0;%000A%0009%0009newFeatureForm.add(
+KEY 6770 INSERT 16663 studio/FeaturesPanel.java formErrorLabel,%0020c);%000A%0009}%000A%000A%0009private%0020sta
+KEY 6790 INSERT 16699 studio/FeaturesPanel.java tic%0020CompactUi.Label%0020formLbl(String%0020t
+KEY 6810 INSERT 16735 studio/FeaturesPanel.java ext)%0020{%000A%0009%0009CompactUi.Label%0020l%0020=%0020Compact
+KEY 6830 INSERT 16771 studio/FeaturesPanel.java Ui.label(text);%000A%0009%0009l.setFont(CompactU
+KEY 6850 INSERT 16807 studio/FeaturesPanel.java i.font(9,%0020true));%000A%0009%0009l.color(CompactU
+KEY 6870 INSERT 16843 studio/FeaturesPanel.java i.TEXT_DIM);%000A%0009%0009return%0020l;%000A%0009}%000A%000A%0009privat
+KEY 6890 INSERT 16879 studio/FeaturesPanel.java e%0020static%0020CompactUi.Button%0020compactBtn
+KEY 6910 INSERT 16915 studio/FeaturesPanel.java (String%0020text,%0020int%0020w,%0020Runnable%0020action
+KEY 6930 INSERT 16951 studio/FeaturesPanel.java )%0020{%000A%0009%0009CompactUi.Button%0020b%0020=%0020CompactUi
+KEY 6950 INSERT 16987 studio/FeaturesPanel.java .button(text,%0020action);%000A%0009%0009b.setPrefer
+KEY 6970 INSERT 17023 studio/FeaturesPanel.java redSize(new%0020Dimension(w,%002020));%000A%0009%0009ret
+KEY 6990 INSERT 17059 studio/FeaturesPanel.java urn%0020b;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Header%0020row%0020of%0020th
+KEY 7010 INSERT 17095 studio/FeaturesPanel.java e%0020associated-changes%0020card:%0020a%0020compact
+KEY 7030 INSERT 17131 studio/FeaturesPanel.java %0020diff-navigation%0020bar%000A%0009%0020*%0020({@code%0020[PR
+KEY 7050 INSERT 17167 studio/FeaturesPanel.java EV]%0020[NEXT]%00201/3})%0020immediately%0020to%0020the%0020
+KEY 7070 INSERT 17203 studio/FeaturesPanel.java left%0020of%0020the%0020"ASSOCIATED%0020SOURCE%0020CHANG
+KEY 7090 INSERT 17239 studio/FeaturesPanel.java ES"%0020label.%000A%0009%0020*/%000A%0009private%0020JPanel%0020buil
+KEY 7110 INSERT 17275 studio/FeaturesPanel.java dDiffNavHeader()%0020{%000A%0009%0009JPanel%0020header%0020=
+KEY 7130 INSERT 17311 studio/FeaturesPanel.java %0020new%0020JPanel(new%0020BorderLayout(4,%00200));
+KEY 7150 INSERT 17347 studio/FeaturesPanel.java %000A%0009%0009header.setOpaque(false);%000A%0009%0009diffNa
+KEY 7170 INSERT 17383 studio/FeaturesPanel.java vBar%0020=%0020new%0020JPanel(new%0020FlowLayout(Flo
+KEY 7190 INSERT 17419 studio/FeaturesPanel.java wLayout.LEFT,%00202,%00201));%000A%0009%0009diffNavBar.s
+KEY 7210 INSERT 17455 studio/FeaturesPanel.java etOpaque(false);%000A%0009%0009diffNavBar.setBor
+KEY 7230 INSERT 17491 studio/FeaturesPanel.java der(BorderFactory.createEmptyBorder(
+KEY 7250 INSERT 17527 studio/FeaturesPanel.java 0,%00203,%00200,%00200));%000A%0009%0009prevDiffBtn.setPrefe
+KEY 7270 INSERT 17563 studio/FeaturesPanel.java rredSize(new%0020Dimension(36,%002016));%000A%0009%0009n
+KEY 7290 INSERT 17599 studio/FeaturesPanel.java extDiffBtn.setPreferredSize(new%0020Dime
+KEY 7310 INSERT 17635 studio/FeaturesPanel.java nsion(36,%002016));%000A%0009%0009prevDiffBtn.setToo
+KEY 7330 INSERT 17671 studio/FeaturesPanel.java lTipText("Previous%0020difference%0020(wraps
+KEY 7350 INSERT 17707 studio/FeaturesPanel.java %0020to%0020the%0020last)");%000A%0009%0009nextDiffBtn.setTo
+KEY 7370 INSERT 17743 studio/FeaturesPanel.java olTipText("Next%0020difference%0020(wraps%0020to
+KEY 7390 INSERT 17779 studio/FeaturesPanel.java %0020the%0020first)");%000A%0009%0009prevDiffBtn.onClick
+KEY 7410 INSERT 17815 studio/FeaturesPanel.java (this::prevDiff);%000A%0009%0009nextDiffBtn.onCl
+KEY 7430 INSERT 17851 studio/FeaturesPanel.java ick(this::nextDiff);%000A%0009%0009diffHunkLabel
+KEY 7450 INSERT 17887 studio/FeaturesPanel.java .setFont(CompactUi.font(9,%0020true));%000A%0009
+KEY 7470 INSERT 17923 studio/FeaturesPanel.java %0009diffHunkLabel.color(CompactUi.ACCEN
+KEY 7490 INSERT 17959 studio/FeaturesPanel.java T);%000A%0009%0009diffHunkLabel.setPreferredSize
+KEY 7510 INSERT 17995 studio/FeaturesPanel.java (new%0020Dimension(30,%002016));%000A%0009%0009diffNavBa
+KEY 7530 INSERT 18031 studio/FeaturesPanel.java r.add(prevDiffBtn);%000A%0009%0009diffNavBar.add
+KEY 7550 INSERT 18067 studio/FeaturesPanel.java (nextDiffBtn);%000A%0009%0009diffNavBar.add(diff
+KEY 7570 INSERT 18103 studio/FeaturesPanel.java HunkLabel);%000A%0009%0009header.add(diffNavBar,
+KEY 7590 INSERT 18139 studio/FeaturesPanel.java %0020BorderLayout.WEST);%000A%0009%0009header.add(ch
+KEY 7610 INSERT 18175 studio/FeaturesPanel.java angesHdr,%0020BorderLayout.CENTER);%000A%0009%0009up
+KEY 7630 INSERT 18211 studio/FeaturesPanel.java dateDiffNavControls();%000A%0009%0009return%0020head
+KEY 7650 INSERT 18247 studio/FeaturesPanel.java er;%000A%0009}%000A%000A%0009/**%0020Header%0020label%0020above%0020a%0020pu
+KEY 7670 INSERT 18283 studio/FeaturesPanel.java re%0020CompactUi%0020{@link%0020CompactUi.Scroll
+KEY 7690 INSERT 18319 studio/FeaturesPanel.java View}%0020around%0020one%0020diff%0020pane.%0020*/%000A%0009priv
+KEY 7710 INSERT 18355 studio/FeaturesPanel.java ate%0020JPanel%0020wrapDiffPane(DagPanel.Dif
+KEY 7730 INSERT 18391 studio/FeaturesPanel.java fPane%0020pane,%0020CompactUi.Label%0020header)%0020
+KEY 7750 INSERT 18427 studio/FeaturesPanel.java {%000A%0009%0009header.setFont(CompactUi.font(9,
+KEY 7770 INSERT 18463 studio/FeaturesPanel.java %0020true));%000A%0009%0009header.color(CompactUi.TI
+KEY 7790 INSERT 18499 studio/FeaturesPanel.java TLE_TEXT);%000A%0009%0009header.setOpaque(true);
+KEY 7810 INSERT 18535 studio/FeaturesPanel.java %000A%0009%0009header.setBackground(CompactUi.BG
+KEY 7830 INSERT 18571 studio/FeaturesPanel.java _HI);%000A%0009%0009header.setBorder(BorderFacto
+KEY 7850 INSERT 18607 studio/FeaturesPanel.java ry.createEmptyBorder(2,%00206,%00202,%00206));%000A%0009
+KEY 7870 INSERT 18643 studio/FeaturesPanel.java %0009CompactUi.ScrollView%0020sp%0020=%0020CompactUi
+KEY 7890 INSERT 18679 studio/FeaturesPanel.java .scrollView(pane);%000A%0009%0009sp.viewBackgrou
+KEY 7910 INSERT 18715 studio/FeaturesPanel.java nd(CompactUi.LCD_BG);%000A%0009%0009sp.unitIncre
+KEY 7930 INSERT 18751 studio/FeaturesPanel.java ment(DagPanel.DiffPane.ROW_H);%000A%0009%0009dif
+KEY 7950 INSERT 18787 studio/FeaturesPanel.java fScrolls.add(sp);%000A%0009%0009JPanel%0020p%0020=%0020new%0020J
+KEY 7970 INSERT 18823 studio/FeaturesPanel.java Panel(new%0020BorderLayout());%000A%0009%0009p.setBa
+KEY 7990 INSERT 18859 studio/FeaturesPanel.java ckground(CompactUi.LCD_BG);%000A%0009%0009p.setB
+KEY 8010 INSERT 18895 studio/FeaturesPanel.java order(BorderFactory.createLineBorder
+KEY 8030 INSERT 18931 studio/FeaturesPanel.java (CompactUi.EDGE_LO));%000A%0009%0009p.add(header
+KEY 8050 INSERT 18967 studio/FeaturesPanel.java ,%0020BorderLayout.NORTH);%000A%0009%0009p.add(sp,%0020B
+KEY 8070 INSERT 19003 studio/FeaturesPanel.java orderLayout.CENTER);%000A%0009%0009return%0020p;%000A%0009}%000A
+KEY 8090 INSERT 19039 studio/FeaturesPanel.java %000A%0009private%0020void%0020toggleNewFeatureForm(
+KEY 8110 INSERT 19075 studio/FeaturesPanel.java boolean%0020open)%0020{%000A%0009%0009newFeatureForm.set
+KEY 8130 INSERT 19111 studio/FeaturesPanel.java Visible(open);%000A%0009%0009formErrorLabel.text
+KEY 8150 INSERT 19147 studio/FeaturesPanel.java ("");%000A%0009%0009revalidate();%000A%0009%0009repaint();%000A%0009
+KEY 8170 INSERT 19183 studio/FeaturesPanel.java }%000A%000A%0009private%0020void%0020submitNewFeatureFor
+KEY 8190 INSERT 19219 studio/FeaturesPanel.java m()%0020{%000A%0009%0009try%0020{%000A%0009%0009%0009String%0020id%0020=%0020idField
+KEY 8210 INSERT 19255 studio/FeaturesPanel.java .text().trim();%000A%0009%0009%0009String%0020title%0020=%0020ti
+KEY 8230 INSERT 19291 studio/FeaturesPanel.java tleField.text().trim();%000A%0009%0009%0009String%0020de
+KEY 8250 INSERT 19327 studio/FeaturesPanel.java sc%0020=%0020descField.text().trim();%000A%0009%0009%0009Str
+KEY 8270 INSERT 19363 studio/FeaturesPanel.java ing%0020reason%0020=%0020reasonField.text().trim
+KEY 8290 INSERT 19399 studio/FeaturesPanel.java ();%000A%0009%0009%0009FeatureType%0020type%0020=%0020FeatureTyp
+KEY 8310 INSERT 19435 studio/FeaturesPanel.java e.valueOf(typeDropdown.selectedItem(
+KEY 8330 INSERT 19471 studio/FeaturesPanel.java ));%000A%0009%0009%0009List<String>%0020deps%0020=%0020new%0020Array
+KEY 8350 INSERT 19507 studio/FeaturesPanel.java List<>();%000A%0009%0009%0009String%0020rawDeps%0020=%0020depsFi
+KEY 8370 INSERT 19543 studio/FeaturesPanel.java eld.text().trim();%000A%0009%0009%0009if%0020(!rawDeps.i
+KEY 8390 INSERT 19579 studio/FeaturesPanel.java sEmpty())%0020{%000A%0009%0009%0009%0009for%0020(String%0020part%0020:%0020r
+KEY 8410 INSERT 19615 studio/FeaturesPanel.java awDeps.split(","))%0020{%000A%0009%0009%0009%0009%0009String%0020d%0020=
+KEY 8430 INSERT 19651 studio/FeaturesPanel.java %0020part.trim();%000A%0009%0009%0009%0009%0009if%0020(!d.isEmpty())
+KEY 8450 INSERT 19687 studio/FeaturesPanel.java %0020deps.add(d);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009String%0020r
+KEY 8470 INSERT 19723 studio/FeaturesPanel.java awPriority%0020=%0020priorityField.text().tr
+KEY 8490 INSERT 19759 studio/FeaturesPanel.java im();%000A%0009%0009%0009int%0020priority%0020=%0020rawPriority.
+KEY 8510 INSERT 19795 studio/FeaturesPanel.java isEmpty()%0020?%00200%0020:%0020Integer.parseInt(raw
+KEY 8530 INSERT 19831 studio/FeaturesPanel.java Priority);%000A%0009%0009%0009PlannedFeature%0020pf%0020=%0020ne
+KEY 8550 INSERT 19867 studio/FeaturesPanel.java w%0020PlannedFeature(id,%0020title,%0020type,%0020de
+KEY 8570 INSERT 19903 studio/FeaturesPanel.java sc,%0020reason,%0020deps)%000A%0009%0009%0009%0009%0009.withPriority
+KEY 8590 INSERT 19939 studio/FeaturesPanel.java (priority)%000A%0009%0009%0009%0009%0009.withCreatedAtEpochM
+KEY 8610 INSERT 19975 studio/FeaturesPanel.java s(System.currentTimeMillis());%000A%0009%0009%0009ad
+KEY 8630 INSERT 20011 studio/FeaturesPanel.java dPlannedFeature(pf);%000A%0009%0009%0009idField.text
+KEY 8650 INSERT 20047 studio/FeaturesPanel.java ("");%000A%0009%0009%0009titleField.text("");%000A%0009%0009%0009des
+KEY 8670 INSERT 20083 studio/FeaturesPanel.java cField.text("");%000A%0009%0009%0009reasonField.text
+KEY 8690 INSERT 20119 studio/FeaturesPanel.java ("");%000A%0009%0009%0009depsField.text("");%000A%0009%0009%0009prio
+KEY 8710 INSERT 20155 studio/FeaturesPanel.java rityField.text("0");%000A%0009%0009%0009formErrorLab
+KEY 8730 INSERT 20191 studio/FeaturesPanel.java el.text("");%000A%0009%0009%0009newFeatureToggleBtn.
+KEY 8750 INSERT 20227 studio/FeaturesPanel.java on(false);%000A%0009%0009%0009newFeatureForm.setVisi
+KEY 8770 INSERT 20263 studio/FeaturesPanel.java ble(false);%000A%0009%0009%0009revalidate();%000A%0009%0009}%0020cat
+KEY 8790 INSERT 20299 studio/FeaturesPanel.java ch%0020(RuntimeException%0020ex)%0020{%000A%0009%0009%0009formEr
+KEY 8810 INSERT 20335 studio/FeaturesPanel.java rorLabel.text("Error:%0020"%0020+%0020ex.getMess
+KEY 8830 INSERT 20371 studio/FeaturesPanel.java age());%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020addPlan
+KEY 8850 INSERT 20407 studio/FeaturesPanel.java nedFeature(PlannedFeature%0020pf)%0020{%000A%0009%0009ac
+KEY 8870 INSERT 20443 studio/FeaturesPanel.java tions.onAddPlannedFeature(pf);%000A%0009%0009sel
+KEY 8890 INSERT 20479 studio/FeaturesPanel.java ectedFeatureId%0020=%0020pf.id();%000A%0009%0009refresh(
+KEY 8910 INSERT 20515 studio/FeaturesPanel.java );%000A%0009}%000A%000A%0009private%0020void%0020submitCommentFr
+KEY 8930 INSERT 20551 studio/FeaturesPanel.java omField()%0020{%000A%0009%0009String%0020text%0020=%0020commentF
+KEY 8950 INSERT 20587 studio/FeaturesPanel.java ield.text().trim();%000A%0009%0009if%0020(text.isEmp
+KEY 8970 INSERT 20623 studio/FeaturesPanel.java ty()%0020||%0020selectedFeatureId%0020==%0020null)%0020r
+KEY 8990 INSERT 20659 studio/FeaturesPanel.java eturn;%000A%0009%0009addCommentToSelected("the-m
+KEY 9010 INSERT 20695 studio/FeaturesPanel.java oon",%0020text);%000A%0009%0009commentField.text("")
+KEY 9030 INSERT 20731 studio/FeaturesPanel.java ;%000A%0009}%000A%000A%0009public%0020void%0020addCommentToSelec
+KEY 9050 INSERT 20767 studio/FeaturesPanel.java ted(String%0020author,%0020String%0020text)%0020{%000A%0009%0009
+KEY 9070 INSERT 20803 studio/FeaturesPanel.java if%0020(selectedFeatureId%0020==%0020null)%0020retur
+KEY 9090 INSERT 20839 studio/FeaturesPanel.java n;%000A%0009%0009FeatureComment%0020cm%0020=%0020new%0020Feature
+KEY 9110 INSERT 20875 studio/FeaturesPanel.java Comment(author,%0020Instant.now().toEpoc
+KEY 9130 INSERT 20911 studio/FeaturesPanel.java hMilli(),%0020text);%000A%0009%0009actions.onAddFeat
+KEY 9150 INSERT 20947 studio/FeaturesPanel.java ureComment(selectedFeatureId,%0020cm);%000A%0009
+KEY 9170 INSERT 20983 studio/FeaturesPanel.java %0009refresh();%000A%0009}%000A%000A%0009public%0020void%0020refresh
+KEY 9190 INSERT 21019 studio/FeaturesPanel.java ()%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo
+KEY 9210 INSERT 21055 studio/FeaturesPanel.java ();%000A%0009%0009if%0020(repo%0020==%0020null)%0020return;%000A%0009%0009Fe
+KEY 9230 INSERT 21091 studio/FeaturesPanel.java atureDag%0020dag%0020=%0020repo.featureDag();%000A%0009%0009
+KEY 9250 INSERT 21127 studio/FeaturesPanel.java //%0020Capabilities%0020list:%0020feature%0020priori
+KEY 9270 INSERT 21163 studio/FeaturesPanel.java ty%0020(highest%0020first),%0020then%0020creation%0020ti
+KEY 9290 INSERT 21199 studio/FeaturesPanel.java me%0020(newest%0020first).%000A%0009%0009List<PlannedFea
+KEY 9310 INSERT 21235 studio/FeaturesPanel.java ture>%0020ordered%0020=%0020dag.displayOrder(rep
+KEY 9330 INSERT 21271 studio/FeaturesPanel.java o);%000A%000A%0009%0009//%0020Remove%0020stale%0020selections%000A%0009%0009
+KEY 9350 INSERT 21307 studio/FeaturesPanel.java checkedFeatureIds.retainAll(dag.feat
+KEY 9370 INSERT 21343 studio/FeaturesPanel.java ures().keySet());%000A%0009%0009if%0020(selectedFeat
+KEY 9390 INSERT 21379 studio/FeaturesPanel.java ureId%0020==%0020null%0020||%0020!dag.features().con
+KEY 9410 INSERT 21415 studio/FeaturesPanel.java tainsKey(selectedFeatureId))%0020{%000A%0009%0009%0009se
+KEY 9430 INSERT 21451 studio/FeaturesPanel.java lectedFeatureId%0020=%0020ordered.isEmpty()%0020
+KEY 9450 INSERT 21487 studio/FeaturesPanel.java ?%0020null%0020:%0020ordered.get(0).id();%000A%0009%0009}%000A%000A%0009
+KEY 9470 INSERT 21523 studio/FeaturesPanel.java %0009int%0020implemented%0020=%00200;%000A%0009%0009for%0020(Planned
+KEY 9490 INSERT 21559 studio/FeaturesPanel.java Feature%0020pf%0020:%0020ordered)%0020{%000A%0009%0009%0009if%0020(!repo
+KEY 9510 INSERT 21595 studio/FeaturesPanel.java .commitsForPlannedFeature(pf.id()).i
+KEY 9530 INSERT 21631 studio/FeaturesPanel.java sEmpty())%0020{%000A%0009%0009%0009%0009implemented++;%000A%0009%0009%0009}%000A
+KEY 9550 INSERT 21667 studio/FeaturesPanel.java %0009%0009}%000A%0009%0009headerLabel.text("PROJECT%0020FEAT
+KEY 9570 INSERT 21703 studio/FeaturesPanel.java URES%0020DAG%0020("%0020+%0020ordered.size()%0020+%0020"%0020fea
+KEY 9590 INSERT 21739 studio/FeaturesPanel.java tures,%0020"%000A%0009%0009%0009%0009+%0020implemented%0020+%0020"%0020with%0020
+KEY 9610 INSERT 21775 studio/FeaturesPanel.java commits,%0020"%0020+%0020checkedFeatureIds.size(
+KEY 9630 INSERT 21811 studio/FeaturesPanel.java )%0020+%0020"%0020selected)");%000A%0009%0009featureList.set
+KEY 9650 INSERT 21847 studio/FeaturesPanel.java Features(ordered,%0020repo);%000A%0009%0009updateSel
+KEY 9670 INSERT 21883 studio/FeaturesPanel.java ectedFeatureView();%000A%0009%0009revalidate();%000A
+KEY 9690 INSERT 21919 studio/FeaturesPanel.java %0009%0009repaint();%000A%0009}%000A%000A%0009public%0020void%0020select
+KEY 9710 INSERT 21955 studio/FeaturesPanel.java Feature(String%0020featureId)%0020{%000A%0009%0009RepoSt
+KEY 9730 INSERT 21991 studio/FeaturesPanel.java ate%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(rep
+KEY 9750 INSERT 22027 studio/FeaturesPanel.java o%0020!=%0020null%0020&&%0020repo.featureDag().featu
+KEY 9770 INSERT 22063 studio/FeaturesPanel.java res().containsKey(featureId))%0020{%000A%0009%0009%0009s
+KEY 9790 INSERT 22099 studio/FeaturesPanel.java electedFeatureId%0020=%0020featureId;%000A%0009%0009%0009upd
+KEY 9810 INSERT 22135 studio/FeaturesPanel.java ateSelectedFeatureView();%000A%0009%0009%0009feature
+KEY 9830 INSERT 22171 studio/FeaturesPanel.java List.repaint();%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020Plan
+KEY 9850 INSERT 22207 studio/FeaturesPanel.java nedFeature%0020selectedFeature()%0020{%000A%0009%0009Rep
+KEY 9870 INSERT 22243 studio/FeaturesPanel.java oState%0020repo%0020=%0020actions.repo();%000A%0009%0009if%0020(
+KEY 9890 INSERT 22279 studio/FeaturesPanel.java repo%0020==%0020null%0020||%0020selectedFeatureId%0020==
+KEY 9910 INSERT 22315 studio/FeaturesPanel.java %0020null)%0020return%0020null;%000A%0009%0009return%0020repo.fe
+KEY 9930 INSERT 22351 studio/FeaturesPanel.java atureDag().find(selectedFeatureId).o
+KEY 9950 INSERT 22387 studio/FeaturesPanel.java rElse(null);%000A%0009}%000A%000A%0009public%0020void%0020toggle
+KEY 9970 INSERT 22423 studio/FeaturesPanel.java FeatureSelection(String%0020featureId)%0020{
+KEY 9990 INSERT 22459 studio/FeaturesPanel.java %000A%0009%0009if%0020(!checkedFeatureIds.add(featur
+KEY 10010 INSERT 22495 studio/FeaturesPanel.java eId))%0020{%000A%0009%0009%0009checkedFeatureIds.remove(
+KEY 10030 INSERT 22531 studio/FeaturesPanel.java featureId);%000A%0009%0009}%000A%0009%0009refresh();%000A%0009}%000A%000A%0009pu
+KEY 10050 INSERT 22567 studio/FeaturesPanel.java blic%0020Set<String>%0020selectedSubsetIds()
+KEY 10070 INSERT 22603 studio/FeaturesPanel.java %0020{%000A%0009%0009return%0020Set.copyOf(checkedFeatur
+KEY 10090 INSERT 22639 studio/FeaturesPanel.java eIds);%000A%0009}%000A%000A%0009public%0020void%0020selectAllFea
+KEY 10110 INSERT 22675 studio/FeaturesPanel.java tures()%0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions
+KEY 10130 INSERT 22711 studio/FeaturesPanel.java .repo();%000A%0009%0009if%0020(repo%0020==%0020null)%0020return;
+KEY 10150 INSERT 22747 studio/FeaturesPanel.java %000A%0009%0009checkedFeatureIds.clear();%000A%0009%0009chec
+KEY 10170 INSERT 22783 studio/FeaturesPanel.java kedFeatureIds.addAll(repo.featureDag
+KEY 10190 INSERT 22819 studio/FeaturesPanel.java ().features().keySet());%000A%0009%0009refresh()
+KEY 10210 INSERT 22855 studio/FeaturesPanel.java ;%000A%0009}%000A%000A%0009public%0020void%0020clearSelection()%0020
+KEY 10230 INSERT 22891 studio/FeaturesPanel.java {%000A%0009%0009checkedFeatureIds.clear();%000A%0009%0009ref
+KEY 10250 INSERT 22927 studio/FeaturesPanel.java resh();%000A%0009}%000A%000A%0009public%0020GeneratedVersion
+KEY 10270 INSERT 22963 studio/FeaturesPanel.java Report%0020generateSelectedVersion()%0020{%000A%0009
+KEY 10290 INSERT 22999 studio/FeaturesPanel.java %0009RepoState%0020repo%0020=%0020actions.repo();%000A%0009%0009
+KEY 10310 INSERT 23035 studio/FeaturesPanel.java if%0020(repo%0020==%0020null)%0020return%0020null;%000A%0009%0009if%0020
+KEY 10330 INSERT 23071 studio/FeaturesPanel.java (checkedFeatureIds.isEmpty())%0020{%000A%0009%0009%0009v
+KEY 10350 INSERT 23107 studio/FeaturesPanel.java ersionStatusLabel.text("Select%0020at%0020le
+KEY 10370 INSERT 23143 studio/FeaturesPanel.java ast%0020one%0020feature%0020checkbox%0020[x]%0020before%0020
+KEY 10390 INSERT 23179 studio/FeaturesPanel.java generating%0020a%0020custom%0020version.");%000A%0009%0009%0009r
+KEY 10410 INSERT 23215 studio/FeaturesPanel.java eturn%0020null;%000A%0009%0009}%000A%0009%0009DagEngine.SubsetVe
+KEY 10430 INSERT 23251 studio/FeaturesPanel.java rsionResult%0020subset%0020=%0020DagEngine.mater
+KEY 10450 INSERT 23287 studio/FeaturesPanel.java ializeFeatureSubset(%000A%0009%0009%0009%0009repo,%0020check
+KEY 10470 INSERT 23323 studio/FeaturesPanel.java edFeatureIds);%000A%0009%0009InMemoryJavaCompile
+KEY 10490 INSERT 23359 studio/FeaturesPanel.java r.CompileResult%0020compile%0020=%0020subset.fil
+KEY 10510 INSERT 23395 studio/FeaturesPanel.java es().isEmpty()%000A%0009%0009%0009%0009?%0020null%000A%0009%0009%0009%0009:%0020InMe
+KEY 10530 INSERT 23431 studio/FeaturesPanel.java moryJavaCompiler.compile(subset.file
+KEY 10550 INSERT 23467 studio/FeaturesPanel.java s());%000A%0009%0009lastReport%0020=%0020new%0020GeneratedVe
+KEY 10570 INSERT 23503 studio/FeaturesPanel.java rsionReport(subset,%0020compile);%000A%000A%0009%0009Str
+KEY 10590 INSERT 23539 studio/FeaturesPanel.java ing%0020closureIds%0020=%0020subset.resolvedFeat
+KEY 10610 INSERT 23575 studio/FeaturesPanel.java ures().stream()%000A%0009%0009%0009%0009.map(PlannedFeat
+KEY 10630 INSERT 23611 studio/FeaturesPanel.java ure::id)%000A%0009%0009%0009%0009.collect(Collectors.joi
+KEY 10650 INSERT 23647 studio/FeaturesPanel.java ning("%0020->%0020"));%000A%0009%0009StringBuilder%0020sb%0020=%0020
+KEY 10670 INSERT 23683 studio/FeaturesPanel.java new%0020StringBuilder();%000A%0009%0009sb.append("RE
+KEY 10690 INSERT 23719 studio/FeaturesPanel.java QUESTED:%0020").append(String.join(",%0020",
+KEY 10710 INSERT 23755 studio/FeaturesPanel.java %0020subset.requestedFeatureIds())).appe
+KEY 10730 INSERT 23791 studio/FeaturesPanel.java nd("\n");%000A%0009%0009sb.append("TRANSITIVE%0020CL
+KEY 10750 INSERT 23827 studio/FeaturesPanel.java OSURE%0020(").append(subset.resolvedFeat
+KEY 10770 INSERT 23863 studio/FeaturesPanel.java ures().size()).append("):%0020").append(
+KEY 10790 INSERT 23899 studio/FeaturesPanel.java closureIds).append("\n");%000A%0009%0009sb.appen
+KEY 10810 INSERT 23935 studio/FeaturesPanel.java d("OVERLAPS:%0020").append(subset.overla
+KEY 10830 INSERT 23971 studio/FeaturesPanel.java ps().size())%000A%0009%0009%0009%0009.append("%0020|%0020PATCH%0020C
+KEY 10850 INSERT 24007 studio/FeaturesPanel.java ONFLICTS:%0020").append(subset.conflicts
+KEY 10870 INSERT 24043 studio/FeaturesPanel.java ().size())%000A%0009%0009%0009%0009.append("%0020|%0020MATERIALI
+KEY 10890 INSERT 24079 studio/FeaturesPanel.java ZED%0020FILES:%0020").append(subset.files().
+KEY 10910 INSERT 24115 studio/FeaturesPanel.java size())%000A%0009%0009%0009%0009.append("%0020|%0020APPLIED%0020STEP
+KEY 10930 INSERT 24151 studio/FeaturesPanel.java S:%0020").append(subset.appliedSteps().s
+KEY 10950 INSERT 24187 studio/FeaturesPanel.java ize()).append("\n");%000A%0009%0009if%0020(!subset.o
+KEY 10970 INSERT 24223 studio/FeaturesPanel.java verlaps().isEmpty())%0020{%000A%0009%0009%0009for%0020(Patch
+KEY 10990 INSERT 24259 studio/FeaturesPanel.java Engine.PatchOverlap%0020ov%0020:%0020subset.over
+KEY 11010 INSERT 24295 studio/FeaturesPanel.java laps())%0020{%000A%0009%0009%0009%0009sb.append("%0020%0020[OVERLAP]
+KEY 11030 INSERT 24331 studio/FeaturesPanel.java %0020").append(ov.detail()).append("\n")
+KEY 11050 INSERT 24367 studio/FeaturesPanel.java ;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(compile%0020!=%0020null)%0020{%000A
+KEY 11070 INSERT 24403 studio/FeaturesPanel.java %0009%0009%0009sb.append("IN-MEMORY%0020COMPILE:%0020").
+KEY 11090 INSERT 24439 studio/FeaturesPanel.java append(compile.success()%0020?%0020"PASS%0020%2014%0020"
+KEY 11110 INSERT 24475 studio/FeaturesPanel.java %0020:%0020"FAIL%0020%2014%0020")%000A%0009%0009%0009%0009%0009.append(compile.f
+KEY 11130 INSERT 24511 studio/FeaturesPanel.java irstErrorSummary());%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009s
+KEY 11150 INSERT 24547 studio/FeaturesPanel.java b.append("IN-MEMORY%0020COMPILE:%0020(No%0020Jav
+KEY 11170 INSERT 24583 studio/FeaturesPanel.java a%0020files%0020materialized%0020%2014%0020selected%0020feat
+KEY 11190 INSERT 24619 studio/FeaturesPanel.java ures%0020have%0020no%0020linked%0020commits%0020yet)");%000A
+KEY 11210 INSERT 24655 studio/FeaturesPanel.java %0009%0009}%000A%000A%0009%0009versionReportArea.text(sb.toS
+KEY 11230 INSERT 24691 studio/FeaturesPanel.java tring());%000A%0009%0009versionReportPanel.setVi
+KEY 11250 INSERT 24727 studio/FeaturesPanel.java sible(true);%000A%0009%0009String%0020summary%0020=%0020"Cus
+KEY 11270 INSERT 24763 studio/FeaturesPanel.java tom%0020version:%0020"%0020+%0020subset.resolvedFeat
+KEY 11290 INSERT 24799 studio/FeaturesPanel.java ures().size()%0020+%0020"%0020features%0020in%0020closur
+KEY 11310 INSERT 24835 studio/FeaturesPanel.java e,%0020"%000A%0009%0009%0009%0009+%0020subset.overlaps().size()%0020
+KEY 11330 INSERT 24871 studio/FeaturesPanel.java +%0020"%0020overlaps,%0020"%0020+%0020subset.files().siz
+KEY 11350 INSERT 24907 studio/FeaturesPanel.java e()%0020+%0020"%0020files"%000A%0009%0009%0009%0009+%0020(compile%0020!=%0020nul
+KEY 11370 INSERT 24943 studio/FeaturesPanel.java l%0020?%0020(compile.success()%0020?%0020"%0020[COMPILE%0020
+KEY 11390 INSERT 24979 studio/FeaturesPanel.java PASS]"%0020:%0020"%0020[COMPILE%0020FAIL]")%0020:%0020"%0020[PLA
+KEY 11410 INSERT 25015 studio/FeaturesPanel.java NNED%0020ONLY]");%000A%0009%0009versionStatusLabel.t
+KEY 11430 INSERT 25051 studio/FeaturesPanel.java ext(summary);%000A%0009%0009actions.onStatusMess
+KEY 11450 INSERT 25087 studio/FeaturesPanel.java age(summary);%000A%0009%0009revalidate();%000A%0009%0009repa
+KEY 11470 INSERT 25123 studio/FeaturesPanel.java int();%000A%0009%0009return%0020lastReport;%000A%0009}%000A%000A%0009pub
+KEY 11490 INSERT 25159 studio/FeaturesPanel.java lic%0020GeneratedVersionReport%0020lastGener
+KEY 11510 INSERT 25195 studio/FeaturesPanel.java atedReport()%0020{%000A%0009%0009return%0020lastReport;%000A
+KEY 11530 INSERT 25231 studio/FeaturesPanel.java %0009}%000A%000A%0009public%0020String%0020detailText()%0020{%000A%0009%0009
+KEY 11550 INSERT 25267 studio/FeaturesPanel.java return%0020detailArea.text();%000A%0009}%000A%000A%0009publi
+KEY 11570 INSERT 25303 studio/FeaturesPanel.java c%0020DagPanel.DiffPane%0020leftDiffPane()%0020{
+KEY 11590 INSERT 25339 studio/FeaturesPanel.java %000A%0009%0009return%0020leftPane;%000A%0009}%000A%000A%0009public%0020DagP
+KEY 11610 INSERT 25375 studio/FeaturesPanel.java anel.DiffPane%0020rightDiffPane()%0020{%000A%0009%0009re
+KEY 11630 INSERT 25411 studio/FeaturesPanel.java turn%0020rightPane;%000A%0009}%000A%000A%0009public%0020CompactU
+KEY 11650 INSERT 25447 studio/FeaturesPanel.java i.TreeView<ChangeRef>%0020changedFilesTr
+KEY 11670 INSERT 25483 studio/FeaturesPanel.java ee()%0020{%000A%0009%0009return%0020changedFilesTree;%000A%0009}
+KEY 11690 INSERT 25519 studio/FeaturesPanel.java %000A%000A%0009/**%0020Formats%0020an%0020epoch-millis%0020creat
+KEY 11710 INSERT 25555 studio/FeaturesPanel.java ion%0020time%0020for%0020display,%0020or%0020"unknown"%0020w
+KEY 11730 INSERT 25591 studio/FeaturesPanel.java hen%0020unset.%0020*/%000A%0009private%0020static%0020String
+KEY 11750 INSERT 25627 studio/FeaturesPanel.java %0020createdText(long%0020epochMs)%0020{%000A%0009%0009retur
+KEY 11770 INSERT 25663 studio/FeaturesPanel.java n%0020epochMs%0020>%00200L%0020?%0020COMMENT_TIME_FMT.fo
+KEY 11790 INSERT 25699 studio/FeaturesPanel.java rmat(Instant.ofEpochMilli(epochMs))%0020
+KEY 11810 INSERT 25735 studio/FeaturesPanel.java :%0020"unknown";%000A%0009}%000A%000A%0009/**%0020Feature%0020ids%0020in
+KEY 11830 INSERT 25771 studio/FeaturesPanel.java %0020the%0020order%0020currently%0020displayed%0020in%0020th
+KEY 11850 INSERT 25807 studio/FeaturesPanel.java e%0020features%0020list.%0020*/%000A%0009public%0020List<Str
+KEY 11870 INSERT 25843 studio/FeaturesPanel.java ing>%0020displayedFeatureIds()%0020{%000A%0009%0009retur
+KEY 11890 INSERT 25879 studio/FeaturesPanel.java n%0020featureList.items.stream().map(Pla
+KEY 11910 INSERT 25915 studio/FeaturesPanel.java nnedFeature::id).toList();%000A%0009}%000A%000A%0009priv
+KEY 11930 INSERT 25951 studio/FeaturesPanel.java ate%0020void%0020updateSelectedFeatureView()
+KEY 11950 INSERT 25987 studio/FeaturesPanel.java %0020{%000A%0009%0009RepoState%0020repo%0020=%0020actions.repo()
+KEY 11970 INSERT 26023 studio/FeaturesPanel.java ;%000A%0009%0009if%0020(repo%0020==%0020null%0020||%0020selectedFeat
+KEY 11990 INSERT 26059 studio/FeaturesPanel.java ureId%0020==%0020null)%0020{%000A%0009%0009%0009detailTitleLabel
+KEY 12010 INSERT 26095 studio/FeaturesPanel.java .text("No%0020planned%0020features%0020in%0020this%0020p
+KEY 12030 INSERT 26131 studio/FeaturesPanel.java roject%0020yet");%000A%0009%0009%0009detailMetaLabel.tex
+KEY 12050 INSERT 26167 studio/FeaturesPanel.java t("Click%0020'+%0020NEW%0020FEATURE'%0020to%0020define%0020t
+KEY 12070 INSERT 26203 studio/FeaturesPanel.java his%0020project's%0020Feature%0020DAG.");%000A%0009%0009%0009det
+KEY 12090 INSERT 26239 studio/FeaturesPanel.java ailArea.text("Planned%0020features%0020captu
+KEY 12110 INSERT 26275 studio/FeaturesPanel.java re%0020what%0020each%0020capability%0020does,%0020why%0020it
+KEY 12130 INSERT 26311 studio/FeaturesPanel.java %0020exists%0020(architectural%0020reason),%0020"%000A%0009%0009
+KEY 12150 INSERT 26347 studio/FeaturesPanel.java %0009%0009%0009+%0020"which%0020other%0020features%0020it%0020depend
+KEY 12170 INSERT 26383 studio/FeaturesPanel.java s%0020on,%0020and%0020all%0020commits%0020that%0020implement
+KEY 12190 INSERT 26419 studio/FeaturesPanel.java %0020it.");%000A%0009%0009%0009currentLinkedCommits%0020=%0020Li
+KEY 12210 INSERT 26455 studio/FeaturesPanel.java st.of();%000A%0009%0009%0009clearDiff("Select%0020or%0020add
+KEY 12230 INSERT 26491 studio/FeaturesPanel.java %0020a%0020feature%0020to%0020view%0020its%0020associated%0020so
+KEY 12250 INSERT 26527 studio/FeaturesPanel.java urce%0020changes.");%000A%0009%0009%0009return;%000A%0009%0009}%000A%000A%0009%0009F
+KEY 12270 INSERT 26563 studio/FeaturesPanel.java eatureDag%0020dag%0020=%0020repo.featureDag();%000A%0009
+KEY 12290 INSERT 26599 studio/FeaturesPanel.java %0009PlannedFeature%0020pf%0020=%0020dag.get(selecte
+KEY 12310 INSERT 26635 studio/FeaturesPanel.java dFeatureId);%000A%0009%0009List<PlannedFeature>%0020
+KEY 12330 INSERT 26671 studio/FeaturesPanel.java dependents%0020=%0020dag.dependentsOf(pf.id(
+KEY 12350 INSERT 26707 studio/FeaturesPanel.java ));%000A%0009%0009currentLinkedCommits%0020=%0020repo.co
+KEY 12370 INSERT 26743 studio/FeaturesPanel.java mmitsForPlannedFeature(pf.id());%000A%000A%0009%0009
+KEY 12390 INSERT 26779 studio/FeaturesPanel.java detailTitleLabel.text(pf.title()%0020+%0020"
+KEY 12410 INSERT 26815 studio/FeaturesPanel.java %0020%0020["%0020+%0020pf.type().label().toUpperCase
+KEY 12430 INSERT 26851 studio/FeaturesPanel.java ()%0020+%0020"]");%000A%0009%0009detailMetaLabel.text("I
+KEY 12450 INSERT 26887 studio/FeaturesPanel.java D:%0020"%0020+%0020pf.id()%000A%0009%0009%0009%0009+%0020"%0020%0020%0020|%0020%0020%0020STATUS:
+KEY 12470 INSERT 26923 studio/FeaturesPanel.java %0020"%0020+%0020(currentLinkedCommits.isEmpty()
+KEY 12490 INSERT 26959 studio/FeaturesPanel.java %000A%0009%0009%0009%0009?%0020"PLANNED%0020(0%0020commits)"%000A%0009%0009%0009%0009:%0020"
+KEY 12510 INSERT 26995 studio/FeaturesPanel.java IMPLEMENTED%0020("%0020+%0020currentLinkedCommit
+KEY 12530 INSERT 27031 studio/FeaturesPanel.java s.size()%0020+%0020"%0020commit"%0020+%0020(currentLinke
+KEY 12550 INSERT 27067 studio/FeaturesPanel.java dCommits.size()%0020==%00201%0020?%0020""%0020:%0020"s")%0020+%0020"
+KEY 12570 INSERT 27103 studio/FeaturesPanel.java )")%000A%0009%0009%0009%0009+%0020"%0020%0020%0020|%0020%0020%0020PRIORITY:%0020"%0020+%0020pf.p
+KEY 12590 INSERT 27139 studio/FeaturesPanel.java riority()%000A%0009%0009%0009%0009+%0020"%0020%0020%0020|%0020%0020%0020CREATED:%0020"%0020+
+KEY 12610 INSERT 27175 studio/FeaturesPanel.java %0020createdText(FeatureDag.effectiveCre
+KEY 12630 INSERT 27211 studio/FeaturesPanel.java atedAt(pf,%0020repo)));%000A%000A%0009%0009StringBuilder
+KEY 12650 INSERT 27247 studio/FeaturesPanel.java %0020sb%0020=%0020new%0020StringBuilder();%000A%0009%0009sb.appe
+KEY 12670 INSERT 27283 studio/FeaturesPanel.java nd("DESCRIPTION:\n").append(pf.descr
+KEY 12690 INSERT 27319 studio/FeaturesPanel.java iption().isEmpty()%0020?%0020"(none)"%0020:%0020pf.d
+KEY 12710 INSERT 27355 studio/FeaturesPanel.java escription()).append("\n\n");%000A%0009%0009sb.a
+KEY 12730 INSERT 27391 studio/FeaturesPanel.java ppend("REASON%0020/%0020ARCHITECTURAL%0020RATION
+KEY 12750 INSERT 27427 studio/FeaturesPanel.java ALE:\n").append(pf.reason().isEmpty(
+KEY 12770 INSERT 27463 studio/FeaturesPanel.java )%0020?%0020"(none)"%0020:%0020pf.reason()).append("
+KEY 12790 INSERT 27499 studio/FeaturesPanel.java \n\n");%000A%0009%0009sb.append("DEPENDS%0020ON:%0020").
+KEY 12810 INSERT 27535 studio/FeaturesPanel.java append(pf.dependsOn().isEmpty()%0020?%0020"(
+KEY 12830 INSERT 27571 studio/FeaturesPanel.java root%0020%2014%0020no%0020dependencies)"%0020:%0020String.jo
+KEY 12850 INSERT 27607 studio/FeaturesPanel.java in(",%0020",%0020pf.dependsOn())).append("\n
+KEY 12870 INSERT 27643 studio/FeaturesPanel.java ");%000A%0009%0009sb.append("REQUIRED%0020BY:%0020").app
+KEY 12890 INSERT 27679 studio/FeaturesPanel.java end(dependents.isEmpty()%000A%0009%0009%0009%0009?%0020"(lea
+KEY 12910 INSERT 27715 studio/FeaturesPanel.java f%0020%2014%0020no%0020dependents)"%000A%0009%0009%0009%0009:%0020dependents
+KEY 12930 INSERT 27751 studio/FeaturesPanel.java .stream().map(PlannedFeature::id).co
+KEY 12950 INSERT 27787 studio/FeaturesPanel.java llect(Collectors.joining(",%0020")));%000A%0009%0009
+KEY 12970 INSERT 27823 studio/FeaturesPanel.java if%0020(!currentLinkedCommits.isEmpty())
+KEY 12990 INSERT 27859 studio/FeaturesPanel.java %0020{%000A%0009%0009%0009sb.append("\nLINKED%0020COMMITS:")
+KEY 13010 INSERT 27895 studio/FeaturesPanel.java ;%000A%0009%0009%0009for%0020(RepoState.LinkedCommit%0020lc%0020
+KEY 13030 INSERT 27931 studio/FeaturesPanel.java :%0020currentLinkedCommits)%0020{%000A%0009%0009%0009%0009sb.app
+KEY 13050 INSERT 27967 studio/FeaturesPanel.java end("\n%0020%0020-%0020[").append(lc.nodeId().va
+KEY 13070 INSERT 28003 studio/FeaturesPanel.java lue()).append("%0020/%0020").append(lc.commi
+KEY 13090 INSERT 28039 studio/FeaturesPanel.java t().id().value())%000A%0009%0009%0009%0009%0009%0009.append("]%0020"
+KEY 13110 INSERT 28075 studio/FeaturesPanel.java ).append(lc.commit().message())%000A%0009%0009%0009%0009
+KEY 13130 INSERT 28111 studio/FeaturesPanel.java %0009%0009.append("%0020(").append(lc.commit().p
+KEY 13150 INSERT 28147 studio/FeaturesPanel.java atches().size()).append("%0020files)");%000A
+KEY 13170 INSERT 28183 studio/FeaturesPanel.java %0009%0009%0009}%000A%0009%0009}%000A%0009%0009sb.append("\n\nCOMMENTS%0020(
+KEY 13190 INSERT 28219 studio/FeaturesPanel.java ").append(pf.comments().size()).appe
+KEY 13210 INSERT 28255 studio/FeaturesPanel.java nd("):");%000A%0009%0009if%0020(pf.comments().isEmpt
+KEY 13230 INSERT 28291 studio/FeaturesPanel.java y())%0020{%000A%0009%0009%0009sb.append("\n%0020%0020(No%0020comment
+KEY 13250 INSERT 28327 studio/FeaturesPanel.java s%0020yet%0020%2014%0020post%0020one%0020below.)");%000A%0009%0009}%0020else
+KEY 13270 INSERT 28363 studio/FeaturesPanel.java %0020{%000A%0009%0009%0009for%0020(FeatureComment%0020cm%0020:%0020pf.co
+KEY 13290 INSERT 28399 studio/FeaturesPanel.java mments())%0020{%000A%0009%0009%0009%0009String%0020when%0020=%0020COMMEN
+KEY 13310 INSERT 28435 studio/FeaturesPanel.java T_TIME_FMT.format(Instant.ofEpochMil
+KEY 13330 INSERT 28471 studio/FeaturesPanel.java li(cm.createdAtMs()));%000A%0009%0009%0009%0009sb.append
+KEY 13350 INSERT 28507 studio/FeaturesPanel.java ("\n%0020%0020[").append(when).append("]%0020").
+KEY 13370 INSERT 28543 studio/FeaturesPanel.java append(cm.author()).append(":%0020").app
+KEY 13390 INSERT 28579 studio/FeaturesPanel.java end(cm.text());%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009detailAre
+KEY 13410 INSERT 28615 studio/FeaturesPanel.java a.text(sb.toString());%000A%000A%0009%0009rebuildCom
+KEY 13430 INSERT 28651 studio/FeaturesPanel.java mitTree(repo);%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Rebuilds
+KEY 13450 INSERT 28687 studio/FeaturesPanel.java %0020the%0020associated-changes%0020tree%0020for%0020the
+KEY 13470 INSERT 28723 studio/FeaturesPanel.java %0020selected%0020feature:%0020one%0020top-level%0020nod
+KEY 13490 INSERT 28759 studio/FeaturesPanel.java e%0020per%0020linked%0020commit,%000A%0009%0020*%0020with%0020that%0020c
+KEY 13510 INSERT 28795 studio/FeaturesPanel.java ommit's%0020changed%0020files%0020as%0020leaves%0020unde
+KEY 13530 INSERT 28831 studio/FeaturesPanel.java rneath.%0020Commits%0020start%0020expanded;%0020the%0020
+KEY 13550 INSERT 28867 studio/FeaturesPanel.java first%0020changed%0020file%000A%0009%0020*%0020of%0020the%0020first%0020
+KEY 13570 INSERT 28903 studio/FeaturesPanel.java commit%0020is%0020selected%0020so%0020its%0020diff%0020shows
+KEY 13590 INSERT 28939 studio/FeaturesPanel.java %0020immediately.%0020When%0020the%0020same%0020feature%0020
+KEY 13610 INSERT 28975 studio/FeaturesPanel.java is%0020refreshed%000A%0009%0020*%0020(e.g.%0020after%0020posting
+KEY 13630 INSERT 29011 studio/FeaturesPanel.java %0020a%0020comment)%0020the%0020previous%0020expansion%0020a
+KEY 13650 INSERT 29047 studio/FeaturesPanel.java nd%0020selection%0020are%0020kept.%000A%0009%0020*/%000A%0009private
+KEY 13670 INSERT 29083 studio/FeaturesPanel.java %0020void%0020rebuildCommitTree(RepoState%0020re
+KEY 13690 INSERT 29119 studio/FeaturesPanel.java po)%0020{%000A%0009%0009if%0020(selectedFeatureId%0020==%0020nul
+KEY 13710 INSERT 29155 studio/FeaturesPanel.java l%0020||%0020currentLinkedCommits.isEmpty())
+KEY 13730 INSERT 29191 studio/FeaturesPanel.java %0020{%000A%0009%0009%0009treeFeatureId%0020=%0020null;%000A%0009%0009%0009commi
+KEY 13750 INSERT 29227 studio/FeaturesPanel.java tChanges.clear();%000A%0009%0009%0009selectedCommitI
+KEY 13770 INSERT 29263 studio/FeaturesPanel.java ndex%0020=%0020-1;%000A%0009%0009%0009clearDiff("Planned%0020fea
+KEY 13790 INSERT 29299 studio/FeaturesPanel.java ture%0020%2014%0020no%0020commits%0020linked%0020yet.\n"%000A%0009%0009%0009
+KEY 13810 INSERT 29335 studio/FeaturesPanel.java %0009%0009+%0020"Link%0020commits%0020to%0020'"%0020+%0020(selectedF
+KEY 13830 INSERT 29371 studio/FeaturesPanel.java eatureId%0020==%0020null%0020?%0020""%0020:%0020selectedFeat
+KEY 13850 INSERT 29407 studio/FeaturesPanel.java ureId)%000A%0009%0009%0009%0009%0009+%0020"'%0020from%0020the%0020DELTA-DAG%0020
+KEY 13870 INSERT 29443 studio/FeaturesPanel.java commit%0020selector%0020to%0020inspect%0020source%0020ch
+KEY 13890 INSERT 29479 studio/FeaturesPanel.java anges%0020here.");%000A%0009%0009%0009return;%000A%0009%0009}%000A%000A%0009%0009boo
+KEY 13910 INSERT 29515 studio/FeaturesPanel.java lean%0020sameFeature%0020=%0020selectedFeatureId
+KEY 13930 INSERT 29551 studio/FeaturesPanel.java .equals(treeFeatureId);%000A%0009%0009ChangeRef%0020
+KEY 13950 INSERT 29587 studio/FeaturesPanel.java previous%0020=%0020sameFeature%0020?%0020changedFile
+KEY 13970 INSERT 29623 studio/FeaturesPanel.java sTree.selectedValue()%0020:%0020null;%000A%0009%0009Set<
+KEY 13990 INSERT 29659 studio/FeaturesPanel.java String>%0020collapsed%0020=%0020new%0020LinkedHashSe
+KEY 14010 INSERT 29695 studio/FeaturesPanel.java t<>();%000A%0009%0009if%0020(sameFeature)%0020{%000A%0009%0009%0009for%0020(
+KEY 14030 INSERT 29731 studio/FeaturesPanel.java CompactUi.TreeNode<ChangeRef>%0020root%0020:
+KEY 14050 INSERT 29767 studio/FeaturesPanel.java %0020changedFilesTree.roots())%0020{%000A%0009%0009%0009%0009if%0020
+KEY 14070 INSERT 29803 studio/FeaturesPanel.java (!root.expanded()%0020&&%0020root.value%0020!=%0020n
+KEY 14090 INSERT 29839 studio/FeaturesPanel.java ull)%0020collapsed.add(commitKey(root.va
+KEY 14110 INSERT 29875 studio/FeaturesPanel.java lue.commitIndex()));%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009com
+KEY 14130 INSERT 29911 studio/FeaturesPanel.java mitChanges.clear();%000A%0009%0009List<CompactUi
+KEY 14150 INSERT 29947 studio/FeaturesPanel.java .TreeNode<ChangeRef>>%0020roots%0020=%0020new%0020Ar
+KEY 14170 INSERT 29983 studio/FeaturesPanel.java rayList<>();%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020c
+KEY 14190 INSERT 30019 studio/FeaturesPanel.java urrentLinkedCommits.size();%0020i++)%0020{%000A%0009
+KEY 14210 INSERT 30055 studio/FeaturesPanel.java %0009%0009RepoState.LinkedCommit%0020lc%0020=%0020curren
+KEY 14230 INSERT 30091 studio/FeaturesPanel.java tLinkedCommits.get(i);%000A%0009%0009%0009DagEngine.
+KEY 14250 INSERT 30127 studio/FeaturesPanel.java FeatureSourceChanges%0020ch;%000A%0009%0009%0009try%0020{%000A%0009%0009
+KEY 14270 INSERT 30163 studio/FeaturesPanel.java %0009%0009ch%0020=%0020DagEngine.sourceChangesForCom
+KEY 14290 INSERT 30199 studio/FeaturesPanel.java mit(repo,%0020lc.commit().id());%000A%0009%0009%0009}%0020ca
+KEY 14310 INSERT 30235 studio/FeaturesPanel.java tch%0020(RuntimeException%0020ex)%0020{%000A%0009%0009%0009%0009ch%0020=
+KEY 14330 INSERT 30271 studio/FeaturesPanel.java %0020new%0020DagEngine.FeatureSourceChanges(
+KEY 14350 INSERT 30307 studio/FeaturesPanel.java java.util.Map.of(),%0020java.util.Map.of
+KEY 14370 INSERT 30343 studio/FeaturesPanel.java (),%0020List.of());%000A%0009%0009%0009}%000A%0009%0009%0009commitChange
+KEY 14390 INSERT 30379 studio/FeaturesPanel.java s.add(ch);%000A%0009%0009%0009List<String>%0020files%0020=%0020c
+KEY 14410 INSERT 30415 studio/FeaturesPanel.java h.changedFiles();%000A%0009%0009%0009CompactUi.TreeN
+KEY 14430 INSERT 30451 studio/FeaturesPanel.java ode<ChangeRef>%0020commitNode%0020=%0020CompactU
+KEY 14450 INSERT 30487 studio/FeaturesPanel.java i.node(commitLabel(lc,%0020files.size())
+KEY 14470 INSERT 30523 studio/FeaturesPanel.java ,%0020new%0020ChangeRef(i,%0020null));%000A%0009%0009%0009for%0020(S
+KEY 14490 INSERT 30559 studio/FeaturesPanel.java tring%0020f%0020:%0020files)%0020{%000A%0009%0009%0009%0009commitNode.ad
+KEY 14510 INSERT 30595 studio/FeaturesPanel.java d(CompactUi.node(fileStatus(ch,%0020f)%0020+
+KEY 14530 INSERT 30631 studio/FeaturesPanel.java %0020"%0020%0020"%0020+%0020f,%0020new%0020ChangeRef(i,%0020f)));%000A%0009%0009
+KEY 14550 INSERT 30667 studio/FeaturesPanel.java %0009}%000A%0009%0009%0009if%0020(files.isEmpty())%0020commitNod
+KEY 14570 INSERT 30703 studio/FeaturesPanel.java e.branch(false);%000A%0009%0009%0009roots.add(commit
+KEY 14590 INSERT 30739 studio/FeaturesPanel.java Node);%000A%0009%0009}%000A%0009%0009treeFeatureId%0020=%0020selecte
+KEY 14610 INSERT 30775 studio/FeaturesPanel.java dFeatureId;%000A%0009%0009changedFilesTree.roots
+KEY 14630 INSERT 30811 studio/FeaturesPanel.java (roots);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020roots
+KEY 14650 INSERT 30847 studio/FeaturesPanel.java .size();%0020i++)%0020{%000A%0009%0009%0009if%0020(!collapsed.co
+KEY 14670 INSERT 30883 studio/FeaturesPanel.java ntains(commitKey(i)))%0020changedFilesTr
+KEY 14690 INSERT 30919 studio/FeaturesPanel.java ee.expand(roots.get(i));%000A%0009%0009}%000A%000A%0009%0009Comp
+KEY 14710 INSERT 30955 studio/FeaturesPanel.java actUi.TreeNode<ChangeRef>%0020target%0020=%0020p
+KEY 14730 INSERT 30991 studio/FeaturesPanel.java revious%0020==%0020null%0020?%0020null%0020:%0020findRef(roo
+KEY 14750 INSERT 31027 studio/FeaturesPanel.java ts,%0020previous);%000A%0009%0009if%0020(target%0020==%0020null)
+KEY 14770 INSERT 31063 studio/FeaturesPanel.java %0020target%0020=%0020firstFileLeaf(roots);%000A%0009%0009if
+KEY 14790 INSERT 31099 studio/FeaturesPanel.java %0020(target%0020==%0020null%0020&&%0020!roots.isEmpty()
+KEY 14810 INSERT 31135 studio/FeaturesPanel.java )%0020target%0020=%0020roots.get(0);%000A%0009%0009if%0020(targe
+KEY 14830 INSERT 31171 studio/FeaturesPanel.java t%0020==%0020null)%0020{%000A%0009%0009%0009selectedCommitIndex%0020
+KEY 14850 INSERT 31207 studio/FeaturesPanel.java =%0020-1;%000A%0009%0009%0009selectedFile%0020=%0020null;%000A%0009%0009%0009cle
+KEY 14870 INSERT 31243 studio/FeaturesPanel.java arDiff("Linked%0020commits%0020have%0020no%0020file%0020
+KEY 14890 INSERT 31279 studio/FeaturesPanel.java deltas.");%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009//%0020Make%0020
+KEY 14910 INSERT 31315 studio/FeaturesPanel.java sure%0020the%0020restored%0020leaf%0020is%0020visible%0020ev
+KEY 14930 INSERT 31351 studio/FeaturesPanel.java en%0020if%0020its%0020commit%0020was%0020collapsed.%000A%0009%0009if
+KEY 14950 INSERT 31387 studio/FeaturesPanel.java %0020(target.parent()%0020!=%0020null%0020&&%0020!target
+KEY 14970 INSERT 31423 studio/FeaturesPanel.java .parent().expanded())%0020changedFilesTr
+KEY 14990 INSERT 31459 studio/FeaturesPanel.java ee.expand(target.parent());%000A%0009%0009change
+KEY 15010 INSERT 31495 studio/FeaturesPanel.java dFilesTree.select(target);%000A%0009}%000A%000A%0009priv
+KEY 15030 INSERT 31531 studio/FeaturesPanel.java ate%0020String%0020commitKey(int%0020i)%0020{%000A%0009%0009if%0020(
+KEY 15050 INSERT 31567 studio/FeaturesPanel.java i%0020<%00200%0020||%0020i%0020>=%0020currentLinkedCommits.s
+KEY 15070 INSERT 31603 studio/FeaturesPanel.java ize())%0020return%0020"#"%0020+%0020i;%000A%0009%0009RepoState.L
+KEY 15090 INSERT 31639 studio/FeaturesPanel.java inkedCommit%0020lc%0020=%0020currentLinkedCommit
+KEY 15110 INSERT 31675 studio/FeaturesPanel.java s.get(i);%000A%0009%0009return%0020lc.nodeId().value
+KEY 15130 INSERT 31711 studio/FeaturesPanel.java ()%0020+%0020"/"%0020+%0020lc.commit().id().value()%0020
+KEY 15150 INSERT 31747 studio/FeaturesPanel.java +%0020"/"%0020+%0020lc.commitIndex();%000A%0009}%000A%000A%0009priva
+KEY 15170 INSERT 31783 studio/FeaturesPanel.java te%0020static%0020String%0020commitLabel(RepoSta
+KEY 15190 INSERT 31819 studio/FeaturesPanel.java te.LinkedCommit%0020lc,%0020int%0020fileCount)%0020{
+KEY 15210 INSERT 31855 studio/FeaturesPanel.java %000A%0009%0009String%0020msg%0020=%0020lc.commit().message(
+KEY 15230 INSERT 31891 studio/FeaturesPanel.java ).replace('\n',%0020'%0020').trim();%000A%0009%0009if%0020(m
+KEY 15250 INSERT 31927 studio/FeaturesPanel.java sg.length()%0020>%002048)%0020msg%0020=%0020msg.substrin
+KEY 15270 INSERT 31963 studio/FeaturesPanel.java g(0,%002047)%0020+%0020"%2026";%000A%0009%0009String%0020tag%0020=%0020lc.is
+KEY 15290 INSERT 31999 studio/FeaturesPanel.java BugFix()%0020?%0020"BUG_FIX"%0020:%0020(lc.isSubfeat
+KEY 15310 INSERT 32035 studio/FeaturesPanel.java ure()%0020?%0020"SUBFEATURE:"%0020+%0020lc.featureTy
+KEY 15330 INSERT 32071 studio/FeaturesPanel.java pe().name()%0020:%0020lc.featureType().name(
+KEY 15350 INSERT 32107 studio/FeaturesPanel.java ));%000A%0009%0009//%0020Count%0020comes%0020before%0020the%0020bran
+KEY 15370 INSERT 32143 studio/FeaturesPanel.java ch/message%0020so%0020it%0020stays%0020visible%0020when%0020
+KEY 15390 INSERT 32179 studio/FeaturesPanel.java the%0020tree%0020column%0020is%0020narrow.%000A%0009%0009String%0020
+KEY 15410 INSERT 32215 studio/FeaturesPanel.java branch%0020=%0020lc.nodeName();%000A%0009%0009if%0020(branch
+KEY 15430 INSERT 32251 studio/FeaturesPanel.java .startsWith("feature/"))%0020branch%0020=%0020br
+KEY 15450 INSERT 32287 studio/FeaturesPanel.java anch.substring("feature/".length());
+KEY 15470 INSERT 32323 studio/FeaturesPanel.java %000A%0009%0009return%0020lc.nodeId().value()%0020+%0020"%0020%0020[
+KEY 15490 INSERT 32359 studio/FeaturesPanel.java "%0020+%0020tag%0020+%0020"]%0020%0020"%0020+%0020fileCount%0020+%0020(fileC
+KEY 15510 INSERT 32395 studio/FeaturesPanel.java ount%0020==%00201%0020?%0020"%0020file"%0020:%0020"%0020files")%000A%0009%0009%0009%0009
+KEY 15530 INSERT 32431 studio/FeaturesPanel.java +%0020"%0020%0020"%0020+%0020branch%0020+%0020(msg.isEmpty()%0020?%0020"
+KEY 15550 INSERT 32467 studio/FeaturesPanel.java "%0020:%0020"%0020%0020%2014%0020"%0020+%0020msg);%000A%0009}%000A%000A%0009/**%0020"+"%0020adde
+KEY 15570 INSERT 32503 studio/FeaturesPanel.java d,%0020"-"%0020deleted,%0020"%007E"%0020modified,%0020judged
+KEY 15590 INSERT 32539 studio/FeaturesPanel.java %0020from%0020that%0020commit's%0020own%0020before/after
+KEY 15610 INSERT 32575 studio/FeaturesPanel.java %0020snapshots.%0020*/%000A%0009private%0020static%0020Strin
+KEY 15630 INSERT 32611 studio/FeaturesPanel.java g%0020fileStatus(DagEngine.FeatureSource
+KEY 15650 INSERT 32647 studio/FeaturesPanel.java Changes%0020ch,%0020String%0020file)%0020{%000A%0009%0009boolean
+KEY 15670 INSERT 32683 studio/FeaturesPanel.java %0020before%0020=%0020ch.beforeFiles().containsK
+KEY 15690 INSERT 32719 studio/FeaturesPanel.java ey(file);%000A%0009%0009boolean%0020after%0020=%0020ch.after
+KEY 15710 INSERT 32755 studio/FeaturesPanel.java Files().containsKey(file);%000A%0009%0009if%0020(!be
+KEY 15730 INSERT 32791 studio/FeaturesPanel.java fore%0020&&%0020after)%0020return%0020"+";%000A%0009%0009if%0020(bef
+KEY 15750 INSERT 32827 studio/FeaturesPanel.java ore%0020&&%0020!after)%0020return%0020"-";%000A%0009%0009return%0020
+KEY 15770 INSERT 32863 studio/FeaturesPanel.java "%007E";%000A%0009}%000A%000A%0009private%0020static%0020CompactUi.T
+KEY 15790 INSERT 32899 studio/FeaturesPanel.java reeNode<ChangeRef>%0020findRef(List<Comp
+KEY 15810 INSERT 32935 studio/FeaturesPanel.java actUi.TreeNode<ChangeRef>>%0020nodes,%0020Ch
+KEY 15830 INSERT 32971 studio/FeaturesPanel.java angeRef%0020ref)%0020{%000A%0009%0009for%0020(CompactUi.Tree
+KEY 15850 INSERT 33007 studio/FeaturesPanel.java Node<ChangeRef>%0020n%0020:%0020nodes)%0020{%000A%0009%0009%0009if%0020(
+KEY 15870 INSERT 33043 studio/FeaturesPanel.java ref.equals(n.value))%0020return%0020n;%000A%0009%0009%0009Co
+KEY 15890 INSERT 33079 studio/FeaturesPanel.java mpactUi.TreeNode<ChangeRef>%0020c%0020=%0020find
+KEY 15910 INSERT 33115 studio/FeaturesPanel.java Ref(n.children(),%0020ref);%000A%0009%0009%0009if%0020(c%0020!=%0020
+KEY 15930 INSERT 33151 studio/FeaturesPanel.java null)%0020return%0020c;%000A%0009%0009}%000A%0009%0009return%0020null;%000A%0009
+KEY 15950 INSERT 33187 studio/FeaturesPanel.java }%000A%000A%0009private%0020static%0020CompactUi.TreeNod
+KEY 15970 INSERT 33223 studio/FeaturesPanel.java e<ChangeRef>%0020firstFileLeaf(List<Comp
+KEY 15990 INSERT 33259 studio/FeaturesPanel.java actUi.TreeNode<ChangeRef>>%0020roots)%0020{%000A
+KEY 16010 INSERT 33295 studio/FeaturesPanel.java %0009%0009for%0020(CompactUi.TreeNode<ChangeRef>
+KEY 16030 INSERT 33331 studio/FeaturesPanel.java %0020c%0020:%0020roots)%0020{%000A%0009%0009%0009for%0020(CompactUi.Tree
+KEY 16050 INSERT 33367 studio/FeaturesPanel.java Node<ChangeRef>%0020leaf%0020:%0020c.children())
+KEY 16070 INSERT 33403 studio/FeaturesPanel.java %0020{%000A%0009%0009%0009%0009if%0020(leaf.value%0020!=%0020null%0020&&%0020!le
+KEY 16090 INSERT 33439 studio/FeaturesPanel.java af.value.isCommit())%0020return%0020leaf;%000A%0009%0009
+KEY 16110 INSERT 33475 studio/FeaturesPanel.java %0009}%000A%0009%0009}%000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009/**%0020File%0020
+KEY 16130 INSERT 33511 studio/FeaturesPanel.java leaf:%0020diff%0020of%0020that%0020file%0020in%0020that%0020comm
+KEY 16150 INSERT 33547 studio/FeaturesPanel.java it.%0020Commit%0020node:%0020commit%0020summary.%0020*/%000A
+KEY 16170 INSERT 33583 studio/FeaturesPanel.java %0009private%0020void%0020onChangeTreeSelected(C
+KEY 16190 INSERT 33619 studio/FeaturesPanel.java ompactUi.TreeNode<ChangeRef>%0020node)%0020{
+KEY 16210 INSERT 33655 studio/FeaturesPanel.java %000A%0009%0009if%0020(node%0020==%0020null%0020||%0020node.value%0020==
+KEY 16230 INSERT 33691 studio/FeaturesPanel.java %0020null)%0020return;%000A%0009%0009ChangeRef%0020ref%0020=%0020nod
+KEY 16250 INSERT 33727 studio/FeaturesPanel.java e.value;%000A%0009%0009if%0020(ref.commitIndex()%0020<%00200
+KEY 16270 INSERT 33763 studio/FeaturesPanel.java %0020||%0020ref.commitIndex()%0020>=%0020commitChang
+KEY 16290 INSERT 33799 studio/FeaturesPanel.java es.size())%0020return;%000A%0009%0009selectedCommitI
+KEY 16310 INSERT 33835 studio/FeaturesPanel.java ndex%0020=%0020ref.commitIndex();%000A%0009%0009if%0020(ref.
+KEY 16330 INSERT 33871 studio/FeaturesPanel.java isCommit())%0020{%000A%0009%0009%0009selectedFile%0020=%0020null
+KEY 16350 INSERT 33907 studio/FeaturesPanel.java ;%000A%0009%0009%0009showCommitSummary(ref.commitInd
+KEY 16370 INSERT 33943 studio/FeaturesPanel.java ex());%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009selectedFile%0020=%0020
+KEY 16390 INSERT 33979 studio/FeaturesPanel.java ref.file();%000A%0009%0009%0009currentChanges%0020=%0020comm
+KEY 16410 INSERT 34015 studio/FeaturesPanel.java itChanges.get(ref.commitIndex());%000A%0009%0009
+KEY 16430 INSERT 34051 studio/FeaturesPanel.java %0009renderFileDiff();%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020
+KEY 16450 INSERT 34087 studio/FeaturesPanel.java void%0020showCommitSummary(int%0020idx)%0020{%000A%0009%0009
+KEY 16470 INSERT 34123 studio/FeaturesPanel.java RepoState.LinkedCommit%0020lc%0020=%0020currentL
+KEY 16490 INSERT 34159 studio/FeaturesPanel.java inkedCommits.get(idx);%000A%0009%0009DagEngine.F
+KEY 16510 INSERT 34195 studio/FeaturesPanel.java eatureSourceChanges%0020ch%0020=%0020commitChang
+KEY 16530 INSERT 34231 studio/FeaturesPanel.java es.get(idx);%000A%0009%0009List<String>%0020lines%0020=%0020
+KEY 16550 INSERT 34267 studio/FeaturesPanel.java new%0020ArrayList<>();%000A%0009%0009String%0020kindLabe
+KEY 16570 INSERT 34303 studio/FeaturesPanel.java l%0020=%0020lc.isBugFix()%0020?%0020"BUG_FIX%0020"%0020:%0020(lc
+KEY 16590 INSERT 34339 studio/FeaturesPanel.java .isSubfeature()%0020?%0020"SUBFEATURE["%0020+%0020lc
+KEY 16610 INSERT 34375 studio/FeaturesPanel.java .featureType().name()%0020+%0020"]%0020"%0020:%0020"FEAT
+KEY 16630 INSERT 34411 studio/FeaturesPanel.java URE%0020");%000A%0009%0009lines.add(kindLabel%0020+%0020lc.n
+KEY 16650 INSERT 34447 studio/FeaturesPanel.java odeId().value()%0020+%0020"%0020%0020("%0020+%0020lc.commit(
+KEY 16670 INSERT 34483 studio/FeaturesPanel.java ).id().value()%0020+%0020")"%000A%0009%0009%0009%0009+%0020(lc.isSub
+KEY 16690 INSERT 34519 studio/FeaturesPanel.java feature()%0020?%0020"%0020%0020->%0020"%0020+%0020lc.parentFeatu
+KEY 16710 INSERT 34555 studio/FeaturesPanel.java reId().value()%0020:%0020""));%000A%0009%0009lines.add("
+KEY 16730 INSERT 34591 studio/FeaturesPanel.java Branch:%0020%0020"%0020+%0020lc.nodeName());%000A%0009%0009lines
+KEY 16750 INSERT 34627 studio/FeaturesPanel.java .add("Author:%0020%0020"%0020+%0020lc.commit().autho
+KEY 16770 INSERT 34663 studio/FeaturesPanel.java r()%0020+%0020"%0020%0020%0020%0020"%000A%0009%0009%0009%0009+%0020COMMENT_TIME_FMT.
+KEY 16790 INSERT 34699 studio/FeaturesPanel.java format(Instant.ofEpochMilli(lc.commi
+KEY 16810 INSERT 34735 studio/FeaturesPanel.java t().createdAtMs())));%000A%0009%0009lines.add("M
+KEY 16830 INSERT 34771 studio/FeaturesPanel.java essage:%0020"%0020+%0020lc.commit().message());%000A
+KEY 16850 INSERT 34807 studio/FeaturesPanel.java %0009%0009lines.add("");%000A%0009%0009lines.add("Change
+KEY 16870 INSERT 34843 studio/FeaturesPanel.java d%0020files%0020("%0020+%0020ch.changedFiles().size(
+KEY 16890 INSERT 34879 studio/FeaturesPanel.java )%0020+%0020"):");%000A%0009%0009for%0020(String%0020f%0020:%0020ch.chan
+KEY 16910 INSERT 34915 studio/FeaturesPanel.java gedFiles())%0020{%000A%0009%0009%0009lines.add("%0020%0020"%0020+%0020fi
+KEY 16930 INSERT 34951 studio/FeaturesPanel.java leStatus(ch,%0020f)%0020+%0020"%0020%0020"%0020+%0020f);%000A%0009%0009}%000A%0009%0009l
+KEY 16950 INSERT 34987 studio/FeaturesPanel.java ines.add("");%000A%0009%0009lines.add("Click%0020a%0020f
+KEY 16970 INSERT 35023 studio/FeaturesPanel.java ile%0020under%0020this%0020commit%0020to%0020open%0020its%0020si
+KEY 16990 INSERT 35059 studio/FeaturesPanel.java de-by-side%0020diff;%0020click%0020the%0020[+]/[-]%0020m
+KEY 17010 INSERT 35095 studio/FeaturesPanel.java arker%0020to%0020collapse%0020or%0020expand.");%000A%0009%0009Li
+KEY 17030 INSERT 35131 studio/FeaturesPanel.java st<SideBySideDiff.Row>%0020rows%0020=%0020new%0020Ar
+KEY 17050 INSERT 35167 studio/FeaturesPanel.java rayList<>();%000A%0009%0009for%0020(String%0020l%0020:%0020lines
+KEY 17070 INSERT 35203 studio/FeaturesPanel.java )%0020rows.add(new%0020SideBySideDiff.Row(0,
+KEY 17090 INSERT 35239 studio/FeaturesPanel.java %0020l,%00200,%0020l,%0020SideBySideDiff.Kind.EQUAL,
+KEY 17110 INSERT 35275 studio/FeaturesPanel.java %0020-1));%000A%0009%0009currentChanges%0020=%0020ch;%000A%0009%0009left
+KEY 17130 INSERT 35311 studio/FeaturesPanel.java Header.text("COMMIT%0020"%0020+%0020lc.nodeId().
+KEY 17150 INSERT 35347 studio/FeaturesPanel.java value()%0020+%0020"%0020::%0020SUMMARY");%000A%0009%0009rightHea
+KEY 17170 INSERT 35383 studio/FeaturesPanel.java der.text(lc.nodeName()%0020+%0020"%0020::%0020"%0020+%0020ch
+KEY 17190 INSERT 35419 studio/FeaturesPanel.java .changedFiles().size()%0020+%0020"%0020file"%0020+%0020(
+KEY 17210 INSERT 35455 studio/FeaturesPanel.java ch.changedFiles().size()%0020==%00201%0020?%0020""%0020:
+KEY 17230 INSERT 35491 studio/FeaturesPanel.java %0020"s")%0020+%0020"%0020changed");%000A%0009%0009leftPane.rows
+KEY 17250 INSERT 35527 studio/FeaturesPanel.java (rows,%0020"");%000A%0009%0009rightPane.rows(rows,%0020"
+KEY 17270 INSERT 35563 studio/FeaturesPanel.java ");%000A%0009%0009resetDiffNavigation(null);%000A%0009}%000A
+KEY 17290 INSERT 35599 studio/FeaturesPanel.java %000A%0009/**%0020Index%0020of%0020the%0020linked%0020commit%0020cur
+KEY 17310 INSERT 35635 studio/FeaturesPanel.java rently%0020shown%0020(selected%0020commit%0020node%0020o
+KEY 17330 INSERT 35671 studio/FeaturesPanel.java r%0020the%0020commit%0020owning%0020the%0020selected%0020fil
+KEY 17350 INSERT 35707 studio/FeaturesPanel.java e),%0020or%0020-1.%0020*/%000A%0009public%0020int%0020selectedCo
+KEY 17370 INSERT 35743 studio/FeaturesPanel.java mmitIndex()%0020{%000A%0009%0009return%0020selectedCommi
+KEY 17390 INSERT 35779 studio/FeaturesPanel.java tIndex;%000A%0009}%000A%000A%0009/**%0020Changed%0020file%0020curren
+KEY 17410 INSERT 35815 studio/FeaturesPanel.java tly%0020shown%0020in%0020the%0020diff%0020pane,%0020or%0020null%0020
+KEY 17430 INSERT 35851 studio/FeaturesPanel.java when%0020a%0020commit%0020summary%0020is%0020shown.%0020*/%000A%0009
+KEY 17450 INSERT 35887 studio/FeaturesPanel.java public%0020String%0020selectedChangedFile()%0020
+KEY 17470 INSERT 35923 studio/FeaturesPanel.java {%000A%0009%0009return%0020selectedFile;%000A%0009}%000A%000A%0009privat
+KEY 17490 INSERT 35959 studio/FeaturesPanel.java e%0020void%0020renderFileDiff()%0020{%000A%0009%0009if%0020(sele
+KEY 17510 INSERT 35995 studio/FeaturesPanel.java ctedFile%0020==%0020null)%0020{%000A%0009%0009%0009clearDiff("Se
+KEY 17530 INSERT 36031 studio/FeaturesPanel.java lect%0020a%0020changed%0020file%0020on%0020the%0020left%0020to%0020i
+KEY 17550 INSERT 36067 studio/FeaturesPanel.java nspect%0020its%0020side-by-side%0020diff.");%000A%0009%0009%0009
+KEY 17570 INSERT 36103 studio/FeaturesPanel.java return;%000A%0009%0009}%000A%0009%0009String%0020before%0020=%0020curren
+KEY 17590 INSERT 36139 studio/FeaturesPanel.java tChanges.beforeFiles().getOrDefault(
+KEY 17610 INSERT 36175 studio/FeaturesPanel.java selectedFile,%0020"");%000A%0009%0009String%0020after%0020=%0020
+KEY 17630 INSERT 36211 studio/FeaturesPanel.java currentChanges.afterFiles().getOrDef
+KEY 17650 INSERT 36247 studio/FeaturesPanel.java ault(selectedFile,%0020"");%000A%0009%0009SideBySide
+KEY 17670 INSERT 36283 studio/FeaturesPanel.java Diff.Result%0020diff%0020=%0020SideBySideDiff.al
+KEY 17690 INSERT 36319 studio/FeaturesPanel.java ign(before,%0020after);%000A%0009%0009String%0020commitI
+KEY 17710 INSERT 36355 studio/FeaturesPanel.java d%0020=%0020selectedCommitIndex%0020>=%00200%0020&&%0020sele
+KEY 17730 INSERT 36391 studio/FeaturesPanel.java ctedCommitIndex%0020<%0020currentLinkedCommi
+KEY 17750 INSERT 36427 studio/FeaturesPanel.java ts.size()%000A%0009%0009%0009%0009?%0020currentLinkedCommits
+KEY 17770 INSERT 36463 studio/FeaturesPanel.java .get(selectedCommitIndex).nodeId().v
+KEY 17790 INSERT 36499 studio/FeaturesPanel.java alue()%0020:%0020"?";%000A%0009%0009leftHeader.text("BEF
+KEY 17810 INSERT 36535 studio/FeaturesPanel.java ORE%0020"%0020+%0020commitId%0020+%0020"%0020::%0020"%0020+%0020selected
+KEY 17830 INSERT 36571 studio/FeaturesPanel.java File);%000A%0009%0009rightHeader.text("AFTER%0020"%0020+
+KEY 17850 INSERT 36607 studio/FeaturesPanel.java %0020commitId%0020+%0020"%0020::%0020"%0020+%0020selectedFile%0020+%0020
+KEY 17870 INSERT 36643 studio/FeaturesPanel.java "%0020("%0020+%0020diff.hunks().size()%0020+%0020"%0020hunks
+KEY 17890 INSERT 36679 studio/FeaturesPanel.java )");%000A%0009%0009leftPane.rows(diff.rows(),%0020""
+KEY 17910 INSERT 36715 studio/FeaturesPanel.java );%000A%0009%0009rightPane.rows(diff.rows(),%0020"")
+KEY 17930 INSERT 36751 studio/FeaturesPanel.java ;%000A%0009%0009resetDiffNavigation(selectedFeat
+KEY 17950 INSERT 36787 studio/FeaturesPanel.java ureId%0020+%0020"|"%0020+%0020selectedCommitIndex%0020+%0020
+KEY 17970 INSERT 36823 studio/FeaturesPanel.java "|"%0020+%0020selectedFile);%000A%0009}%000A%000A%0009//%0020----%0020Di
+KEY 17990 INSERT 36859 studio/FeaturesPanel.java ff%0020navigation%0020----------------------
+KEY 18010 INSERT 36895 studio/FeaturesPanel.java ------------------------------------
+KEY 18030 INSERT 36931 studio/FeaturesPanel.java ---------------------------%000A%000A%0009/**%000A%0009%0020
+KEY 18050 INSERT 36967 studio/FeaturesPanel.java *%0020Start%0020row%0020index%0020of%0020each%0020contiguous
+KEY 18070 INSERT 37003 studio/FeaturesPanel.java %0020run%0020of%0020changed%0020(non-{@link%0020SideBySi
+KEY 18090 INSERT 37039 studio/FeaturesPanel.java deDiff.Kind#EQUAL})%0020rows%000A%0009%0020*%0020in%0020an%0020a
+KEY 18110 INSERT 37075 studio/FeaturesPanel.java ligned%0020side-by-side%0020diff.%0020Returns%0020an
+KEY 18130 INSERT 37111 studio/FeaturesPanel.java %0020empty%0020list%0020for%0020{@code%0020null},%0020empty%0020
+KEY 18150 INSERT 37147 studio/FeaturesPanel.java or%0020unchanged%0020diffs.%000A%0009%0020*/%000A%0009public%0020sta
+KEY 18170 INSERT 37183 studio/FeaturesPanel.java tic%0020List<Integer>%0020diffHunkStartRows(
+KEY 18190 INSERT 37219 studio/FeaturesPanel.java List<SideBySideDiff.Row>%0020rows)%0020{%000A%0009%0009L
+KEY 18210 INSERT 37255 studio/FeaturesPanel.java ist<Integer>%0020starts%0020=%0020new%0020ArrayList<
+KEY 18230 INSERT 37291 studio/FeaturesPanel.java >();%000A%0009%0009if%0020(rows%0020==%0020null)%0020return%0020star
+KEY 18250 INSERT 37327 studio/FeaturesPanel.java ts;%000A%0009%0009boolean%0020inHunk%0020=%0020false;%000A%0009%0009for%0020
+KEY 18270 INSERT 37363 studio/FeaturesPanel.java (int%0020i%0020=%00200;%0020i%0020<%0020rows.size();%0020i++)%0020{%000A
+KEY 18290 INSERT 37399 studio/FeaturesPanel.java %0009%0009%0009boolean%0020changed%0020=%0020rows.get(i).cha
+KEY 18310 INSERT 37435 studio/FeaturesPanel.java nged();%000A%0009%0009%0009if%0020(changed%0020&&%0020!inHunk)%0020s
+KEY 18330 INSERT 37471 studio/FeaturesPanel.java tarts.add(i);%000A%0009%0009%0009inHunk%0020=%0020changed;%000A%0009
+KEY 18350 INSERT 37507 studio/FeaturesPanel.java %0009}%000A%0009%0009return%0020starts;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Nex
+KEY 18370 INSERT 37543 studio/FeaturesPanel.java t%0020hunk%0020index%0020after%0020{@code%0020current}%0020a
+KEY 18390 INSERT 37579 studio/FeaturesPanel.java mong%0020{@code%0020count}%0020hunks,%0020wrapping%0020f
+KEY 18410 INSERT 37615 studio/FeaturesPanel.java rom%0020the%0020last%0020back%0020to%0020the%0020first.%000A%0009%0020*%0020
+KEY 18430 INSERT 37651 studio/FeaturesPanel.java From%0020"no%0020hunk%0020selected"%0020(-1)%0020this%0020is
+KEY 18450 INSERT 37687 studio/FeaturesPanel.java %0020the%0020first%0020hunk;%0020returns%0020-1%0020when%0020the
+KEY 18470 INSERT 37723 studio/FeaturesPanel.java re%0020are%0020no%0020hunks.%000A%0009%0020*/%000A%0009public%0020static
+KEY 18490 INSERT 37759 studio/FeaturesPanel.java %0020int%0020nextDiffHunkIndex(int%0020current,%0020
+KEY 18510 INSERT 37795 studio/FeaturesPanel.java int%0020count)%0020{%000A%0009%0009if%0020(count%0020<=%00200)%0020retur
+KEY 18530 INSERT 37831 studio/FeaturesPanel.java n%0020-1;%000A%0009%0009if%0020(current%0020<%00200)%0020return%00200;%000A%0009
+KEY 18550 INSERT 37867 studio/FeaturesPanel.java %0009return%0020(current%0020+%00201)%0020%0025%0020count;%000A%0009}%000A%000A%0009
+KEY 18570 INSERT 37903 studio/FeaturesPanel.java /**%000A%0009%0020*%0020Previous%0020hunk%0020index%0020before%0020{
+KEY 18590 INSERT 37939 studio/FeaturesPanel.java @code%0020current}%0020among%0020{@code%0020count}%0020h
+KEY 18610 INSERT 37975 studio/FeaturesPanel.java unks,%0020wrapping%0020from%0020the%0020first%0020back%0020t
+KEY 18630 INSERT 38011 studio/FeaturesPanel.java o%0020the%0020last.%000A%0009%0020*%0020From%0020"no%0020hunk%0020select
+KEY 18650 INSERT 38047 studio/FeaturesPanel.java ed"%0020(-1)%0020this%0020is%0020the%0020last%0020hunk;%0020retu
+KEY 18670 INSERT 38083 studio/FeaturesPanel.java rns%0020-1%0020when%0020there%0020are%0020no%0020hunks.%000A%0009%0020*/
+KEY 18690 INSERT 38119 studio/FeaturesPanel.java %000A%0009public%0020static%0020int%0020prevDiffHunkInde
+KEY 18710 INSERT 38155 studio/FeaturesPanel.java x(int%0020current,%0020int%0020count)%0020{%000A%0009%0009if%0020(co
+KEY 18730 INSERT 38191 studio/FeaturesPanel.java unt%0020<=%00200)%0020return%0020-1;%000A%0009%0009if%0020(current%0020<
+KEY 18750 INSERT 38227 studio/FeaturesPanel.java %00200)%0020return%0020count%0020-%00201;%000A%0009%0009return%0020(curr
+KEY 18770 INSERT 38263 studio/FeaturesPanel.java ent%0020-%00201%0020+%0020count)%0020%0025%0020count;%000A%0009}%000A%000A%0009/**%0020V
+KEY 18790 INSERT 38299 studio/FeaturesPanel.java ertical%0020scroll%0020offset%0020(px)%0020that%0020plac
+KEY 18810 INSERT 38335 studio/FeaturesPanel.java es%0020{@code%0020row}%0020near%0020the%0020top%0020of%0020the%0020v
+KEY 18830 INSERT 38371 studio/FeaturesPanel.java iewport%0020with%0020a%0020small%0020context%0020margin.
+KEY 18850 INSERT 38407 studio/FeaturesPanel.java %0020*/%000A%0009public%0020static%0020int%0020diffNavScroll
+KEY 18870 INSERT 38443 studio/FeaturesPanel.java YForRow(int%0020row)%0020{%000A%0009%0009return%0020Math.max
+KEY 18890 INSERT 38479 studio/FeaturesPanel.java (0,%0020row%0020-%0020DIFF_NAV_CONTEXT_ROWS)%0020*%0020D
+KEY 18910 INSERT 38515 studio/FeaturesPanel.java agPanel.DiffPane.ROW_H;%000A%0009}%000A%000A%0009/**%000A%0009%0020*
+KEY 18930 INSERT 38551 studio/FeaturesPanel.java %0020Recomputes%0020the%0020hunks%0020of%0020the%0020current
+KEY 18950 INSERT 38587 studio/FeaturesPanel.java ly%0020displayed%0020diff.%0020When%0020{@code%0020key}%0020
+KEY 18970 INSERT 38623 studio/FeaturesPanel.java identifies%0020a%0020different%000A%0009%0020*%0020feature/c
+KEY 18990 INSERT 38659 studio/FeaturesPanel.java ommit/file%0020than%0020before%0020(or%0020is%0020{@code
+KEY 19010 INSERT 38695 studio/FeaturesPanel.java %0020null}%0020for%0020a%0020cleared%0020diff)%0020the%0020hunk%0020
+KEY 19030 INSERT 38731 studio/FeaturesPanel.java position%0020resets%0020to%000A%0009%0020*%0020"none%0020selecte
+KEY 19050 INSERT 38767 studio/FeaturesPanel.java d"%0020and%0020both%0020diff%0020panes%0020scroll%0020back%0020t
+KEY 19070 INSERT 38803 studio/FeaturesPanel.java o%0020the%0020top;%0020a%0020refresh%0020of%0020the%0020same%0020dif
+KEY 19090 INSERT 38839 studio/FeaturesPanel.java f%0020keeps%0020its%0020position.%000A%0009%0020*/%000A%0009private%0020
+KEY 19110 INSERT 38875 studio/FeaturesPanel.java void%0020resetDiffNavigation(String%0020key)
+KEY 19130 INSERT 38911 studio/FeaturesPanel.java %0020{%000A%0009%0009diffHunkStarts%0020=%0020key%0020==%0020null%0020?%0020
+KEY 19150 INSERT 38947 studio/FeaturesPanel.java List.of()%0020:%0020diffHunkStartRows(leftPa
+KEY 19170 INSERT 38983 studio/FeaturesPanel.java ne.rows());%000A%0009%0009boolean%0020sameDiff%0020=%0020key
+KEY 19190 INSERT 39019 studio/FeaturesPanel.java %0020!=%0020null%0020&&%0020key.equals(displayedDiff
+KEY 19210 INSERT 39055 studio/FeaturesPanel.java Key);%000A%0009%0009displayedDiffKey%0020=%0020key;%000A%0009%0009if
+KEY 19230 INSERT 39091 studio/FeaturesPanel.java %0020(!sameDiff)%0020{%000A%0009%0009%0009currentDiffHunk%0020=%0020
+KEY 19250 INSERT 39127 studio/FeaturesPanel.java -1;%000A%0009%0009%0009leftPane.currentHunk(-1);%000A%0009%0009%0009
+KEY 19270 INSERT 39163 studio/FeaturesPanel.java rightPane.currentHunk(-1);%000A%0009%0009%0009scroll
+KEY 19290 INSERT 39199 studio/FeaturesPanel.java DiffPanesTo(0);%000A%0009%0009}%0020else%0020if%0020(current
+KEY 19310 INSERT 39235 studio/FeaturesPanel.java DiffHunk%0020>=%0020diffHunkStarts.size())%0020{
+KEY 19330 INSERT 39271 studio/FeaturesPanel.java %000A%0009%0009%0009currentDiffHunk%0020=%0020-1;%000A%0009%0009}%000A%0009%0009upda
+KEY 19350 INSERT 39307 studio/FeaturesPanel.java teDiffNavControls();%000A%0009}%000A%000A%0009/**%0020Jump%0020t
+KEY 19370 INSERT 39343 studio/FeaturesPanel.java o%0020the%0020next%0020diff%0020hunk%0020in%0020the%0020displaye
+KEY 19390 INSERT 39379 studio/FeaturesPanel.java d%0020file,%0020wrapping%0020from%0020the%0020last%0020hunk%0020
+KEY 19410 INSERT 39415 studio/FeaturesPanel.java back%0020to%0020the%0020first.%0020*/%000A%0009public%0020void%0020n
+KEY 19430 INSERT 39451 studio/FeaturesPanel.java extDiff()%0020{%000A%0009%0009jumpToDiffHunk(nextDif
+KEY 19450 INSERT 39487 studio/FeaturesPanel.java fHunkIndex(currentDiffHunk,%0020diffHunk
+KEY 19470 INSERT 39523 studio/FeaturesPanel.java Starts.size()));%000A%0009}%000A%000A%0009/**%0020Jump%0020to%0020th
+KEY 19490 INSERT 39559 studio/FeaturesPanel.java e%0020previous%0020diff%0020hunk%0020in%0020the%0020displaye
+KEY 19510 INSERT 39595 studio/FeaturesPanel.java d%0020file,%0020wrapping%0020from%0020the%0020first%0020hunk
+KEY 19530 INSERT 39631 studio/FeaturesPanel.java %0020back%0020to%0020the%0020last.%0020*/%000A%0009public%0020void%0020p
+KEY 19550 INSERT 39667 studio/FeaturesPanel.java revDiff()%0020{%000A%0009%0009jumpToDiffHunk(prevDif
+KEY 19570 INSERT 39703 studio/FeaturesPanel.java fHunkIndex(currentDiffHunk,%0020diffHunk
+KEY 19590 INSERT 39739 studio/FeaturesPanel.java Starts.size()));%000A%0009}%000A%000A%0009private%0020void%0020j
+KEY 19610 INSERT 39775 studio/FeaturesPanel.java umpToDiffHunk(int%0020hunk)%0020{%000A%0009%0009if%0020(hunk
+KEY 19630 INSERT 39811 studio/FeaturesPanel.java %0020<%00200%0020||%0020hunk%0020>=%0020diffHunkStarts.size(
+KEY 19650 INSERT 39847 studio/FeaturesPanel.java ))%0020return;%000A%0009%0009currentDiffHunk%0020=%0020hunk;
+KEY 19670 INSERT 39883 studio/FeaturesPanel.java %000A%0009%0009leftPane.currentHunk(hunk);%000A%0009%0009rig
+KEY 19690 INSERT 39919 studio/FeaturesPanel.java htPane.currentHunk(hunk);%000A%0009%0009scrollDi
+KEY 19710 INSERT 39955 studio/FeaturesPanel.java ffPanesTo(diffNavScrollYForRow(diffH
+KEY 19730 INSERT 39991 studio/FeaturesPanel.java unkStarts.get(hunk)));%000A%0009%0009updateDiffN
+KEY 19750 INSERT 40027 studio/FeaturesPanel.java avControls();%000A%0009}%000A%000A%0009/**%0020Scrolls%0020the%0020s
+KEY 19770 INSERT 40063 studio/FeaturesPanel.java ynchronized%0020left/right%0020diff%0020panes%0020to
+KEY 19790 INSERT 40099 studio/FeaturesPanel.java %0020the%0020same%0020vertical%0020offset.%0020*/%000A%0009priva
+KEY 19810 INSERT 40135 studio/FeaturesPanel.java te%0020void%0020scrollDiffPanesTo(int%0020y)%0020{%000A%0009
+KEY 19830 INSERT 40171 studio/FeaturesPanel.java %0009diffNavScrollY%0020=%0020Math.max(0,%0020y);%000A%0009%0009
+KEY 19850 INSERT 40207 studio/FeaturesPanel.java for%0020(CompactUi.ScrollView%0020sp%0020:%0020diffS
+KEY 19870 INSERT 40243 studio/FeaturesPanel.java crolls)%0020sp.setScrollY(diffNavScrollY
+KEY 19890 INSERT 40279 studio/FeaturesPanel.java );%000A%0009}%000A%000A%0009private%0020void%0020updateDiffNavCo
+KEY 19910 INSERT 40315 studio/FeaturesPanel.java ntrols()%0020{%000A%0009%0009int%0020n%0020=%0020diffHunkStarts.
+KEY 19930 INSERT 40351 studio/FeaturesPanel.java size();%000A%0009%0009diffHunkLabel.text((curren
+KEY 19950 INSERT 40387 studio/FeaturesPanel.java tDiffHunk%0020<%00200%0020?%00200%0020:%0020currentDiffHunk%0020
+KEY 19970 INSERT 40423 studio/FeaturesPanel.java +%00201)%0020+%0020"/"%0020+%0020n);%000A%0009%0009prevDiffBtn.setEn
+KEY 19990 INSERT 40459 studio/FeaturesPanel.java abled(n%0020>%00200);%000A%0009%0009nextDiffBtn.setEnabl
+KEY 20010 INSERT 40495 studio/FeaturesPanel.java ed(n%0020>%00200);%000A%0009%0009prevDiffBtn.repaint();%000A
+KEY 20030 INSERT 40531 studio/FeaturesPanel.java %0009%0009nextDiffBtn.repaint();%000A%0009}%000A%000A%0009/**%0020St
+KEY 20050 INSERT 40567 studio/FeaturesPanel.java art%0020rows%0020of%0020the%0020diff%0020hunks%0020in%0020the%0020cu
+KEY 20070 INSERT 40603 studio/FeaturesPanel.java rrently%0020displayed%0020side-by-side%0020diff.
+KEY 20090 INSERT 40639 studio/FeaturesPanel.java %0020*/%000A%0009public%0020List<Integer>%0020diffHunkSt
+KEY 20110 INSERT 40675 studio/FeaturesPanel.java arts()%0020{%000A%0009%0009return%0020List.copyOf(diffHu
+KEY 20130 INSERT 40711 studio/FeaturesPanel.java nkStarts);%000A%0009}%000A%000A%0009/**%0020Currently%0020naviga
+KEY 20150 INSERT 40747 studio/FeaturesPanel.java ted%0020diff%0020hunk%0020(0-based),%0020or%0020-1%0020befor
+KEY 20170 INSERT 40783 studio/FeaturesPanel.java e%0020any%0020jump%0020/%0020when%0020there%0020are%0020no%0020hunks
+KEY 20190 INSERT 40819 studio/FeaturesPanel.java .%0020*/%000A%0009public%0020int%0020currentDiffHunkInde
+KEY 20210 INSERT 40855 studio/FeaturesPanel.java x()%0020{%000A%0009%0009return%0020currentDiffHunk;%000A%0009}%000A%000A
+KEY 20230 INSERT 40891 studio/FeaturesPanel.java %0009/**%0020Hunk-position%0020indicator%0020text%0020sh
+KEY 20250 INSERT 40927 studio/FeaturesPanel.java own%0020beside%0020the%0020navigation%0020buttons,%0020e
+KEY 20270 INSERT 40963 studio/FeaturesPanel.java .g.%0020{@code%0020"1/3"}%0020or%0020{@code%0020"0/0"}.%0020
+KEY 20290 INSERT 40999 studio/FeaturesPanel.java */%000A%0009public%0020String%0020diffHunkIndicatorT
+KEY 20310 INSERT 41035 studio/FeaturesPanel.java ext()%0020{%000A%0009%0009return%0020diffHunkLabel.text(
+KEY 20330 INSERT 41071 studio/FeaturesPanel.java );%000A%0009}%000A%000A%0009/**%0020Vertical%0020scroll%0020offset%0020(
+KEY 20350 INSERT 41107 studio/FeaturesPanel.java px)%0020of%0020the%0020left%0020diff%0020pane.%0020*/%000A%0009publi
+KEY 20370 INSERT 41143 studio/FeaturesPanel.java c%0020int%0020diffScrollY()%0020{%000A%0009%0009return%0020diffS
+KEY 20390 INSERT 41179 studio/FeaturesPanel.java crolls.isEmpty()%0020?%00200%0020:%0020diffScrolls.g
+KEY 20410 INSERT 41215 studio/FeaturesPanel.java et(0).scrollY();%000A%0009}%000A%000A%0009/**%0020Vertical%0020s
+KEY 20430 INSERT 41251 studio/FeaturesPanel.java croll%0020offset%0020(px)%0020of%0020the%0020right%0020diff%0020
+KEY 20450 INSERT 41287 studio/FeaturesPanel.java pane.%0020*/%000A%0009public%0020int%0020rightDiffScroll
+KEY 20470 INSERT 41323 studio/FeaturesPanel.java Y()%0020{%000A%0009%0009return%0020diffScrolls.size()%0020<%0020
+KEY 20490 INSERT 41359 studio/FeaturesPanel.java 2%0020?%00200%0020:%0020diffScrolls.get(1).scrollY()
+KEY 20510 INSERT 41395 studio/FeaturesPanel.java ;%000A%0009}%000A%000A%0009/**%0020Vertical%0020scroll%0020offset%0020(p
+KEY 20530 INSERT 41431 studio/FeaturesPanel.java x)%0020last%0020requested%0020by%0020diff%0020navigation
+KEY 20550 INSERT 41467 studio/FeaturesPanel.java %0020(independent%0020of%0020viewport%0020layout).%0020*
+KEY 20570 INSERT 41503 studio/FeaturesPanel.java /%000A%0009public%0020int%0020diffNavScrollY()%0020{%000A%0009%0009r
+KEY 20590 INSERT 41539 studio/FeaturesPanel.java eturn%0020diffNavScrollY;%000A%0009}%000A%000A%0009public%0020Co
+KEY 20610 INSERT 41575 studio/FeaturesPanel.java mpactUi.Button%0020prevDiffButton()%0020{%0020re
+KEY 20630 INSERT 41611 studio/FeaturesPanel.java turn%0020prevDiffBtn;%0020}%000A%0009public%0020CompactU
+KEY 20650 INSERT 41647 studio/FeaturesPanel.java i.Button%0020nextDiffButton()%0020{%0020return%0020n
+KEY 20670 INSERT 41683 studio/FeaturesPanel.java extDiffBtn;%0020}%000A%0009public%0020CompactUi.Labe
+KEY 20690 INSERT 41719 studio/FeaturesPanel.java l%0020diffHunkIndicator()%0020{%0020return%0020diffH
+KEY 20710 INSERT 41755 studio/FeaturesPanel.java unkLabel;%0020}%000A%0009public%0020CompactUi.Label%0020
+KEY 20730 INSERT 41791 studio/FeaturesPanel.java associatedChangesHeader()%0020{%0020return%0020c
+KEY 20750 INSERT 41827 studio/FeaturesPanel.java hangesHdr;%0020}%000A%0009/**%0020Container%0020holding%0020
+KEY 20770 INSERT 41863 studio/FeaturesPanel.java the%0020PREV%0020/%0020NEXT%0020buttons%0020and%0020the%0020hunk
+KEY 20790 INSERT 41899 studio/FeaturesPanel.java %0020indicator.%0020*/%000A%0009public%0020JPanel%0020diffNa
+KEY 20810 INSERT 41935 studio/FeaturesPanel.java vBar()%0020{%0020return%0020diffNavBar;%0020}%000A%000A%0009priv
+KEY 20830 INSERT 41971 studio/FeaturesPanel.java ate%0020void%0020clearDiff(String%0020msg)%0020{%000A%0009%0009c
+KEY 20850 INSERT 42007 studio/FeaturesPanel.java urrentChanges%0020=%0020new%0020DagEngine.Featur
+KEY 20870 INSERT 42043 studio/FeaturesPanel.java eSourceChanges(java.util.Map.of(),%0020j
+KEY 20890 INSERT 42079 studio/FeaturesPanel.java ava.util.Map.of(),%0020List.of());%000A%0009%0009sel
+KEY 20910 INSERT 42115 studio/FeaturesPanel.java ectedFile%0020=%0020null;%000A%0009%0009changedFilesTree
+KEY 20930 INSERT 42151 studio/FeaturesPanel.java .roots(List.of());%000A%0009%0009leftHeader.text
+KEY 20950 INSERT 42187 studio/FeaturesPanel.java ("BEFORE");%000A%0009%0009rightHeader.text("AFTE
+KEY 20970 INSERT 42223 studio/FeaturesPanel.java R");%000A%0009%0009leftPane.rows(List.of(),%0020msg)
+KEY 20990 INSERT 42259 studio/FeaturesPanel.java ;%000A%0009%0009rightPane.rows(List.of(),%0020msg);%000A
+KEY 21010 INSERT 42295 studio/FeaturesPanel.java %0009%0009resetDiffNavigation(null
+COMMIT_END
