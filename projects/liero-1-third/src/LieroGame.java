@@ -2,6 +2,7 @@ package project;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -1380,10 +1381,13 @@ public final class LieroGame {
 
 	public static final class Viewport {
 		public int rectX1, rectY1;
-		public final int rectW;
+		/** Viewport size in pixels; changes when a living worm's screen expands into eliminated cells. */
+		public int rectW;
 		public int rectH;
 		public int inGameX;
-		public final int maxX, maxY;
+		public int maxX, maxY;
+		/** Horizontal shift (in pixels) of the wrapped level copy currently being drawn in a viewport wider than the level. */
+		int wrapCopyShift;
 		public final Worm worm;
 		public int x, y;
 		public int shake;
@@ -1400,9 +1404,19 @@ public final class LieroGame {
 			this.maxY = Math.max(0, levelH - h);
 		}
 
+		/** Resizes this viewport rectangle (expanded / collapsed screens); keeps the classic camera clamp bounds. */
+		void setRect(int x1, int y1, int w, int h, int levelW, int levelH) {
+			this.rectX1 = x1;
+			this.rectY1 = y1;
+			this.rectW = w;
+			this.rectH = h;
+			this.maxX = Math.max(0, levelW - w);
+			this.maxY = Math.max(0, levelH - h);
+		}
+
 		/** Screen x of a level x coordinate in this viewport, using the shortest wrapped horizontal offset. */
 		int screenX(LieroGame game, int levelX, int bias) {
-			return rectX1 + game.wrappedDeltaX(game.level.wrapX(x), levelX) + bias;
+			return rectX1 + game.wrappedDeltaX(game.level.wrapX(x), levelX) + bias + wrapCopyShift;
 		}
 
 		public void setCenter(int cx, int cy) {
@@ -1463,8 +1477,13 @@ public final class LieroGame {
 				y += game.rand.nextInt(realShake * 2) - realShake;
 			}
 			x = game0Wrap(x);
-			if (y < 0) y = 0;
-			if (y > maxY) y = maxY;
+			if (rectH > game.level.height) {
+				// Taller than the level (expanded screen): centre the level vertically with black bars above/below.
+				y = -((rectH - game.level.height) >> 1);
+			} else {
+				if (y < 0) y = 0;
+				if (y > maxY) y = maxY;
+			}
 
 			if (worm.health <= 0 && (game.cycles & 1) == 0) {
 				if (worm.killedTimer > 16) {
@@ -1485,6 +1504,7 @@ public final class LieroGame {
 		 * select backdrop passes {@code false} to keep the classic 158px view with the bottom HUD bar.
 		 */
 		public void draw(LieroGame game, LieroVga vga, boolean overlayHud) {
+			if (rectW <= 0 || rectH <= 0) return; // Eliminated worm: its cells stay black.
 			if (!overlayHud) {
 				drawClassicHud(game, vga);
 			}
@@ -1493,20 +1513,50 @@ public final class LieroGame {
 			vga.setClip(rectX1, rectY1, rectW, rectH);
 			int offsY = rectY1 - y;
 
-			// Terrain blit, wrapping the source x across the left/right seam (possibly in two pieces).
+			// Terrain blit, wrapping the source x across the left/right seam and tiling the level repeatedly
+			// when an expanded viewport is wider than the level. Rows outside the level stay black.
 			int lw = game.level.width;
 			int vx = game.level.wrapX(x);
 			for (int row = 0; row < rectH; row++) {
 				int sy = y + row;
 				if (sy < 0 || sy >= game.level.height) continue;
-				int srcPos = sy * lw + vx;
 				int dstPos = (rectY1 + row) * vga.width + rectX1;
-				int first = Math.min(rectW, lw - vx);
-				vga.blitIndexed(game.level.data, srcPos, dstPos, first);
-				if (first < rectW) {
-					vga.blitIndexed(game.level.data, sy * lw, dstPos + first, rectW - first);
+				int drawn = 0;
+				int srcX = vx;
+				while (drawn < rectW) {
+					int chunk = Math.min(rectW - drawn, lw - srcX);
+					vga.blitIndexed(game.level.data, sy * lw + srcX, dstPos + drawn, chunk);
+					drawn += chunk;
+					srcX = 0;
 				}
 			}
+
+			// World entities. screenX places each object at its wrapped copy nearest the camera's left edge, so a
+			// viewport wider than the level also draws the copies one level width to either side (clipped).
+			int copies = rectW > lw ? (rectW + lw - 1) / lw + 1 : 1;
+			try {
+				for (int k = 0; k < copies; k++) {
+					wrapCopyShift = k == 0 ? 0 : (k % 2 == 1 ? (k / 2 + 1) * lw : -(k / 2) * lw);
+					drawWorldEntities(game, vga, offsY);
+				}
+			} finally {
+				wrapCopyShift = 0;
+			}
+
+			// Localized explosion flashes light the world around each blast (clipped to this viewport).
+			if (overlayHud) {
+				game.drawLocalFlashes(vga, this);
+			}
+
+			vga.resetClip();
+
+			if (overlayHud) {
+				drawOverlayHud(game, vga);
+			}
+		}
+
+		/** Draws respawn cursor, banners and all world entities for one wrapped copy (see {@link #wrapCopyShift}). */
+		private void drawWorldEntities(LieroGame game, LieroVga vga, int offsY) {
 
 			// Respawn cursor if dead and scrolling
 			if (!worm.visible && worm.killedTimer < 0) {
@@ -1714,17 +1764,6 @@ public final class LieroGame {
 						if (game.exe.isSeeShadow(pix)) vga.putPixel(sx, sy, pix + 4);
 					}
 				}
-			}
-
-			// Localized explosion flashes light the world around each blast (clipped to this viewport).
-			if (overlayHud) {
-				game.drawLocalFlashes(vga, this);
-			}
-
-			vga.resetClip();
-
-			if (overlayHud) {
-				drawOverlayHud(game, vga);
 			}
 		}
 
@@ -2014,6 +2053,7 @@ public final class LieroGame {
 			w.viewport = vp;
 			viewports.add(vp);
 		}
+		resetViewportLayout();
 	}
 
 	/** Rebuilds worms and viewports if the splitscreen grid changed since they were built. */
@@ -2116,6 +2156,8 @@ public final class LieroGame {
 				w.weapons[i].available = true;
 			}
 			w.beginRespawn(this);
+		// Every worm starts a new match with its own single grid cell (after lives are reset).
+		resetViewportLayout();
 			w.viewport.setCenter(ftoi(w.x), ftoi(w.y));
 			w.viewport.process(this);
 			w.doRespawning(this);
@@ -2205,6 +2247,8 @@ public final class LieroGame {
 			w.x = wrapFixedX(w.x);
 			w.ninjarope.x = wrapFixedX(w.ninjarope.x);
 		}
+		// Eliminated worms release their screens; living worms expand into the freed cells before cameras move.
+		updateViewportLayout();
 		for (Viewport v : viewports) {
 			v.process(this);
 			if (v.shake > 0) {
@@ -2229,15 +2273,11 @@ public final class LieroGame {
 
 	public void renderInGame() {
 		resizeForGame();
+		updateViewportLayout();
 		vga.clear();
-		// Thin black dividers between split-screen cells (the screen is cleared to black, so these
-		// only matter if something drew there); each cell's viewport spans the full 198px cell height.
-		for (int col = 1; col < builtCols; col++) {
-			vga.fillRect(col * 160 - 1, 0, 2, builtRows * 200, 0);
-		}
-		for (int row = 1; row < builtRows; row++) {
-			vga.fillRect(0, row * 200 - 1, builtCols * 160, 2, 0);
-		}
+		// The splitscreen grid starts pure black: unclaimed cells of eliminated worms stay black, and so do the
+		// uniform 2px gaps around every (possibly merged) viewport.
+		vga.fillRectRgb(0, 0, builtCols * 160, builtRows * 200, 0xFF000000);
 
 		for (Viewport v : viewports) {
 			v.draw(this, vga, true);
@@ -2248,6 +2288,212 @@ public final class LieroGame {
 
 		// Subtle outline on the hovered viewport so the player can see which screen the left zoom panel shows.
 		drawHoveredViewportOutline();
+	}
+
+
+	// ---- Viewport expansion: dead worms' screens go black, living worms expand into freed cells ----------------
+
+	/** Grid cell owner per [row][col]: -1 = unclaimed (black), otherwise the owning living worm index. */
+	private int[][] cellOwner = new int[0][0];
+	/** Per worm owned grid rectangle {c0, r0, c1, r1} (inclusive), or {@code null} when eliminated. */
+	private int[][] ownedCells = new int[0][];
+	/** Per worm elimination state at the last layout pass (detects newly eliminated worms). */
+	private boolean[] layoutEliminated = new boolean[0];
+	private int layoutCols = -1;
+	private int layoutRows = -1;
+
+	/** Resets every worm to its own single grid cell (match start / grid rebuild). */
+	private void resetViewportLayout() {
+		int cols = Math.max(1, builtCols);
+		int rows = Math.max(1, builtRows);
+		cellOwner = new int[rows][cols];
+		for (int[] row : cellOwner) Arrays.fill(row, -1);
+		ownedCells = new int[worms.size()][];
+		layoutEliminated = new boolean[worms.size()];
+		for (int i = 0; i < worms.size(); i++) {
+			int col = i % cols;
+			int row = i / cols;
+			if (row < rows) {
+				cellOwner[row][col] = i;
+				ownedCells[i] = new int[] {col, row, col, row};
+			}
+			layoutEliminated[i] = isEliminated(worms.get(i));
+		}
+		layoutCols = cols;
+		layoutRows = rows;
+		applyViewportRects();
+	}
+
+	/**
+	 * Updates the grid ownership when worms are eliminated: releases their cells and lets living worms expand
+	 * into free cells as rectangles, highest-ranked living worm first. Cheap when nothing changed.
+	 */
+	public void updateViewportLayout() {
+		if (builtCols <= 0 || builtRows <= 0) return;
+		if (layoutCols != builtCols || layoutRows != builtRows || ownedCells.length != worms.size()) {
+			resetViewportLayout();
+		}
+		boolean changed = false;
+		for (int i = 0; i < worms.size(); i++) {
+			boolean out = isEliminated(worms.get(i));
+			if (out != layoutEliminated[i]) {
+				changed = true;
+				layoutEliminated[i] = out;
+			}
+		}
+		if (!changed) return;
+		// Release eliminated worms' cells; a worm that is no longer eliminated (new match) gets its own cell back.
+		for (int i = 0; i < worms.size(); i++) {
+			if (layoutEliminated[i]) {
+				if (ownedCells[i] != null) {
+					int[] o = ownedCells[i];
+					for (int r = o[1]; r <= o[3]; r++) {
+						for (int c = o[0]; c <= o[2]; c++) {
+							if (cellOwner[r][c] == i) cellOwner[r][c] = -1;
+						}
+					}
+					ownedCells[i] = null;
+				}
+			} else if (ownedCells[i] == null) {
+				int col = i % builtCols;
+				int row = i / builtCols;
+				if (row < builtRows && cellOwner[row][col] == -1) {
+					cellOwner[row][col] = i;
+					ownedCells[i] = new int[] {col, row, col, row};
+				}
+			}
+		}
+		expandViewports();
+		applyViewportRects();
+	}
+
+	/** Candidate expansion directions in deterministic tie-break order: right, down, left, up. */
+	private static final int[][] EXPAND_DIRS = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
+
+	/**
+	 * Greedy highest-score rectangular expansion: repeatedly finds the highest-ranked living worm that has a
+	 * valid 1-cell edge expansion into free cells and applies its best expansion (closest to a square aspect
+	 * ratio, then largest area gain, then right/down/left/up), restarting from the top after every step.
+	 */
+	private void expandViewports() {
+		List<Worm> order = new ArrayList<>();
+		for (Worm w : rankedWorms()) {
+			if (!isEliminated(w) && ownedCells[w.index] != null) order.add(w);
+		}
+		int guard = builtCols * builtRows * 4 + 4;
+		while (guard-- > 0) {
+			boolean expanded = false;
+			for (Worm w : order) {
+				int dir = bestExpansion(w.index);
+				if (dir < 0) continue;
+				claimExpansion(w.index, dir);
+				expanded = true;
+				break;
+			}
+			if (!expanded) return;
+		}
+	}
+
+	/** True when worm {@code i} can extend its owned rectangle by one cell in direction {@code dir}. */
+	private boolean canExpand(int i, int dir) {
+		int[] o = ownedCells[i];
+		if (o == null) return false;
+		int dx = EXPAND_DIRS[dir][0], dy = EXPAND_DIRS[dir][1];
+		if (dx > 0) {
+			int c = o[2] + 1;
+			if (c >= builtCols) return false;
+			for (int r = o[1]; r <= o[3]; r++) if (cellOwner[r][c] != -1) return false;
+		} else if (dx < 0) {
+			int c = o[0] - 1;
+			if (c < 0) return false;
+			for (int r = o[1]; r <= o[3]; r++) if (cellOwner[r][c] != -1) return false;
+		} else if (dy > 0) {
+			int r = o[3] + 1;
+			if (r >= builtRows) return false;
+			for (int c = o[0]; c <= o[2]; c++) if (cellOwner[r][c] != -1) return false;
+		} else {
+			int r = o[1] - 1;
+			if (r < 0) return false;
+			for (int c = o[0]; c <= o[2]; c++) if (cellOwner[r][c] != -1) return false;
+		}
+		return true;
+	}
+
+	/** Best valid expansion direction for worm {@code i}, or -1 when it cannot expand. */
+	private int bestExpansion(int i) {
+		int[] o = ownedCells[i];
+		if (o == null) return -1;
+		int best = -1;
+		double bestAspect = Double.MAX_VALUE;
+		int bestGain = -1;
+		for (int d = 0; d < 4; d++) {
+			if (!canExpand(i, d)) continue;
+			int cw = o[2] - o[0] + 1;
+			int ch = o[3] - o[1] + 1;
+			int gain;
+			if (EXPAND_DIRS[d][0] != 0) {
+				cw++;
+				gain = ch;
+			} else {
+				ch++;
+				gain = cw;
+			}
+			// Pixel size of the merged viewport; balanced means width close to height.
+			double pw = cw * 160 - 2;
+			double ph = ch * 200 - 2;
+			double aspect = Math.abs(Math.log(pw / ph));
+			if (aspect < bestAspect - 1e-9 || (Math.abs(aspect - bestAspect) <= 1e-9 && gain > bestGain)) {
+				best = d;
+				bestAspect = aspect;
+				bestGain = gain;
+			}
+		}
+		return best;
+	}
+
+	private void claimExpansion(int i, int dir) {
+		int[] o = ownedCells[i];
+		int dx = EXPAND_DIRS[dir][0], dy = EXPAND_DIRS[dir][1];
+		if (dx > 0) o[2]++;
+		else if (dx < 0) o[0]--;
+		else if (dy > 0) o[3]++;
+		else o[1]--;
+		for (int r = o[1]; r <= o[3]; r++) {
+			for (int c = o[0]; c <= o[2]; c++) cellOwner[r][c] = i;
+		}
+	}
+
+	/** Recomputes every worm's pixel viewport rectangle from its owned grid rectangle. */
+	private void applyViewportRects() {
+		for (int i = 0; i < worms.size() && i < viewports.size(); i++) {
+			Viewport v = viewports.get(i);
+			int[] o = i < ownedCells.length ? ownedCells[i] : null;
+			if (o == null || isEliminated(worms.get(i))) {
+				v.setRect(v.rectX1, v.rectY1, 0, 0, level.width, level.height);
+				continue;
+			}
+			// Merged rectangles absorb the interior 2px dividers while keeping the uniform 1px outer margins.
+			int x1 = o[0] * 160 + 1;
+			int y1 = o[1] * 200 + 1;
+			int w = (o[2] - o[0] + 1) * 160 - 2;
+			int h = (o[3] - o[1] + 1) * 200 - 2;
+			v.setRect(x1, y1, w, h, level.width, level.height);
+		}
+	}
+
+	/** Owned grid rectangle {c0, r0, c1, r1} (inclusive) of a worm, or {@code null} if it is eliminated / has none. */
+	public int[] viewportCellRect(int wormIndex) {
+		updateViewportLayout();
+		if (wormIndex < 0 || wormIndex >= ownedCells.length || ownedCells[wormIndex] == null) return null;
+		if (isEliminated(worms.get(wormIndex))) return null;
+		return ownedCells[wormIndex].clone();
+	}
+
+	/** Owner of a grid cell: the living worm index, or -1 when the cell is unclaimed (rendered black). */
+	public int cellOwnerAt(int row, int col) {
+		updateViewportLayout();
+		if (row < 0 || col < 0 || row >= cellOwner.length || col >= cellOwner[row].length) return -1;
+		return cellOwner[row][col];
 	}
 
 	// ---- Scoreboard / hover state exposed to the host window ------------------------------------------------------
@@ -2360,10 +2606,15 @@ public final class LieroGame {
 		return builtRows * 200;
 	}
 
-	/** Viewport rectangle {x, y, w, h} of a worm in the in-game framebuffer, or {@code null} if it has none. */
+	/**
+	 * Viewport rectangle {x, y, w, h} of a worm in the in-game framebuffer (its expanded rectangle when it has
+	 * claimed eliminated neighbours' cells), or {@code null} if it has none or is eliminated (no viewport drawn).
+	 */
 	public int[] viewportRect(int wormIndex) {
 		if (wormIndex < 0 || wormIndex >= viewports.size()) return null;
+		updateViewportLayout();
 		Viewport v = viewports.get(wormIndex);
+		// Eliminated worms report their (zero-sized) rectangle so callers can still locate their former cell.
 		return new int[] {v.rectX1, v.rectY1, v.rectW, v.rectH};
 	}
 
@@ -2384,8 +2635,19 @@ public final class LieroGame {
 	public int wormAtFramebufferPoint(int fbX, int fbY) {
 		if (builtCols <= 0 || builtRows <= 0) return -1;
 		if (fbX < 0 || fbY < 0 || fbX >= builtCols * 160 || fbY >= builtRows * 200) return -1;
-		int idx = (fbY / 200) * builtCols + (fbX / 160);
-		return idx < viewports.size() ? idx : -1;
+		updateViewportLayout();
+		int col = fbX / 160;
+		int row = fbY / 200;
+		// Expanded viewports own several cells; unclaimed cells of eliminated worms are black and select nobody.
+		return cellOwner[row][col];
+	}
+
+	/** Index of the highest-ranked living (not eliminated) worm, or -1 when every worm is eliminated. */
+	public int highestRankedLivingWorm() {
+		for (Worm w : rankedWorms()) {
+			if (!isEliminated(w)) return w.index;
+		}
+		return -1;
 	}
 
 	/** Worm whose viewport the mouse last hovered over (shown zoomed in the host's left panel). */
@@ -2393,7 +2655,17 @@ public final class LieroGame {
 
 	public int hoveredWormIndex() {
 		if (viewports.isEmpty()) return 0;
-		return Math.max(0, Math.min(viewports.size() - 1, hoveredWormIndex));
+		int idx = Math.max(0, Math.min(viewports.size() - 1, hoveredWormIndex));
+		if (isEliminated(worms.get(idx))) {
+			// Never keep the left zoom panel frozen on an eliminated worm's black screen.
+			updateViewportLayout();
+			int live = highestRankedLivingWorm();
+			if (live >= 0) {
+				hoveredWormIndex = live;
+				idx = live;
+			}
+		}
+		return idx;
 	}
 
 	public void setHoveredWormIndex(int wormIndex) {
@@ -2429,13 +2701,14 @@ public final class LieroGame {
 		vga.clear();
 		vga.fillRect(158, 0, 4, 158, 0);
 		vga.fillRect(0, 158, LieroVga.WIDTH, 42, 0);
-		int[] saved = new int[viewports.size() * 4];
+		int[] saved = new int[viewports.size() * 5];
 		for (int i = 0; i < viewports.size(); i++) {
 			Viewport v = viewports.get(i);
-			saved[i * 4] = v.rectX1;
-			saved[i * 4 + 1] = v.rectY1;
-			saved[i * 4 + 2] = v.inGameX;
-			saved[i * 4 + 3] = v.rectH;
+			saved[i * 5] = v.rectX1;
+			saved[i * 5 + 1] = v.rectY1;
+			saved[i * 5 + 2] = v.inGameX;
+			saved[i * 5 + 3] = v.rectH;
+			saved[i * 5 + 4] = v.rectW;
 		}
 		try {
 			for (int i = 0; i < Math.min(2, viewports.size()); i++) {
@@ -2443,16 +2716,18 @@ public final class LieroGame {
 				v.rectX1 = i == 0 ? 0 : 162;
 				v.rectY1 = 0;
 				v.rectH = 158;
+				v.rectW = 158;
 				v.inGameX = i == 0 ? 3 : 217;
 				v.draw(this, vga, false);
 			}
 		} finally {
 			for (int i = 0; i < viewports.size(); i++) {
 				Viewport v = viewports.get(i);
-				v.rectX1 = saved[i * 4];
-				v.rectY1 = saved[i * 4 + 1];
-				v.inGameX = saved[i * 4 + 2];
-				v.rectH = saved[i * 4 + 3];
+				v.rectX1 = saved[i * 5];
+				v.rectY1 = saved[i * 5 + 1];
+				v.inGameX = saved[i * 5 + 2];
+				v.rectH = saved[i * 5 + 3];
+				v.rectW = saved[i * 5 + 4];
 			}
 		}
 		if (settings.map) {
@@ -2904,7 +3179,8 @@ public final class LieroGame {
 				int cx = v.rectX1 + wrappedDeltaX(vx, f.x);
 				// cx uses the shortest wrapped offset, so it is the flash image nearest this viewport; the
 				// copies one level width to either side only matter if the viewport is wider than the level.
-				for (int k = -1; k <= 1; k++) {
+				int kMax = 1 + (v.rectW + r) / lw;
+				for (int k = -kMax; k <= kMax; k++) {
 					if (k != 0 && lw >= v.rectW + 2 * r) continue;
 					int ccx = cx + k * lw;
 					int px0 = Math.max(rx1, ccx - halfW + 1);

@@ -328,7 +328,7 @@ public final class LieroOneThirdApp implements StudioApp {
 		int innerW = pw - 1;
 		int worm = game.hoveredWormIndex();
 		int[] vp = game.viewportRect(worm);
-		if (vp == null || worm >= game.worms.size()) return;
+		if (vp == null || vp[2] <= 0 || vp[3] <= 0 || worm >= game.worms.size()) return;
 		LieroGame.Worm w = game.worms.get(worm);
 		boolean out = game.isEliminated(w);
 
