@@ -1,0 +1,22 @@
+FORMAT 1
+FEATURE n32
+NAME fix/cpu-ai-skip-eliminated-targets
+TYPE BUG_FIX
+PARENT n31
+DESC Fix%0020Liero%00201%2153%0020CPU%0020worms%0020targeting%0020eliminated%0020worms%0020(n32%0020BUG_FIX%0020on%0020n31):%0020processLieroAI's%0020nearest-worm%0020target%0020search%0020now%0020skips%0020Kill'em%0020All%0020worms%0020that%0020have%0020run%0020out%0020of%0020lives%0020(if%0020(w%0020!=%0020this%0020&&%0020!game.isEliminated(w))),%0020so%0020surviving%0020CPU%0020worms%0020stop%0020locking%0020onto%0020nearby%0020corpses%0020and%00201-life%00208x4%0020matches%0020play%0020down%0020to%0020a%0020single%0020winner;%0020LieroAiTargetTests%0020regression%0020added
+COMMIT_BEGIN c-n32 1798198819403 grok-bot[prime] Fix%0020Liero%00201%2153%0020CPU%0020worms%0020targeting%0020eliminated%0020worms%0020(n32%0020BUG_FIX%0020on%0020n31)
+FEATURE_ID feat-liero13-cpu-ai-skip-eliminated-targets
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 501 1 501 2
+CB %0009%0009%0009int%0020minLen%0020=%0020Integer.MAX_VALUE;
+CB %0009%0009%0009for%0020(Worm%0020w%0020:%0020game.worms)%0020{
+RM %0009%0009%0009%0009if%0020(w%0020!=%0020this)%0020{
+AD %0009%0009%0009%0009//%0020Kill'em%0020All:%0020eliminated%0020worms%0020(no%0020lives%0020left)%0020are%0020never%0020targets.
+AD %0009%0009%0009%0009if%0020(w%0020!=%0020this%0020&&%0020!game.isEliminated(w))%0020{
+CA %0009%0009%0009%0009%0009int%0020len%0020=%0020sqrVectorLength(game.wrappedDeltaX(ftoi(w.x),%0020ftoi(x)),%0020ftoi(y)%0020-%0020ftoi(w.y));
+CA %0009%0009%0009%0009%0009if%0020(target%0020==%0020null%0020||%0020len%0020<%0020minLen)%0020{
+HUNK_END
+PATCH_END
+KEY 100 DELETE 14517 LieroGame.java if%0020(w%0020!=%0020this
+KEY 140 INSERT 14517 LieroGame.java //%0020Kill'em%0020All:%0020eliminated%0020worms%0020(no%0020lives%0020left)%0020are%0020never%0020targets.%000A%0009%0009%0009%0009if%0020(w%0020!=%0020this%0020&&%0020!game.isEliminated(w)
+COMMIT_END

@@ -499,7 +499,8 @@ public final class LieroGame {
 			Worm target = null;
 			int minLen = Integer.MAX_VALUE;
 			for (Worm w : game.worms) {
-				if (w != this) {
+				// Kill'em All: eliminated worms (no lives left) are never targets.
+				if (w != this && !game.isEliminated(w)) {
 					int len = sqrVectorLength(game.wrappedDeltaX(ftoi(w.x), ftoi(x)), ftoi(y) - ftoi(w.y));
 					if (target == null || len < minLen) {
 						target = w;

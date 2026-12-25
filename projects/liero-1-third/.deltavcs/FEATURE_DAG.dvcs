@@ -270,3 +270,12 @@ DEP feat-liero13-compactui-match-panels
 CREATED_AT 1798196596855
 COMMENT 1798196596855 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n31/c-n31%0020(Feature%0020on%0020n30).
 PLANNED_END
+PLANNED_BEGIN feat-liero13-cpu-ai-skip-eliminated-targets
+TITLE Fix%0020Liero%00201%2153%0020CPU%0020worms%0020targeting%0020eliminated%0020worms%0020(n32%0020BUG_FIX%0020on%0020n31):%0020processLieroAI's%0020nearest-worm%0020target%0020search%0020now%0020skips%0020Kill'em%0020All%0020worms%0020that%0020have%0020run%0020out%0020of%0020lives%0020(if%0020(w%0020!=%0020this%0020&&%0020!game.isEliminated(w))),%0020so%0020surviving%0020CPU%0020worms%0020stop%0020locking%0020onto%0020nearby%0020corpses%0020and%00201-life%00208x4%0020matches%0020play%0020down%0020to%0020a%0020single%0020winner;%0020LieroAiTargetTests%0020regression%0020added
+TYPE BUG_FIX
+DESC Fix%0020Liero%00201%2153%0020CPU%0020worms%0020targeting%0020eliminated%0020worms%0020(n32%0020BUG_FIX%0020on%0020n31):%0020processLieroAI's%0020nearest-worm%0020target%0020search%0020now%0020skips%0020Kill'em%0020All%0020worms%0020that%0020have%0020run%0020out%0020of%0020lives%0020(if%0020(w%0020!=%0020this%0020&&%0020!game.isEliminated(w))),%0020so%0020surviving%0020CPU%0020worms%0020stop%0020locking%0020onto%0020nearby%0020corpses%0020and%00201-life%00208x4%0020matches%0020play%0020down%0020to%0020a%0020single%0020winner;%0020LieroAiTargetTests%0020regression%0020added
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n31%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-bordered-worm-viewport-panels
+CREATED_AT 1798198819403
+COMMENT 1798198819403 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020subfeature%0020n32/c-n32%0020(Bug%0020fix%0020on%0020n31).
+PLANNED_END

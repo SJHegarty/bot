@@ -55,6 +55,7 @@ public final class TestRunner {
 		StudioShellTests.verifyRuntimeKeyboardFocus(workspaceRoot);
 		CodeTreeDagFilesTests.verifyDeltaVcsFilesInCodeTree(workspaceRoot);
 		LieroCpuAimTests.verifyCpuAimTracksTargets(workspaceRoot);
+		LieroAiTargetTests.verifyAiTargeting(workspaceRoot);
 		LieroHoldFireTests.verifyHoldFire(workspaceRoot);
 		LieroResourceFormatTests.verifyLieroResources(workspaceRoot);
 		LieroAudioTests.verifyAudioMixerSurvivesExtremeLevels(workspaceRoot);
