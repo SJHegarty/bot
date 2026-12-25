@@ -153,7 +153,7 @@ final class LieroSplitscreenTests {
 
 	/**
 	 * The dedicated minimap lives in a band underneath the splitscreen grid: the framebuffer is
-	 * rows*200 + minimapH + 8 tall, the minimap is tiled across the full band width (the map loops left <-> right),
+	 * rows*200 + minimapH + 4 tall, the minimap is tiled across the full band width (the map loops left <-> right),
 	 * framed on top and bottom, shows the terrain and a
 	 * dot for every living worm, and nothing (no minimap frame or overlay) is drawn inside the viewports.
 	 * The bottom-left HUD strips stay intact and the CHANGE weapon label sits at the bottom-right.
@@ -167,7 +167,7 @@ final class LieroSplitscreenTests {
 		int h = (Integer) get(s.vga, "height");
 		int[] exp = expectedMinimap(cols, lw, lh);
 		int mw = exp[0], mh = exp[1];
-		int bandH = mh + 8;
+		int bandH = mh + 4;
 		int sideW = (Integer) game.getClass().getMethod("scoreboardSidebarWidth").invoke(game);
 		TestSupport.check(w == cols * 160 + sideW && h == rows * 200 + bandH, tag + " framebuffer is " + (cols * 160 + sideW) + "x"
 				+ (rows * 200 + bandH) + " including the " + sideW + "px scoreboard sidebar and the " + bandH + "px minimap band (got " + w + "x" + h + ")");
@@ -179,7 +179,7 @@ final class LieroSplitscreenTests {
 			int[] m = (int[]) game.getClass().getMethod("minimapBandRect").invoke(game);
 			TestSupport.check(m != null, tag + " minimap band rectangle available when the map is enabled");
 			int mx = 0;
-			int my = rows * 200 + 4;
+			int my = rows * 200 + 2;
 			TestSupport.check(m[0] == mx && m[1] == my && m[2] == w && m[3] == mh, tag + " tiled minimap spans the full "
 					+ w + "px band width x " + mh + " at (0," + my + ") (got " + m[0] + "," + m[1] + " " + m[2] + "x" + m[3] + ")");
 			TestSupport.check(m[1] - rows * 200 == h - (m[1] + m[3]),
@@ -227,7 +227,7 @@ final class LieroSplitscreenTests {
 			TestSupport.check(frameOk == frameTotal, tag + " tiled minimap has complete 1px top/bottom frame lines (" + frameOk + "/" + frameTotal + ")");
 
 			// Band background above the top frame and below the bottom frame is black.
-			int bandNonBlack = nonZero(withMap, w, 0, rows * 200, w, 3)
+			int bandNonBlack = nonZero(withMap, w, 0, rows * 200, w, 1)
 					+ nonZero(withMap, w, 0, m[1] + m[3] + 1, w, h - (m[1] + m[3] + 1));
 			TestSupport.check(bandNonBlack == 0, tag + " minimap band background is black outside the frame (" + bandNonBlack + " px)");
 
@@ -357,7 +357,7 @@ final class LieroSplitscreenTests {
 		int h = (Integer) get(s.vga, "height");
 		Object lvl = get(game, "level");
 		int[] mm = expectedMinimap(cols, (Integer) get(lvl, "width"), (Integer) get(lvl, "height"));
-		int expH = rows * 200 + mm[1] + 8;
+		int expH = rows * 200 + mm[1] + 4;
 		int sideW = (Integer) game.getClass().getMethod("scoreboardSidebarWidth").invoke(game);
 		TestSupport.check(w == cols * 160 + sideW && h == expH, tag + " framebuffer is " + (cols * 160 + sideW) + "x" + expH
 				+ " (splitscreen grid plus scoreboard sidebar plus minimap band; got " + w + "x" + h + ")");
@@ -384,7 +384,7 @@ final class LieroSplitscreenTests {
 			int vy = (Integer) get(vp, "rectY1");
 			int col = i % cols;
 			int row = i / cols;
-			TestSupport.check(vx == col * 160 + (col == 0 ? 0 : 2) && vy == row * 200 + 1,
+			TestSupport.check(vx == col * 160 + 1 && vy == row * 200 + 1,
 					tag + " viewport " + i + " placed at cell (" + col + "," + row + ") got (" + vx + "," + vy + ")");
 			int vh = (Integer) get(vp, "rectH");
 			TestSupport.check(vh == 198 && (Integer) get(vp, "rectW") == 158,
@@ -526,7 +526,7 @@ final class LieroSplitscreenTests {
 		TestSupport.check(done, "weapon select completes for 16 worms (CPU worms auto-ready)");
 		s.game.getClass().getMethod("resizeForGame").invoke(s.game);
 		TestSupport.check(list(s.game, "worms").size() == 16, "4x4 match from menu has 16 worms");
-		TestSupport.check((Integer) get(s.vga, "width") == 640 + (Integer) s.game.getClass().getMethod("scoreboardSidebarWidth").invoke(s.game) && (Integer) get(s.vga, "height") == 800 + 175 + 8, "4x4 match uses 640px grid + scoreboard sidebar wide and 983px tall (800px grid + 183px minimap band)");
+		TestSupport.check((Integer) get(s.vga, "width") == 640 + (Integer) s.game.getClass().getMethod("scoreboardSidebarWidth").invoke(s.game) && (Integer) get(s.vga, "height") == 800 + 175 + 4, "4x4 match uses 640px grid + scoreboard sidebar wide and 979px tall (800px grid + 179px minimap band)");
 	}
 
 	static Object tickAfter(Object menus, Method tick, Object input, String key) throws Exception {
@@ -622,6 +622,105 @@ final class LieroSplitscreenTests {
 		}
 	}
 
+	/**
+	 * Uniform splitscreen spacing: every viewport has the same rectW and rectH, every gap between adjacent
+	 * columns is identical, every gap between adjacent rows is identical, and the rendered black gaps (including
+	 * the trailing gap before the right scoreboard sidebar and before the bottom minimap band) match them.
+	 */
+	static void verifyUniformGaps(Path assets, int cols, int rows) throws Exception {
+		String tag = cols + "x" + rows + " uniform gaps";
+		Sim s = newSim(assets, 4242L);
+		setGrid(s, cols, rows);
+		startGame(s);
+		Object game = s.game;
+		game.getClass().getMethod("resizeForGame").invoke(game);
+		set(s.settings, "map", true);
+		List<Object> vps = list(game, "viewports");
+		TestSupport.check(vps.size() == cols * rows, tag + " has " + (cols * rows) + " viewports");
+		int[][] x1 = new int[rows][cols], y1 = new int[rows][cols], vw = new int[rows][cols], vh = new int[rows][cols];
+		for (int i = 0; i < vps.size(); i++) {
+			Object vp = vps.get(i);
+			int c = i % cols, r = i / cols;
+			x1[r][c] = (Integer) get(vp, "rectX1");
+			y1[r][c] = (Integer) get(vp, "rectY1");
+			vw[r][c] = (Integer) get(vp, "rectW");
+			vh[r][c] = (Integer) get(vp, "rectH");
+			TestSupport.check(vw[r][c] == vw[0][0] && vh[r][c] == vh[0][0],
+					tag + " viewport " + i + " is " + vw[r][c] + "x" + vh[r][c] + ", expected " + vw[0][0] + "x" + vh[0][0]);
+		}
+		int colGap = -1;
+		for (int r = 0; r < rows; r++) {
+			for (int c = 0; c + 1 < cols; c++) {
+				int gap = x1[r][c + 1] - (x1[r][c] + vw[r][c]);
+				if (colGap < 0) colGap = gap;
+				TestSupport.check(gap == colGap, tag + " gap between columns " + c + " and " + (c + 1) + " in row " + r
+						+ " is " + gap + "px, expected " + colGap + "px");
+			}
+		}
+		int rowGap = -1;
+		for (int c = 0; c < cols; c++) {
+			for (int r = 0; r + 1 < rows; r++) {
+				int gap = y1[r + 1][c] - (y1[r][c] + vh[r][c]);
+				if (rowGap < 0) rowGap = gap;
+				TestSupport.check(gap == rowGap, tag + " gap between rows " + r + " and " + (r + 1) + " in column " + c
+						+ " is " + gap + "px, expected " + rowGap + "px");
+			}
+		}
+		if (rowGap < 0) rowGap = 2;
+		if (colGap < 0) colGap = 2;
+
+		// Rendered pixels: black divider runs across the grid.
+		int[] rgb = (int[]) get(s.vga, "rgbScreen");
+		game.getClass().getMethod("renderInGame").invoke(game);
+		rgb = (int[]) get(s.vga, "rgbScreen");
+		int w = (Integer) get(s.vga, "width");
+		int gridW = (Integer) game.getClass().getMethod("gridWidth").invoke(game);
+		int gridH = (Integer) game.getClass().getMethod("gridHeight").invoke(game);
+		TestSupport.check(gridW == cols * 160 && gridH == rows * 200, tag + " grid is " + gridW + "x" + gridH);
+		for (int c = 0; c + 1 < cols; c++) {
+			int from = x1[0][c] + vw[0][c];
+			int black = 0;
+			for (int x = from; x < x1[0][c + 1]; x++) {
+				boolean allBlack = true;
+				for (int y = 0; y < gridH; y++) if ((rgb[y * w + x] & 0xFFFFFF) != 0) allBlack = false;
+				if (allBlack) black++;
+			}
+			TestSupport.check(black == colGap && x1[0][c + 1] - from == colGap,
+					tag + " rendered gap between columns " + c + " and " + (c + 1) + " is " + black + " black px, expected " + colGap);
+		}
+		for (int r = 0; r + 1 < rows; r++) {
+			int from = y1[r][0] + vh[r][0];
+			int black = 0;
+			for (int y = from; y < y1[r + 1][0]; y++) {
+				boolean allBlack = true;
+				for (int x = 0; x < gridW; x++) if ((rgb[y * w + x] & 0xFFFFFF) != 0) allBlack = false;
+				if (allBlack) black++;
+			}
+			TestSupport.check(black == rowGap && y1[r + 1][0] - from == rowGap,
+					tag + " rendered gap between rows " + r + " and " + (r + 1) + " is " + black + " black px, expected " + rowGap);
+		}
+		// Trailing gap below the last row up to the minimap's top frame equals the inter-row gap.
+		int lastBottom = y1[rows - 1][0] + vh[rows - 1][0];
+		int[] m = (int[]) game.getClass().getMethod("minimapBandRect").invoke(game);
+		TestSupport.check(m != null, tag + " minimap band present");
+		int below = 0;
+		for (int y = lastBottom; y < m[1] - 1; y++) {
+			boolean allBlack = true;
+			for (int x = 0; x < gridW; x++) if ((rgb[y * w + x] & 0xFFFFFF) != 0) allBlack = false;
+			if (allBlack) below++;
+		}
+		TestSupport.check(below == rowGap && (m[1] - 1) - lastBottom == rowGap,
+				tag + " black gap between the last viewport row and the minimap frame is " + ((m[1] - 1) - lastBottom)
+						+ "px, expected " + rowGap + "px");
+		// Trailing space right of the last column up to the sidebar divider equals the left outer margin.
+		int lastRight = x1[0][cols - 1] + vw[0][cols - 1];
+		int rightMargin = gridW - lastRight;
+		TestSupport.check(rightMargin == x1[0][0], tag + " right margin before the scoreboard sidebar is " + rightMargin
+				+ "px, left margin is " + x1[0][0] + "px");
+		System.out.println("  " + tag + ": viewport " + vw[0][0] + "x" + vh[0][0] + ", column gap " + colGap
+				+ "px, row gap " + rowGap + "px, bottom gap " + ((m[1] - 1) - lastBottom) + "px, right margin " + rightMargin + "px");
+	}
+
 	static void verifySplitscreen(Path workspaceRoot) throws Exception {
 		Path proj = workspaceRoot.resolve("projects").resolve("liero-1-third");
 		compileProject(proj);
@@ -639,6 +738,9 @@ final class LieroSplitscreenTests {
 		verifyGrid(assets, 8, 8, workspaceRoot.resolve("preview-liero-8x8.png"));
 		verifyEightByEight(assets);
 		verifyMenuCyclesToEight(assets);
+		verifyUniformGaps(assets, 2, 1);
+		verifyUniformGaps(assets, 4, 4);
+		verifyUniformGaps(assets, 8, 8);
 	}
 
 	static int[] sineRgb(double theta) throws Exception {

@@ -2005,8 +2005,9 @@ public final class LieroGame {
 			worms.add(w);
 			int col = i % cols;
 			int row = i / cols;
-			int vx = col * 160 + (col == 0 ? 0 : 2);
-				// Full-height cell: 1px top border, 198px of playfield, 1px bottom border (2px between rows).
+			// Every column is inset 1px: 1px outer margin, 158px playfield, and a uniform 2px gap between columns.
+			int vx = col * 160 + 1;
+			// Full-height cell: 1px top border, 198px of playfield, 1px bottom border (2px between rows).
 			int vy = row * 200 + 1;
 			int hudX = vx + (col == 0 ? 3 : 55);
 			Viewport vp = new Viewport(vx, vy, 158, 198, hudX, w, level.width, level.height);
@@ -2230,7 +2231,7 @@ public final class LieroGame {
 		// Thin black dividers between split-screen cells (the screen is cleared to black, so these
 		// only matter if something drew there); each cell's viewport spans the full 198px cell height.
 		for (int col = 1; col < builtCols; col++) {
-			vga.fillRect(col * 160 - 2, 0, 4, builtRows * 200, 0);
+			vga.fillRect(col * 160 - 1, 0, 2, builtRows * 200, 0);
 		}
 		for (int row = 1; row < builtRows; row++) {
 			vga.fillRect(0, row * 200 - 1, builtCols * 160, 2, 0);
@@ -2516,8 +2517,8 @@ public final class LieroGame {
 		}
 	}
 
-	/** Vertical margin (including the 1px frame) above and below the minimap inside its band. */
-	static final int MINIMAP_BAND_MARGIN = 4;
+	/** Vertical margin (including the 1px frame) above and below the minimap inside its band: 1px black + 1px frame, so the black gap below the last viewport row (its 1px bottom border + 1px) equals the 2px gap between rows. */
+	static final int MINIMAP_BAND_MARGIN = 2;
 
 	/** Largest minimap width on wide grids (about 320x222, keeping the level aspect ratio). */
 	static final int MINIMAP_MAX_WIDTH_WIDE = 320;
@@ -2547,7 +2548,7 @@ public final class LieroGame {
 	/**
 	 * Tiled minimap content rectangle {x, y, w, h} in the band underneath the splitscreen grid, or {@code null}
 	 * when the map is disabled. Because the map loops left <-> right, the minimap tiles horizontally across the
-	 * whole framebuffer width: x = 0, w = fbWidth, y = splitRows * 200 + 4. {@code w} / {@link #minimapWidth()}
+	 * whole framebuffer width: x = 0, w = fbWidth, y = splitRows * 200 + 2. {@code w} / {@link #minimapWidth()}
 	 * is the width of one tile (the level drawn once), and h keeps the level aspect ratio for one tile.
 	 */
 	public int[] minimapBandRect() {
