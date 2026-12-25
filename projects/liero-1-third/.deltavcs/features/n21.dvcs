@@ -1,0 +1,685 @@
+FORMAT 1
+FEATURE n21
+NAME feature/live-scoreboard
+TYPE FEATURE
+PARENT n20
+DESC Add%0020a%0020live%0020multi-column%0020scoreboard%0020to%0020Liero%00201%2153:%0020pressing%0020Tab%0020(DOS_TAB)%0020during%0020active%0020gameplay%0020toggles%0020a%0020translucent%0020scoreboard%0020overlay%0020centred%0020over%0020the%0020splitscreen%0020grid,%0020and%0020game%0020over%0020shows%0020the%0020same%0020scoreboard%0020with%0020the%0020winner%0020banner%0020instead%0020of%0020the%0020small%0020winner%0020box;%0020public%0020isScoreboardVisible%0020/%0020setScoreboardVisible%0020/%0020toggleScoreboard%0020and%0020rankedWorms%0020(Kill'em%0020All%0020by%0020lives%0020desc,%0020Game%0020of%0020Tag%0020by%0020lowest%0020tag%0020time%0020first%0020since%0020reaching%0020timeToLose%0020loses,%0020CTF%0020/%0020Simple%0020CTF%0020by%0020flags%0020desc;%0020ties%0020by%0020kills%0020desc%0020then%0020worm%0020index);%0020columns%0020scale%0020with%0020worm%0020count%0020(1%0020for%0020up%0020to%002016%0020worms,%00202%0020up%0020to%002032,%00203%0020up%0020to%002048,%00204%0020for%0020up%0020to%002064)%0020and%0020fit%0020the%0020grid%0020height%0020and%0020width,%0020so%00208x8%0020lists%0020all%002064%0020worms%0020in%00204%0020columns%0020of%002016%0020inside%0020the%00201280x1600%0020grid%0020and%0020never%0020draws%0020into%0020the%0020bottom%0020minimap%0020band;%0020checkerboard-darkened%0020dark%0020panel%0020with%0020a%00201px%0020light%0020border%0020matching%0020the%0020HUD%0020overlay%0020style,%0020header%0020with%0020mode%0020name%0020+%0020SCOREBOARD%0020and%0020TAB%0020TO%0020CLOSE%0020or%0020'<winner>%0020WINS!',%0020rows%0020with%0020rank,%00206x6%0020worm%0020colour%0020swatch%0020with%0020dark%0020border,%0020truncated%0020name%0020and%0020mode%0020score%0020(K:n%0020L:n,%0020T:ns%0020K:n,%0020F:n%0020K:n),%0020gold-outlined%0020highlight%0020for%0020#1%0020and%0020dimmed%0020'(OUT)'%0020rows%0020for%0020eliminated%0020worms%0020in%0020Kill'em%0020All;%0020menus%0020and%0020weapon%0020select%0020stay%0020classic%0020320x200;%0020LieroScoreboardTests%0020covers%0020ranking%0020and%0020tie-breaks,%0020Tab%0020toggling,%00202x1%0020/%00204x4%0020/%00208x8%0020layout%0020and%0020the%0020game-over%0020scoreboard
+COMMIT_BEGIN c-n21 1798186933818 grok-bot[prime] Add%0020a%0020live%0020multi-column%0020scoreboard%0020to%0020Liero%00201%2153:%0020pressing%0020Tab%0020(DOS_TAB)%0020during%0020active%0020gameplay%0020toggles%0020a%0020translucent%0020scoreboard%0020overlay%0020centred%0020over%0020the%0020splitscreen%0020grid,%0020and%0020game%0020over%0020shows%0020the%0020same%0020scoreboard%0020with%0020the%0020winner%0020banner%0020instead%0020of%0020the%0020small%0020winner%0020box;%0020public%0020isScoreboardVisible%0020/%0020setScoreboardVisible%0020/%0020toggleScoreboard%0020and%0020rankedWorms%0020(Kill'em%0020All%0020by%0020lives%0020desc,%0020Game%0020of%0020Tag%0020by%0020lowest%0020tag%0020time%0020first%0020since%0020reaching%0020timeToLose%0020loses,%0020CTF%0020/%0020Simple%0020CTF%0020by%0020flags%0020desc;%0020ties%0020by%0020kills%0020desc%0020then%0020worm%0020index);%0020columns%0020scale%0020with%0020worm%0020count%0020(1%0020for%0020up%0020to%002016%0020worms,%00202%0020up%0020to%002032,%00203%0020up%0020to%002048,%00204%0020for%0020up%0020to%002064)%0020and%0020fit%0020the%0020grid%0020height%0020and%0020width,%0020so%00208x8%0020lists%0020all%002064%0020worms%0020in%00204%0020columns%0020of%002016%0020inside%0020the%00201280x1600%0020grid%0020and%0020never%0020draws%0020into%0020the%0020bottom%0020minimap%0020band;%0020checkerboard-darkened%0020dark%0020panel%0020with%0020a%00201px%0020light%0020border%0020matching%0020the%0020HUD%0020overlay%0020style,%0020header%0020with%0020mode%0020name%0020+%0020SCOREBOARD%0020and%0020TAB%0020TO%0020CLOSE%0020or%0020'<winner>%0020WINS!',%0020rows%0020with%0020rank,%00206x6%0020worm%0020colour%0020swatch%0020with%0020dark%0020border,%0020truncated%0020name%0020and%0020mode%0020score%0020(K:n%0020L:n,%0020T:ns%0020K:n,%0020F:n%0020K:n),%0020gold-outlined%0020highlight%0020for%0020#1%0020and%0020dimmed%0020'(OUT)'%0020rows%0020for%0020eliminated%0020worms%0020in%0020Kill'em%0020All;%0020menus%0020and%0020weapon%0020select%0020stay%0020classic%0020320x200;%0020LieroScoreboardTests%0020covers%0020ranking%0020and%0020tie-breaks,%0020Tab%0020toggling,%00202x1%0020/%00204x4%0020/%00208x8%0020layout%0020and%0020the%0020game-over%0020scoreboard
+FEATURE_ID feat-liero13-live-scoreboard
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 2056 0 2056 1
+CB %0009%0009gameOver%0020=%0020false;
+CB %0009%0009gameStarted%0020=%0020true;
+AD %0009%0009scoreboardVisible%0020=%0020false;
+CA ~
+CA %0009%0009if%0020(settings.regenerateLevel%0020||%0020!hasLevelTerrain())%0020{
+HUNK_END
+HUNK_BEGIN 2131 0 2132 5
+CB %0009%0009cycles++;
+CB ~
+AD %0009%0009//%0020Tab%0020toggles%0020the%0020live%0020scoreboard%0020overlay%0020during%0020active%0020gameplay.
+AD %0009%0009if%0020(input.testKeyOnce(LieroInput.DOS_TAB)%0020&&%0020!gameOver)%0020{
+AD %0009%0009%0009scoreboardVisible%0020=%0020!scoreboardVisible;
+AD %0009%0009}
+AD ~
+CA %0009%0009//%0020Colour%0020cycling%0020animations%0020on%0020active%0020palette
+CA %0009%0009if%0020((cycles%0020&%00207)%0020==%00200)%0020{
+HUNK_END
+HUNK_BEGIN 2218 27 2224 101
+CB %0009%0009drawMinimapBand();
+CB ~
+RM %0009%0009//%0020Scoreboard%0020overlay%0020if%0020match%0020finished
+RM %0009%0009if%0020(gameOver)%0020{
+RM %0009%0009%0009int%0020cx%0020=%0020vga.width%0020/%00202;
+RM %0009%0009%0009//%0020Centre%0020on%0020the%0020splitscreen%0020grid,%0020not%0020on%0020the%0020minimap%0020band%0020below%0020it.
+RM %0009%0009%0009int%0020cy%0020=%0020builtRows%0020*%0020100;
+RM %0009%0009%0009vga.drawRoundedBox(cx%0020-%002090,%0020cy%0020-%002038,%00200,%002044,%0020180);
+RM %0009%0009%0009Worm%0020winner%0020=%0020worms.get(0);
+RM %0009%0009%0009if%0020(worms.size()%0020==%00202)%0020{
+RM %0009%0009%0009%0009if%0020(settings.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{
+RM %0009%0009%0009%0009%0009winner%0020=%0020worms.get(0).timer%0020<=%0020worms.get(1).timer%0020?%0020worms.get(0)%0020:%0020worms.get(1);
+RM %0009%0009%0009%0009}%0020else%0020if%0020(settings.gameMode%0020==%0020LieroSettings.GM_CTF%0020||%0020settings.gameMode%0020==%0020LieroSettings.GM_SIMPLE_CTF)%0020{
+RM %0009%0009%0009%0009%0009winner%0020=%0020worms.get(0).flags%0020>=%0020worms.get(1).flags%0020?%0020worms.get(0)%0020:%0020worms.get(1);
+RM %0009%0009%0009%0009}%0020else%0020{
+RM %0009%0009%0009%0009%0009winner%0020=%0020worms.get(0).lives%0020>=%0020worms.get(1).lives%0020?%0020worms.get(0)%0020:%0020worms.get(1);
+RM %0009%0009%0009%0009}
+RM %0009%0009%0009}%0020else%0020{
+RM %0009%0009%0009%0009for%0020(Worm%0020w%0020:%0020worms)%0020{
+RM %0009%0009%0009%0009%0009if%0020(beats(w,%0020winner))%0020winner%0020=%0020w;
+RM %0009%0009%0009%0009}
+RM %0009%0009%0009}
+RM %0009%0009%0009String%0020title%0020=%0020winner.settings.name%0020+%0020"%0020WINS!";
+RM %0009%0009%0009int%0020tw%0020=%0020vga.getTextWidth(exe,%0020title);
+RM %0009%0009%0009vga.drawText(exe,%0020title,%0020cx%0020-%0020tw%0020/%00202,%0020cy%0020-%002030,%0020LieroSettings.wormTextColour(worms.indexOf(winner)));
+RM %0009%0009%0009String%0020sub%0020=%0020"PRESS%0020ENTER%0020OR%0020ESC";
+RM %0009%0009%0009int%0020sw%0020=%0020vga.getTextWidth(exe,%0020sub);
+RM %0009%0009%0009vga.drawText(exe,%0020sub,%0020cx%0020-%0020sw%0020/%00202,%0020cy%0020-%002010,%002050);
+RM %0009%0009}
+AD %0009%0009//%0020Live%0020scoreboard%0020(Tab)%0020and%0020the%0020game-over%0020scoreboard%0020share%0020one%0020multi-column%0020panel%0020over%0020the%0020grid.
+AD %0009%0009if%0020(gameOver%0020||%0020scoreboardVisible)%0020{
+AD %0009%0009%0009drawScoreboard();
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009//%0020----%0020Scoreboard%0020------------------------------------------------------------------------------------------------
+AD ~
+AD %0009/**%0020True%0020while%0020the%0020player%0020has%0020toggled%0020the%0020live%0020scoreboard%0020on%0020with%0020Tab.%0020*/
+AD %0009private%0020boolean%0020scoreboardVisible;
+AD %0009private%0020int%0020lastScoreboardColumns%0020=%00201;
+AD %0009private%0020int[]%0020lastScoreboardPanel;
+AD %0009private%0020final%0020List<int[]>%0020lastScoreboardRows%0020=%0020new%0020ArrayList<>();
+AD ~
+AD %0009/**%0020True%0020when%0020the%0020scoreboard%0020is%0020on%0020screen:%0020toggled%0020on%0020with%0020Tab%0020during%0020play,%0020or%0020always%0020at%0020game%0020over.%0020*/
+AD %0009public%0020boolean%0020isScoreboardVisible()%0020{
+AD %0009%0009return%0020scoreboardVisible%0020||%0020gameOver;
+AD %0009}
+AD ~
+AD %0009/**%0020Shows%0020or%0020hides%0020the%0020live%0020scoreboard%0020(the%0020game-over%0020scoreboard%0020always%0020shows).%0020*/
+AD %0009public%0020void%0020setScoreboardVisible(boolean%0020visible)%0020{
+AD %0009%0009scoreboardVisible%0020=%0020visible;
+AD %0009}
+AD ~
+AD %0009/**%0020Toggles%0020the%0020live%0020scoreboard,%0020as%0020pressing%0020Tab%0020does.%0020*/
+AD %0009public%0020void%0020toggleScoreboard()%0020{
+AD %0009%0009scoreboardVisible%0020=%0020!scoreboardVisible;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Worms%0020ranked%0020for%0020the%0020active%0020game%0020mode,%0020best%0020first:
+AD %0009%0020*%0020Kill'em%0020All%0020by%0020lives,%0020Game%0020of%0020Tag%0020by%0020lowest%0020tag%0020time%0020(the%0020worm%0020that%0020reaches%0020timeToLose%0020loses,%0020so%0020less
+AD %0009%0020*%0020tag%0020time%0020ranks%0020higher),%0020CTF%0020/%0020Simple%0020CTF%0020by%0020flags;%0020ties%0020break%0020by%0020kills%0020(descending),%0020then%0020worm%0020index.
+AD %0009%0020*/
+AD %0009public%0020List<Worm>%0020rankedWorms()%0020{
+AD %0009%0009List<Worm>%0020ranked%0020=%0020new%0020ArrayList<>(worms);
+AD %0009%0009final%0020int%0020mode%0020=%0020settings.gameMode;
+AD %0009%0009ranked.sort((a,%0020b)%0020->%0020{
+AD %0009%0009%0009int%0020c;
+AD %0009%0009%0009if%0020(mode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{
+AD %0009%0009%0009%0009c%0020=%0020Integer.compare(a.timer,%0020b.timer);
+AD %0009%0009%0009}%0020else%0020if%0020(mode%0020==%0020LieroSettings.GM_CTF%0020||%0020mode%0020==%0020LieroSettings.GM_SIMPLE_CTF)%0020{
+AD %0009%0009%0009%0009c%0020=%0020Integer.compare(b.flags,%0020a.flags);
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009c%0020=%0020Integer.compare(b.lives,%0020a.lives);
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(c%0020!=%00200)%0020return%0020c;
+AD %0009%0009%0009c%0020=%0020Integer.compare(b.kills,%0020a.kills);
+AD %0009%0009%0009if%0020(c%0020!=%00200)%0020return%0020c;
+AD %0009%0009%0009return%0020Integer.compare(a.index,%0020b.index);
+AD %0009%0009});
+AD %0009%0009return%0020ranked;
+AD %0009}
+AD ~
+AD %0009/**%0020Number%0020of%0020columns%0020the%0020scoreboard%0020used%0020the%0020last%0020time%0020it%0020was%0020drawn%0020(1%0020before%0020the%0020first%0020draw).%0020*/
+AD %0009public%0020int%0020scoreboardColumns()%0020{
+AD %0009%0009return%0020lastScoreboardColumns;
+AD %0009}
+AD ~
+AD %0009/**%0020Panel%0020rectangle%0020{x,%0020y,%0020w,%0020h}%0020of%0020the%0020last%0020drawn%0020scoreboard,%0020or%0020null%0020if%0020it%0020has%0020not%0020been%0020drawn.%0020*/
+AD %0009public%0020int[]%0020scoreboardPanelRect()%0020{
+AD %0009%0009return%0020lastScoreboardPanel%0020==%0020null%0020?%0020null%0020:%0020lastScoreboardPanel.clone();
+AD %0009}
+AD ~
+AD %0009/**%0020Row%0020rectangles%0020{x,%0020y,%0020w,%0020h}%0020in%0020rank%0020order%0020from%0020the%0020last%0020drawn%0020scoreboard.%0020*/
+AD %0009public%0020List<int[]>%0020scoreboardRowRects()%0020{
+AD %0009%0009List<int[]>%0020out%0020=%0020new%0020ArrayList<>();
+AD %0009%0009for%0020(int[]%0020r%0020:%0020lastScoreboardRows)%0020out.add(r.clone());
+AD %0009%0009return%0020out;
+AD %0009}
+AD ~
+AD %0009private%0020String%0020gameModeName()%0020{
+AD %0009%0009return%0020switch%0020(settings.gameMode)%0020{
+AD %0009%0009%0009case%0020LieroSettings.GM_GAME_OF_TAG%0020->%0020"GAME%0020OF%0020TAG";
+AD %0009%0009%0009case%0020LieroSettings.GM_CTF%0020->%0020"CAPTURE%0020THE%0020FLAG";
+AD %0009%0009%0009case%0020LieroSettings.GM_SIMPLE_CTF%0020->%0020"SIMPLE%0020CTF";
+AD %0009%0009%0009default%0020->%0020"KILL'EM%0020ALL";
+AD %0009%0009};
+AD %0009}
+AD ~
+AD %0009private%0020String%0020scoreboardScore(Worm%0020w)%0020{
+AD %0009%0009return%0020switch%0020(settings.gameMode)%0020{
+AD %0009%0009%0009case%0020LieroSettings.GM_GAME_OF_TAG%0020->%0020"T:"%0020+%0020w.timer%0020+%0020"s%0020K:"%0020+%0020w.kills;
+AD %0009%0009%0009case%0020LieroSettings.GM_CTF,%0020LieroSettings.GM_SIMPLE_CTF%0020->%0020"F:"%0020+%0020w.flags%0020+%0020"%0020K:"%0020+%0020w.kills;
+AD %0009%0009%0009default%0020->%0020"K:"%0020+%0020w.kills%0020+%0020"%0020L:"%0020+%0020Math.max(0,%0020w.lives);
+AD %0009%0009};
+AD %0009}
+AD ~
+AD %0009private%0020boolean%0020isEliminated(Worm%0020w)%0020{
+AD %0009%0009return%0020settings.gameMode%0020==%0020LieroSettings.GM_KILL_EM_ALL%0020&&%0020w.lives%0020<=%00200;
+AD %0009}
+AD ~
+AD %0009/**%0020Truncates%0020text%0020(adding%0020"..")%0020so%0020it%0020fits%0020within%0020maxWidth%0020pixels.%0020*/
+AD %0009private%0020String%0020fitText(String%0020text,%0020int%0020maxWidth)%0020{
+AD %0009%0009if%0020(text%0020==%0020null)%0020return%0020"";
+AD %0009%0009if%0020(vga.getTextWidth(exe,%0020text)%0020<=%0020maxWidth)%0020return%0020text;
+AD %0009%0009String%0020t%0020=%0020text;
+AD %0009%0009while%0020(!t.isEmpty()%0020&&%0020vga.getTextWidth(exe,%0020t%0020+%0020"..")%0020>%0020maxWidth)%0020{
+AD %0009%0009%0009t%0020=%0020t.substring(0,%0020t.length()%0020-%00201);
+AD %0009%0009}
+AD %0009%0009return%0020t.isEmpty()%0020?%0020""%0020:%0020t%0020+%0020"..";
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 2247 9 2327 129
+CB %0009}
+CB ~
+RM %0009/**%0020True%0020if%0020worm%0020a%0020ranks%0020strictly%0020above%0020worm%0020b%0020for%0020the%0020current%0020game%0020mode.%0020*/
+RM %0009private%0020boolean%0020beats(Worm%0020a,%0020Worm%0020b)%0020{
+RM %0009%0009if%0020(settings.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{
+RM %0009%0009%0009if%0020(a.timer%0020!=%0020b.timer)%0020return%0020a.timer%0020<%0020b.timer;
+RM %0009%0009}%0020else%0020if%0020(settings.gameMode%0020==%0020LieroSettings.GM_CTF%0020||%0020settings.gameMode%0020==%0020LieroSettings.GM_SIMPLE_CTF)%0020{
+RM %0009%0009%0009if%0020(a.flags%0020!=%0020b.flags)%0020return%0020a.flags%0020>%0020b.flags;
+RM %0009%0009}
+RM %0009%0009if%0020(a.lives%0020!=%0020b.lives)%0020return%0020a.lives%0020>%0020b.lives;
+RM %0009%0009return%0020a.kills%0020>%0020b.kills;
+AD %0009private%0020static%0020final%0020int%0020SB_ROW_H%0020=%002010;
+AD %0009private%0020static%0020final%0020int%0020SB_HEADER_H%0020=%002022;
+AD %0009private%0020static%0020final%0020int%0020SB_PAD%0020=%00206;
+AD %0009private%0020static%0020final%0020int%0020SB_COL_GAP%0020=%00208;
+AD %0009private%0020static%0020final%0020int%0020SB_MARGIN%0020=%00204;
+AD %0009private%0020static%0020final%0020int%0020SB_LIGHT%0020=%00207;
+AD %0009private%0020static%0020final%0020int%0020SB_WHITE%0020=%0020168;
+AD %0009private%0020static%0020final%0020int%0020SB_DIM%0020=%00208;
+AD %0009private%0020static%0020final%0020int%0020SB_GOLD%0020=%002050;
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Column%0020count%0020for%0020n%0020worms%0020on%0020a%0020gridW%0020x%0020gridH%0020splitscreen%0020grid:%00201%0020column%0020for%0020up%0020to%002016%0020worms,%00202%0020up%0020to%002032,
+AD %0009%0020*%00203%0020up%0020to%002048%0020and%00204%0020beyond,%0020raised%0020if%0020the%0020rows%0020would%0020not%0020fit%0020the%0020grid%0020height%0020and%0020lowered%0020if%0020the%0020columns
+AD %0009%0020*%0020would%0020not%0020fit%0020the%0020grid%0020width.
+AD %0009%0020*/
+AD %0009int%0020chooseScoreboardColumns(int%0020n,%0020int%0020gridW,%0020int%0020gridH)%0020{
+AD %0009%0009int%0020cols%0020=%0020n%0020<=%002016%0020?%00201%0020:%0020n%0020<=%002032%0020?%00202%0020:%0020n%0020<=%002048%0020?%00203%0020:%00204;
+AD %0009%0009int%0020availH%0020=%0020gridH%0020-%00202%0020*%0020SB_MARGIN;
+AD %0009%0009while%0020(cols%0020<%00204%0020&&%0020SB_PAD%0020*%00202%0020+%0020SB_HEADER_H%0020+%0020((n%0020+%0020cols%0020-%00201)%0020/%0020cols)%0020*%0020SB_ROW_H%0020>%0020availH)%0020cols++;
+AD %0009%0009int%0020availW%0020=%0020gridW%0020-%00202%0020*%0020SB_MARGIN;
+AD %0009%0009while%0020(cols%0020>%00201%0020&&%0020cols%0020*%002096%0020+%0020(cols%0020-%00201)%0020*%0020SB_COL_GAP%0020+%0020SB_PAD%0020*%00202%0020>%0020availW)%0020cols--;
+AD %0009%0009return%0020cols;
+AD %0009}
+AD ~
+AD %0009/**%0020Draws%0020the%0020translucent%0020multi-column%0020scoreboard%0020centred%0020over%0020the%0020splitscreen%0020grid%0020(never%0020over%0020the%0020minimap%0020band).%0020*/
+AD %0009private%0020void%0020drawScoreboard()%0020{
+AD %0009%0009List<Worm>%0020ranked%0020=%0020rankedWorms();
+AD %0009%0009int%0020n%0020=%0020ranked.size();
+AD %0009%0009if%0020(n%0020==%00200)%0020return;
+AD %0009%0009int%0020gridW%0020=%0020builtCols%0020*%0020160;
+AD %0009%0009int%0020gridH%0020=%0020builtRows%0020*%0020200;
+AD %0009%0009int%0020cols%0020=%0020chooseScoreboardColumns(n,%0020gridW,%0020gridH);
+AD %0009%0009int%0020rows%0020=%0020(n%0020+%0020cols%0020-%00201)%0020/%0020cols;
+AD ~
+AD %0009%0009//%0020Column%0020width:%0020enough%0020for%0020rank,%0020swatch,%0020a%0020name%0020and%0020the%0020score,%0020capped%0020by%0020the%0020grid%0020width.
+AD %0009%0009int%0020scoreW%0020=%00200;
+AD %0009%0009int%0020nameW%0020=%00200;
+AD %0009%0009for%0020(Worm%0020w%0020:%0020ranked)%0020{
+AD %0009%0009%0009scoreW%0020=%0020Math.max(scoreW,%0020vga.getTextWidth(exe,%0020scoreboardScore(w)));
+AD %0009%0009%0009nameW%0020=%0020Math.max(nameW,%0020vga.getTextWidth(exe,%0020w.settings.name));
+AD %0009%0009}
+AD %0009%0009int%0020wantColW%0020=%0020Math.max(120,%002020%0020+%00206%0020+%00204%0020+%0020Math.min(nameW,%002070)%0020+%00206%0020+%0020scoreW%0020+%00202);
+AD %0009%0009int%0020maxColW%0020=%0020(gridW%0020-%00202%0020*%0020SB_MARGIN%0020-%0020SB_PAD%0020*%00202%0020-%0020(cols%0020-%00201)%0020*%0020SB_COL_GAP)%0020/%0020cols;
+AD %0009%0009int%0020colW%0020=%0020Math.min(wantColW,%0020maxColW);
+AD %0009%0009int%0020panelW%0020=%0020SB_PAD%0020*%00202%0020+%0020cols%0020*%0020colW%0020+%0020(cols%0020-%00201)%0020*%0020SB_COL_GAP;
+AD ~
+AD %0009%0009String%0020title%0020=%0020gameModeName()%0020+%0020"%0020SCOREBOARD";
+AD %0009%0009String%0020sub%0020=%0020gameOver%0020?%0020ranked.get(0).settings.name%0020+%0020"%0020WINS!"%0020:%0020"TAB%0020TO%0020CLOSE";
+AD %0009%0009int%0020headW%0020=%0020Math.max(vga.getTextWidth(exe,%0020title),%0020vga.getTextWidth(exe,%0020sub))%0020+%0020SB_PAD%0020*%00202%0020+%00202;
+AD %0009%0009if%0020(headW%0020>%0020panelW%0020&&%0020headW%0020<=%0020gridW%0020-%00202%0020*%0020SB_MARGIN)%0020{
+AD %0009%0009%0009panelW%0020=%0020headW;
+AD %0009%0009%0009colW%0020=%0020(panelW%0020-%0020SB_PAD%0020*%00202%0020-%0020(cols%0020-%00201)%0020*%0020SB_COL_GAP)%0020/%0020cols;
+AD %0009%0009}
+AD ~
+AD %0009%0009int%0020rowH%0020=%0020SB_ROW_H;
+AD %0009%0009int%0020panelH%0020=%0020SB_PAD%0020*%00202%0020+%0020SB_HEADER_H%0020+%0020rows%0020*%0020rowH;
+AD %0009%0009int%0020availH%0020=%0020gridH%0020-%00202%0020*%0020SB_MARGIN;
+AD %0009%0009if%0020(panelH%0020>%0020availH)%0020{
+AD %0009%0009%0009rowH%0020=%0020Math.max(8,%0020(availH%0020-%0020SB_PAD%0020*%00202%0020-%0020SB_HEADER_H)%0020/%0020Math.max(1,%0020rows));
+AD %0009%0009%0009panelH%0020=%0020Math.min(availH,%0020SB_PAD%0020*%00202%0020+%0020SB_HEADER_H%0020+%0020rows%0020*%0020rowH);
+AD %0009%0009}
+AD %0009%0009int%0020px%0020=%0020(gridW%0020-%0020panelW)%0020/%00202;
+AD %0009%0009int%0020py%0020=%0020(gridH%0020-%0020panelH)%0020/%00202;
+AD ~
+AD %0009%0009lastScoreboardColumns%0020=%0020cols;
+AD %0009%0009lastScoreboardPanel%0020=%0020new%0020int[]%0020{px,%0020py,%0020panelW,%0020panelH};
+AD %0009%0009lastScoreboardRows.clear();
+AD ~
+AD %0009%0009vga.setClip(0,%00200,%0020gridW,%0020gridH);
+AD %0009%0009try%0020{
+AD %0009%0009%0009//%0020Translucent%0020dark%0020panel:%0020checkerboard%0020black%0020keeps%0020a%0020hint%0020of%0020the%0020playfield,%00201px%0020light%0020border.
+AD %0009%0009%0009for%0020(int%0020y%0020=%0020py;%0020y%0020<%0020py%0020+%0020panelH;%0020y++)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020x%0020=%0020px;%0020x%0020<%0020px%0020+%0020panelW;%0020x++)%0020{
+AD %0009%0009%0009%0009%0009boolean%0020border%0020=%0020x%0020==%0020px%0020||%0020y%0020==%0020py%0020||%0020x%0020==%0020px%0020+%0020panelW%0020-%00201%0020||%0020y%0020==%0020py%0020+%0020panelH%0020-%00201;
+AD %0009%0009%0009%0009%0009if%0020(border)%0020{
+AD %0009%0009%0009%0009%0009%0009vga.putPixel(x,%0020y,%0020SB_LIGHT);
+AD %0009%0009%0009%0009%0009}%0020else%0020if%0020(((x%0020+%0020y)%0020&%00201)%0020==%00200)%0020{
+AD %0009%0009%0009%0009%0009%0009vga.putPixel(x,%0020y,%00200);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD ~
+AD %0009%0009%0009//%0020Header:%0020mode%0020+%0020SCOREBOARD,%0020then%0020TAB%0020TO%0020CLOSE%0020(live)%0020or%0020the%0020winner%0020(game%0020over).
+AD %0009%0009%0009String%0020t%0020=%0020fitText(title,%0020panelW%0020-%00204);
+AD %0009%0009%0009vga.drawText(exe,%0020t,%0020px%0020+%0020(panelW%0020-%0020vga.getTextWidth(exe,%0020t))%0020/%00202,%0020py%0020+%0020SB_PAD%0020-%00201,%0020SB_WHITE);
+AD %0009%0009%0009String%0020sb%0020=%0020fitText(sub,%0020panelW%0020-%00204);
+AD %0009%0009%0009int%0020subCol%0020=%0020gameOver%0020?%0020LieroSettings.wormTextColour(ranked.get(0).index)%0020:%0020SB_LIGHT;
+AD %0009%0009%0009vga.drawText(exe,%0020sb,%0020px%0020+%0020(panelW%0020-%0020vga.getTextWidth(exe,%0020sb))%0020/%00202,%0020py%0020+%0020SB_PAD%0020+%00209,%0020subCol);
+AD %0009%0009%0009int%0020sepY%0020=%0020py%0020+%0020SB_PAD%0020+%0020SB_HEADER_H%0020-%00203;
+AD %0009%0009%0009vga.fillRect(px%0020+%00202,%0020sepY,%0020panelW%0020-%00204,%00201,%0020SB_LIGHT);
+AD ~
+AD %0009%0009%0009int%0020rowsTop%0020=%0020py%0020+%0020SB_PAD%0020+%0020SB_HEADER_H;
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020n;%0020i++)%0020{
+AD %0009%0009%0009%0009Worm%0020w%0020=%0020ranked.get(i);
+AD %0009%0009%0009%0009int%0020col%0020=%0020i%0020/%0020rows;
+AD %0009%0009%0009%0009int%0020row%0020=%0020i%0020%0025%0020rows;
+AD %0009%0009%0009%0009int%0020cx%0020=%0020px%0020+%0020SB_PAD%0020+%0020col%0020*%0020(colW%0020+%0020SB_COL_GAP);
+AD %0009%0009%0009%0009int%0020ry%0020=%0020rowsTop%0020+%0020row%0020*%0020rowH;
+AD %0009%0009%0009%0009lastScoreboardRows.add(new%0020int[]%0020{cx,%0020ry,%0020colW,%0020rowH});
+AD %0009%0009%0009%0009boolean%0020leader%0020=%0020i%0020==%00200;
+AD %0009%0009%0009%0009boolean%0020out%0020=%0020isEliminated(w);
+AD ~
+AD %0009%0009%0009%0009if%0020(leader)%0020{
+AD %0009%0009%0009%0009%0009//%0020Highlight%0020the%0020leader%0020/%0020winner%0020with%0020a%0020solid%0020dark%0020band%0020and%0020a%0020light%0020outline.
+AD %0009%0009%0009%0009%0009vga.fillRect(cx%0020-%00202,%0020ry%0020-%00201,%0020colW%0020+%00204,%0020rowH,%00200);
+AD %0009%0009%0009%0009%0009vga.fillRect(cx%0020-%00202,%0020ry%0020-%00201,%0020colW%0020+%00204,%00201,%0020SB_GOLD);
+AD %0009%0009%0009%0009%0009vga.fillRect(cx%0020-%00202,%0020ry%0020+%0020rowH%0020-%00202,%0020colW%0020+%00204,%00201,%0020SB_GOLD);
+AD %0009%0009%0009%0009}
+AD ~
+AD %0009%0009%0009%0009int%0020textY%0020=%0020ry%0020+%0020Math.max(0,%0020(rowH%0020-%00208)%0020/%00202);
+AD %0009%0009%0009%0009int%0020textCol%0020=%0020out%0020?%0020SB_DIM%0020:%0020(leader%0020?%0020SB_WHITE%0020:%0020LieroSettings.wormTextColour(w.index));
+AD %0009%0009%0009%0009String%0020rank%0020=%0020"#"%0020+%0020(i%0020+%00201);
+AD %0009%0009%0009%0009vga.drawText(exe,%0020rank,%0020cx,%0020textY,%0020leader%0020?%0020SB_GOLD%0020:%0020(out%0020?%0020SB_DIM%0020:%0020SB_LIGHT));
+AD ~
+AD %0009%0009%0009%0009//%00206x6%0020colour%0020swatch%0020with%0020a%00201px%0020dark%0020border.
+AD %0009%0009%0009%0009int%0020sx%0020=%0020cx%0020+%002020;
+AD %0009%0009%0009%0009int%0020sy%0020=%0020ry%0020+%0020Math.max(0,%0020(rowH%0020-%00206)%0020/%00202);
+AD %0009%0009%0009%0009vga.fillRect(sx,%0020sy,%00206,%00206,%00200);
+AD %0009%0009%0009%0009vga.fillRect(sx%0020+%00201,%0020sy%0020+%00201,%00204,%00204,%0020LieroSettings.wormColourBase(w.index));
+AD ~
+AD %0009%0009%0009%0009int%0020scoreX%0020=%0020cx%0020+%0020colW%0020-%0020scoreW;
+AD %0009%0009%0009%0009int%0020nameX%0020=%0020sx%0020+%002010;
+AD %0009%0009%0009%0009String%0020name%0020=%0020fitText(w.settings.name%0020+%0020(out%0020?%0020"%0020(OUT)"%0020:%0020""),%0020scoreX%0020-%00204%0020-%0020nameX);
+AD %0009%0009%0009%0009vga.drawText(exe,%0020name,%0020nameX,%0020textY,%0020textCol);
+AD %0009%0009%0009%0009vga.drawText(exe,%0020scoreboardScore(w),%0020scoreX,%0020textY,%0020textCol);
+AD %0009%0009%0009}
+AD %0009%0009}%0020finally%0020{
+AD %0009%0009%0009vga.resetClip();
+AD %0009%0009}
+CA %0009}
+CA ~
+HUNK_END
+PATCH_END
+KEY 30 DELETE 67382 LieroGame.java %000A%0009%0009if%0020(settings.regenerateLevel%0020||%0020!hasLevelTerrain())%0020{%000A%0009%0009%0009generateOrLoadLevel(assetsDir);%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009applyWormColours();%000A%0009%0009}%000A%000A%0009%0009for%0020(Worm%0020w%0020:%0020worms)%0020{%000A%0009%0009%0009w.lives%0020=%0020settings.lives;%000A%0009%0009%0009w.kills%0020=%00200;%000A%0009%0009%0009w.timer%0020=%00200;%000A%0009%0009%0009w.flags%0020=%00200;%000A%0009%0009%0009w.flag%0020=%0020false;%000A%0009%0009%0009w.health%0020=%0020w.settings.health;%000A%0009%0009%0009w.visible%0020=%0020false;%000A%0009%0009%0009w.ready%0020=%0020true;%000A%0009%0009%0009w.killedTimer%0020=%00200;%000A%0009%0009%0009w.currentWeapon%0020=%00200;%000A%0009%0009%0009w.ninjarope.out%0020=%0020false;%000A%0009%0009%0009w.ninjarope.attached%0020=%0020false;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020LieroSettings.SELECTABLE_WEAPONS;%0020i++)%0020{%000A%0009%0009%0009%0009int%0020wid%0020=%0020w.settings.weapons[i];%000A%0009%0009%0009%0009if%0020(wid%0020<%00200%0020||%0020wid%0020>=%002040)%0020wid%0020=%00200;%000A%0009%0009%0009%0009w.weapons[i].id%0020=%0020wid;%000A%0009%0009%0009%0009w.weapons[i].ammo%0020=%0020Math.max(1,%0020exe.weapons[wid].ammo);%000A%0009%0009%0009%0009w.weapons[i].delayLeft%0020=%00200;%000A%0009%0009%0009%0009w.weapons[i].loadingLeft%0020=%00200;%000A%0009%0009%0009%0009w.weapons[i].available%0020=%0020true;%000A%0009%0009%0009}%000A%0009%0009%0009w.beginRespawn(this);%000A%0009%0009%0009w.viewport.setCenter(ftoi(w.x),%0020ftoi(w.y));%000A%0009%0009%0009w.viewport.process(this);%000A%0009%0009%0009w.doRespawning(this);%000A%0009%0009%0009w.viewport.process(this);%000A%0009%0009}%000A%000A%0009%0009if%0020(settings.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{%000A%0009%0009%0009lastKilled%0020=%0020worms.get(rand.nextInt(worms.size()));%000A%0009%0009}%0020else%0020if%0020(settings.gameMode%0020==%0020LieroSettings.GM_CTF%0020||%0020settings.gameMode%0020==%0020LieroSettings.GM_SIMPLE_CTF)%0020{%000A%0009%0009%0009spawnFlag(0);%000A%0009%0009%0009spawnFlag(1);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020boolean%0020hasLevelTerrain()%0020{%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020level.data.length;%0020i%0020+=%002097)%0020{%000A%0009%0009%0009if%0020(level.data[i]%0020!=%00200)%0020return%0020true;%000A%0009%0009}%000A%0009%0009return%0020false;%000A%0009}%000A%000A%0009public%0020void%0020spawnFlag(int%0020teamIdx)%0020{%000A%0009%0009int%0020fx%0020=%0020teamIdx%0020==%00200%0020?%002060%0020:%0020(level.width%0020-%002060);%000A%0009%0009int%0020fy%0020=%002040;%000A%0009%0009while%0020(fy%0020+%00204%0020<%0020level.height%0020-%002010%0020&&%0020exe.isBackground(level.pixel(fx,%0020fy%0020+%00204)))%0020{%000A%0009%0009%0009fy++;%000A%0009%0009}%000A%0009%0009if%0020(teamIdx%0020<%00200%0020||%0020teamIdx%0020>=%0020flagBaseX.length)%0020return;%000A%0009%0009flagBaseX[teamIdx]%0020=%0020fx;%000A%0009%0009flagBaseY[teamIdx]%0020=%0020fy;%000A%0009%0009level.drawDirtEffect(0,%0020fx%0020-%00207,%0020fy%0020-%00207,%0020exe,%0020sprites,%0020rand);%000A%0009%0009createNObject1(20%0020+%0020teamIdx,%00200,%00200,%0020itof(fx),%0020itof(fy%0020-%00204),%00200,%0020null);%000A%0009}%000A%000A%0009public%0020void%0020clearEntities()%0020{%000A%0009%0009for%0020(WObject%0020o%0020:%0020wobjects)%0020o.used%0020=%0020false;%000A%0009%0009for%0020(NObject%0020o%0020:%0020nobjects)%0020o.used%0020=%0020false;%000A%0009%0009for%0020(SObject%0020o%0020:%0020sobjects)%0020o.used%0020=%0020false;%000A%0009%0009for%0020(BObject%0020o%0020:%0020bobjects)%0020o.used%0020=%0020false;%000A%0009%0009for%0020(Bonus%0020o%0020:%0020bonuses)%0020o.used%0020=%0020false;%000A%0009}%000A%000A%0009public%0020void%0020processFrame()%0020{%000A%0009%0009cycles++;%000A%000A%0009%0009//%0020Colour%0020cycling%0020animations%0020on%0020active%0020palette%000A%0009%0009if%0020((cycles%0020&%00207)%0020==%00200)%0020{%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00204;%0020i++)%0020{%000A%0009%0009%0009%0009vga.origpal.rotate(vga.colourAnim[i][0],%0020vga.colourAnim[i][1]);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009//%0020Game%0020of%0020Tag%00201-second%0020timer%0020(70%0020ticks%0020=%00201%0020sec)%000A%0009%0009if%0020(settings.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG%0020&&%0020(cycles%0020%0025%002070)%0020==%00200%0020&&%0020lastKilled%0020!=%0020null)%0020{%000A%0009%0009%0009lastKilled.timer++;%000A%0009%0009}%000A%000A%0009%0009//%0020Process%0020all%0020simulation%0020entities%0020in%0020exact%0020Liero%00201.33%0020order%000A%0009%0009for%0020(WObject%0020o%0020:%0020wobjects)%0020{%000A%0009%0009%0009if%0020(o.used)%0020{%000A%0009%0009%0009%0009o.process(this);%000A%0009%0009%0009%0009o.x%0020=%0020wrapFixedX(o.x);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009for%0020(NObject%0020o%0020:%0020nobjects)%0020{%000A%0009%0009%0009if%0020(o.used)%0020{%000A%0009%0009%0009%0009o.process(this);%000A%0009%0009%0009%0009o.x%0020=%0020wrapFixedX(o.x);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009for%0020(SObject%0020o%0020:%0020sobjects)%0020{%000A%0009%0009%0009if%0020(o.used)%0020o.process(this);%000A%0009%0009}%000A%0009%0009for%0020(BObject%0020o%0020:%0020bobjects)%0020{%000A%0009%0009%0009if%0020(o.used)%0020o.process(this);%000A%0009%0009}%000A%0009%0009for%0020(Bonus%0020b%0020:%0020bonuses)%0020{%000A%0009%0009%0009if%0020(b.used)%0020b.process(this);%000A%0009%0009}%000A%0009%0009for%0020(Worm%0020w%0020:%0020worms)%0020{%000A%0009%0009%0009w.ninjarope.process(this,%0020w);%000A%0009%0009%0009w.process(this);%000A%0009%0009%0009//%0020Horizontally%0020looping%0020map:%0020worms%0020wrap%0020across%0020the%0020left/right%0020seam%0020instead%0020of%0020hitting%0020a%0020wall.%000A%0009%0009%0009w.x%0020=%0020wrapFixedX(w.x);%000A%0009%0009%0009w.ninjarope.x%0020=%0020wrapFixedX(w.ninjarope.x);%000A%0009%0009}%000A%0009%0009for%0020(Viewport%0020v%0020:%0020viewports)%0020{%000A%0009%0009%0009v.process(this);%000A%0009%0009%0009if%0020(v.shake%0020>%00200)%0020{%000A%0009%0009%0009%0009v.shake%0020=%0020Math.max(0,%0020v.shake%0020-%00204000);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009//%0020Bonus%0020crate%0020drops%000A%0009%0009if%0020(settings.maxBonuses%0020>%00200%0020&&%0020rand.nextInt(Math.max(1,%0020exe.bonusDropChance))%0020==%00200)%0020{%000A%0009%0009%0009createBonus();%000A%0009%0009}%000A%000A%0009%0009//%0020Screen%0020flash%0020decay%000A%0009%0009if%0020(vga.screenFlash%0020>%00200)%0020{%000A%0009%0009%0009vga.pal.copyFrom(vga.origpal);%000A%0009%0009%0009vga.pal.lightUp(Math.min(32,%0020vga.screenFlash));%000A%0009%0009%0009vga.screenFlash--;%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009vga.pal.copyFrom(vga.origpal);%000A%0009%0009}%000A%0009%0009vga.activatePalette();%000A%000A%0009%0009if%0020(isGameOver())%0020{%000A%0009%0009%0009gameOver%0020=%0020true;%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020renderInGame()%0020{%000A%0009%0009resizeForGame();%000A%0009%0009vga.clear();%000A%0009%0009//%0020Thin%0020black%0020dividers%0020between%0020split-screen%0020cells%0020(the%0020screen%0020is%0020cleared%0020to%0020black,%0020so%0020these%000A%0009%0009//%0020only%0020matter%0020if%0020something%0020drew%0020there);%0020each%0020cell's%0020viewport%0020spans%0020the%0020full%0020198px%0020cell%0020height.%000A%0009%0009for%0020(int%0020col%0020=%00201;%0020col%0020<%0020builtCols;%0020col++)%0020{%000A%0009%0009%0009vga.fillRect(col%0020*%0020160%0020-%00202,%00200,%00204,%0020builtRows%0020*%0020200,%00200);%000A%0009%0009}%000A%0009%0009for%0020(int%0020row%0020=%00201;%0020row%0020<%0020builtRows;%0020row++)%0020{%000A%0009%0009%0009vga.fillRect(0,%0020row%0020*%0020200%0020-%00201,%0020vga.width,%00202,%00200);%000A%0009%0009}%000A%000A%0009%0009for%0020(Viewport%0020v%0020:%0020viewports)%0020{%000A%0009%0009%0009v.draw(this,%0020vga,%0020true);%000A%0009%0009}%000A%000A%0009%0009//%0020Dedicated%0020minimap%0020band%0020underneath%0020the%0020splitscreen%0020grid%0020(nothing%0020is%0020drawn%0020over%0020the%0020viewports).%000A%0009%0009drawMinimapBand();%000A%000A%0009%0009//%0020Scoreboard%0020overlay%0020if%0020match%0020finished%000A%0009%0009if%0020(gameOver)%0020{%000A%0009%0009%0009int%0020cx%0020=%0020vga.width%0020/%00202;%000A%0009%0009%0009//%0020Centre%0020on%0020the%0020splitscreen%0020grid,%0020not%0020on%0020the%0020minimap%0020band%0020below%0020it.%000A%0009%0009%0009int%0020cy%0020=%0020builtRows%0020*%0020100;%000A%0009%0009%0009vga.drawRoundedBox(cx%0020-%002090,%0020cy%0020-%002038,%00200,%002044,%0020180);%000A%0009%0009%0009Worm%0020winner%0020=%0020worms.get(0);%000A%0009%0009%0009if%0020(worms.size()%0020==%00202)%0020{%000A%0009%0009%0009%0009if%0020(settings.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{%000A%0009%0009%0009%0009%0009winner%0020=%0020worms.get(0).timer%0020<=%0020worms.get(1).timer%0020?%0020worms.get(0)%0020:%0020worms.get(1);%000A%0009%0009%0009%0009}%0020else%0020if%0020(settings.gameMode%0020==%0020LieroSettings.GM_CTF%0020||%0020settings.gameMode%0020==%0020LieroSettings.GM_SIMPLE_CTF)%0020{%000A%0009%0009%0009%0009%0009winner%0020=%0020worms.get(0).flags%0020>=%0020worms.get(1).flags%0020?%0020worms.get(0)%0020:%0020worms.get(1);%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009winner%0020=%0020worms.get(0).lives%0020>=%0020worms.get(1).lives%0020?%0020worms.get(0)%0020:%0020worms.get(1);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009for%0020(Worm%0020w%0020:%0020worms)%0020{%000A%0009%0009%0009%0009%0009if%0020(beats(w,%0020winner))%0020winner%0020=%0020w;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009String%0020title%0020=%0020winner.settings.name%0020+%0020"%0020WINS!";%000A%0009%0009%0009int%0020tw%0020=%0020vga.getTextWidth(exe,%0020title);%000A%0009%0009%0009vga.drawText(exe,%0020title,%0020cx%0020-%0020tw%0020/%00202,%0020cy%0020-%002030,%0020LieroSettings.wormTextColour(worms.indexOf(winner)));%000A%0009%0009%0009String%0020sub%0020=%0020"PRESS%0020ENTER%0020OR%0020ESC";%000A%0009%0009%0009int%0020sw%0020=%0020vga.getTextWidth(exe,%0020sub);%000A%0009%0009%0009vga.drawText(exe,%0020sub,%0020cx%0020-%0020sw%0020/%00202,%0020cy%0020-%002010,%002050);%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020True%0020if%0020worm%0020a%0020ranks%0020strictly%0020above%0020worm%0020b%0020for%0020the%0020current%0020game%0020mode.%0020*/%000A%0009private%0020boolean%0020beats(Worm%0020a,%0020Worm%0020b)%0020{%000A%0009%0009if%0020(settings.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{%000A%0009%0009%0009if%0020(a.timer%0020!=%0020b.timer)%0020return%0020a.timer%0020<%0020b.timer;%000A%0009%0009}%0020else%0020if%0020(settings.gameMode%0020==%0020LieroSettings.GM_CTF%0020||%0020settings.gameMode%0020==%0020LieroSettings.GM_SIMPLE_CTF)%0020{%000A%0009%0009%0009if%0020(a.flags%0020!=%0020b.flags)%0020return%0020a.flags%0020>%0020b.flags;%000A%0009%0009}%000A%0009%0009if%0020(a.lives%0020!=%0020b.lives)%0020return%0020a.lives%0020>%0020b.lives;%000A%0009%0009return%0020a.kills%0020>%0020b.kills;
+KEY 50 INSERT 67382 LieroGame.java %0009%0009scoreboardVisible%0020=%0020false;%000A%000A%0009%0009if%0020(
+KEY 70 INSERT 67418 LieroGame.java settings.regenerateLevel%0020||%0020!hasLeve
+KEY 90 INSERT 67454 LieroGame.java lTerrain())%0020{%000A%0009%0009%0009generateOrLoadLevel
+KEY 110 INSERT 67490 LieroGame.java (assetsDir);%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009applyWorm
+KEY 130 INSERT 67526 LieroGame.java Colours();%000A%0009%0009}%000A%000A%0009%0009for%0020(Worm%0020w%0020:%0020worm
+KEY 150 INSERT 67562 LieroGame.java s)%0020{%000A%0009%0009%0009w.lives%0020=%0020settings.lives;%000A%0009%0009
+KEY 170 INSERT 67598 LieroGame.java %0009w.kills%0020=%00200;%000A%0009%0009%0009w.timer%0020=%00200;%000A%0009%0009%0009w.f
+KEY 190 INSERT 67634 LieroGame.java lags%0020=%00200;%000A%0009%0009%0009w.flag%0020=%0020false;%000A%0009%0009%0009w.he
+KEY 210 INSERT 67670 LieroGame.java alth%0020=%0020w.settings.health;%000A%0009%0009%0009w.visib
+KEY 230 INSERT 67706 LieroGame.java le%0020=%0020false;%000A%0009%0009%0009w.ready%0020=%0020true;%000A%0009%0009%0009w.
+KEY 250 INSERT 67742 LieroGame.java killedTimer%0020=%00200;%000A%0009%0009%0009w.currentWeapon%0020
+KEY 270 INSERT 67778 LieroGame.java =%00200;%000A%0009%0009%0009w.ninjarope.out%0020=%0020false;%000A%0009%0009%0009
+KEY 290 INSERT 67814 LieroGame.java w.ninjarope.attached%0020=%0020false;%000A%0009%0009%0009for
+KEY 310 INSERT 67850 LieroGame.java %0020(int%0020i%0020=%00200;%0020i%0020<%0020LieroSettings.SELEC
+KEY 330 INSERT 67886 LieroGame.java TABLE_WEAPONS;%0020i++)%0020{%000A%0009%0009%0009%0009int%0020wid%0020=%0020
+KEY 350 INSERT 67922 LieroGame.java w.settings.weapons[i];%000A%0009%0009%0009%0009if%0020(wid%0020<
+KEY 370 INSERT 67958 LieroGame.java %00200%0020||%0020wid%0020>=%002040)%0020wid%0020=%00200;%000A%0009%0009%0009%0009w.weap
+KEY 390 INSERT 67994 LieroGame.java ons[i].id%0020=%0020wid;%000A%0009%0009%0009%0009w.weapons[i].am
+KEY 410 INSERT 68030 LieroGame.java mo%0020=%0020Math.max(1,%0020exe.weapons[wid].am
+KEY 430 INSERT 68066 LieroGame.java mo);%000A%0009%0009%0009%0009w.weapons[i].delayLeft%0020=%00200;
+KEY 450 INSERT 68102 LieroGame.java %000A%0009%0009%0009%0009w.weapons[i].loadingLeft%0020=%00200;%000A%0009
+KEY 470 INSERT 68138 LieroGame.java %0009%0009%0009w.weapons[i].available%0020=%0020true;%000A%0009%0009
+KEY 490 INSERT 68174 LieroGame.java %0009}%000A%0009%0009%0009w.beginRespawn(this);%000A%0009%0009%0009w.vie
+KEY 510 INSERT 68210 LieroGame.java wport.setCenter(ftoi(w.x),%0020ftoi(w.y)
+KEY 530 INSERT 68246 LieroGame.java );%000A%0009%0009%0009w.viewport.process(this);%000A%0009%0009%0009w
+KEY 550 INSERT 68282 LieroGame.java .doRespawning(this);%000A%0009%0009%0009w.viewport.p
+KEY 570 INSERT 68318 LieroGame.java rocess(this);%000A%0009%0009}%000A%000A%0009%0009if%0020(settings.ga
+KEY 590 INSERT 68354 LieroGame.java meMode%0020==%0020LieroSettings.GM_GAME_OF_T
+KEY 610 INSERT 68390 LieroGame.java AG)%0020{%000A%0009%0009%0009lastKilled%0020=%0020worms.get(rand
+KEY 630 INSERT 68426 LieroGame.java .nextInt(worms.size()));%000A%0009%0009}%0020else%0020if
+KEY 650 INSERT 68462 LieroGame.java %0020(settings.gameMode%0020==%0020LieroSettings
+KEY 670 INSERT 68498 LieroGame.java .GM_CTF%0020||%0020settings.gameMode%0020==%0020Lier
+KEY 690 INSERT 68534 LieroGame.java oSettings.GM_SIMPLE_CTF)%0020{%000A%0009%0009%0009spawnF
+KEY 710 INSERT 68570 LieroGame.java lag(0);%000A%0009%0009%0009spawnFlag(1);%000A%0009%0009}%000A%0009}%000A%000A%0009pr
+KEY 730 INSERT 68606 LieroGame.java ivate%0020boolean%0020hasLevelTerrain()%0020{%000A%0009%0009
+KEY 750 INSERT 68642 LieroGame.java for%0020(int%0020i%0020=%00200;%0020i%0020<%0020level.data.lengt
+KEY 770 INSERT 68678 LieroGame.java h;%0020i%0020+=%002097)%0020{%000A%0009%0009%0009if%0020(level.data[i]%0020!
+KEY 790 INSERT 68714 LieroGame.java =%00200)%0020return%0020true;%000A%0009%0009}%000A%0009%0009return%0020false
+KEY 810 INSERT 68750 LieroGame.java ;%000A%0009}%000A%000A%0009public%0020void%0020spawnFlag(int%0020tea
+KEY 830 INSERT 68786 LieroGame.java mIdx)%0020{%000A%0009%0009int%0020fx%0020=%0020teamIdx%0020==%00200%0020?%002060
+KEY 850 INSERT 68822 LieroGame.java %0020:%0020(level.width%0020-%002060);%000A%0009%0009int%0020fy%0020=%002040
+KEY 870 INSERT 68858 LieroGame.java ;%000A%0009%0009while%0020(fy%0020+%00204%0020<%0020level.height%0020-%00201
+KEY 890 INSERT 68894 LieroGame.java 0%0020&&%0020exe.isBackground(level.pixel(fx
+KEY 910 INSERT 68930 LieroGame.java ,%0020fy%0020+%00204)))%0020{%000A%0009%0009%0009fy++;%000A%0009%0009}%000A%0009%0009if%0020(tea
+KEY 930 INSERT 68966 LieroGame.java mIdx%0020<%00200%0020||%0020teamIdx%0020>=%0020flagBaseX.len
+KEY 950 INSERT 69002 LieroGame.java gth)%0020return;%000A%0009%0009flagBaseX[teamIdx]%0020=%0020
+KEY 970 INSERT 69038 LieroGame.java fx;%000A%0009%0009flagBaseY[teamIdx]%0020=%0020fy;%000A%0009%0009lev
+KEY 990 INSERT 69074 LieroGame.java el.drawDirtEffect(0,%0020fx%0020-%00207,%0020fy%0020-%00207,
+KEY 1010 INSERT 69110 LieroGame.java %0020exe,%0020sprites,%0020rand);%000A%0009%0009createNObjec
+KEY 1030 INSERT 69146 LieroGame.java t1(20%0020+%0020teamIdx,%00200,%00200,%0020itof(fx),%0020ito
+KEY 1050 INSERT 69182 LieroGame.java f(fy%0020-%00204),%00200,%0020null);%000A%0009}%000A%000A%0009public%0020voi
+KEY 1070 INSERT 69218 LieroGame.java d%0020clearEntities()%0020{%000A%0009%0009for%0020(WObject%0020o
+KEY 1090 INSERT 69254 LieroGame.java %0020:%0020wobjects)%0020o.used%0020=%0020false;%000A%0009%0009for%0020(
+KEY 1110 INSERT 69290 LieroGame.java NObject%0020o%0020:%0020nobjects)%0020o.used%0020=%0020false
+KEY 1130 INSERT 69326 LieroGame.java ;%000A%0009%0009for%0020(SObject%0020o%0020:%0020sobjects)%0020o.use
+KEY 1150 INSERT 69362 LieroGame.java d%0020=%0020false;%000A%0009%0009for%0020(BObject%0020o%0020:%0020bobjec
+KEY 1170 INSERT 69398 LieroGame.java ts)%0020o.used%0020=%0020false;%000A%0009%0009for%0020(Bonus%0020o%0020:
+KEY 1190 INSERT 69434 LieroGame.java %0020bonuses)%0020o.used%0020=%0020false;%000A%0009}%000A%000A%0009publi
+KEY 1210 INSERT 69470 LieroGame.java c%0020void%0020processFrame()%0020{%000A%0009%0009cycles++;%000A
+KEY 1230 INSERT 69506 LieroGame.java %000A%0009%0009//%0020Tab%0020toggles%0020the%0020live%0020scoreboar
+KEY 1250 INSERT 69542 LieroGame.java d%0020overlay%0020during%0020active%0020gameplay.%000A%0009%0009
+KEY 1270 INSERT 69578 LieroGame.java if%0020(input.testKeyOnce(LieroInput.DOS
+KEY 1290 INSERT 69614 LieroGame.java _TAB)%0020&&%0020!gameOver)%0020{%000A%0009%0009%0009scoreboardV
+KEY 1310 INSERT 69650 LieroGame.java isible%0020=%0020!scoreboardVisible;%000A%0009%0009}%000A%000A%0009%0009
+KEY 1330 INSERT 69686 LieroGame.java //%0020Colour%0020cycling%0020animations%0020on%0020acti
+KEY 1350 INSERT 69722 LieroGame.java ve%0020palette%000A%0009%0009if%0020((cycles%0020&%00207)%0020==%00200)%0020
+KEY 1370 INSERT 69758 LieroGame.java {%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00204;%0020i++)%0020{%000A%0009
+KEY 1390 INSERT 69794 LieroGame.java %0009%0009%0009vga.origpal.rotate(vga.colourAnim
+KEY 1410 INSERT 69830 LieroGame.java [i][0],%0020vga.colourAnim[i][1]);%000A%0009%0009%0009}%000A
+KEY 1430 INSERT 69866 LieroGame.java %0009%0009}%000A%000A%0009%0009//%0020Game%0020of%0020Tag%00201-second%0020timer
+KEY 1450 INSERT 69902 LieroGame.java %0020(70%0020ticks%0020=%00201%0020sec)%000A%0009%0009if%0020(settings.g
+KEY 1470 INSERT 69938 LieroGame.java ameMode%0020==%0020LieroSettings.GM_GAME_OF_
+KEY 1490 INSERT 69974 LieroGame.java TAG%0020&&%0020(cycles%0020%0025%002070)%0020==%00200%0020&&%0020lastKil
+KEY 1510 INSERT 70010 LieroGame.java led%0020!=%0020null)%0020{%000A%0009%0009%0009lastKilled.timer++
+KEY 1530 INSERT 70046 LieroGame.java ;%000A%0009%0009}%000A%000A%0009%0009//%0020Process%0020all%0020simulation%0020e
+KEY 1550 INSERT 70082 LieroGame.java ntities%0020in%0020exact%0020Liero%00201.33%0020order%000A%0009%0009
+KEY 1570 INSERT 70118 LieroGame.java for%0020(WObject%0020o%0020:%0020wobjects)%0020{%000A%0009%0009%0009if%0020(
+KEY 1590 INSERT 70154 LieroGame.java o.used)%0020{%000A%0009%0009%0009%0009o.process(this);%000A%0009%0009%0009%0009o
+KEY 1610 INSERT 70190 LieroGame.java .x%0020=%0020wrapFixedX(o.x);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009for
+KEY 1630 INSERT 70226 LieroGame.java %0020(NObject%0020o%0020:%0020nobjects)%0020{%000A%0009%0009%0009if%0020(o.u
+KEY 1650 INSERT 70262 LieroGame.java sed)%0020{%000A%0009%0009%0009%0009o.process(this);%000A%0009%0009%0009%0009o.x%0020
+KEY 1670 INSERT 70298 LieroGame.java =%0020wrapFixedX(o.x);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009for%0020(S
+KEY 1690 INSERT 70334 LieroGame.java Object%0020o%0020:%0020sobjects)%0020{%000A%0009%0009%0009if%0020(o.used
+KEY 1710 INSERT 70370 LieroGame.java )%0020o.process(this);%000A%0009%0009}%000A%0009%0009for%0020(BObjec
+KEY 1730 INSERT 70406 LieroGame.java t%0020o%0020:%0020bobjects)%0020{%000A%0009%0009%0009if%0020(o.used)%0020o.p
+KEY 1750 INSERT 70442 LieroGame.java rocess(this);%000A%0009%0009}%000A%0009%0009for%0020(Bonus%0020b%0020:%0020b
+KEY 1770 INSERT 70478 LieroGame.java onuses)%0020{%000A%0009%0009%0009if%0020(b.used)%0020b.process(t
+KEY 1790 INSERT 70514 LieroGame.java his);%000A%0009%0009}%000A%0009%0009for%0020(Worm%0020w%0020:%0020worms)%0020{%000A%0009
+KEY 1810 INSERT 70550 LieroGame.java %0009%0009w.ninjarope.process(this,%0020w);%000A%0009%0009%0009w
+KEY 1830 INSERT 70586 LieroGame.java .process(this);%000A%0009%0009%0009//%0020Horizontally%0020l
+KEY 1850 INSERT 70622 LieroGame.java ooping%0020map:%0020worms%0020wrap%0020across%0020the%0020le
+KEY 1870 INSERT 70658 LieroGame.java ft/right%0020seam%0020instead%0020of%0020hitting%0020a%0020w
+KEY 1890 INSERT 70694 LieroGame.java all.%000A%0009%0009%0009w.x%0020=%0020wrapFixedX(w.x);%000A%0009%0009%0009w.
+KEY 1910 INSERT 70730 LieroGame.java ninjarope.x%0020=%0020wrapFixedX(w.ninjarope
+KEY 1930 INSERT 70766 LieroGame.java .x);%000A%0009%0009}%000A%0009%0009for%0020(Viewport%0020v%0020:%0020viewpor
+KEY 1950 INSERT 70802 LieroGame.java ts)%0020{%000A%0009%0009%0009v.process(this);%000A%0009%0009%0009if%0020(v.s
+KEY 1970 INSERT 70838 LieroGame.java hake%0020>%00200)%0020{%000A%0009%0009%0009%0009v.shake%0020=%0020Math.max(0
+KEY 1990 INSERT 70874 LieroGame.java ,%0020v.shake%0020-%00204000);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009//%0020Bo
+KEY 2010 INSERT 70910 LieroGame.java nus%0020crate%0020drops%000A%0009%0009if%0020(settings.maxBo
+KEY 2030 INSERT 70946 LieroGame.java nuses%0020>%00200%0020&&%0020rand.nextInt(Math.max(1
+KEY 2050 INSERT 70982 LieroGame.java ,%0020exe.bonusDropChance))%0020==%00200)%0020{%000A%0009%0009%0009c
+KEY 2070 INSERT 71018 LieroGame.java reateBonus();%000A%0009%0009}%000A%000A%0009%0009//%0020Screen%0020flash
+KEY 2090 INSERT 71054 LieroGame.java %0020decay%000A%0009%0009if%0020(vga.screenFlash%0020>%00200)%0020{%000A
+KEY 2110 INSERT 71090 LieroGame.java %0009%0009%0009vga.pal.copyFrom(vga.origpal);%000A%0009%0009
+KEY 2130 INSERT 71126 LieroGame.java %0009vga.pal.lightUp(Math.min(32,%0020vga.sc
+KEY 2150 INSERT 71162 LieroGame.java reenFlash));%000A%0009%0009%0009vga.screenFlash--;%000A%0009
+KEY 2170 INSERT 71198 LieroGame.java %0009}%0020else%0020{%000A%0009%0009%0009vga.pal.copyFrom(vga.or
+KEY 2190 INSERT 71234 LieroGame.java igpal);%000A%0009%0009}%000A%0009%0009vga.activatePalette();
+KEY 2210 INSERT 71270 LieroGame.java %000A%000A%0009%0009if%0020(isGameOver())%0020{%000A%0009%0009%0009gameOver%0020
+KEY 2230 INSERT 71306 LieroGame.java =%0020true;%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020renderI
+KEY 2250 INSERT 71342 LieroGame.java nGame()%0020{%000A%0009%0009resizeForGame();%000A%0009%0009vga.c
+KEY 2270 INSERT 71378 LieroGame.java lear();%000A%0009%0009//%0020Thin%0020black%0020dividers%0020bet
+KEY 2290 INSERT 71414 LieroGame.java ween%0020split-screen%0020cells%0020(the%0020screen%0020
+KEY 2310 INSERT 71450 LieroGame.java is%0020cleared%0020to%0020black,%0020so%0020these%000A%0009%0009//%0020o
+KEY 2330 INSERT 71486 LieroGame.java nly%0020matter%0020if%0020something%0020drew%0020there);
+KEY 2350 INSERT 71522 LieroGame.java %0020each%0020cell's%0020viewport%0020spans%0020the%0020full
+KEY 2370 INSERT 71558 LieroGame.java %0020198px%0020cell%0020height.%000A%0009%0009for%0020(int%0020col%0020=
+KEY 2390 INSERT 71594 LieroGame.java %00201;%0020col%0020<%0020builtCols;%0020col++)%0020{%000A%0009%0009%0009vga
+KEY 2410 INSERT 71630 LieroGame.java .fillRect(col%0020*%0020160%0020-%00202,%00200,%00204,%0020built
+KEY 2430 INSERT 71666 LieroGame.java Rows%0020*%0020200,%00200);%000A%0009%0009}%000A%0009%0009for%0020(int%0020row%0020=
+KEY 2450 INSERT 71702 LieroGame.java %00201;%0020row%0020<%0020builtRows;%0020row++)%0020{%000A%0009%0009%0009vga
+KEY 2470 INSERT 71738 LieroGame.java .fillRect(0,%0020row%0020*%0020200%0020-%00201,%0020vga.widt
+KEY 2490 INSERT 71774 LieroGame.java h,%00202,%00200);%000A%0009%0009}%000A%000A%0009%0009for%0020(Viewport%0020v%0020:%0020v
+KEY 2510 INSERT 71810 LieroGame.java iewports)%0020{%000A%0009%0009%0009v.draw(this,%0020vga,%0020tru
+KEY 2530 INSERT 71846 LieroGame.java e);%000A%0009%0009}%000A%000A%0009%0009//%0020Dedicated%0020minimap%0020band
+KEY 2550 INSERT 71882 LieroGame.java %0020underneath%0020the%0020splitscreen%0020grid%0020(no
+KEY 2570 INSERT 71918 LieroGame.java thing%0020is%0020drawn%0020over%0020the%0020viewports).%000A
+KEY 2590 INSERT 71954 LieroGame.java %0009%0009drawMinimapBand();%000A%000A%0009%0009//%0020Live%0020scor
+KEY 2610 INSERT 71990 LieroGame.java eboard%0020(Tab)%0020and%0020the%0020game-over%0020score
+KEY 2630 INSERT 72026 LieroGame.java board%0020share%0020one%0020multi-column%0020panel%0020o
+KEY 2650 INSERT 72062 LieroGame.java ver%0020the%0020grid.%000A%0009%0009if%0020(gameOver%0020||%0020scor
+KEY 2670 INSERT 72098 LieroGame.java eboardVisible)%0020{%000A%0009%0009%0009drawScoreboard()
+KEY 2690 INSERT 72134 LieroGame.java ;%000A%0009%0009}%000A%0009}%000A%000A%0009//%0020----%0020Scoreboard%0020------
+KEY 2710 INSERT 72170 LieroGame.java ------------------------------------
+KEY 2730 INSERT 72206 LieroGame.java ------------------------------------
+KEY 2750 INSERT 72242 LieroGame.java ------------------%000A%000A%0009/**%0020True%0020while%0020
+KEY 2770 INSERT 72278 LieroGame.java the%0020player%0020has%0020toggled%0020the%0020live%0020scor
+KEY 2790 INSERT 72314 LieroGame.java eboard%0020on%0020with%0020Tab.%0020*/%000A%0009private%0020bool
+KEY 2810 INSERT 72350 LieroGame.java ean%0020scoreboardVisible;%000A%0009private%0020int%0020
+KEY 2830 INSERT 72386 LieroGame.java lastScoreboardColumns%0020=%00201;%000A%0009private%0020
+KEY 2850 INSERT 72422 LieroGame.java int[]%0020lastScoreboardPanel;%000A%0009private%0020
+KEY 2870 INSERT 72458 LieroGame.java final%0020List<int[]>%0020lastScoreboardRows
+KEY 2890 INSERT 72494 LieroGame.java %0020=%0020new%0020ArrayList<>();%000A%000A%0009/**%0020True%0020whe
+KEY 2910 INSERT 72530 LieroGame.java n%0020the%0020scoreboard%0020is%0020on%0020screen:%0020toggl
+KEY 2930 INSERT 72566 LieroGame.java ed%0020on%0020with%0020Tab%0020during%0020play,%0020or%0020alway
+KEY 2950 INSERT 72602 LieroGame.java s%0020at%0020game%0020over.%0020*/%000A%0009public%0020boolean%0020i
+KEY 2970 INSERT 72638 LieroGame.java sScoreboardVisible()%0020{%000A%0009%0009return%0020scor
+KEY 2990 INSERT 72674 LieroGame.java eboardVisible%0020||%0020gameOver;%000A%0009}%000A%000A%0009/**%0020
+KEY 3010 INSERT 72710 LieroGame.java Shows%0020or%0020hides%0020the%0020live%0020scoreboard%0020(
+KEY 3030 INSERT 72746 LieroGame.java the%0020game-over%0020scoreboard%0020always%0020show
+KEY 3050 INSERT 72782 LieroGame.java s).%0020*/%000A%0009public%0020void%0020setScoreboardVis
+KEY 3070 INSERT 72818 LieroGame.java ible(boolean%0020visible)%0020{%000A%0009%0009scoreboard
+KEY 3090 INSERT 72854 LieroGame.java Visible%0020=%0020visible;%000A%0009}%000A%000A%0009/**%0020Toggles%0020
+KEY 3110 INSERT 72890 LieroGame.java the%0020live%0020scoreboard,%0020as%0020pressing%0020Tab
+KEY 3130 INSERT 72926 LieroGame.java %0020does.%0020*/%000A%0009public%0020void%0020toggleScorebo
+KEY 3150 INSERT 72962 LieroGame.java ard()%0020{%000A%0009%0009scoreboardVisible%0020=%0020!score
+KEY 3170 INSERT 72998 LieroGame.java boardVisible;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Worms%0020ran
+KEY 3190 INSERT 73034 LieroGame.java ked%0020for%0020the%0020active%0020game%0020mode,%0020best%0020f
+KEY 3210 INSERT 73070 LieroGame.java irst:%000A%0009%0020*%0020Kill'em%0020All%0020by%0020lives,%0020Game
+KEY 3230 INSERT 73106 LieroGame.java %0020of%0020Tag%0020by%0020lowest%0020tag%0020time%0020(the%0020worm
+KEY 3250 INSERT 73142 LieroGame.java %0020that%0020reaches%0020timeToLose%0020loses,%0020so%0020l
+KEY 3270 INSERT 73178 LieroGame.java ess%000A%0009%0020*%0020tag%0020time%0020ranks%0020higher),%0020CTF%0020
+KEY 3290 INSERT 73214 LieroGame.java /%0020Simple%0020CTF%0020by%0020flags;%0020ties%0020break%0020by
+KEY 3310 INSERT 73250 LieroGame.java %0020kills%0020(descending),%0020then%0020worm%0020index
+KEY 3330 INSERT 73286 LieroGame.java .%000A%0009%0020*/%000A%0009public%0020List<Worm>%0020rankedWorm
+KEY 3350 INSERT 73322 LieroGame.java s()%0020{%000A%0009%0009List<Worm>%0020ranked%0020=%0020new%0020Arra
+KEY 3370 INSERT 73358 LieroGame.java yList<>(worms);%000A%0009%0009final%0020int%0020mode%0020=%0020s
+KEY 3390 INSERT 73394 LieroGame.java ettings.gameMode;%000A%0009%0009ranked.sort((a,%0020
+KEY 3410 INSERT 73430 LieroGame.java b)%0020->%0020{%000A%0009%0009%0009int%0020c;%000A%0009%0009%0009if%0020(mode%0020==%0020Lie
+KEY 3430 INSERT 73466 LieroGame.java roSettings.GM_GAME_OF_TAG)%0020{%000A%0009%0009%0009%0009c%0020=
+KEY 3450 INSERT 73502 LieroGame.java %0020Integer.compare(a.timer,%0020b.timer);%000A
+KEY 3470 INSERT 73538 LieroGame.java %0009%0009%0009}%0020else%0020if%0020(mode%0020==%0020LieroSettings.
+KEY 3490 INSERT 73574 LieroGame.java GM_CTF%0020||%0020mode%0020==%0020LieroSettings.GM_S
+KEY 3510 INSERT 73610 LieroGame.java IMPLE_CTF)%0020{%000A%0009%0009%0009%0009c%0020=%0020Integer.compare
+KEY 3530 INSERT 73646 LieroGame.java (b.flags,%0020a.flags);%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009
+KEY 3550 INSERT 73682 LieroGame.java c%0020=%0020Integer.compare(b.lives,%0020a.lives
+KEY 3570 INSERT 73718 LieroGame.java );%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(c%0020!=%00200)%0020return%0020c;%000A%0009%0009%0009
+KEY 3590 INSERT 73754 LieroGame.java c%0020=%0020Integer.compare(b.kills,%0020a.kills
+KEY 3610 INSERT 73790 LieroGame.java );%000A%0009%0009%0009if%0020(c%0020!=%00200)%0020return%0020c;%000A%0009%0009%0009retur
+KEY 3630 INSERT 73826 LieroGame.java n%0020Integer.compare(a.index,%0020b.index);
+KEY 3650 INSERT 73862 LieroGame.java %000A%0009%0009});%000A%0009%0009return%0020ranked;%000A%0009}%000A%000A%0009/**%0020Num
+KEY 3670 INSERT 73898 LieroGame.java ber%0020of%0020columns%0020the%0020scoreboard%0020used%0020t
+KEY 3690 INSERT 73934 LieroGame.java he%0020last%0020time%0020it%0020was%0020drawn%0020(1%0020before%0020
+KEY 3710 INSERT 73970 LieroGame.java the%0020first%0020draw).%0020*/%000A%0009public%0020int%0020scor
+KEY 3730 INSERT 74006 LieroGame.java eboardColumns()%0020{%000A%0009%0009return%0020lastScore
+KEY 3750 INSERT 74042 LieroGame.java boardColumns;%000A%0009}%000A%000A%0009/**%0020Panel%0020rectang
+KEY 3770 INSERT 74078 LieroGame.java le%0020{x,%0020y,%0020w,%0020h}%0020of%0020the%0020last%0020drawn%0020sc
+KEY 3790 INSERT 74114 LieroGame.java oreboard,%0020or%0020null%0020if%0020it%0020has%0020not%0020been
+KEY 3810 INSERT 74150 LieroGame.java %0020drawn.%0020*/%000A%0009public%0020int[]%0020scoreboardP
+KEY 3830 INSERT 74186 LieroGame.java anelRect()%0020{%000A%0009%0009return%0020lastScoreboard
+KEY 3850 INSERT 74222 LieroGame.java Panel%0020==%0020null%0020?%0020null%0020:%0020lastScoreboar
+KEY 3870 INSERT 74258 LieroGame.java dPanel.clone();%000A%0009}%000A%000A%0009/**%0020Row%0020rectang
+KEY 3890 INSERT 74294 LieroGame.java les%0020{x,%0020y,%0020w,%0020h}%0020in%0020rank%0020order%0020from%0020
+KEY 3910 INSERT 74330 LieroGame.java the%0020last%0020drawn%0020scoreboard.%0020*/%000A%0009publi
+KEY 3930 INSERT 74366 LieroGame.java c%0020List<int[]>%0020scoreboardRowRects()%0020{
+KEY 3950 INSERT 74402 LieroGame.java %000A%0009%0009List<int[]>%0020out%0020=%0020new%0020ArrayList<>
+KEY 3970 INSERT 74438 LieroGame.java ();%000A%0009%0009for%0020(int[]%0020r%0020:%0020lastScoreboardR
+KEY 3990 INSERT 74474 LieroGame.java ows)%0020out.add(r.clone());%000A%0009%0009return%0020ou
+KEY 4010 INSERT 74510 LieroGame.java t;%000A%0009}%000A%000A%0009private%0020String%0020gameModeName(
+KEY 4030 INSERT 74546 LieroGame.java )%0020{%000A%0009%0009return%0020switch%0020(settings.gameMo
+KEY 4050 INSERT 74582 LieroGame.java de)%0020{%000A%0009%0009%0009case%0020LieroSettings.GM_GAME_
+KEY 4070 INSERT 74618 LieroGame.java OF_TAG%0020->%0020"GAME%0020OF%0020TAG";%000A%0009%0009%0009case%0020Lie
+KEY 4090 INSERT 74654 LieroGame.java roSettings.GM_CTF%0020->%0020"CAPTURE%0020THE%0020FL
+KEY 4110 INSERT 74690 LieroGame.java AG";%000A%0009%0009%0009case%0020LieroSettings.GM_SIMPLE
+KEY 4130 INSERT 74726 LieroGame.java _CTF%0020->%0020"SIMPLE%0020CTF";%000A%0009%0009%0009default%0020->%0020
+KEY 4150 INSERT 74762 LieroGame.java "KILL'EM%0020ALL";%000A%0009%0009};%000A%0009}%000A%000A%0009private%0020Str
+KEY 4170 INSERT 74798 LieroGame.java ing%0020scoreboardScore(Worm%0020w)%0020{%000A%0009%0009retu
+KEY 4190 INSERT 74834 LieroGame.java rn%0020switch%0020(settings.gameMode)%0020{%000A%0009%0009%0009c
+KEY 4210 INSERT 74870 LieroGame.java ase%0020LieroSettings.GM_GAME_OF_TAG%0020->%0020
+KEY 4230 INSERT 74906 LieroGame.java "T:"%0020+%0020w.timer%0020+%0020"s%0020K:"%0020+%0020w.kills;%000A%0009
+KEY 4250 INSERT 74942 LieroGame.java %0009%0009case%0020LieroSettings.GM_CTF,%0020LieroSe
+KEY 4270 INSERT 74978 LieroGame.java ttings.GM_SIMPLE_CTF%0020->%0020"F:"%0020+%0020w.fla
+KEY 4290 INSERT 75014 LieroGame.java gs%0020+%0020"%0020K:"%0020+%0020w.kills;%000A%0009%0009%0009default%0020->%0020
+KEY 4310 INSERT 75050 LieroGame.java "K:"%0020+%0020w.kills%0020+%0020"%0020L:"%0020+%0020Math.max(0,
+KEY 4330 INSERT 75086 LieroGame.java %0020w.lives);%000A%0009%0009};%000A%0009}%000A%000A%0009private%0020boolean
+KEY 4350 INSERT 75122 LieroGame.java %0020isEliminated(Worm%0020w)%0020{%000A%0009%0009return%0020set
+KEY 4370 INSERT 75158 LieroGame.java tings.gameMode%0020==%0020LieroSettings.GM_K
+KEY 4390 INSERT 75194 LieroGame.java ILL_EM_ALL%0020&&%0020w.lives%0020<=%00200;%000A%0009}%000A%000A%0009/**
+KEY 4410 INSERT 75230 LieroGame.java %0020Truncates%0020text%0020(adding%0020"..")%0020so%0020it%0020
+KEY 4430 INSERT 75266 LieroGame.java fits%0020within%0020maxWidth%0020pixels.%0020*/%000A%0009pri
+KEY 4450 INSERT 75302 LieroGame.java vate%0020String%0020fitText(String%0020text,%0020int
+KEY 4470 INSERT 75338 LieroGame.java %0020maxWidth)%0020{%000A%0009%0009if%0020(text%0020==%0020null)%0020ret
+KEY 4490 INSERT 75374 LieroGame.java urn%0020"";%000A%0009%0009if%0020(vga.getTextWidth(exe,%0020
+KEY 4510 INSERT 75410 LieroGame.java text)%0020<=%0020maxWidth)%0020return%0020text;%000A%0009%0009St
+KEY 4530 INSERT 75446 LieroGame.java ring%0020t%0020=%0020text;%000A%0009%0009while%0020(!t.isEmpty()
+KEY 4550 INSERT 75482 LieroGame.java %0020&&%0020vga.getTextWidth(exe,%0020t%0020+%0020"..")%0020
+KEY 4570 INSERT 75518 LieroGame.java >%0020maxWidth)%0020{%000A%0009%0009%0009t%0020=%0020t.substring(0,%0020
+KEY 4590 INSERT 75554 LieroGame.java t.length()%0020-%00201);%000A%0009%0009}%000A%0009%0009return%0020t.isEm
+KEY 4610 INSERT 75590 LieroGame.java pty()%0020?%0020""%0020:%0020t%0020+%0020"..";%000A%0009}%000A%000A%0009private%0020
+KEY 4630 INSERT 75626 LieroGame.java static%0020final%0020int%0020SB_ROW_H%0020=%002010;%000A%0009pri
+KEY 4650 INSERT 75662 LieroGame.java vate%0020static%0020final%0020int%0020SB_HEADER_H%0020=%0020
+KEY 4670 INSERT 75698 LieroGame.java 22;%000A%0009private%0020static%0020final%0020int%0020SB_PAD
+KEY 4690 INSERT 75734 LieroGame.java %0020=%00206;%000A%0009private%0020static%0020final%0020int%0020SB_C
+KEY 4710 INSERT 75770 LieroGame.java OL_GAP%0020=%00208;%000A%0009private%0020static%0020final%0020in
+KEY 4730 INSERT 75806 LieroGame.java t%0020SB_MARGIN%0020=%00204;%000A%0009private%0020static%0020fin
+KEY 4750 INSERT 75842 LieroGame.java al%0020int%0020SB_LIGHT%0020=%00207;%000A%0009private%0020static
+KEY 4770 INSERT 75878 LieroGame.java %0020final%0020int%0020SB_WHITE%0020=%0020168;%000A%0009private%0020
+KEY 4790 INSERT 75914 LieroGame.java static%0020final%0020int%0020SB_DIM%0020=%00208;%000A%0009privat
+KEY 4810 INSERT 75950 LieroGame.java e%0020static%0020final%0020int%0020SB_GOLD%0020=%002050;%000A%000A%0009/
+KEY 4830 INSERT 75986 LieroGame.java **%000A%0009%0020*%0020Column%0020count%0020for%0020n%0020worms%0020on%0020a
+KEY 4850 INSERT 76022 LieroGame.java %0020gridW%0020x%0020gridH%0020splitscreen%0020grid:%00201%0020c
+KEY 4870 INSERT 76058 LieroGame.java olumn%0020for%0020up%0020to%002016%0020worms,%00202%0020up%0020to%002032
+KEY 4890 INSERT 76094 LieroGame.java ,%000A%0009%0020*%00203%0020up%0020to%002048%0020and%00204%0020beyond,%0020raise
+KEY 4910 INSERT 76130 LieroGame.java d%0020if%0020the%0020rows%0020would%0020not%0020fit%0020the%0020grid
+KEY 4930 INSERT 76166 LieroGame.java %0020height%0020and%0020lowered%0020if%0020the%0020columns%000A%0009
+KEY 4950 INSERT 76202 LieroGame.java %0020*%0020would%0020not%0020fit%0020the%0020grid%0020width.%000A%0009%0020*
+KEY 4970 INSERT 76238 LieroGame.java /%000A%0009int%0020chooseScoreboardColumns(int%0020n
+KEY 4990 INSERT 76274 LieroGame.java ,%0020int%0020gridW,%0020int%0020gridH)%0020{%000A%0009%0009int%0020cols
+KEY 5010 INSERT 76310 LieroGame.java %0020=%0020n%0020<=%002016%0020?%00201%0020:%0020n%0020<=%002032%0020?%00202%0020:%0020n%0020<=%0020
+KEY 5030 INSERT 76346 LieroGame.java 48%0020?%00203%0020:%00204;%000A%0009%0009int%0020availH%0020=%0020gridH%0020-%00202
+KEY 5050 INSERT 76382 LieroGame.java %0020*%0020SB_MARGIN;%000A%0009%0009while%0020(cols%0020<%00204%0020&&%0020S
+KEY 5070 INSERT 76418 LieroGame.java B_PAD%0020*%00202%0020+%0020SB_HEADER_H%0020+%0020((n%0020+%0020cols
+KEY 5090 INSERT 76454 LieroGame.java %0020-%00201)%0020/%0020cols)%0020*%0020SB_ROW_H%0020>%0020availH)%0020c
+KEY 5110 INSERT 76490 LieroGame.java ols++;%000A%0009%0009int%0020availW%0020=%0020gridW%0020-%00202%0020*%0020SB
+KEY 5130 INSERT 76526 LieroGame.java _MARGIN;%000A%0009%0009while%0020(cols%0020>%00201%0020&&%0020cols%0020*
+KEY 5150 INSERT 76562 LieroGame.java %002096%0020+%0020(cols%0020-%00201)%0020*%0020SB_COL_GAP%0020+%0020SB_P
+KEY 5170 INSERT 76598 LieroGame.java AD%0020*%00202%0020>%0020availW)%0020cols--;%000A%0009%0009return%0020co
+KEY 5190 INSERT 76634 LieroGame.java ls;%000A%0009}%000A%000A%0009/**%0020Draws%0020the%0020translucent%0020m
+KEY 5210 INSERT 76670 LieroGame.java ulti-column%0020scoreboard%0020centred%0020over%0020
+KEY 5230 INSERT 76706 LieroGame.java the%0020splitscreen%0020grid%0020(never%0020over%0020the
+KEY 5250 INSERT 76742 LieroGame.java %0020minimap%0020band).%0020*/%000A%0009private%0020void%0020dra
+KEY 5270 INSERT 76778 LieroGame.java wScoreboard()%0020{%000A%0009%0009List<Worm>%0020ranked%0020
+KEY 5290 INSERT 76814 LieroGame.java =%0020rankedWorms();%000A%0009%0009int%0020n%0020=%0020ranked.si
+KEY 5310 INSERT 76850 LieroGame.java ze();%000A%0009%0009if%0020(n%0020==%00200)%0020return;%000A%0009%0009int%0020gr
+KEY 5330 INSERT 76886 LieroGame.java idW%0020=%0020builtCols%0020*%0020160;%000A%0009%0009int%0020gridH%0020=
+KEY 5350 INSERT 76922 LieroGame.java %0020builtRows%0020*%0020200;%000A%0009%0009int%0020cols%0020=%0020choos
+KEY 5370 INSERT 76958 LieroGame.java eScoreboardColumns(n,%0020gridW,%0020gridH);
+KEY 5390 INSERT 76994 LieroGame.java %000A%0009%0009int%0020rows%0020=%0020(n%0020+%0020cols%0020-%00201)%0020/%0020cols;
+KEY 5410 INSERT 77030 LieroGame.java %000A%000A%0009%0009//%0020Column%0020width:%0020enough%0020for%0020rank
+KEY 5430 INSERT 77066 LieroGame.java ,%0020swatch,%0020a%0020name%0020and%0020the%0020score,%0020capp
+KEY 5450 INSERT 77102 LieroGame.java ed%0020by%0020the%0020grid%0020width.%000A%0009%0009int%0020scoreW%0020=
+KEY 5470 INSERT 77138 LieroGame.java %00200;%000A%0009%0009int%0020nameW%0020=%00200;%000A%0009%0009for%0020(Worm%0020w%0020:
+KEY 5490 INSERT 77174 LieroGame.java %0020ranked)%0020{%000A%0009%0009%0009scoreW%0020=%0020Math.max(scor
+KEY 5510 INSERT 77210 LieroGame.java eW,%0020vga.getTextWidth(exe,%0020scoreboard
+KEY 5530 INSERT 77246 LieroGame.java Score(w)));%000A%0009%0009%0009nameW%0020=%0020Math.max(name
+KEY 5550 INSERT 77282 LieroGame.java W,%0020vga.getTextWidth(exe,%0020w.settings.
+KEY 5570 INSERT 77318 LieroGame.java name));%000A%0009%0009}%000A%0009%0009int%0020wantColW%0020=%0020Math.ma
+KEY 5590 INSERT 77354 LieroGame.java x(120,%002020%0020+%00206%0020+%00204%0020+%0020Math.min(nameW,%0020
+KEY 5610 INSERT 77390 LieroGame.java 70)%0020+%00206%0020+%0020scoreW%0020+%00202);%000A%0009%0009int%0020maxColW
+KEY 5630 INSERT 77426 LieroGame.java %0020=%0020(gridW%0020-%00202%0020*%0020SB_MARGIN%0020-%0020SB_PAD%0020*
+KEY 5650 INSERT 77462 LieroGame.java %00202%0020-%0020(cols%0020-%00201)%0020*%0020SB_COL_GAP)%0020/%0020cols
+KEY 5670 INSERT 77498 LieroGame.java ;%000A%0009%0009int%0020colW%0020=%0020Math.min(wantColW,%0020ma
+KEY 5690 INSERT 77534 LieroGame.java xColW);%000A%0009%0009int%0020panelW%0020=%0020SB_PAD%0020*%00202%0020+%0020
+KEY 5710 INSERT 77570 LieroGame.java cols%0020*%0020colW%0020+%0020(cols%0020-%00201)%0020*%0020SB_COL_GA
+KEY 5730 INSERT 77606 LieroGame.java P;%000A%000A%0009%0009String%0020title%0020=%0020gameModeName()%0020
+KEY 5750 INSERT 77642 LieroGame.java +%0020"%0020SCOREBOARD";%000A%0009%0009String%0020sub%0020=%0020game
+KEY 5770 INSERT 77678 LieroGame.java Over%0020?%0020ranked.get(0).settings.name%0020+
+KEY 5790 INSERT 77714 LieroGame.java %0020"%0020WINS!"%0020:%0020"TAB%0020TO%0020CLOSE";%000A%0009%0009int%0020he
+KEY 5810 INSERT 77750 LieroGame.java adW%0020=%0020Math.max(vga.getTextWidth(exe,
+KEY 5830 INSERT 77786 LieroGame.java %0020title),%0020vga.getTextWidth(exe,%0020sub))
+KEY 5850 INSERT 77822 LieroGame.java %0020+%0020SB_PAD%0020*%00202%0020+%00202;%000A%0009%0009if%0020(headW%0020>%0020pan
+KEY 5870 INSERT 77858 LieroGame.java elW%0020&&%0020headW%0020<=%0020gridW%0020-%00202%0020*%0020SB_MARGI
+KEY 5890 INSERT 77894 LieroGame.java N)%0020{%000A%0009%0009%0009panelW%0020=%0020headW;%000A%0009%0009%0009colW%0020=%0020(p
+KEY 5910 INSERT 77930 LieroGame.java anelW%0020-%0020SB_PAD%0020*%00202%0020-%0020(cols%0020-%00201)%0020*%0020SB
+KEY 5930 INSERT 77966 LieroGame.java _COL_GAP)%0020/%0020cols;%000A%0009%0009}%000A%000A%0009%0009int%0020rowH%0020=%0020
+KEY 5950 INSERT 78002 LieroGame.java SB_ROW_H;%000A%0009%0009int%0020panelH%0020=%0020SB_PAD%0020*%00202%0020
+KEY 5970 INSERT 78038 LieroGame.java +%0020SB_HEADER_H%0020+%0020rows%0020*%0020rowH;%000A%0009%0009int%0020a
+KEY 5990 INSERT 78074 LieroGame.java vailH%0020=%0020gridH%0020-%00202%0020*%0020SB_MARGIN;%000A%0009%0009if%0020
+KEY 6010 INSERT 78110 LieroGame.java (panelH%0020>%0020availH)%0020{%000A%0009%0009%0009rowH%0020=%0020Math.m
+KEY 6030 INSERT 78146 LieroGame.java ax(8,%0020(availH%0020-%0020SB_PAD%0020*%00202%0020-%0020SB_HEAD
+KEY 6050 INSERT 78182 LieroGame.java ER_H)%0020/%0020Math.max(1,%0020rows));%000A%0009%0009%0009panel
+KEY 6070 INSERT 78218 LieroGame.java H%0020=%0020Math.min(availH,%0020SB_PAD%0020*%00202%0020+%0020SB
+KEY 6090 INSERT 78254 LieroGame.java _HEADER_H%0020+%0020rows%0020*%0020rowH);%000A%0009%0009}%000A%0009%0009int%0020
+KEY 6110 INSERT 78290 LieroGame.java px%0020=%0020(gridW%0020-%0020panelW)%0020/%00202;%000A%0009%0009int%0020py%0020
+KEY 6130 INSERT 78326 LieroGame.java =%0020(gridH%0020-%0020panelH)%0020/%00202;%000A%000A%0009%0009lastScore
+KEY 6150 INSERT 78362 LieroGame.java boardColumns%0020=%0020cols;%000A%0009%0009lastScoreboar
+KEY 6170 INSERT 78398 LieroGame.java dPanel%0020=%0020new%0020int[]%0020{px,%0020py,%0020panelW,%0020
+KEY 6190 INSERT 78434 LieroGame.java panelH};%000A%0009%0009lastScoreboardRows.clear(
+KEY 6210 INSERT 78470 LieroGame.java );%000A%000A%0009%0009vga.setClip(0,%00200,%0020gridW,%0020gridH
+KEY 6230 INSERT 78506 LieroGame.java );%000A%0009%0009try%0020{%000A%0009%0009%0009//%0020Translucent%0020dark%0020pa
+KEY 6250 INSERT 78542 LieroGame.java nel:%0020checkerboard%0020black%0020keeps%0020a%0020hint
+KEY 6270 INSERT 78578 LieroGame.java %0020of%0020the%0020playfield,%00201px%0020light%0020border.
+KEY 6290 INSERT 78614 LieroGame.java %000A%0009%0009%0009for%0020(int%0020y%0020=%0020py;%0020y%0020<%0020py%0020+%0020panelH
+KEY 6310 INSERT 78650 LieroGame.java ;%0020y++)%0020{%000A%0009%0009%0009%0009for%0020(int%0020x%0020=%0020px;%0020x%0020<%0020px
+KEY 6330 INSERT 78686 LieroGame.java %0020+%0020panelW;%0020x++)%0020{%000A%0009%0009%0009%0009%0009boolean%0020borde
+KEY 6350 INSERT 78722 LieroGame.java r%0020=%0020x%0020==%0020px%0020||%0020y%0020==%0020py%0020||%0020x%0020==%0020px%0020+%0020
+KEY 6370 INSERT 78758 LieroGame.java panelW%0020-%00201%0020||%0020y%0020==%0020py%0020+%0020panelH%0020-%00201;%000A
+KEY 6390 INSERT 78794 LieroGame.java %0009%0009%0009%0009%0009if%0020(border)%0020{%000A%0009%0009%0009%0009%0009%0009vga.putPixe
+KEY 6410 INSERT 78830 LieroGame.java l(x,%0020y,%0020SB_LIGHT);%000A%0009%0009%0009%0009%0009}%0020else%0020if%0020((
+KEY 6430 INSERT 78866 LieroGame.java (x%0020+%0020y)%0020&%00201)%0020==%00200)%0020{%000A%0009%0009%0009%0009%0009%0009vga.putPi
+KEY 6450 INSERT 78902 LieroGame.java xel(x,%0020y,%00200);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009
+KEY 6470 INSERT 78938 LieroGame.java //%0020Header:%0020mode%0020+%0020SCOREBOARD,%0020then%0020T
+KEY 6490 INSERT 78974 LieroGame.java AB%0020TO%0020CLOSE%0020(live)%0020or%0020the%0020winner%0020(ga
+KEY 6510 INSERT 79010 LieroGame.java me%0020over).%000A%0009%0009%0009String%0020t%0020=%0020fitText(titl
+KEY 6530 INSERT 79046 LieroGame.java e,%0020panelW%0020-%00204);%000A%0009%0009%0009vga.drawText(exe,
+KEY 6550 INSERT 79082 LieroGame.java %0020t,%0020px%0020+%0020(panelW%0020-%0020vga.getTextWidth(
+KEY 6570 INSERT 79118 LieroGame.java exe,%0020t))%0020/%00202,%0020py%0020+%0020SB_PAD%0020-%00201,%0020SB_WH
+KEY 6590 INSERT 79154 LieroGame.java ITE);%000A%0009%0009%0009String%0020sb%0020=%0020fitText(sub,%0020pa
+KEY 6610 INSERT 79190 LieroGame.java nelW%0020-%00204);%000A%0009%0009%0009int%0020subCol%0020=%0020gameOver%0020
+KEY 6630 INSERT 79226 LieroGame.java ?%0020LieroSettings.wormTextColour(ranke
+KEY 6650 INSERT 79262 LieroGame.java d.get(0).index)%0020:%0020SB_LIGHT;%000A%0009%0009%0009vga.d
+KEY 6670 INSERT 79298 LieroGame.java rawText(exe,%0020sb,%0020px%0020+%0020(panelW%0020-%0020vga.
+KEY 6690 INSERT 79334 LieroGame.java getTextWidth(exe,%0020sb))%0020/%00202,%0020py%0020+%0020SB_
+KEY 6710 INSERT 79370 LieroGame.java PAD%0020+%00209,%0020subCol);%000A%0009%0009%0009int%0020sepY%0020=%0020py%0020+
+KEY 6730 INSERT 79406 LieroGame.java %0020SB_PAD%0020+%0020SB_HEADER_H%0020-%00203;%000A%0009%0009%0009vga.fi
+KEY 6750 INSERT 79442 LieroGame.java llRect(px%0020+%00202,%0020sepY,%0020panelW%0020-%00204,%00201,%0020
+KEY 6770 INSERT 79478 LieroGame.java SB_LIGHT);%000A%000A%0009%0009%0009int%0020rowsTop%0020=%0020py%0020+%0020SB
+KEY 6790 INSERT 79514 LieroGame.java _PAD%0020+%0020SB_HEADER_H;%000A%0009%0009%0009for%0020(int%0020i%0020=%0020
+KEY 6810 INSERT 79550 LieroGame.java 0;%0020i%0020<%0020n;%0020i++)%0020{%000A%0009%0009%0009%0009Worm%0020w%0020=%0020ranked
+KEY 6830 INSERT 79586 LieroGame.java .get(i);%000A%0009%0009%0009%0009int%0020col%0020=%0020i%0020/%0020rows;%000A%0009%0009%0009
+KEY 6850 INSERT 79622 LieroGame.java %0009int%0020row%0020=%0020i%0020%0025%0020rows;%000A%0009%0009%0009%0009int%0020cx%0020=%0020px
+KEY 6870 INSERT 79658 LieroGame.java %0020+%0020SB_PAD%0020+%0020col%0020*%0020(colW%0020+%0020SB_COL_GAP
+KEY 6890 INSERT 79694 LieroGame.java );%000A%0009%0009%0009%0009int%0020ry%0020=%0020rowsTop%0020+%0020row%0020*%0020rowH
+KEY 6910 INSERT 79730 LieroGame.java ;%000A%0009%0009%0009%0009lastScoreboardRows.add(new%0020int
+KEY 6930 INSERT 79766 LieroGame.java []%0020{cx,%0020ry,%0020colW,%0020rowH});%000A%0009%0009%0009%0009boolea
+KEY 6950 INSERT 79802 LieroGame.java n%0020leader%0020=%0020i%0020==%00200;%000A%0009%0009%0009%0009boolean%0020out%0020=
+KEY 6970 INSERT 79838 LieroGame.java %0020isEliminated(w);%000A%000A%0009%0009%0009%0009if%0020(leader)%0020{
+KEY 6990 INSERT 79874 LieroGame.java %000A%0009%0009%0009%0009%0009//%0020Highlight%0020the%0020leader%0020/%0020winn
+KEY 7010 INSERT 79910 LieroGame.java er%0020with%0020a%0020solid%0020dark%0020band%0020and%0020a%0020ligh
+KEY 7030 INSERT 79946 LieroGame.java t%0020outline.%000A%0009%0009%0009%0009%0009vga.fillRect(cx%0020-%00202,
+KEY 7050 INSERT 79982 LieroGame.java %0020ry%0020-%00201,%0020colW%0020+%00204,%0020rowH,%00200);%000A%0009%0009%0009%0009%0009vg
+KEY 7070 INSERT 80018 LieroGame.java a.fillRect(cx%0020-%00202,%0020ry%0020-%00201,%0020colW%0020+%00204,
+KEY 7090 INSERT 80054 LieroGame.java %00201,%0020SB_GOLD);%000A%0009%0009%0009%0009%0009vga.fillRect(cx%0020-
+KEY 7110 INSERT 80090 LieroGame.java %00202,%0020ry%0020+%0020rowH%0020-%00202,%0020colW%0020+%00204,%00201,%0020SB_G
+KEY 7130 INSERT 80126 LieroGame.java OLD);%000A%0009%0009%0009%0009}%000A%000A%0009%0009%0009%0009int%0020textY%0020=%0020ry%0020+%0020Ma
+KEY 7150 INSERT 80162 LieroGame.java th.max(0,%0020(rowH%0020-%00208)%0020/%00202);%000A%0009%0009%0009%0009int%0020t
+KEY 7170 INSERT 80198 LieroGame.java extCol%0020=%0020out%0020?%0020SB_DIM%0020:%0020(leader%0020?%0020SB
+KEY 7190 INSERT 80234 LieroGame.java _WHITE%0020:%0020LieroSettings.wormTextColou
+KEY 7210 INSERT 80270 LieroGame.java r(w.index));%000A%0009%0009%0009%0009String%0020rank%0020=%0020"#"%0020+
+KEY 7230 INSERT 80306 LieroGame.java %0020(i%0020+%00201);%000A%0009%0009%0009%0009vga.drawText(exe,%0020rank
+KEY 7250 INSERT 80342 LieroGame.java ,%0020cx,%0020textY,%0020leader%0020?%0020SB_GOLD%0020:%0020(out
+KEY 7270 INSERT 80378 LieroGame.java %0020?%0020SB_DIM%0020:%0020SB_LIGHT));%000A%000A%0009%0009%0009%0009//%00206x6%0020
+KEY 7290 INSERT 80414 LieroGame.java colour%0020swatch%0020with%0020a%00201px%0020dark%0020border
+KEY 7310 INSERT 80450 LieroGame.java .%000A%0009%0009%0009%0009int%0020sx%0020=%0020cx%0020+%002020;%000A%0009%0009%0009%0009int%0020sy%0020=
+KEY 7330 INSERT 80486 LieroGame.java %0020ry%0020+%0020Math.max(0,%0020(rowH%0020-%00206)%0020/%00202);%000A%0009
+KEY 7350 INSERT 80522 LieroGame.java %0009%0009%0009vga.fillRect(sx,%0020sy,%00206,%00206,%00200);%000A%0009%0009
+KEY 7370 INSERT 80558 LieroGame.java %0009%0009vga.fillRect(sx%0020+%00201,%0020sy%0020+%00201,%00204,%00204,
+KEY 7390 INSERT 80594 LieroGame.java %0020LieroSettings.wormColourBase(w.inde
+KEY 7410 INSERT 80630 LieroGame.java x));%000A%000A%0009%0009%0009%0009int%0020scoreX%0020=%0020cx%0020+%0020colW%0020-%0020s
+KEY 7430 INSERT 80666 LieroGame.java coreW;%000A%0009%0009%0009%0009int%0020nameX%0020=%0020sx%0020+%002010;%000A%0009%0009%0009%0009
+KEY 7450 INSERT 80702 LieroGame.java String%0020name%0020=%0020fitText(w.settings.nam
+KEY 7470 INSERT 80738 LieroGame.java e%0020+%0020(out%0020?%0020"%0020(OUT)"%0020:%0020""),%0020scoreX%0020-%0020
+KEY 7490 INSERT 80774 LieroGame.java 4%0020-%0020nameX);%000A%0009%0009%0009%0009vga.drawText(exe,%0020na
+KEY 7510 INSERT 80810 LieroGame.java me,%0020nameX,%0020textY,%0020textCol);%000A%0009%0009%0009%0009vga.
+KEY 7530 INSERT 80846 LieroGame.java drawText(exe,%0020scoreboardScore(w),%0020sc
+KEY 7550 INSERT 80882 LieroGame.java oreX,%0020textY,%0020textCol);%000A%0009%0009%0009}%000A%0009%0009}%0020fina
+KEY 7570 INSERT 80918 LieroGame.java lly%0020{%000A%0009%0009%0009vga.resetClip();%000A%0009%0009}
+COMMIT_END

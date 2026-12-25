@@ -2054,6 +2054,7 @@ public final class LieroGame {
 		gotChanged = false;
 		gameOver = false;
 		gameStarted = true;
+		scoreboardVisible = false;
 
 		if (settings.regenerateLevel || !hasLevelTerrain()) {
 			generateOrLoadLevel(assetsDir);
@@ -2128,6 +2129,11 @@ public final class LieroGame {
 
 	public void processFrame() {
 		cycles++;
+
+		// Tab toggles the live scoreboard overlay during active gameplay.
+		if (input.testKeyOnce(LieroInput.DOS_TAB) && !gameOver) {
+			scoreboardVisible = !scoreboardVisible;
+		}
 
 		// Colour cycling animations on active palette
 		if ((cycles & 7) == 0) {
@@ -2216,44 +2222,238 @@ public final class LieroGame {
 		// Dedicated minimap band underneath the splitscreen grid (nothing is drawn over the viewports).
 		drawMinimapBand();
 
-		// Scoreboard overlay if match finished
-		if (gameOver) {
-			int cx = vga.width / 2;
-			// Centre on the splitscreen grid, not on the minimap band below it.
-			int cy = builtRows * 100;
-			vga.drawRoundedBox(cx - 90, cy - 38, 0, 44, 180);
-			Worm winner = worms.get(0);
-			if (worms.size() == 2) {
-				if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
-					winner = worms.get(0).timer <= worms.get(1).timer ? worms.get(0) : worms.get(1);
-				} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
-					winner = worms.get(0).flags >= worms.get(1).flags ? worms.get(0) : worms.get(1);
-				} else {
-					winner = worms.get(0).lives >= worms.get(1).lives ? worms.get(0) : worms.get(1);
-				}
-			} else {
-				for (Worm w : worms) {
-					if (beats(w, winner)) winner = w;
-				}
-			}
-			String title = winner.settings.name + " WINS!";
-			int tw = vga.getTextWidth(exe, title);
-			vga.drawText(exe, title, cx - tw / 2, cy - 30, LieroSettings.wormTextColour(worms.indexOf(winner)));
-			String sub = "PRESS ENTER OR ESC";
-			int sw = vga.getTextWidth(exe, sub);
-			vga.drawText(exe, sub, cx - sw / 2, cy - 10, 50);
+		// Live scoreboard (Tab) and the game-over scoreboard share one multi-column panel over the grid.
+		if (gameOver || scoreboardVisible) {
+			drawScoreboard();
 		}
 	}
 
-	/** True if worm a ranks strictly above worm b for the current game mode. */
-	private boolean beats(Worm a, Worm b) {
-		if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
-			if (a.timer != b.timer) return a.timer < b.timer;
-		} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
-			if (a.flags != b.flags) return a.flags > b.flags;
+	// ---- Scoreboard ------------------------------------------------------------------------------------------------
+
+	/** True while the player has toggled the live scoreboard on with Tab. */
+	private boolean scoreboardVisible;
+	private int lastScoreboardColumns = 1;
+	private int[] lastScoreboardPanel;
+	private final List<int[]> lastScoreboardRows = new ArrayList<>();
+
+	/** True when the scoreboard is on screen: toggled on with Tab during play, or always at game over. */
+	public boolean isScoreboardVisible() {
+		return scoreboardVisible || gameOver;
+	}
+
+	/** Shows or hides the live scoreboard (the game-over scoreboard always shows). */
+	public void setScoreboardVisible(boolean visible) {
+		scoreboardVisible = visible;
+	}
+
+	/** Toggles the live scoreboard, as pressing Tab does. */
+	public void toggleScoreboard() {
+		scoreboardVisible = !scoreboardVisible;
+	}
+
+	/**
+	 * Worms ranked for the active game mode, best first:
+	 * Kill'em All by lives, Game of Tag by lowest tag time (the worm that reaches timeToLose loses, so less
+	 * tag time ranks higher), CTF / Simple CTF by flags; ties break by kills (descending), then worm index.
+	 */
+	public List<Worm> rankedWorms() {
+		List<Worm> ranked = new ArrayList<>(worms);
+		final int mode = settings.gameMode;
+		ranked.sort((a, b) -> {
+			int c;
+			if (mode == LieroSettings.GM_GAME_OF_TAG) {
+				c = Integer.compare(a.timer, b.timer);
+			} else if (mode == LieroSettings.GM_CTF || mode == LieroSettings.GM_SIMPLE_CTF) {
+				c = Integer.compare(b.flags, a.flags);
+			} else {
+				c = Integer.compare(b.lives, a.lives);
+			}
+			if (c != 0) return c;
+			c = Integer.compare(b.kills, a.kills);
+			if (c != 0) return c;
+			return Integer.compare(a.index, b.index);
+		});
+		return ranked;
+	}
+
+	/** Number of columns the scoreboard used the last time it was drawn (1 before the first draw). */
+	public int scoreboardColumns() {
+		return lastScoreboardColumns;
+	}
+
+	/** Panel rectangle {x, y, w, h} of the last drawn scoreboard, or null if it has not been drawn. */
+	public int[] scoreboardPanelRect() {
+		return lastScoreboardPanel == null ? null : lastScoreboardPanel.clone();
+	}
+
+	/** Row rectangles {x, y, w, h} in rank order from the last drawn scoreboard. */
+	public List<int[]> scoreboardRowRects() {
+		List<int[]> out = new ArrayList<>();
+		for (int[] r : lastScoreboardRows) out.add(r.clone());
+		return out;
+	}
+
+	private String gameModeName() {
+		return switch (settings.gameMode) {
+			case LieroSettings.GM_GAME_OF_TAG -> "GAME OF TAG";
+			case LieroSettings.GM_CTF -> "CAPTURE THE FLAG";
+			case LieroSettings.GM_SIMPLE_CTF -> "SIMPLE CTF";
+			default -> "KILL'EM ALL";
+		};
+	}
+
+	private String scoreboardScore(Worm w) {
+		return switch (settings.gameMode) {
+			case LieroSettings.GM_GAME_OF_TAG -> "T:" + w.timer + "s K:" + w.kills;
+			case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF -> "F:" + w.flags + " K:" + w.kills;
+			default -> "K:" + w.kills + " L:" + Math.max(0, w.lives);
+		};
+	}
+
+	private boolean isEliminated(Worm w) {
+		return settings.gameMode == LieroSettings.GM_KILL_EM_ALL && w.lives <= 0;
+	}
+
+	/** Truncates text (adding "..") so it fits within maxWidth pixels. */
+	private String fitText(String text, int maxWidth) {
+		if (text == null) return "";
+		if (vga.getTextWidth(exe, text) <= maxWidth) return text;
+		String t = text;
+		while (!t.isEmpty() && vga.getTextWidth(exe, t + "..") > maxWidth) {
+			t = t.substring(0, t.length() - 1);
 		}
-		if (a.lives != b.lives) return a.lives > b.lives;
-		return a.kills > b.kills;
+		return t.isEmpty() ? "" : t + "..";
+	}
+
+	private static final int SB_ROW_H = 10;
+	private static final int SB_HEADER_H = 22;
+	private static final int SB_PAD = 6;
+	private static final int SB_COL_GAP = 8;
+	private static final int SB_MARGIN = 4;
+	private static final int SB_LIGHT = 7;
+	private static final int SB_WHITE = 168;
+	private static final int SB_DIM = 8;
+	private static final int SB_GOLD = 50;
+
+	/**
+	 * Column count for n worms on a gridW x gridH splitscreen grid: 1 column for up to 16 worms, 2 up to 32,
+	 * 3 up to 48 and 4 beyond, raised if the rows would not fit the grid height and lowered if the columns
+	 * would not fit the grid width.
+	 */
+	int chooseScoreboardColumns(int n, int gridW, int gridH) {
+		int cols = n <= 16 ? 1 : n <= 32 ? 2 : n <= 48 ? 3 : 4;
+		int availH = gridH - 2 * SB_MARGIN;
+		while (cols < 4 && SB_PAD * 2 + SB_HEADER_H + ((n + cols - 1) / cols) * SB_ROW_H > availH) cols++;
+		int availW = gridW - 2 * SB_MARGIN;
+		while (cols > 1 && cols * 96 + (cols - 1) * SB_COL_GAP + SB_PAD * 2 > availW) cols--;
+		return cols;
+	}
+
+	/** Draws the translucent multi-column scoreboard centred over the splitscreen grid (never over the minimap band). */
+	private void drawScoreboard() {
+		List<Worm> ranked = rankedWorms();
+		int n = ranked.size();
+		if (n == 0) return;
+		int gridW = builtCols * 160;
+		int gridH = builtRows * 200;
+		int cols = chooseScoreboardColumns(n, gridW, gridH);
+		int rows = (n + cols - 1) / cols;
+
+		// Column width: enough for rank, swatch, a name and the score, capped by the grid width.
+		int scoreW = 0;
+		int nameW = 0;
+		for (Worm w : ranked) {
+			scoreW = Math.max(scoreW, vga.getTextWidth(exe, scoreboardScore(w)));
+			nameW = Math.max(nameW, vga.getTextWidth(exe, w.settings.name));
+		}
+		int wantColW = Math.max(120, 20 + 6 + 4 + Math.min(nameW, 70) + 6 + scoreW + 2);
+		int maxColW = (gridW - 2 * SB_MARGIN - SB_PAD * 2 - (cols - 1) * SB_COL_GAP) / cols;
+		int colW = Math.min(wantColW, maxColW);
+		int panelW = SB_PAD * 2 + cols * colW + (cols - 1) * SB_COL_GAP;
+
+		String title = gameModeName() + " SCOREBOARD";
+		String sub = gameOver ? ranked.get(0).settings.name + " WINS!" : "TAB TO CLOSE";
+		int headW = Math.max(vga.getTextWidth(exe, title), vga.getTextWidth(exe, sub)) + SB_PAD * 2 + 2;
+		if (headW > panelW && headW <= gridW - 2 * SB_MARGIN) {
+			panelW = headW;
+			colW = (panelW - SB_PAD * 2 - (cols - 1) * SB_COL_GAP) / cols;
+		}
+
+		int rowH = SB_ROW_H;
+		int panelH = SB_PAD * 2 + SB_HEADER_H + rows * rowH;
+		int availH = gridH - 2 * SB_MARGIN;
+		if (panelH > availH) {
+			rowH = Math.max(8, (availH - SB_PAD * 2 - SB_HEADER_H) / Math.max(1, rows));
+			panelH = Math.min(availH, SB_PAD * 2 + SB_HEADER_H + rows * rowH);
+		}
+		int px = (gridW - panelW) / 2;
+		int py = (gridH - panelH) / 2;
+
+		lastScoreboardColumns = cols;
+		lastScoreboardPanel = new int[] {px, py, panelW, panelH};
+		lastScoreboardRows.clear();
+
+		vga.setClip(0, 0, gridW, gridH);
+		try {
+			// Translucent dark panel: checkerboard black keeps a hint of the playfield, 1px light border.
+			for (int y = py; y < py + panelH; y++) {
+				for (int x = px; x < px + panelW; x++) {
+					boolean border = x == px || y == py || x == px + panelW - 1 || y == py + panelH - 1;
+					if (border) {
+						vga.putPixel(x, y, SB_LIGHT);
+					} else if (((x + y) & 1) == 0) {
+						vga.putPixel(x, y, 0);
+					}
+				}
+			}
+
+			// Header: mode + SCOREBOARD, then TAB TO CLOSE (live) or the winner (game over).
+			String t = fitText(title, panelW - 4);
+			vga.drawText(exe, t, px + (panelW - vga.getTextWidth(exe, t)) / 2, py + SB_PAD - 1, SB_WHITE);
+			String sb = fitText(sub, panelW - 4);
+			int subCol = gameOver ? LieroSettings.wormTextColour(ranked.get(0).index) : SB_LIGHT;
+			vga.drawText(exe, sb, px + (panelW - vga.getTextWidth(exe, sb)) / 2, py + SB_PAD + 9, subCol);
+			int sepY = py + SB_PAD + SB_HEADER_H - 3;
+			vga.fillRect(px + 2, sepY, panelW - 4, 1, SB_LIGHT);
+
+			int rowsTop = py + SB_PAD + SB_HEADER_H;
+			for (int i = 0; i < n; i++) {
+				Worm w = ranked.get(i);
+				int col = i / rows;
+				int row = i % rows;
+				int cx = px + SB_PAD + col * (colW + SB_COL_GAP);
+				int ry = rowsTop + row * rowH;
+				lastScoreboardRows.add(new int[] {cx, ry, colW, rowH});
+				boolean leader = i == 0;
+				boolean out = isEliminated(w);
+
+				if (leader) {
+					// Highlight the leader / winner with a solid dark band and a light outline.
+					vga.fillRect(cx - 2, ry - 1, colW + 4, rowH, 0);
+					vga.fillRect(cx - 2, ry - 1, colW + 4, 1, SB_GOLD);
+					vga.fillRect(cx - 2, ry + rowH - 2, colW + 4, 1, SB_GOLD);
+				}
+
+				int textY = ry + Math.max(0, (rowH - 8) / 2);
+				int textCol = out ? SB_DIM : (leader ? SB_WHITE : LieroSettings.wormTextColour(w.index));
+				String rank = "#" + (i + 1);
+				vga.drawText(exe, rank, cx, textY, leader ? SB_GOLD : (out ? SB_DIM : SB_LIGHT));
+
+				// 6x6 colour swatch with a 1px dark border.
+				int sx = cx + 20;
+				int sy = ry + Math.max(0, (rowH - 6) / 2);
+				vga.fillRect(sx, sy, 6, 6, 0);
+				vga.fillRect(sx + 1, sy + 1, 4, 4, LieroSettings.wormColourBase(w.index));
+
+				int scoreX = cx + colW - scoreW;
+				int nameX = sx + 10;
+				String name = fitText(w.settings.name + (out ? " (OUT)" : ""), scoreX - 4 - nameX);
+				vga.drawText(exe, name, nameX, textY, textCol);
+				vga.drawText(exe, scoreboardScore(w), scoreX, textY, textCol);
+			}
+		} finally {
+			vga.resetClip();
+		}
 	}
 
 	/**
