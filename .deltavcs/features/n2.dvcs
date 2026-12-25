@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n2
 NAME feature/deltavcs-engine
+TYPE FEATURE
 DESC Add%0020modular%0020DeltaVCS%0020DAG,%0020Replay%0020&%0020Bisect%0020engine
 BASE n1
 COMMIT_BEGIN c-n2 1798088520000 the-moon Add%0020modular%0020DeltaVCS%0020DAG,%0020Replay%0020&%0020Bisect%0020engine

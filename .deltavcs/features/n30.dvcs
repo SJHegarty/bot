@@ -1,8 +1,9 @@
 FORMAT 1
-FIX n30
-TARGET n28
-SUMMARY feature/separate-test-directory
-CREATED 1798171337507
+FEATURE n30
+NAME feature/separate-test-directory
+TYPE BUG_FIX
+PARENT n28
+DESC feature/separate-test-directory
 COMMIT_BEGIN c-n30 1798171337507 the-moon Separate%0020test%0020functionality%0020into%0020test/:%0020TestRunner%0020plus%0020focused%0020suite%0020classes;%0020src/Main.java%0020only%0020launches%0020the%0020app%0020and%0020points%0020--test%0020at%0020the%0020runner
 PATCH_BEGIN Main.java
 HUNK_BEGIN 0 40 0 3

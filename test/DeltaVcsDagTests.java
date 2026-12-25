@@ -6,7 +6,6 @@ import deltavcs.model.FeatureType;
 import deltavcs.model.LinePatch;
 import deltavcs.model.PlannedFeature;
 import deltavcs.store.RepoStore;
-import deltavcs.model.BugFix;
 import deltavcs.model.DeltaCommit;
 import deltavcs.model.FeatureNode;
 import deltavcs.model.NodeId;
@@ -100,10 +99,10 @@ final class DeltaVcsDagTests {
 		TestSupport.check(panel.basePaneLabelText().contains(second) && panel.targetPaneLabelText().contains(second), "Pane labels name the selected file: " + panel.basePaneLabelText() + " | " + panel.targetPaneLabelText());
 		TestSupport.check(panel.leftDiffPane().tabSize() == 4 && panel.rightDiffPane().tabSize() == 4, "Diff panes use 4-space tabs");
 
-		// Fix nodes are inspectable too.
-		for (NodeId fixId : repo.fixes().keySet()) {
-			panel.selectNode(fixId);
-			TestSupport.check(fixId.equals(panel.inspectedNode()), "Selecting fix " + fixId.value() + " inspects it");
+		// Subfeature nodes (including BUG_FIX) are inspectable too.
+		for (FeatureNode sub : repo.subfeatures()) {
+			panel.selectNode(sub.id());
+			TestSupport.check(sub.id().equals(panel.inspectedNode()), "Selecting subfeature " + sub.id().value() + " inspects it");
 		}
 
 		panel.selectNode(multi);

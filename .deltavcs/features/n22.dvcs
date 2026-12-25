@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n22
 NAME feature/diff-syntax-highlighting
+TYPE FEATURE
 DESC Java%0020syntax%0020highlighting%0020in%0020both%0020side-by-side%0020DAG%0020diff%0020panes,%0020sharing%0020one%0020tokenizer%0020with%0020the%0020studio%0020editor%0020while%0020keeping%0020diff%0020row%0020background%0020tints
 BASE n21
 COMMIT_BEGIN c-n22 1798167348784 the-moon Diff%0020panes:%0020syntax-highlight%0020Java%0020source%0020with%0020shared%0020CompactUi.highlightJava

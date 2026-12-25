@@ -173,7 +173,7 @@ public final class ProjectLoader {
 		FeatureNode root = new FeatureNode(rootId, "root", List.of(), message, List.of(commit));
 		Map<NodeId, FeatureNode> features = new LinkedHashMap<>();
 		features.put(rootId, root);
-		return new RepoState(features, Map.of(), rootId);
+		return new RepoState(features, rootId);
 	}
 
 	public static long appendKeystrokes(

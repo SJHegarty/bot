@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n24
 NAME feature/studio-features-page
+TYPE FEATURE
 DESC Dedicated%0020Features%0020page%0020in%0020CompactUi%0020Studio%0020with%0020metadata/reason%0020inspection,%0020side-by-side%0020source%0020diffs,%0020custom%0020version%0020generator,%0020and%0020commit%0020feature-link%0020dropdown
 BASE n23
 COMMIT_BEGIN c-n24 1798168209078 the-moon Studio%0020UI:%0020add%0020FeaturesPanel%0020page,%0020commit%0020feature-link%0020CompactUi.Dropdown,%0020and%0020seeded%0020Feature%0020DAG

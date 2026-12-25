@@ -1,6 +1,5 @@
 package deltavcs.store;
 
-import deltavcs.model.BugFix;
 import deltavcs.model.DeltaCommit;
 import deltavcs.model.FeatureComment;
 import deltavcs.model.FeatureDag;
@@ -29,14 +28,17 @@ import java.util.stream.Stream;
  * Layout:
  *   .deltavcs/HEAD
  *   .deltavcs/FEATURE_DAG.dvcs
- *   .deltavcs/features/<id>.dvcs
- *   .deltavcs/fixes/<id>.dvcs
+ *   .deltavcs/features/<id>.dvcs  (both top-level features and typed subfeatures, including BUG_FIX)
+ *
+ * <p>For backward compatibility with existing repositories, {@link #load(Path)} also reads any
+ * legacy {@code .deltavcs/fixes/<id>.dvcs} files and loads them directly as {@link FeatureNode}
+ * subfeatures with {@link FeatureType#BUG_FIX} and {@code parentFeatureId == TARGET}.
  */
 public final class RepoStore {
 
 	private static final String META_DIR = ".deltavcs";
 	private static final String FEATURES_DIR = "features";
-	private static final String FIXES_DIR = "fixes";
+	private static final String LEGACY_FIXES_DIR = "fixes";
 	private static final String FEATURE_DAG_FILE = "FEATURE_DAG.dvcs";
 
 	private RepoStore() {}
@@ -44,9 +46,7 @@ public final class RepoStore {
 	public static void save(Path repoRoot, RepoState state) throws IOException {
 		Path meta = repoRoot.resolve(META_DIR);
 		Path featuresDir = meta.resolve(FEATURES_DIR);
-		Path fixesDir = meta.resolve(FIXES_DIR);
 		Files.createDirectories(featuresDir);
-		Files.createDirectories(fixesDir);
 
 		Files.writeString(meta.resolve("HEAD"), state.headFeatureId().value() + "\n", StandardCharsets.UTF_8);
 
@@ -59,13 +59,25 @@ public final class RepoStore {
 		}
 		Files.writeString(meta.resolve("FEATURES.idx"), index.toString(), StandardCharsets.UTF_8);
 
-		StringBuilder fixIndex = new StringBuilder();
-		for (BugFix fix : state.fixes().values()) {
-			fixIndex.append(fix.id().safeFileName()).append("\n");
-			Path file = fixesDir.resolve(fix.id().safeFileName() + ".dvcs");
-			Files.writeString(file, serializeFix(fix), StandardCharsets.UTF_8);
+		// Clean up legacy fixes/ files that are now persisted uniformly under features/.
+		Path legacyFixIndex = meta.resolve("FIXES.idx");
+		if (Files.exists(legacyFixIndex)) {
+			Files.delete(legacyFixIndex);
 		}
-		Files.writeString(meta.resolve("FIXES.idx"), fixIndex.toString(), StandardCharsets.UTF_8);
+		Path legacyFixesDir = meta.resolve(LEGACY_FIXES_DIR);
+		if (Files.isDirectory(legacyFixesDir)) {
+			for (FeatureNode f : state.features().values()) {
+				Path legacyFile = legacyFixesDir.resolve(f.id().safeFileName() + ".dvcs");
+				if (Files.exists(legacyFile)) {
+					Files.delete(legacyFile);
+				}
+			}
+			try (Stream<Path> remaining = Files.list(legacyFixesDir)) {
+				if (remaining.findAny().isEmpty()) {
+					Files.delete(legacyFixesDir);
+				}
+			}
+		}
 
 		Path dagFile = meta.resolve(FEATURE_DAG_FILE);
 		if (!state.featureDag().isEmpty()) {
@@ -78,7 +90,7 @@ public final class RepoStore {
 	public static RepoState load(Path repoRoot) throws IOException {
 		Path meta = repoRoot.resolve(META_DIR);
 		Path featuresDir = meta.resolve(FEATURES_DIR);
-		Path fixesDir = meta.resolve(FIXES_DIR);
+		Path legacyFixesDir = meta.resolve(LEGACY_FIXES_DIR);
 
 		NodeId head = NodeId.of(Files.readString(meta.resolve("HEAD"), StandardCharsets.UTF_8).trim());
 
@@ -88,10 +100,10 @@ public final class RepoStore {
 			features.put(f.id(), f);
 		}
 
-		Map<NodeId, BugFix> fixes = new LinkedHashMap<>();
-		for (Path p : orderedFiles(meta.resolve("FIXES.idx"), fixesDir)) {
-			BugFix fix = parseFix(Files.readAllLines(p, StandardCharsets.UTF_8));
-			fixes.put(fix.id(), fix);
+		// Backward compatibility: load legacy .deltavcs/fixes/*.dvcs as BUG_FIX subfeatures.
+		for (Path p : orderedFiles(meta.resolve("FIXES.idx"), legacyFixesDir)) {
+			FeatureNode sub = parseLegacyFix(Files.readAllLines(p, StandardCharsets.UTF_8));
+			features.putIfAbsent(sub.id(), sub);
 		}
 
 		FeatureDag featureDag = FeatureDag.empty();
@@ -100,7 +112,7 @@ public final class RepoStore {
 			featureDag = parseFeatureDag(Files.readAllLines(dagFile, StandardCharsets.UTF_8));
 		}
 
-		return new RepoState(features, fixes, head, featureDag);
+		return new RepoState(features, head, featureDag);
 	}
 
 	public static void exportWorkspace(Path targetDir, Map<String, String> files) throws IOException {
@@ -212,6 +224,10 @@ public final class RepoStore {
 		sb.append("FORMAT 1\n");
 		sb.append("FEATURE ").append(escape(f.id().value())).append("\n");
 		sb.append("NAME ").append(escape(f.name())).append("\n");
+		sb.append("TYPE ").append(f.type().name()).append("\n");
+		if (f.parentFeatureId() != null) {
+			sb.append("PARENT ").append(escape(f.parentFeatureId().value())).append("\n");
+		}
 		sb.append("DESC ").append(escape(f.description())).append("\n");
 		for (NodeId base : f.bases()) {
 			sb.append("BASE ").append(escape(base.value())).append("\n");
@@ -219,17 +235,6 @@ public final class RepoStore {
 		for (DeltaCommit commit : f.commits()) {
 			appendCommit(sb, commit);
 		}
-		return sb.toString();
-	}
-
-	private static String serializeFix(BugFix fix) {
-		StringBuilder sb = new StringBuilder();
-		sb.append("FORMAT 1\n");
-		sb.append("FIX ").append(escape(fix.id().value())).append("\n");
-		sb.append("TARGET ").append(escape(fix.targetFeatureId().value())).append("\n");
-		sb.append("SUMMARY ").append(escape(fix.summary())).append("\n");
-		sb.append("CREATED ").append(fix.createdAtMs()).append("\n");
-		appendCommit(sb, fix.commit());
 		return sb.toString();
 	}
 
@@ -280,6 +285,8 @@ public final class RepoStore {
 	private static FeatureNode parseFeature(List<String> lines) {
 		NodeId id = null;
 		String name = "";
+		FeatureType type = FeatureType.FEATURE;
+		NodeId parentFeatureId = null;
 		String desc = "";
 		List<NodeId> bases = new ArrayList<>();
 		List<DeltaCommit> commits = new ArrayList<>();
@@ -291,6 +298,10 @@ public final class RepoStore {
 				id = NodeId.of(unescape(line.substring(8)));
 			} else if (line.startsWith("NAME ")) {
 				name = unescape(line.substring(5));
+			} else if (line.startsWith("TYPE ")) {
+				type = FeatureType.valueOf(line.substring(5).trim());
+			} else if (line.startsWith("PARENT ")) {
+				parentFeatureId = NodeId.of(unescape(line.substring(7)));
 			} else if (line.startsWith("DESC ")) {
 				desc = unescape(line.substring(5));
 			} else if (line.startsWith("BASE ")) {
@@ -303,14 +314,13 @@ public final class RepoStore {
 			}
 			i++;
 		}
-		return new FeatureNode(id, name, bases, desc, commits);
+		return new FeatureNode(id, name, bases, desc, commits, type, parentFeatureId);
 	}
 
-	private static BugFix parseFix(List<String> lines) {
+	private static FeatureNode parseLegacyFix(List<String> lines) {
 		NodeId id = null;
 		NodeId target = null;
 		String summary = "";
-		long created = 0L;
 		DeltaCommit commit = null;
 
 		int i = 0;
@@ -322,8 +332,6 @@ public final class RepoStore {
 				target = NodeId.of(unescape(line.substring(7)));
 			} else if (line.startsWith("SUMMARY ")) {
 				summary = unescape(line.substring(8));
-			} else if (line.startsWith("CREATED ")) {
-				created = Long.parseLong(line.substring(8).trim());
 			} else if (line.startsWith("COMMIT_BEGIN ")) {
 				CommitParse parsed = parseCommit(lines, i);
 				commit = parsed.commit();
@@ -332,37 +340,43 @@ public final class RepoStore {
 			}
 			i++;
 		}
-		return new BugFix(id, target, summary, created, commit);
+		return new FeatureNode(
+				id,
+				summary,
+				List.of(),
+				summary,
+				commit == null ? List.of() : List.of(commit),
+				FeatureType.BUG_FIX,
+				target
+		);
 	}
 
 	private record CommitParse(DeltaCommit commit, int nextIndex) {}
 
-	private static CommitParse parseCommit(List<String> lines, int startIdx) {
-		String[] header = lines.get(startIdx).split(" ", 5);
-		NodeId commitId = NodeId.of(unescape(header[1]));
-		long createdAt = Long.parseLong(header[2]);
-		String author = unescape(header[3]);
-		String message = unescape(header[4]);
+	private static CommitParse parseCommit(List<String> lines, int start) {
+		String[] parts = lines.get(start).split(" ", 5);
+		NodeId commitId = NodeId.of(unescape(parts[1]));
+		long createdAt = Long.parseLong(parts[2]);
+		String author = unescape(parts[3]);
+		String message = unescape(parts[4]);
 		String featureId = "";
 
 		List<LinePatch> patches = new ArrayList<>();
 		List<KeystrokeEvent> keystrokes = new ArrayList<>();
 
-		int i = startIdx + 1;
-		while (i < lines.size()) {
+		int i = start + 1;
+		while (i < lines.size() && !lines.get(i).equals("COMMIT_END")) {
 			String line = lines.get(i);
-			if (line.equals("COMMIT_END")) {
-				i++;
-				break;
-			} else if (line.startsWith("FEATURE_ID ")) {
+			if (line.startsWith("FEATURE_ID ")) {
 				featureId = unescape(line.substring(11));
 			} else if (line.startsWith("PATCH_BEGIN ")) {
 				String file = unescape(line.substring(12));
 				List<Hunk> hunks = new ArrayList<>();
 				i++;
 				while (i < lines.size() && !lines.get(i).equals("PATCH_END")) {
-					if (lines.get(i).startsWith("HUNK_BEGIN ")) {
-						String[] hp = lines.get(i).split(" ");
+					String pl = lines.get(i);
+					if (pl.startsWith("HUNK_BEGIN ")) {
+						String[] hp = pl.split(" ");
 						int oldStart = Integer.parseInt(hp[1]);
 						int oldCount = Integer.parseInt(hp[2]);
 						int newStart = Integer.parseInt(hp[3]);

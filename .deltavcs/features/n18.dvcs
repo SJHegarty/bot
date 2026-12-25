@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n18
 NAME feature/studio-on-compactui
+TYPE FEATURE
 DESC Move%0020the%0020studio%0020shell%0020onto%0020CompactUi%0020DockDesktop%0020and%0020DockPanel%0020panes%0020with%0020CompactUi%0020chrome
 BASE n17
 COMMIT_BEGIN c-n18 1798158169745 the-moon Studio%0020shell%0020on%0020CompactUi:%0020toolbar,%0020project%0020explorer,%0020editor/UI%0020builder/Delta-DAG,%0020live%0020runtime%0020and%0020output/console%0020as%0020magnetically%0020dockable,%0020edge-resizable%0020DockPanels;%0020DagPanel%0020and%0020UI%0020builder%0020chrome%0020switched%0020to%0020CompactUi%0020widgets

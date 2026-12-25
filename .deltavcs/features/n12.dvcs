@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n12
 NAME fix/docking-snap-distance
+TYPE FEATURE
 DESC Tighten%0020magnetic%0020docking%0020snap%0020distance%0020from%002012px%0020to%00206px
 BASE n11
 COMMIT_BEGIN c-n12 1798151132237 the-moon Reduce%0020DockDesktop%0020SNAP_DIST%0020from%002012%0020to%00206%0020and%0020align%0020the%0020docking%0020regression%0020test

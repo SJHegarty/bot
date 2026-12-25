@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n17
 NAME feature/resizable-dock-panels
+TYPE FEATURE
 DESC Resize%0020dock%0020panels%0020from%0020every%0020edge%0020and%0020corner%0020with%0020magnetic%0020snapping
 BASE n16
 COMMIT_BEGIN c-n17 1798155435230 the-moon DockPanel%0020edge%0020and%0020corner%0020resize%0020grips%0020with%0020resize%0020cursors,%0020minimum%0020sizes,%0020magnetic%0020snapping%0020while%0020resizing,%0020and%0020wider%0020split-pane%0020dividers

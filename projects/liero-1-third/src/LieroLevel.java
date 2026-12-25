@@ -1,10 +1,14 @@
 package project;
 
-import java.util.Random;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 /**
- * Authentic 504x350 destructible Liero 1.33 terrain cavern generator and dirt-effect engine.
- * Translated from LIERO.EXE level generation and drawDirtEffect routines.
+ * 1:1 translation of Liero 1.33's Level (level.cpp) and map-modifying blitters (blit.cpp):
+ * 504x350 8-bit paletted cavern with generateDirtPattern, generateRandom, makeShadow,
+ * correctShadow, drawDirtEffect, blitStone, blitImageOnMap, and .LEV / POWERLEVEL loader.
  */
 public final class LieroLevel {
 
@@ -12,184 +16,92 @@ public final class LieroLevel {
 	public static final int HEIGHT = 350;
 
 	private static final int[][] STONE_TAB = {
-			{98, 60, 61, 62},
-			{63, 75, 85, 86},
-			{89, 90, 97, 96}
+		{98, 99, 100, 101},
+		{102, 103, 104, 105},
+		{106, 107, 108, 109}
 	};
 
-	public final byte[] pixels = new byte[WIDTH * HEIGHT];
-	private final LieroExeData exe;
-	private final LieroSprites sprites;
-
-	public LieroLevel(LieroExeData exe, LieroSprites sprites) {
-		this.exe = exe;
-		this.sprites = sprites;
-	}
+	public final int width = WIDTH;
+	public final int height = HEIGHT;
+	public final byte[] data = new byte[WIDTH * HEIGHT];
 
 	public int pixel(int x, int y) {
-		if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) {
-			return 0;
-		}
-		return pixels[y * WIDTH + x] & 0xFF;
+		return data[x + y * WIDTH] & 0xFF;
 	}
 
-	public void setPixel(int x, int y, int palIdx) {
-		if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
-			pixels[y * WIDTH + x] = (byte) palIdx;
-		}
+	public void setPixel(int x, int y, int colour) {
+		data[x + y * WIDTH] = (byte) colour;
 	}
 
-	public boolean isDirtRock(int x, int y) {
-		if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) {
-			return true;
+	public int checkedPixelWrap(int x, int y) {
+		int idx = x + y * WIDTH;
+		if (idx >= 0 && idx < data.length) {
+			return data[idx] & 0xFF;
 		}
-		return exe.isDirtRock(pixels[y * WIDTH + x] & 0xFF);
+		return 0;
 	}
 
-	public boolean isRock(int x, int y) {
-		if (x < 0 || x >= WIDTH || y < 0 || y >= HEIGHT) {
-			return true;
-		}
-		return exe.isRock(pixels[y * WIDTH + x] & 0xFF);
+	public boolean inside(int x, int y) {
+		return x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT;
 	}
 
-	public void generateRandom(Random rng) {
-		generateDirtPattern(rng);
-
-		// Carve organic Liero caverns using dirt effect 1
-		int count = rng.nextInt(50) + 18;
-		for (int i = 0; i < count; i++) {
-			int cx = rng.nextInt(WIDTH) - 8;
-			int cy = rng.nextInt(HEIGHT) - 8;
-			int dx = rng.nextInt(11) - 5;
-			int dy = rng.nextInt(5) - 2;
-			int count2 = rng.nextInt(12) + 2;
-			for (int j = 0; j < count2; j++) {
-				int count3 = rng.nextInt(5) + 1;
-				for (int k = 0; k < count3; k++) {
-					cx += dx;
-					cy += dy;
-					drawDirtEffect(1, cx, cy, rng);
-				}
-				cx -= (count3 + 1) * dx;
-				cy -= (count3 + 1) * dy;
-				cx += rng.nextInt(7) - 3;
-				cy += rng.nextInt(15) - 7;
-			}
-		}
-
-		// Ensure a connected central battle chamber so worms can engage quickly
-		for (int x = 110; x < 394; x += 14) {
-			int y = 175 + (int) (Math.sin(x * 0.03) * 34);
-			drawDirtEffect(1, x, y, rng);
-			drawDirtEffect(1, x, y + 12, rng);
-		}
-
-		// Place 32x32 indestructible rock formations from STONE_TAB
-		count = rng.nextInt(12) + 5;
-		for (int i = 0; i < count; i++) {
-			int cx = 0;
-			int cy = 0;
-			boolean ok = false;
-			for (int tries = 0; tries < 40; tries++) {
-				cx = rng.nextInt(WIDTH) - 16;
-				if (rng.nextInt(4) == 0) {
-					cy = HEIGHT - 1 - rng.nextInt(20);
-				} else {
-					cy = rng.nextInt(HEIGHT) - 16;
-				}
-				if (isNoRock(32, cx, cy)) {
-					ok = true;
-					break;
-				}
-			}
-			if (!ok) continue;
-			int rock = rng.nextInt(3);
-			blitStone(false, sprites.large[STONE_TAB[rock][0]], cx, cy);
-			blitStone(false, sprites.large[STONE_TAB[rock][1]], cx + 16, cy);
-			blitStone(false, sprites.large[STONE_TAB[rock][2]], cx, cy + 16);
-			blitStone(false, sprites.large[STONE_TAB[rock][3]], cx + 16, cy + 16);
-		}
-
-		// Place 16x16 rocks
-		count = rng.nextInt(22) + 5;
-		for (int i = 0; i < count; i++) {
-			int cx = 0;
-			int cy = 0;
-			boolean ok = false;
-			for (int tries = 0; tries < 30; tries++) {
-				cx = rng.nextInt(WIDTH) - 8;
-				if (rng.nextInt(5) == 0) {
-					cy = HEIGHT - 1 - rng.nextInt(13);
-				} else {
-					cy = rng.nextInt(HEIGHT) - 8;
-				}
-				if (isNoRock(15, cx, cy)) {
-					ok = true;
-					break;
-				}
-			}
-			if (!ok) continue;
-			blitStone(false, sprites.large[rng.nextInt(6) + 3], cx, cy);
-		}
-
-		makeShadow();
-	}
-
-	private void generateDirtPattern(Random rng) {
-		pixels[0] = (byte) (rng.nextInt(7) + 12);
+	public void generateDirtPattern(LieroExeData exe, LieroSprites sprites, LieroRand rand) {
+		setPixel(0, 0, rand.nextInt(7) + 12);
 		for (int y = 1; y < HEIGHT; y++) {
-			pixels[y * WIDTH] = (byte) (((rng.nextInt(7) + 12) + (pixels[(y - 1) * WIDTH] & 0xFF)) >> 1);
+			setPixel(0, y, ((rand.nextInt(7) + 12) + pixel(0, y - 1)) >> 1);
 		}
 		for (int x = 1; x < WIDTH; x++) {
-			pixels[x] = (byte) (((rng.nextInt(7) + 12) + (pixels[x - 1] & 0xFF)) >> 1);
+			setPixel(x, 0, ((rand.nextInt(7) + 12) + pixel(x - 1, 0)) >> 1);
 		}
 		for (int y = 1; y < HEIGHT; y++) {
-			int row = y * WIDTH;
-			int prevRow = (y - 1) * WIDTH;
 			for (int x = 1; x < WIDTH; x++) {
-				int v = ((pixels[row + x - 1] & 0xFF) + (pixels[prevRow + x] & 0xFF) + rng.nextInt(8) + 12) / 3;
-				pixels[row + x] = (byte) v;
+				setPixel(x, y, (pixel(x - 1, y) + pixel(x, y - 1) + rand.nextInt(8) + 12) / 3);
 			}
 		}
 
-		int count = rng.nextInt(100);
+		int count = rand.nextInt(100);
 		for (int i = 0; i < count; i++) {
-			int x = rng.nextInt(WIDTH) - 8;
-			int y = rng.nextInt(HEIGHT) - 8;
-			byte[] img = sprites.large[rng.nextInt(4) + 69];
+			int x = rand.nextInt(WIDTH) - 8;
+			int y = rand.nextInt(HEIGHT) - 8;
+			byte[] image = sprites.large[rand.nextInt(4) + 69];
 			for (int cy = 0; cy < 16; cy++) {
 				int my = cy + y;
-				if (my < 0 || my >= HEIGHT) continue;
+				if (my >= HEIGHT) break;
+				if (my < 0) continue;
 				for (int cx = 0; cx < 16; cx++) {
 					int mx = cx + x;
-					if (mx < 0 || mx >= WIDTH) continue;
-					int src = img[cy * 16 + cx] & 0xFF;
-					if (src > 0) {
-						int cur = pixels[my * WIDTH + mx] & 0xFF;
-						pixels[my * WIDTH + mx] = (byte) ((cur > 176 && cur < 180) ? ((src + cur) / 2) : src);
+					if (mx >= WIDTH) break;
+					if (mx < 0) continue;
+					int srcPix = image[(cy << 4) + cx] & 0xFF;
+					if (srcPix > 0) {
+						int cur = pixel(mx, my);
+						if (cur > 176 && cur < 180) {
+							setPixel(mx, my, (srcPix + cur) / 2);
+						} else {
+							setPixel(mx, my, srcPix);
+						}
 					}
 				}
 			}
 		}
 
-		count = rng.nextInt(15);
+		count = rand.nextInt(15);
 		for (int i = 0; i < count; i++) {
-			int x = rng.nextInt(WIDTH) - 8;
-			int y = rng.nextInt(HEIGHT) - 8;
-			blitStone(false, sprites.large[rng.nextInt(4) + 56], x, y);
+			int x = rand.nextInt(WIDTH) - 8;
+			int y = rand.nextInt(HEIGHT) - 8;
+			int which = rand.nextInt(4) + 56;
+			blitStone(false, sprites.large[which], x, y, exe);
 		}
 	}
 
-	private boolean isNoRock(int size, int x, int y) {
+	public boolean isNoRock(int size, int x, int y, LieroExeData exe) {
 		int x1 = Math.max(0, x);
 		int y1 = Math.max(0, y);
 		int x2 = Math.min(WIDTH, x + size + 1);
 		int y2 = Math.min(HEIGHT, y + size + 1);
 		for (int cy = y1; cy < y2; cy++) {
-			int row = cy * WIDTH;
 			for (int cx = x1; cx < x2; cx++) {
-				if (exe.isRock(pixels[row + cx] & 0xFF)) {
+				if (exe.isRock(pixel(cx, cy))) {
 					return false;
 				}
 			}
@@ -197,85 +109,255 @@ public final class LieroLevel {
 		return true;
 	}
 
-	private void blitStone(boolean backgroundOnly, byte[] img, int x, int y) {
-		for (int cy = 0; cy < 16; cy++) {
-			int my = y + cy;
-			if (my < 0 || my >= HEIGHT) continue;
-			for (int cx = 0; cx < 16; cx++) {
-				int mx = x + cx;
-				if (mx < 0 || mx >= WIDTH) continue;
-				int pix = img[cy * 16 + cx] & 0xFF;
-				if (pix > 0) {
-					if (!backgroundOnly || exe.isBackground(pixels[my * WIDTH + mx] & 0xFF)) {
-						pixels[my * WIDTH + mx] = (byte) pix;
+	public void generateRandom(LieroExeData exe, LieroSprites sprites, LieroRand rand, LieroVga vga, LieroSettings settings) {
+		if (settings != null) {
+			settings.levelFile = "";
+			settings.randomLevel = true;
+		}
+		if (vga != null) {
+			vga.resetPalette(vga.exepal);
+		}
+
+		generateDirtPattern(exe, sprites, rand);
+
+		int count = rand.nextInt(50) + 5;
+		for (int i = 0; i < count; i++) {
+			int cx = rand.nextInt(WIDTH) - 8;
+			int cy = rand.nextInt(HEIGHT) - 8;
+			int dx = rand.nextInt(11) - 5;
+			int dy = rand.nextInt(5) - 2;
+			int count2 = rand.nextInt(12);
+			for (int j = 0; j < count2; j++) {
+				int count3 = rand.nextInt(5);
+				for (int k = 0; k < count3; k++) {
+					cx += dx;
+					cy += dy;
+					drawDirtEffect(1, cx, cy, exe, sprites, rand);
+				}
+				cx -= (count3 + 1) * dx;
+				cy -= (count3 + 1) * dy;
+				cx += rand.nextInt(7) - 3;
+				cy += rand.nextInt(15) - 7;
+			}
+		}
+
+		count = rand.nextInt(15) + 5;
+		for (int i = 0; i < count; i++) {
+			int cx;
+			int cy;
+			int tries = 0;
+			do {
+				cx = rand.nextInt(WIDTH) - 16;
+				if (rand.nextInt(4) == 0) {
+					cy = HEIGHT - 1 - rand.nextInt(20);
+				} else {
+					cy = rand.nextInt(HEIGHT) - 16;
+				}
+			} while (!isNoRock(32, cx, cy, exe) && ++tries < 2000);
+
+			int rock = rand.nextInt(3);
+			blitStone(false, sprites.large[STONE_TAB[rock][0]], cx, cy, exe);
+			blitStone(false, sprites.large[STONE_TAB[rock][1]], cx + 16, cy, exe);
+			blitStone(false, sprites.large[STONE_TAB[rock][2]], cx, cy + 16, exe);
+			blitStone(false, sprites.large[STONE_TAB[rock][3]], cx + 16, cy + 16, exe);
+		}
+
+		count = rand.nextInt(25) + 5;
+		for (int i = 0; i < count; i++) {
+			int cx;
+			int cy;
+			int tries = 0;
+			do {
+				cx = rand.nextInt(WIDTH) - 8;
+				if (rand.nextInt(5) == 0) {
+					cy = HEIGHT - 1 - rand.nextInt(13);
+				} else {
+					cy = rand.nextInt(HEIGHT) - 8;
+				}
+			} while (!isNoRock(15, cx, cy, exe) && ++tries < 2000);
+			blitStone(false, sprites.large[rand.nextInt(6) + 3], cx, cy, exe);
+		}
+	}
+
+	public void makeShadow(LieroExeData exe) {
+		for (int x = 0; x < WIDTH - 3; x++) {
+			for (int y = 3; y < HEIGHT; y++) {
+				int p = pixel(x, y);
+				int above = pixel(x + 3, y - 3);
+				if (exe.isSeeShadow(p) && exe.isDirtRock(above)) {
+					setPixel(x, y, p + 4);
+				}
+				p = pixel(x, y);
+				if (p >= 12 && p <= 18 && exe.isRock(above)) {
+					p -= 2;
+					if (p < 12) p = 12;
+					setPixel(x, y, p);
+				}
+			}
+		}
+		for (int x = 0; x < WIDTH; x++) {
+			if (exe.isBackground(pixel(x, HEIGHT - 1))) {
+				setPixel(x, HEIGHT - 1, 13);
+			}
+		}
+	}
+
+	public void correctShadow(int x1, int y1, int x2, int y2, LieroExeData exe, boolean shadowEnabled) {
+		if (!shadowEnabled) return;
+		int rx1 = Math.max(0, x1);
+		int ry1 = Math.max(3, y1);
+		int rx2 = Math.min(WIDTH - 3, x2);
+		int ry2 = Math.min(HEIGHT, y2);
+		for (int y = ry1; y < ry2; y++) {
+			for (int x = rx1; x < rx2; x++) {
+				int pix = pixel(x, y);
+				int above = pixel(x + 3, y - 3);
+				if (exe.isSeeShadow(pix) && exe.isDirtRock(above)) {
+					setPixel(x, y, pix + 4);
+				} else if (pix >= 164 && pix <= 167 && !exe.isDirtRock(above)) {
+					setPixel(x, y, pix - 4);
+				}
+			}
+		}
+	}
+
+	public void blitStone(boolean p1, byte[] mem, int x, int y, LieroExeData exe) {
+		int w = 16;
+		int h = 16;
+		int srcOff = 0;
+		if (x < 0) {
+			srcOff += -x;
+			w += x;
+			x = 0;
+		}
+		if (y < 0) {
+			srcOff += (-y) * 16;
+			h += y;
+			y = 0;
+		}
+		if (x + w > WIDTH) w = WIDTH - x;
+		if (y + h > HEIGHT) h = HEIGHT - y;
+		if (w <= 0 || h <= 0) return;
+
+		for (int cy = 0; cy < h; cy++) {
+			int dRow = (y + cy) * WIDTH + x;
+			int sRow = srcOff + cy * 16;
+			for (int cx = 0; cx < w; cx++) {
+				int c = mem[sRow + cx] & 0xFF;
+				if (p1) {
+					if (c != 0 && exe.isDirtBack(data[dRow + cx] & 0xFF)) {
+						data[dRow + cx] = (byte) c;
+					} else {
+						data[dRow + cx] = (byte) (c + 3);
+					}
+				} else if (c != 0) {
+					data[dRow + cx] = (byte) c;
+				}
+			}
+		}
+	}
+
+	public void blitImageOnMap(byte[] mem, int x, int y, int w, int h, LieroExeData exe) {
+		int pitch = w;
+		int srcOff = 0;
+		if (x < 0) {
+			srcOff += -x;
+			w += x;
+			x = 0;
+		}
+		if (y < 0) {
+			srcOff += (-y) * pitch;
+			h += y;
+			y = 0;
+		}
+		if (x + w > WIDTH) w = WIDTH - x;
+		if (y + h > HEIGHT) h = HEIGHT - y;
+		if (w <= 0 || h <= 0) return;
+
+		for (int cy = 0; cy < h; cy++) {
+			int dRow = (y + cy) * WIDTH + x;
+			int sRow = srcOff + cy * pitch;
+			for (int cx = 0; cx < w; cx++) {
+				int c = mem[sRow + cx] & 0xFF;
+				if (c != 0 && exe.isDirtBack(data[dRow + cx] & 0xFF)) {
+					data[dRow + cx] = (byte) c;
+				}
+			}
+		}
+	}
+
+	public void drawDirtEffect(int dirtEffect, int x, int y, LieroExeData exe, LieroSprites sprites, LieroRand rand) {
+		if (dirtEffect < 0 || dirtEffect >= exe.textures.length) return;
+		LieroExeData.Texture tex = exe.textures[dirtEffect];
+		byte[] tFrame = sprites.large[tex.sFrame + rand.nextInt(Math.max(1, tex.rFrame))];
+		byte[] mFrame = sprites.large[tex.mFrame];
+
+		if (tex.nDrawBack) {
+			for (int cy = 0; cy < 16; cy++) {
+				int my = cy + y;
+				if (my >= HEIGHT - 1) break;
+				if (my < 0) continue;
+				for (int cx = 0; cx < 16; cx++) {
+					int mx = cx + x;
+					if (mx >= WIDTH) break;
+					if (mx < 0) continue;
+					int mv = mFrame[(cy << 4) + cx] & 0xFF;
+					if (mv == 6) {
+						if (exe.isDirt(pixel(mx, my))) {
+							setPixel(mx, my, tFrame[((my & 15) << 4) + (mx & 15)] & 0xFF);
+						}
+					} else if (mv == 1) {
+						int pix = pixel(mx, my);
+						if (exe.isDirt1(pix)) setPixel(mx, my, 1);
+						if (exe.isDirt2(pix)) setPixel(mx, my, 2);
+					}
+				}
+			}
+		} else {
+			for (int cy = 0; cy < 16; cy++) {
+				int my = cy + y;
+				if (my >= HEIGHT - 1) break;
+				if (my < 0) continue;
+				for (int cx = 0; cx < 16; cx++) {
+					int mx = cx + x;
+					if (mx >= WIDTH) break;
+					if (mx < 0) continue;
+					int mv = mFrame[(cy << 4) + cx] & 0xFF;
+					if (mv == 10 || mv == 6) {
+						if (exe.isBackground(pixel(mx, my))) {
+							setPixel(mx, my, tFrame[((my & 15) << 4) + (mx & 15)] & 0xFF);
+						}
+					} else if (mv == 2) {
+						if (exe.isBackground(pixel(mx, my))) setPixel(mx, my, 2);
+					} else if (mv == 1) {
+						if (exe.isBackground(pixel(mx, my))) setPixel(mx, my, 1);
 					}
 				}
 			}
 		}
 	}
 
-	public void drawDirtEffect(int dirtEffectId, int x, int y, Random rng) {
-		if (dirtEffectId < 0 || dirtEffectId >= exe.textures.length) {
-			return;
-		}
-		LieroExeData.Texture tex = exe.textures[dirtEffectId];
-		int mIdx = Math.max(0, Math.min(sprites.large.length - 1, tex.mFrame));
-		int sIdx = Math.max(0, Math.min(sprites.large.length - 1, tex.sFrame + rng.nextInt(Math.max(1, tex.rFrame))));
-		byte[] mask = sprites.large[mIdx];
-		byte[] src = sprites.large[sIdx];
-
-		int ox = x - 7;
-		int oy = y - 7;
-		for (int cy = 0; cy < 16; cy++) {
-			int my = oy + cy;
-			if (my < 0 || my >= HEIGHT) continue;
-			int row = my * WIDTH;
-			for (int cx = 0; cx < 16; cx++) {
-				int mx = ox + cx;
-				if (mx < 0 || mx >= WIDTH) continue;
-				int m = mask[cy * 16 + cx] & 0xFF;
-				if (m == 0) continue;
-				int cur = pixels[row + mx] & 0xFF;
-				if (exe.isRock(cur)) continue;
-				if (!tex.nDrawBack && exe.isBackground(cur)) continue;
-				pixels[row + mx] = src[cy * 16 + cx];
-			}
-		}
-	}
-
-	public void carveCircle(int cx, int cy, int radius, Random rng) {
-		int r2 = radius * radius;
-		for (int dy = -radius; dy <= radius; dy++) {
-			int my = cy + dy;
-			if (my < 1 || my >= HEIGHT - 1) continue;
-			for (int dx = -radius; dx <= radius; dx++) {
-				int mx = cx + dx;
-				if (mx < 1 || mx >= WIDTH - 1) continue;
-				if (dx * dx + dy * dy <= r2) {
-					int cur = pixels[my * WIDTH + mx] & 0xFF;
-					if (!exe.isRock(cur)) {
-						pixels[my * WIDTH + mx] = (byte) (160 + rng.nextInt(4));
-					}
+	public boolean load(Path path, LieroVga vga) {
+		if (path == null || !Files.isRegularFile(path)) return false;
+		try {
+			byte[] raw = Files.readAllBytes(path);
+			if (raw.length < WIDTH * HEIGHT) return false;
+			System.arraycopy(raw, 0, data, 0, WIDTH * HEIGHT);
+			if (raw.length >= WIDTH * HEIGHT + 10 + 768) {
+				String sig = new String(raw, WIDTH * HEIGHT, 10, StandardCharsets.US_ASCII);
+				if ("POWERLEVEL".equals(sig) && vga != null) {
+					LieroVga.Palette pal = new LieroVga.Palette();
+					pal.readFromBytes(raw, WIDTH * HEIGHT + 10);
+					vga.resetPalette(pal);
+					return true;
 				}
 			}
-		}
-	}
-
-	public void makeShadow() {
-		for (int y = 0; y < HEIGHT; y++) {
-			for (int x = 0; x < WIDTH; x++) {
-				int c = pixels[y * WIDTH + x] & 0xFF;
-				int sx = x + 3;
-				int sy = y - 3;
-				if (sx < WIDTH && sy >= 0) {
-					int above = pixels[sy * WIDTH + sx] & 0xFF;
-					if (exe.isSeeShadow(c) && exe.isDirtRock(above)) {
-						pixels[y * WIDTH + x] = (byte) ((c + 4) & 0xFF);
-					} else if (c >= 12 && c <= 18 && exe.isRock(above)) {
-						pixels[y * WIDTH + x] = (byte) (c - 2);
-					}
-				}
+			if (vga != null) {
+				vga.resetPalette(vga.exepal);
 			}
+			return true;
+		} catch (IOException ex) {
+			return false;
 		}
 	}
 }

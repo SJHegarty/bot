@@ -1,0 +1,2394 @@
+package project;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 1:1 translation of Liero 1.33's MAIN_GAME simulation and viewport rendering:
+ * Game, Worm, Ninjarope, WormWeapon, WObject, NObject, SObject, BObject, Bonus, and Viewport.
+ */
+public final class LieroGame {
+
+	public static final int MAX_WOBJECTS = 600;
+	public static final int MAX_NOBJECTS = 600;
+	public static final int MAX_SOBJECTS = 700;
+	public static final int MAX_BOBJECTS = 700;
+	public static final int MAX_BONUSES = 99;
+
+	public static int itof(int v) {
+		return v << 16;
+	}
+
+	public static int ftoi(int v) {
+		return v >> 16;
+	}
+
+	public static int vectorLength(int x, int y) {
+		return (int) Math.sqrt((double) x * x + (double) y * y);
+	}
+
+	public static int sqrVectorLength(int x, int y) {
+		return x * x + y * y;
+	}
+
+	public static String timeToString(int sec) {
+		int s = Math.max(0, sec);
+		char[] ret = new char[5];
+		ret[0] = (char) ('0' + ((s / 600) % 10));
+		ret[1] = (char) ('0' + ((s % 600) / 60));
+		ret[2] = ':';
+		ret[3] = (char) ('0' + ((s % 60) / 10));
+		ret[4] = (char) ('0' + (s % 10));
+		return new String(ret);
+	}
+
+	public static final class WormWeapon {
+		public int id;
+		public int ammo;
+		public int delayLeft;
+		public int loadingLeft;
+		public boolean available = true;
+	}
+
+	public static final class Ninjarope {
+		public boolean out;
+		public boolean attached;
+		public Worm anchor;
+		public int x, y, velX, velY;
+		public int length, curLen;
+
+		public void process(LieroGame game, Worm owner) {
+			if (!out) return;
+			x += velX;
+			y += velY;
+			int ix = ftoi(x);
+			int iy = ftoi(y);
+
+			anchor = null;
+			for (Worm w : game.worms) {
+				if (w != owner && game.checkForSpecWormHit(ix, iy, 1, w)) {
+					anchor = w;
+					break;
+				}
+			}
+
+			int diffX = x - owner.x;
+			int diffY = y - owner.y;
+			int forceX = (diffX << game.exe.nrForceShlX) / game.exe.nrForceDivX;
+			int forceY = (diffY << game.exe.nrForceShlY) / game.exe.nrForceDivY;
+			curLen = (vectorLength(ftoi(diffX), ftoi(diffY)) + 1) << game.exe.nrForceLenShl;
+
+			if (ix <= 0 || ix >= game.level.width - 1 || iy <= 0 || iy >= game.level.height - 1
+					|| game.exe.isDirtRock(game.level.pixel(ix, iy))) {
+				if (!attached) {
+					length = game.exe.nrAttachLength;
+					attached = true;
+					if (game.level.inside(ix, iy)) {
+						int pix = game.level.pixel(ix, iy);
+						if (game.exe.isDirt(pix)) {
+							for (int i = 0; i < 11; i++) {
+								game.createNObject2(2, game.rand.nextInt(128), 0, 0, x, y, pix, owner);
+							}
+						}
+					}
+				}
+				velX = 0;
+				velY = 0;
+			} else if (anchor != null) {
+				if (!attached) {
+					length = game.exe.nrAttachLength;
+					attached = true;
+				}
+				if (curLen > length) {
+					anchor.velX -= forceX / curLen;
+					anchor.velY -= forceY / curLen;
+				}
+				velX = anchor.velX;
+				velY = anchor.velY;
+				x = anchor.x;
+				y = anchor.y;
+			} else {
+				attached = false;
+			}
+
+			if (attached) {
+				if (curLen > length) {
+					owner.velX += forceX / curLen;
+					owner.velY += forceY / curLen;
+				}
+			} else {
+				velY += game.exe.ninjaropeGravity;
+				if (curLen > length) {
+					velX -= forceX / curLen;
+					velY -= forceY / curLen;
+				}
+			}
+		}
+	}
+
+	public static final class Worm {
+		public static final int RF_DOWN = 0;
+		public static final int RF_LEFT = 1;
+		public static final int RF_UP = 2;
+		public static final int RF_RIGHT = 3;
+
+		private static final int[][][] COL_POINTS = {
+			{{-1, -4}, {0, -4}, {1, -4}},
+			{{1, -3}, {1, -2}, {1, -1}, {1, 0}, {1, 1}, {1, 2}, {1, 3}},
+			{{-1, 4}, {0, 4}, {1, 4}},
+			{{-1, -3}, {-1, -2}, {-1, -1}, {-1, 0}, {-1, 1}, {-1, 2}, {-1, 3}}
+		};
+
+		public final LieroSettings.WormSettings settings;
+		public final int index;
+		public final int wormSoundId;
+		public Viewport viewport;
+
+		public int x, y, velX, velY;
+		public int hotspotX, hotspotY;
+		public int aimingAngle, aimingSpeed;
+		public boolean ableToJump, ableToDig;
+		public boolean keyChangePressed;
+		public boolean movable;
+		public boolean animate;
+		public boolean visible;
+		public boolean ready;
+		public boolean flag;
+		public boolean makeSightGreen;
+		public int health;
+		public int lives;
+		public int kills;
+		public int timer;
+		public int killedTimer;
+		public int currentFrame;
+		public int flags;
+		public int currentWeapon;
+		public boolean fireConeActive;
+		public Worm lastKilledBy;
+		public int fireCone;
+		public int leaveShellTimer;
+		public int direction;
+		public final int[] reacts = new int[4];
+		public final Ninjarope ninjarope = new Ninjarope();
+		public final WormWeapon[] weapons = new WormWeapon[LieroSettings.SELECTABLE_WEAPONS];
+		public final boolean[] aiKeys = new boolean[7];
+
+		public Worm(LieroSettings.WormSettings settings, int index, int wormSoundId) {
+			this.settings = settings;
+			this.index = index;
+			this.wormSoundId = wormSoundId;
+			for (int i = 0; i < weapons.length; i++) {
+				weapons[i] = new WormWeapon();
+			}
+		}
+
+		public boolean testCtrl(LieroGame game, int ctrlIdx) {
+			if (settings.controller == 1) {
+				return aiKeys[ctrlIdx];
+			}
+			return game.input.testKey(settings.controls[ctrlIdx]);
+		}
+
+		public boolean testCtrlOnce(LieroGame game, int ctrlIdx) {
+			if (settings.controller == 1) {
+				boolean s = aiKeys[ctrlIdx];
+				aiKeys[ctrlIdx] = false;
+				return s;
+			}
+			return game.input.testKeyOnce(settings.controls[ctrlIdx]);
+		}
+
+		public void releaseCtrl(LieroGame game, int ctrlIdx) {
+			if (settings.controller == 1) {
+				aiKeys[ctrlIdx] = false;
+			} else {
+				game.input.releaseKey(settings.controls[ctrlIdx]);
+			}
+		}
+
+		public void calculateReactionForce(LieroGame game, int newX, int newY, int dir) {
+			reacts[dir] = 0;
+			int[][] pts = COL_POINTS[dir];
+			for (int[] pt : pts) {
+				int pix = game.level.checkedPixelWrap(newX + pt[0], newY + pt[1]);
+				if (!game.exe.isBackground(pix)) {
+					reacts[dir]++;
+				}
+			}
+		}
+
+		public void processPhysics(LieroGame game) {
+			if (reacts[RF_UP] > 0) {
+				velX = (velX * game.exe.wormFricMult) / game.exe.wormFricDiv;
+			}
+			if (velX > 0) {
+				if (reacts[RF_LEFT] > 0) {
+					if (velX > game.exe.minBounceRight) {
+						game.audio.play(14, 14, 0);
+						velX = -velX / 3;
+					} else {
+						velX = 0;
+					}
+				}
+			} else if (velX < 0) {
+				if (reacts[RF_RIGHT] > 0) {
+					if (velX < game.exe.minBounceLeft) {
+						game.audio.play(14, 14, 0);
+						velX = -velX / 3;
+					} else {
+						velX = 0;
+					}
+				}
+			}
+
+			if (velY > 0) {
+				if (reacts[RF_UP] > 0) {
+					if (velY > game.exe.minBounceDown) {
+						game.audio.play(14, 14, 0);
+						velY = -velY / 3;
+					} else {
+						velY = 0;
+					}
+				}
+			} else if (velY < 0) {
+				if (reacts[RF_DOWN] > 0) {
+					if (velY < game.exe.minBounceUp) {
+						game.audio.play(14, 14, 0);
+						velY = -velY / 3;
+					} else {
+						velY = 0;
+					}
+				}
+			}
+
+			if (reacts[RF_UP] == 0) {
+				velY += game.exe.wormGravity;
+			}
+
+			if (velX >= 0) {
+				if (reacts[RF_LEFT] < 2) x += velX;
+			} else {
+				if (reacts[RF_RIGHT] < 2) x += velX;
+			}
+
+			if (velY >= 0) {
+				if (reacts[RF_UP] < 2) y += velY;
+			} else {
+				if (reacts[RF_DOWN] < 2) y += velY;
+			}
+		}
+
+		public void process(LieroGame game) {
+			if (health > settings.health) {
+				health = settings.health;
+			}
+
+			if (game.settings.gameMode != LieroSettings.GM_KILL_EM_ALL || lives > 0) {
+				if (visible) {
+					int nextX = x + velX;
+					int nextY = y + velY;
+					int iNextX = ftoi(nextX);
+					int iNextY = ftoi(nextY);
+
+					for (int i = 0; i < 4; i++) {
+						calculateReactionForce(game, iNextX, iNextY, i);
+						if (iNextX < 4) {
+							reacts[RF_RIGHT] += 5;
+						} else if (iNextX > game.level.width - 5) {
+							reacts[RF_LEFT] += 5;
+						}
+						if (iNextY < 5) {
+							reacts[RF_DOWN] += 5;
+						} else if (iNextY > game.level.height - 6) {
+							reacts[RF_UP] += 5;
+						}
+					}
+
+					if (reacts[RF_DOWN] < 2 && reacts[RF_UP] > 0 && (reacts[RF_LEFT] > 0 || reacts[RF_RIGHT] > 0)) {
+						y -= itof(1);
+						nextY = y + velY;
+						iNextY = ftoi(nextY);
+						calculateReactionForce(game, iNextX, iNextY, RF_LEFT);
+						calculateReactionForce(game, iNextX, iNextY, RF_RIGHT);
+					}
+					if (reacts[RF_UP] < 2 && reacts[RF_DOWN] > 0 && (reacts[RF_LEFT] > 0 || reacts[RF_RIGHT] > 0)) {
+						y += itof(1);
+						nextY = y + velY;
+						iNextY = ftoi(nextY);
+						calculateReactionForce(game, iNextX, iNextY, RF_LEFT);
+						calculateReactionForce(game, iNextX, iNextY, RF_RIGHT);
+					}
+
+					int ix = ftoi(x);
+					int iy = ftoi(y);
+
+					// Bonus pickup check
+					for (int bi = game.bonuses.size() - 1; bi >= 0; bi--) {
+						Bonus b = game.bonuses.get(bi);
+						if (!b.used) continue;
+						int bx = ftoi(b.x);
+						int by = ftoi(b.y);
+						if (ix + 5 > bx && ix - 5 < bx && iy + 5 > by && iy - 5 < by) {
+							if (b.frame == 1) {
+								if (health < settings.health) {
+									b.used = false;
+									health += (game.rand.nextInt(game.exe.bonusHealthVar) + game.exe.bonusMinHealth) * settings.health / 100;
+									if (health > settings.health) health = settings.health;
+									game.audio.play(24, 24, 0);
+								}
+							} else if (b.frame == 0) {
+								if (game.rand.nextInt(Math.max(1, game.exe.bonusExplodeRisk)) > 1) {
+									WormWeapon ww = weapons[currentWeapon];
+									fireConeActive = false;
+									fireCone = -1;
+									ww.id = b.weapon;
+									ww.ammo = game.exe.weapons[ww.id].ammo;
+									game.audio.play(24, 24, 0);
+									b.used = false;
+									ww.available = true;
+									ww.loadingLeft = 0;
+								} else {
+									b.used = false;
+									game.createSObject(0, bx, by, this);
+								}
+							}
+						}
+					}
+
+					// CTF flag capture: carrying enemy flag back to own base (or touching enemy flag)
+					if ((game.settings.gameMode == LieroSettings.GM_CTF || game.settings.gameMode == LieroSettings.GM_SIMPLE_CTF) && flag) {
+						int baseX = game.flagBaseX[index];
+						int baseY = game.flagBaseY[index];
+						if (Math.abs(ix - baseX) < 12 && Math.abs(iy - baseY) < 12) {
+							flag = false;
+							flags++;
+							game.audio.play(24, 24, 0);
+							int enemyIdx = index ^ 1;
+							game.spawnFlag(enemyIdx);
+						}
+					}
+
+					processSteerables(game);
+					if (!movable && !testCtrl(game, LieroSettings.CTRL_LEFT) && !testCtrl(game, LieroSettings.CTRL_RIGHT)) {
+						movable = true;
+					}
+
+					processAiming(game);
+					processTasks(game);
+					processWeapons(game);
+
+					if (testCtrl(game, LieroSettings.CTRL_FIRE) && !testCtrl(game, LieroSettings.CTRL_CHANGE)
+							&& weapons[currentWeapon].available && weapons[currentWeapon].delayLeft <= 0) {
+						fire(game);
+					} else {
+						LieroExeData.Weapon cw = game.exe.weapons[weapons[currentWeapon].id];
+						if (cw.loopSound) {
+							game.audio.stop(cw.launchSound);
+						}
+					}
+
+					processPhysics(game);
+					processSight(game);
+
+					if (testCtrl(game, LieroSettings.CTRL_CHANGE)) {
+						processWeaponChange(game);
+					} else {
+						keyChangePressed = false;
+						processMovement(game);
+					}
+
+					if (health < settings.health / 4 && health > 0) {
+						if (game.rand.nextInt(health + 6) == 0) {
+							if (game.rand.nextInt(3) == 0 && !game.audio.isPlaying(wormSoundId)) {
+								game.audio.play(18 + game.rand.nextInt(3), wormSoundId, 0);
+							}
+							game.createNObject1(6, velX, velY, x, y, 0, this);
+						}
+					}
+
+					if (health <= 0) {
+						// Drop carried CTF flag on death
+						if (flag) {
+							int flagObj = (index == 0) ? 21 : 20;
+							game.createNObject1(flagObj, velX, velY, x, y, 0, this);
+							flag = false;
+						}
+
+						game.gotChanged = (this != game.lastKilled);
+						leaveShellTimer = 0;
+						makeSightGreen = false;
+						if (viewport != null) viewport.bannerY = -8;
+
+						LieroExeData.Weapon w = game.exe.weapons[weapons[currentWeapon].id];
+						if (w.loopSound) {
+							game.audio.stop(w.launchSound);
+						}
+						game.audio.play(16 + game.rand.nextInt(3), wormSoundId, 0);
+
+						fireConeActive = false;
+						ninjarope.out = false;
+						lives--;
+						game.lastKilled = this;
+
+						if (lastKilledBy != null && lastKilledBy != this) {
+							lastKilledBy.kills++;
+						}
+
+						visible = false;
+						killedTimer = 150;
+
+						int maxBlood = 120 * game.settings.blood / 100;
+						for (int i = 1; i <= maxBlood; i++) {
+							game.createNObject2(6, game.rand.nextInt(128), velX / 3, velY / 3, x, y, 0, this);
+						}
+						for (int ang = 7; ang <= 105; ang += 14) {
+							game.createNObject2(index, ang + game.rand.nextInt(14), velX / 3, velY / 3, x, y, 0, this);
+						}
+						releaseCtrl(game, LieroSettings.CTRL_FIRE);
+					}
+				} else {
+					if (testCtrlOnce(game, LieroSettings.CTRL_FIRE)) {
+						ready = true;
+					}
+					if (killedTimer > 0) killedTimer--;
+					if (killedTimer == 0) beginRespawn(game);
+					if (killedTimer < 0) doRespawning(game);
+				}
+			}
+
+			if (settings.controller == 1) {
+				processLieroAI(game);
+			}
+		}
+
+		public void processLieroAI(LieroGame game) {
+			Worm target = null;
+			int minLen = Integer.MAX_VALUE;
+			for (Worm w : game.worms) {
+				if (w != this) {
+					int len = sqrVectorLength(ftoi(x) - ftoi(w.x), ftoi(y) - ftoi(w.y));
+					if (target == null || len < minLen) {
+						target = w;
+						minLen = len;
+					}
+				}
+			}
+			if (target == null) return;
+
+			if (!visible) {
+				if (killedTimer < 0 && game.rand.nextInt(8) == 0) {
+					aiKeys[LieroSettings.CTRL_FIRE] = true;
+				}
+				return;
+			}
+
+			WormWeapon ww = weapons[currentWeapon];
+			LieroExeData.Weapon w = game.exe.weapons[ww.id];
+			int maxDist;
+			if (w.timeToExplo > 0 && w.timeToExplo < 500) {
+				maxDist = (w.timeToExplo - w.timeToExploV / 2) * w.speed / 130;
+			} else {
+				maxDist = w.speed - w.gravity / 10;
+			}
+			if (maxDist < 90) maxDist = 90;
+
+			int deltaX = target.x - x;
+			int deltaY = target.y - y;
+			int ideltaX = ftoi(deltaX);
+			int ideltaY = ftoi(deltaY);
+			int realDist = vectorLength(ideltaX, ideltaY);
+
+			if (realDist < maxDist || !target.visible) {
+				if (game.rand.nextInt(game.exe.aiParams[aiKeys[LieroSettings.CTRL_CHANGE] ? 1 : 0][LieroSettings.CTRL_CHANGE]) == 0) {
+					aiKeys[LieroSettings.CTRL_CHANGE] = !aiKeys[LieroSettings.CTRL_CHANGE];
+				}
+			} else {
+				aiKeys[LieroSettings.CTRL_CHANGE] = false;
+			}
+
+			boolean change = aiKeys[LieroSettings.CTRL_CHANGE];
+			if (game.rand.nextInt(game.exe.aiParams[aiKeys[LieroSettings.CTRL_JUMP] ? 1 : 0][LieroSettings.CTRL_JUMP]) == 0) {
+				aiKeys[LieroSettings.CTRL_JUMP] = !aiKeys[LieroSettings.CTRL_JUMP];
+			}
+
+			double rad = Math.atan2(ideltaY, ideltaX);
+			int dir = ((int) Math.round(rad * 64.0 / Math.PI)) & 127;
+
+			if (!change && target.visible && realDist < maxDist) {
+				int aimDiff = Math.abs(dir - ftoi(aimingAngle));
+				if (aimDiff < 10 && ww.available) {
+					aiKeys[LieroSettings.CTRL_FIRE] = true;
+				} else if (game.rand.nextInt(game.exe.aiParams[aiKeys[LieroSettings.CTRL_FIRE] ? 1 : 0][LieroSettings.CTRL_FIRE]) == 0) {
+					aiKeys[LieroSettings.CTRL_FIRE] = !aiKeys[LieroSettings.CTRL_FIRE];
+				}
+			} else {
+				aiKeys[LieroSettings.CTRL_FIRE] = false;
+			}
+
+			if (change) {
+				if (game.rand.nextInt(game.exe.aiParams[aiKeys[LieroSettings.CTRL_LEFT] ? 1 : 0][LieroSettings.CTRL_LEFT]) == 0) {
+					aiKeys[LieroSettings.CTRL_LEFT] = !aiKeys[LieroSettings.CTRL_LEFT];
+				}
+				if (game.rand.nextInt(game.exe.aiParams[aiKeys[LieroSettings.CTRL_RIGHT] ? 1 : 0][LieroSettings.CTRL_RIGHT]) == 0) {
+					aiKeys[LieroSettings.CTRL_RIGHT] = !aiKeys[LieroSettings.CTRL_RIGHT];
+				}
+				if (ninjarope.out && ninjarope.attached) {
+					if (game.rand.nextInt(game.exe.aiParams[aiKeys[LieroSettings.CTRL_UP] ? 1 : 0][LieroSettings.CTRL_UP]) == 0) {
+						aiKeys[LieroSettings.CTRL_UP] = !aiKeys[LieroSettings.CTRL_UP];
+					}
+					if (game.rand.nextInt(game.exe.aiParams[aiKeys[LieroSettings.CTRL_DOWN] ? 1 : 0][LieroSettings.CTRL_DOWN]) == 0) {
+						aiKeys[LieroSettings.CTRL_DOWN] = !aiKeys[LieroSettings.CTRL_DOWN];
+					}
+				} else {
+					aiKeys[LieroSettings.CTRL_UP] = false;
+					aiKeys[LieroSettings.CTRL_DOWN] = false;
+				}
+			} else {
+				if (realDist > maxDist) {
+					aiKeys[LieroSettings.CTRL_RIGHT] = deltaX > 0;
+					aiKeys[LieroSettings.CTRL_LEFT] = deltaX <= 0;
+				} else {
+					aiKeys[LieroSettings.CTRL_RIGHT] = false;
+					aiKeys[LieroSettings.CTRL_LEFT] = false;
+				}
+
+				if (direction != 0) {
+					if (dir < 64) aiKeys[LieroSettings.CTRL_LEFT] = true;
+					aiKeys[LieroSettings.CTRL_UP] = (dir + 1 < ftoi(aimingAngle));
+					aiKeys[LieroSettings.CTRL_DOWN] = (dir - 1 > ftoi(aimingAngle));
+				} else {
+					if (dir > 64) aiKeys[LieroSettings.CTRL_RIGHT] = true;
+					aiKeys[LieroSettings.CTRL_UP] = (dir - 1 > ftoi(aimingAngle));
+					aiKeys[LieroSettings.CTRL_DOWN] = (dir + 1 < ftoi(aimingAngle));
+				}
+
+				if (aiKeys[LieroSettings.CTRL_LEFT] && reacts[RF_RIGHT] > 0) {
+					if (reacts[RF_DOWN] > 0) aiKeys[LieroSettings.CTRL_RIGHT] = true;
+					else aiKeys[LieroSettings.CTRL_JUMP] = true;
+				}
+				if (aiKeys[LieroSettings.CTRL_RIGHT] && reacts[RF_LEFT] > 0) {
+					if (reacts[RF_DOWN] > 0) aiKeys[LieroSettings.CTRL_LEFT] = true;
+					else aiKeys[LieroSettings.CTRL_JUMP] = true;
+				}
+			}
+		}
+
+		public void beginRespawn(LieroGame game) {
+			int tempX = ftoi(x);
+			int tempY = ftoi(y);
+			int enemyX = tempX;
+			int enemyY = tempY;
+			if (game.worms.size() == 2) {
+				Worm enemy = game.worms.get(index ^ 1);
+				enemyX = ftoi(enemy.x);
+				enemyY = ftoi(enemy.y);
+			}
+
+			int trials = 0;
+			do {
+				x = itof(game.exe.wormSpawnRectX + game.rand.nextInt(Math.max(1, game.exe.wormSpawnRectW)));
+				y = itof(game.exe.wormSpawnRectY + game.rand.nextInt(Math.max(1, game.exe.wormSpawnRectH)));
+				while (ftoi(y) + 4 < game.level.height && game.exe.isBackground(game.level.pixel(ftoi(x), ftoi(y) + 4))) {
+					y += itof(1);
+				}
+				if (++trials >= 50000) break;
+			} while (!game.checkRespawnPosition(enemyX, enemyY, tempX, tempY, ftoi(x), ftoi(y)));
+
+			killedTimer = -1;
+		}
+
+		public void doRespawning(LieroGame game) {
+			int destX = ftoi(x) - 80;
+			if (destX < 0) destX = 0;
+			else if (destX > game.level.width - 158) destX = 346;
+
+			int destY = ftoi(y) - 80;
+			if (destY < 0) destY = 0;
+			if (destY > game.level.height - 158) destY = game.level.height - 158;
+
+			boolean vpClose = viewport == null || (viewport.x < destX + 5 && viewport.x > destX - 5
+					&& viewport.y < destY + 5 && viewport.y > destY - 5);
+			if (vpClose && ready) {
+				int ix = ftoi(x);
+				int iy = ftoi(y);
+				game.level.drawDirtEffect(0, ix - 7, iy - 7, game.exe, game.sprites, game.rand);
+				game.level.correctShadow(ix - 10, iy - 10, ix + 11, iy + 11, game.exe, game.settings.shadow);
+
+				ready = false;
+				game.audio.play(21, 21, 0);
+				visible = true;
+				fireConeActive = false;
+				velX = 0;
+				velY = 0;
+				health = settings.health;
+
+				if ((game.rand.next() & 1L) != 0) {
+					aimingAngle = itof(32);
+					direction = 0;
+				} else {
+					aimingAngle = itof(96);
+					direction = 1;
+				}
+			}
+		}
+
+		public void processWeapons(LieroGame game) {
+			for (int i = 0; i < LieroSettings.SELECTABLE_WEAPONS; i++) {
+				if (weapons[i].delayLeft >= 0) {
+					weapons[i].delayLeft--;
+				}
+			}
+
+			WormWeapon ww = weapons[currentWeapon];
+			LieroExeData.Weapon w = game.exe.weapons[ww.id];
+
+			if (ww.ammo <= 0) {
+				ww.available = false;
+				ww.loadingLeft = game.computedLoadingTime(w.loadingTime);
+				ww.ammo = Math.max(1, w.ammo);
+			}
+			if (ww.loadingLeft > 0) {
+				ww.loadingLeft--;
+				if (ww.loadingLeft <= 0) {
+					if (w.playReloadSound) {
+						game.audio.play(24, 24, 0);
+					}
+					ww.available = true;
+				}
+			}
+			if (fireCone >= 0) {
+				fireCone--;
+				if (fireCone == 0) {
+					fireConeActive = false;
+				}
+			}
+			if (leaveShellTimer > 0) {
+				if (--leaveShellTimer <= 0) {
+					game.createNObject1(7, game.rand.nextInt(16000) - 8000, -game.rand.nextInt(20000), x, y, 0, this);
+				}
+			}
+		}
+
+		public void processMovement(LieroGame game) {
+			if (!movable) return;
+			boolean left = testCtrl(game, LieroSettings.CTRL_LEFT);
+			boolean right = testCtrl(game, LieroSettings.CTRL_RIGHT);
+			boolean jump = testCtrl(game, LieroSettings.CTRL_JUMP);
+
+			if (left && !right) {
+				if (velX > game.exe.maxVelLeft) velX -= game.exe.walkVelLeft;
+				if (direction != 0) {
+					aimingSpeed = 0;
+					if (aimingAngle >= itof(64)) aimingAngle = itof(128) - aimingAngle;
+					direction = 0;
+				}
+				animate = true;
+			}
+			if (!left && right) {
+				if (velX < game.exe.maxVelRight) velX += game.exe.walkVelRight;
+				if (direction != 1) {
+					aimingSpeed = 0;
+					if (aimingAngle <= itof(64)) aimingAngle = itof(128) - aimingAngle;
+					direction = 1;
+				}
+				animate = true;
+			}
+
+			if ((left && right) || (left && jump) || (right && jump)) {
+				if (ableToDig) {
+					ableToDig = false;
+					int dirX = game.exe.cosTable(ftoi(aimingAngle));
+					int dirY = game.exe.sinTable(ftoi(aimingAngle));
+					int posX = dirX * 2 + x;
+					int posY = dirY * 2 + y;
+
+					int digX0 = Math.max(0, ftoi(posX) - 4);
+					int digX1 = Math.min(game.level.width - 1, ftoi(posX) + 4);
+					int digY0 = Math.max(0, ftoi(posY) - 4);
+					int digY1 = Math.min(game.level.height - 1, ftoi(posY) + 4);
+					for (int dx = digX0; dx <= digX1; dx++) {
+						for (int dy = digY0; dy <= digY1; dy++) {
+							int pix = game.level.pixel(dx, dy);
+							if (game.exe.isDirt(pix) && game.rand.nextInt(3) == 0) {
+								game.createNObject2(2, game.rand.nextInt(128), 0, 0, itof(dx), itof(dy), pix, this);
+							}
+						}
+					}
+
+					posX -= itof(7);
+					posY -= itof(7);
+					int ix = ftoi(posX);
+					int iy = ftoi(posY);
+					game.level.drawDirtEffect(7, ix, iy, game.exe, game.sprites, game.rand);
+					game.level.correctShadow(ix - 3, iy - 3, ix + 18, iy + 18, game.exe, game.settings.shadow);
+
+					posX += dirX << 1;
+					posY += dirY << 1;
+					ix = ftoi(posX);
+					iy = ftoi(posY);
+					game.level.drawDirtEffect(7, ix, iy, game.exe, game.sprites, game.rand);
+					game.level.correctShadow(ix - 3, iy - 3, ix + 18, iy + 18, game.exe, game.settings.shadow);
+				}
+			} else {
+				ableToDig = true;
+			}
+
+			if (!left && !right) {
+				animate = false;
+			}
+		}
+
+		public void processTasks(LieroGame game) {
+			if (testCtrl(game, LieroSettings.CTRL_CHANGE)) {
+				if (ninjarope.out) {
+					if (testCtrl(game, LieroSettings.CTRL_UP)) ninjarope.length -= game.exe.nrPullVel;
+					if (testCtrl(game, LieroSettings.CTRL_DOWN)) ninjarope.length += game.exe.nrReleaseVel;
+					if (ninjarope.length < game.exe.nrMinLength) ninjarope.length = game.exe.nrMinLength;
+					if (ninjarope.length > game.exe.nrMaxLength) ninjarope.length = game.exe.nrMaxLength;
+				}
+				if (testCtrlOnce(game, LieroSettings.CTRL_JUMP)) {
+					ninjarope.out = true;
+					ninjarope.attached = false;
+					game.audio.play(5, 5, 0);
+					ninjarope.x = x;
+					ninjarope.y = y;
+					ninjarope.velX = game.exe.cosTable(ftoi(aimingAngle)) << game.exe.nrThrowVelX;
+					ninjarope.velY = game.exe.sinTable(ftoi(aimingAngle)) << game.exe.nrThrowVelY;
+					ninjarope.length = game.exe.nrInitialLength;
+				}
+			} else {
+				if (testCtrl(game, LieroSettings.CTRL_JUMP)) {
+					ninjarope.out = false;
+					ninjarope.attached = false;
+					if (reacts[RF_UP] > 0 && ableToJump) {
+						velY -= game.exe.jumpForce;
+						ableToJump = false;
+					}
+				} else {
+					ableToJump = true;
+				}
+			}
+		}
+
+		public void processAiming(LieroGame game) {
+			boolean up = testCtrl(game, LieroSettings.CTRL_UP);
+			boolean down = testCtrl(game, LieroSettings.CTRL_DOWN);
+
+			if (aimingSpeed != 0) {
+				aimingAngle += aimingSpeed;
+				if (!up && !down) {
+					aimingSpeed = (aimingSpeed * game.exe.aimFricMult) / game.exe.aimFricDiv;
+				}
+				if (direction == 1) {
+					if (ftoi(aimingAngle) > game.exe.aimMaxRight) {
+						aimingSpeed = 0;
+						aimingAngle = itof(game.exe.aimMaxRight);
+					}
+					if (ftoi(aimingAngle) < game.exe.aimMinRight) {
+						aimingSpeed = 0;
+						aimingAngle = itof(game.exe.aimMinRight);
+					}
+				} else {
+					if (ftoi(aimingAngle) < game.exe.aimMaxLeft) {
+						aimingSpeed = 0;
+						aimingAngle = itof(game.exe.aimMaxLeft);
+					}
+					if (ftoi(aimingAngle) > game.exe.aimMinLeft) {
+						aimingSpeed = 0;
+						aimingAngle = itof(game.exe.aimMinLeft);
+					}
+				}
+			}
+
+			if (movable && (!ninjarope.out || !testCtrl(game, LieroSettings.CTRL_CHANGE))) {
+				if (up) {
+					if (direction == 0) {
+						if (aimingSpeed < game.exe.maxAimVelLeft) aimingSpeed += game.exe.aimAccLeft;
+					} else {
+						if (aimingSpeed > game.exe.maxAimVelRight) aimingSpeed -= game.exe.aimAccRight;
+					}
+				}
+				if (down) {
+					if (direction == 1) {
+						if (aimingSpeed < game.exe.maxAimVelLeft) aimingSpeed += game.exe.aimAccLeft;
+					} else {
+						if (aimingSpeed > game.exe.maxAimVelRight) aimingSpeed -= game.exe.aimAccRight;
+					}
+				}
+			}
+		}
+
+		public void processWeaponChange(LieroGame game) {
+			if (!keyChangePressed) {
+				releaseCtrl(game, LieroSettings.CTRL_LEFT);
+				releaseCtrl(game, LieroSettings.CTRL_RIGHT);
+				keyChangePressed = true;
+			}
+			fireConeActive = false;
+			animate = false;
+
+			LieroExeData.Weapon w = game.exe.weapons[weapons[currentWeapon].id];
+			if (w.loopSound) {
+				game.audio.stop(w.launchSound);
+			}
+
+			if (weapons[currentWeapon].available || game.settings.loadChange) {
+				if (testCtrlOnce(game, LieroSettings.CTRL_LEFT)) {
+					if (--currentWeapon < 0) currentWeapon = LieroSettings.SELECTABLE_WEAPONS - 1;
+					hotspotX = ftoi(x);
+					hotspotY = ftoi(y);
+				}
+				if (testCtrlOnce(game, LieroSettings.CTRL_RIGHT)) {
+					if (++currentWeapon >= LieroSettings.SELECTABLE_WEAPONS) currentWeapon = 0;
+					hotspotX = ftoi(x);
+					hotspotY = ftoi(y);
+				}
+			}
+		}
+
+		public void fire(LieroGame game) {
+			WormWeapon ww = weapons[currentWeapon];
+			LieroExeData.Weapon w = game.exe.weapons[ww.id];
+
+			ww.ammo--;
+			ww.delayLeft = w.delay;
+			fireCone = w.fireCone;
+			if (fireCone > 0) fireConeActive = true;
+
+			int ang = ftoi(aimingAngle) & 127;
+			int firingX = game.exe.cosTable(ang) * (w.detectDistance + 5) + x;
+			int firingY = game.exe.sinTable(ang) * (w.detectDistance + 5) + y - itof(1);
+
+			if (w.leaveShells > 0 && game.rand.nextInt(w.leaveShells) == 0) {
+				leaveShellTimer = w.leaveShellDelay;
+			}
+
+			if (w.launchSound >= 0) {
+				if (w.loopSound) {
+					if (!game.audio.isPlaying(w.launchSound)) {
+						game.audio.play(w.launchSound, w.launchSound, -1);
+					}
+				} else {
+					game.audio.play(w.launchSound, w.launchSound, 0);
+				}
+			}
+
+			if (w.affectByWorm) {
+				int speed = Math.max(100, w.speed);
+				int firingVelX = velX * 100 / speed;
+				int firingVelY = velY * 100 / speed;
+				for (int i = 0; i < w.parts; i++) {
+					game.fireWeapon(w, ang, firingVelX, firingVelY, speed, firingX, firingY, this);
+				}
+			} else {
+				for (int i = 0; i < w.parts; i++) {
+					game.fireWeapon(w, ang, 0, 0, w.speed, firingX, firingY, this);
+				}
+			}
+
+			int recoil = w.recoil;
+			velX -= (game.exe.cosTable(ang) * recoil) / 100;
+			velY -= (game.exe.sinTable(ang) * recoil) / 100;
+		}
+
+		public void processSight(LieroGame game) {
+			WormWeapon ww = weapons[currentWeapon];
+			LieroExeData.Weapon w = game.exe.weapons[ww.id];
+			if (ww.available && (w.laserSight || ww.id == game.exe.laserWeapon - 1)) {
+				int ang = ftoi(aimingAngle) & 127;
+				int dirX = game.exe.cosTable(ang);
+				int dirY = game.exe.sinTable(ang);
+				int tempX = x + dirX * 6;
+				int tempY = y + dirY * 6 - itof(1);
+				int steps = 0;
+				do {
+					tempX += dirX;
+					tempY += dirY;
+					makeSightGreen = game.checkForWormHit(ftoi(tempX), ftoi(tempY), 0, this);
+				} while (tempX >= 0 && tempY >= 0
+						&& tempX < itof(game.level.width)
+						&& tempY < itof(game.level.height)
+						&& game.exe.isBackground(game.level.pixel(ftoi(tempX), ftoi(tempY)))
+						&& !makeSightGreen
+						&& ++steps < 600);
+				hotspotX = ftoi(tempX);
+				hotspotY = ftoi(tempY);
+			} else {
+				makeSightGreen = false;
+			}
+		}
+
+		public void processSteerables(LieroGame game) {
+			WormWeapon ww = weapons[currentWeapon];
+			if (game.exe.weapons[ww.id].shotType == LieroExeData.ST_STEERABLE) {
+				for (WObject obj : game.wobjects) {
+					if (obj.used && obj.id == ww.id && obj.owner == this) {
+						if (testCtrl(game, LieroSettings.CTRL_LEFT)) obj.curFrame -= (game.cycles & 1) + 1;
+						if (testCtrl(game, LieroSettings.CTRL_RIGHT)) obj.curFrame += (game.cycles & 1) + 1;
+						obj.curFrame &= 127;
+						movable = false;
+					}
+				}
+			}
+		}
+	}
+
+	public static final class WObject {
+		public boolean used;
+		public int id;
+		public int x, y, velX, velY;
+		public int curFrame;
+		public int timeLeft;
+		public Worm owner;
+
+		public void blowUpObject(LieroGame game, Worm killer) {
+			LieroExeData.Weapon w = game.exe.weapons[id];
+			int bx = this.x;
+			int by = this.y;
+			int bvx = this.velX;
+			int bvy = this.velY;
+			this.used = false;
+
+			if (w.createOnExp >= 0) {
+				game.createSObject(w.createOnExp, ftoi(bx), ftoi(by), killer);
+			}
+			if (w.exploSound >= 0) {
+				game.audio.play(w.exploSound, w.exploSound, 0);
+			}
+			if (w.splinterAmount > 0 && w.splinterType >= 0) {
+				if (w.splinterScatter == 0) {
+					for (int i = 0; i < w.splinterAmount; i++) {
+						game.createNObject2(w.splinterType, game.rand.nextInt(128), 0, 0, bx, by,
+								w.splinterColour - game.rand.nextInt(2), killer);
+					}
+				} else {
+					for (int i = 0; i < w.splinterAmount; i++) {
+						game.createNObject1(w.splinterType, bvx, bvy, bx, by,
+								w.splinterColour - game.rand.nextInt(2), killer);
+					}
+				}
+			}
+			if (w.dirtEffect >= 0) {
+				int ix = ftoi(bx);
+				int iy = ftoi(by);
+				game.level.drawDirtEffect(w.dirtEffect, ix - 7, iy - 7, game.exe, game.sprites, game.rand);
+				game.level.correctShadow(ix - 10, iy - 10, ix + 11, iy + 11, game.exe, game.settings.shadow);
+			}
+		}
+
+		public void process(LieroGame game) {
+			int iter = 0;
+			boolean doExplode = false;
+			LieroExeData.Weapon w = game.exe.weapons[id];
+
+			do {
+				iter++;
+				x += velX;
+				y += velY;
+
+				if (w.shotType == LieroExeData.ST_STEERABLE) {
+					int dirX = game.exe.cosTable(curFrame);
+					int dirY = game.exe.sinTable(curFrame);
+					int newVelX = dirX * w.speed / 100;
+					int newVelY = dirY * w.speed / 100;
+					if (owner != null && owner.visible && owner.testCtrl(game, LieroSettings.CTRL_UP)) {
+						newVelX += w.addSpeed * dirX / 100;
+						newVelY += w.addSpeed * dirY / 100;
+					}
+					velX = ((velX * 8) + newVelX) / 9;
+					velY = ((velY * 8) + newVelY) / 9;
+				} else if (w.shotType == LieroExeData.ST_DTYPE2) {
+					int dirX = game.exe.cosTable(curFrame);
+					int dirY = game.exe.sinTable(curFrame);
+					velX += dirX * w.addSpeed / 100;
+					velY += dirY * w.addSpeed / 100;
+					if (w.distribution > 0) {
+						velX += game.rand.nextInt(w.distribution * 2) - w.distribution;
+						velY += game.rand.nextInt(w.distribution * 2) - w.distribution;
+					}
+				}
+
+				if (w.bounce > 0) {
+					int ix = ftoi(x);
+					int iy = ftoi(y);
+					int inewX = ftoi(x + velX);
+					int inewY = ftoi(y + velY);
+					if (!game.level.inside(inewX, iy) || game.exe.isDirtRock(game.level.pixel(inewX, iy))) {
+						if (w.bounce != 100) {
+							velX = -velX * w.bounce / 100;
+							velY = (velY * 4) / 5;
+						} else {
+							velX = -velX;
+						}
+					}
+					if (!game.level.inside(ix, inewY) || game.exe.isDirtRock(game.level.pixel(ix, inewY))) {
+						if (w.bounce != 100) {
+							velY = -velY * w.bounce / 100;
+							velX = (velX * 4) / 5;
+						} else {
+							velY = -velY;
+						}
+					}
+				}
+
+				if (w.multSpeed != 100) {
+					velX = velX * w.multSpeed / 100;
+					velY = velY * w.multSpeed / 100;
+				}
+
+				if (w.objTrailType >= 0 && w.objTrailDelay > 0 && (game.cycles % w.objTrailDelay) == 0) {
+					game.createSObject(w.objTrailType, ftoi(x), ftoi(y), owner);
+				}
+
+				if (w.partTrailObj >= 0 && w.partTrailDelay > 0 && (game.cycles % w.partTrailDelay) == 0) {
+					if (w.partTrailType == 1) {
+						game.createNObject1(w.partTrailObj, velX / Math.max(1, game.exe.splinterLarpaVelDiv),
+								velY / Math.max(1, game.exe.splinterLarpaVelDiv), x, y, 0, owner);
+					} else {
+						game.createNObject2(w.partTrailObj, game.rand.nextInt(128),
+								velX / Math.max(1, game.exe.splinterCracklerVelDiv),
+								velY / Math.max(1, game.exe.splinterCracklerVelDiv), x, y, 0, owner);
+					}
+				}
+
+				if (w.collideWithObjects) {
+					for (WObject o : game.wobjects) {
+						if (!o.used) continue;
+						if (o.id != id || o.owner != owner) {
+							if (x >= o.x - itof(2) && x <= o.x + itof(2) && y >= o.y - itof(2) && y <= o.y + itof(2)) {
+								o.velX += velX * w.blowAway / 100;
+								o.velY += velY * w.blowAway / 100;
+							}
+						}
+					}
+					for (NObject o : game.nobjects) {
+						if (!o.used) continue;
+						if (o.id != id || o.owner != owner) {
+							if (x >= o.x - itof(2) && x <= o.x + itof(2) && y >= o.y - itof(2) && y <= o.y + itof(2)) {
+								o.velX += velX * w.blowAway / 100;
+								o.velY += velY * w.blowAway / 100;
+							}
+						}
+					}
+				}
+
+				int inewX = ftoi(x + velX);
+				int inewY = ftoi(y + velY);
+				if (inewX < 0) x = 0;
+				if (inewY < 0) y = 0;
+				if (inewX >= game.level.width) x = itof(game.level.width - 1);
+				if (inewY >= game.level.height) y = itof(game.level.height - 1);
+
+				if (!game.level.inside(inewX, inewY) || game.exe.isDirtRock(game.level.pixel(inewX, inewY))) {
+					if (w.bounce == 0) {
+						if (w.explGround) {
+							doExplode = true;
+						} else {
+							velX = 0;
+							velY = 0;
+						}
+					}
+				} else {
+					velY += w.gravity;
+					if (w.numFrames > 0 && (game.cycles & 7) == 0) {
+						if (!w.loopAnim) {
+							if (++curFrame > w.numFrames) curFrame = 0;
+						} else {
+							if (velX < 0) {
+								if (--curFrame < 0) curFrame = w.numFrames;
+							} else if (velX > 0) {
+								if (++curFrame > w.numFrames) curFrame = 0;
+							}
+						}
+					}
+				}
+
+				if (w.timeToExplo > 0 && --timeLeft < 0) {
+					doExplode = true;
+				}
+
+				for (Worm worm : game.worms) {
+					if ((w.hitDamage > 0 || w.blowAway > 0 || w.bloodOnHit > 0 || w.wormCollide)
+							&& game.checkForSpecWormHit(ftoi(x), ftoi(y), w.detectDistance, worm)) {
+						worm.velX += (velX * w.blowAway) / 100;
+						worm.velY += (velY * w.blowAway) / 100;
+						worm.health -= w.hitDamage;
+						if (worm.health <= 0) {
+							worm.lastKilledBy = owner;
+						}
+						int bloodAmount = w.bloodOnHit * game.settings.blood / 100;
+						for (int bi = 0; bi < bloodAmount; bi++) {
+							game.createNObject2(6, game.rand.nextInt(128), velX / 3, velY / 3, x, y, 0, worm);
+						}
+						if (w.hitDamage > 0 && worm.health > 0 && game.rand.nextInt(3) == 0) {
+							if (!game.audio.isPlaying(worm.wormSoundId)) {
+								game.audio.play(game.rand.nextInt(3) + 18, worm.wormSoundId, 0);
+							}
+						}
+						if (w.wormCollide) {
+							if (w.wormExplode) {
+								doExplode = true;
+							} else {
+								used = false;
+							}
+						}
+					}
+				}
+
+				if (doExplode) {
+					blowUpObject(game, owner);
+				}
+			} while (w.shotType == LieroExeData.ST_LASER && used && (iter < 8 || w.id == 28));
+		}
+	}
+
+	public static final class NObject {
+		public boolean used;
+		public int id;
+		public int x, y, velX, velY;
+		public int curFrame;
+		public int timeLeft;
+		public Worm owner;
+
+		public void process(LieroGame game) {
+			boolean bounced = false;
+			boolean doExplode = false;
+			x += velX;
+			y += velY;
+
+			int inewX = ftoi(x + velX);
+			int inewY = ftoi(y + velY);
+			int ix = ftoi(x);
+			int iy = ftoi(y);
+			if (id >= 20 && id <= 21) inewY += 2;
+
+			LieroExeData.NObjectType t = game.exe.nObjects[id];
+			if (t.bounce > 0) {
+				if (!game.level.inside(inewX, iy) || game.exe.isDirtRock(game.level.pixel(inewX, iy))) {
+					velX = -velX * t.bounce / 100;
+					velY = (velY * 4) / 5;
+					bounced = true;
+				}
+				if (!game.level.inside(ix, inewY) || game.exe.isDirtRock(game.level.pixel(ix, inewY))) {
+					velY = -velY * t.bounce / 100;
+					velX = (velX * 4) / 5;
+					bounced = true;
+				}
+			}
+
+			if (t.bloodTrail && t.bloodTrailDelay > 0 && (game.cycles % t.bloodTrailDelay) == 0) {
+				game.createBObject(x, y, velX / 4, velY / 4);
+			}
+
+			inewX = ftoi(x + velX);
+			inewY = ftoi(y + velY);
+			if (id >= 20 && id <= 21) inewY += 2;
+
+			if (inewX < 0) x = 0;
+			if (inewY < 0) y = 0;
+			if (inewX >= game.level.width) x = itof(game.level.width - 1);
+			if (inewY >= game.level.height) y = itof(game.level.height - 1);
+
+			if (!game.level.inside(inewX, inewY) || game.exe.isDirtRock(game.level.pixel(inewX, inewY))) {
+				velX = 0;
+				velY = 0;
+				if (t.explGround) {
+					if (t.startFrame > 0 && t.drawOnMap) {
+						game.level.blitImageOnMap(game.sprites.small[t.startFrame + curFrame], ix - 3, iy - 3, 7, 7, game.exe);
+						game.level.correctShadow(ix - 8, iy - 8, ix + 9, iy + 9, game.exe, game.settings.shadow);
+					}
+					doExplode = true;
+				}
+			} else {
+				if (!bounced && t.leaveObjDelay != 0 && t.leaveObj >= 0 && (game.cycles % t.leaveObjDelay) == 0) {
+					game.createSObject(t.leaveObj, ftoi(x), ftoi(y), owner);
+				}
+				velY += t.gravity;
+			}
+
+			if (t.numFrames > 0 && (game.cycles & 7) == 0) {
+				if (velX > 0) {
+					if (++curFrame > t.numFrames) curFrame = 0;
+				} else if (velX < 0) {
+					if (--curFrame < 0) curFrame = t.numFrames;
+				}
+			}
+
+			if (t.timeToExplo > 0 && --timeLeft <= 0) {
+				doExplode = true;
+			}
+
+			if (!doExplode && (t.hitDamage > 0 || (id >= 20 && id <= 21))) {
+				for (Worm w : game.worms) {
+					if (game.checkForSpecWormHit(ftoi(x), ftoi(y), t.detectDistance, w)) {
+						w.velX += t.blowAway * velX / 100;
+						w.velY += t.blowAway * velY / 100;
+						w.health -= t.hitDamage;
+
+						// CTF flag pickup (id 20 = P1's flag, id 21 = P2's flag)
+						if (id == 20 && w.index == 1 && !w.flag) {
+							if (game.settings.gameMode == LieroSettings.GM_SIMPLE_CTF
+									|| (game.settings.gameMode == LieroSettings.GM_CTF && game.lastKilled == game.worms.get(0))) {
+								used = false;
+								w.flag = true;
+								game.audio.play(24, 24, 0);
+								return;
+							}
+						} else if (id == 21 && w.index == 0 && !w.flag) {
+							if (game.settings.gameMode == LieroSettings.GM_SIMPLE_CTF
+									|| (game.settings.gameMode == LieroSettings.GM_CTF && game.lastKilled == game.worms.get(1))) {
+								used = false;
+								w.flag = true;
+								game.audio.play(24, 24, 0);
+								return;
+							}
+						}
+
+						if (w.health <= 0) w.lastKilledBy = owner;
+						if (t.hitDamage > 0 && w.health > 0 && game.rand.nextInt(3) == 0 && !game.audio.isPlaying(w.wormSoundId)) {
+							game.audio.play(18 + game.rand.nextInt(3), w.wormSoundId, 0);
+						}
+						int blood = t.bloodOnHit * game.settings.blood / 100;
+						for (int bi = 0; bi < blood; bi++) {
+							game.createNObject2(6, game.rand.nextInt(128), velX / 3, velY / 3, x, y, 0, owner);
+						}
+						if (t.wormExplode) doExplode = true;
+						if (t.wormDestroy && !doExplode) {
+							used = false;
+							return;
+						}
+					}
+				}
+			}
+
+			if (doExplode) {
+				if (t.createOnExp >= 0) {
+					game.createSObject(t.createOnExp, ftoi(x), ftoi(y), owner);
+				}
+				if (t.dirtEffect >= 0) {
+					int fx = ftoi(x);
+					int fy = ftoi(y);
+					game.level.drawDirtEffect(t.dirtEffect, fx - 7, fy - 7, game.exe, game.sprites, game.rand);
+					game.level.correctShadow(fx - 10, fy - 10, fx + 11, fy + 11, game.exe, game.settings.shadow);
+				}
+				if (t.splinterAmount > 0 && t.splinterType >= 0) {
+					for (int i = 0; i < t.splinterAmount; i++) {
+						game.createNObject2(t.splinterType, game.rand.nextInt(128), 0, 0, x, y,
+								t.splinterColour - game.rand.nextInt(2), owner);
+					}
+				}
+				used = false;
+			}
+		}
+	}
+
+	public static final class SObject {
+		public boolean used;
+		public int id;
+		public int x, y;
+		public int curFrame;
+		public int animDelay;
+
+		public void process(LieroGame game) {
+			LieroExeData.SObjectType t = game.exe.sObjects[id];
+			if (--animDelay <= 0) {
+				animDelay = t.animDelay;
+				curFrame++;
+				if (curFrame > t.numFrames) {
+					used = false;
+				}
+			}
+		}
+	}
+
+	public static final class BObject {
+		public boolean used;
+		public int x, y, velX, velY;
+		public int colour;
+
+		public void process(LieroGame game) {
+			x += velX;
+			y += velY;
+			int ix = ftoi(x);
+			int iy = ftoi(y);
+			if (!game.level.inside(ix, iy)) {
+				used = false;
+				return;
+			}
+			int c = game.level.pixel(ix, iy);
+			if (game.exe.isBackground(c)) {
+				velY += game.exe.bObjGravity;
+			}
+			if ((c >= 1 && c <= 2) || (c >= 77 && c <= 79)) {
+				game.level.setPixel(ix, iy, 77 + game.rand.nextInt(3));
+				used = false;
+			} else if (game.exe.isDirt(c)) {
+				game.level.setPixel(ix, iy, 82 + game.rand.nextInt(3));
+				used = false;
+			} else if (game.exe.isRock(c)) {
+				game.level.setPixel(ix, iy, 85 + game.rand.nextInt(3));
+				used = false;
+			}
+		}
+	}
+
+	public static final class Bonus {
+		public boolean used;
+		public int x, y, velY;
+		public int frame; // 0 = weapon, 1 = health
+		public int timer;
+		public int weapon;
+
+		public void process(LieroGame game) {
+			y += velY;
+			int ix = ftoi(x);
+			int iy = ftoi(y);
+			if (game.level.inside(ix, iy + 1) && game.exe.isBackground(game.level.pixel(ix, iy + 1))) {
+				velY += game.exe.bonusGravity;
+			}
+			int inewY = ftoi(y + velY);
+			if (inewY < 0 || inewY >= game.level.height - 1 || game.exe.isDirtRock(game.level.pixel(ix, inewY))) {
+				velY = -(velY * game.exe.bonusBounceMul) / Math.max(1, game.exe.bonusBounceDiv);
+				if (Math.abs(velY) < 100) velY = 0;
+			}
+			if (--timer <= 0) {
+				game.createSObject(game.exe.bonusSObjects[frame], ix, iy, null);
+				used = false;
+			}
+		}
+	}
+
+	public static final class Viewport {
+		public final int rectX1, rectY1, rectW, rectH;
+		public final int inGameX;
+		public final int maxX, maxY;
+		public final Worm worm;
+		public int x, y;
+		public int shake;
+		public int bannerY = -8;
+
+		public Viewport(int x1, int y1, int w, int h, int inGameX, Worm worm, int levelW, int levelH) {
+			this.rectX1 = x1;
+			this.rectY1 = y1;
+			this.rectW = w;
+			this.rectH = h;
+			this.inGameX = inGameX;
+			this.worm = worm;
+			this.maxX = Math.max(0, levelW - w);
+			this.maxY = Math.max(0, levelH - h);
+		}
+
+		public void setCenter(int cx, int cy) {
+			x = cx - (rectW >> 1);
+			y = cy - (rectH >> 1);
+		}
+
+		public void scrollTo(int destX, int destY, int iter) {
+			for (int c = 0; c < iter; c++) {
+				if (x < destX - (rectW >> 1)) x++;
+				else if (x > destX - (rectW >> 1)) x--;
+				if (y < destY - (rectH >> 1)) y++;
+				else if (y > destY - (rectH >> 1)) y--;
+			}
+		}
+
+		public void process(LieroGame game) {
+			if (worm.killedTimer <= 0) {
+				if (worm.visible) {
+					int sumX = 0;
+					int sumY = 0;
+					int objectsFound = 0;
+					WormWeapon ww = worm.weapons[worm.currentWeapon];
+					if (game.exe.weapons[ww.id].shotType == LieroExeData.ST_STEERABLE) {
+						for (WObject o : game.wobjects) {
+							if (o.used && o.id == ww.id && o.owner == worm) {
+								objectsFound++;
+								sumX += ftoi(o.x);
+								sumY += ftoi(o.y);
+							}
+						}
+					}
+					if (objectsFound > 0) {
+						setCenter(sumX / objectsFound, sumY / objectsFound);
+					} else {
+						setCenter(ftoi(worm.x), ftoi(worm.y));
+					}
+				} else {
+					scrollTo(ftoi(worm.x), ftoi(worm.y), 4);
+				}
+			} else if (worm.health < 0) {
+				setCenter(ftoi(worm.x), ftoi(worm.y));
+			}
+
+			int realShake = ftoi(shake);
+			if (realShake > 0) {
+				x += game.rand.nextInt(realShake * 2) - realShake;
+				y += game.rand.nextInt(realShake * 2) - realShake;
+			}
+			if (x < 0) x = 0;
+			if (y < 0) y = 0;
+			if (x > maxX) x = maxX;
+			if (y > maxY) y = maxY;
+
+			if (worm.health <= 0 && (game.cycles & 1) == 0) {
+				if (worm.killedTimer > 16) {
+					if (bannerY < 2) bannerY++;
+				} else {
+					if (bannerY > -8) bannerY--;
+				}
+			}
+		}
+
+		public void draw(LieroGame game, LieroVga vga) {
+			// 1. Health bar
+			if (worm.visible) {
+				int lifebarW = Math.max(0, Math.min(100, worm.health * 100 / Math.max(1, worm.settings.health)));
+				if (lifebarW > 0) {
+					vga.drawBar(inGameX, 161, lifebarW, 4, lifebarW / 10 + 234);
+				}
+			} else {
+				int lifebarW = 100 - (worm.killedTimer * 25) / 37;
+				if (lifebarW > 0) {
+					if (lifebarW > 100) lifebarW = 100;
+					vga.drawBar(inGameX, 161, lifebarW, 4, lifebarW / 10 + 234);
+				}
+			}
+
+			// 2. Ammo / reload bar
+			WormWeapon ww = worm.weapons[worm.currentWeapon];
+			LieroExeData.Weapon cw = game.exe.weapons[ww.id];
+			if (ww.available) {
+				if (ww.ammo > 0) {
+					int ammoW = Math.max(1, Math.min(100, ww.ammo * 100 / Math.max(1, cw.ammo)));
+					vga.drawBar(inGameX, 166, ammoW, 4, ammoW / 10 + 245);
+				}
+			} else {
+				int compLoad = game.computedLoadingTime(cw.loadingTime);
+				int ammoW = 100 - ww.loadingLeft * 100 / Math.max(1, compLoad);
+				if (ammoW > 0) {
+					vga.drawBar(inGameX, 166, Math.min(100, ammoW), 4, Math.min(100, ammoW) / 10 + 245);
+				}
+				if ((game.cycles % 20) > 10 && worm.visible) {
+					vga.drawText(game.exe, "Reloading...", inGameX, 164, 50);
+				}
+			}
+
+			// 3. Kills / Lives / GOT Timer / CTF Flags
+			vga.drawText(game.exe, "Kills: " + worm.kills, inGameX, 171, 10);
+			switch (game.settings.gameMode) {
+				case LieroSettings.GM_KILL_EM_ALL ->
+					vga.drawText(game.exe, "Lives: " + Math.max(0, worm.lives), inGameX, 178, 6);
+				case LieroSettings.GM_GAME_OF_TAG -> {
+					int[] stateCols = {6, 10, 79, 4};
+					int state = 0;
+					for (Worm other : game.worms) {
+						if (other != worm && other.timer >= worm.timer) state = 1;
+					}
+					int col = (game.lastKilled == worm) ? stateCols[state] : stateCols[state + 2];
+					vga.drawText(game.exe, timeToString(worm.timer), 106 + 84 * worm.index, 161, col);
+				}
+				case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF ->
+					vga.drawText(game.exe, "Flags: " + worm.flags, inGameX, 178, 10);
+				default -> {}
+			}
+
+			// 4. Viewport clipped world rendering
+			vga.setClip(rectX1, rectY1, rectW, rectH);
+			int offsX = rectX1 - x;
+			int offsY = rectY1 - y;
+
+			// Terrain blit
+			for (int row = 0; row < rectH; row++) {
+				int sy = y + row;
+				if (sy < 0 || sy >= game.level.height) continue;
+				int srcPos = sy * game.level.width + x;
+				int dstPos = (rectY1 + row) * LieroVga.WIDTH + rectX1;
+				int copyW = Math.min(rectW, game.level.width - x);
+				if (copyW > 0) {
+					System.arraycopy(game.level.data, srcPos, vga.screen, dstPos, copyW);
+				}
+			}
+
+			// Respawn cursor if dead and scrolling
+			if (!worm.visible && worm.killedTimer < 0) {
+				int rx = ftoi(worm.x) + offsX;
+				int ry = ftoi(worm.y) + offsY;
+				vga.drawLine(rx - 3, ry, rx + 3, ry, 50);
+				vga.drawLine(rx, ry - 3, rx, ry + 3, 50);
+			}
+
+			// Banners (You're 'IT' now!, Killed X, X committed suicide)
+			if (bannerY > -8 && worm.health <= 0 && game.settings.gameMode == LieroSettings.GM_GAME_OF_TAG && game.gotChanged) {
+				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 3, bannerY + 1, 0);
+				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 2, bannerY, 50);
+			}
+			for (Viewport v : game.viewports) {
+				if (v != this && v.worm.health <= 0 && v.bannerY > -8) {
+					String msg = (v.worm.lastKilledBy == worm)
+							? (game.exe.strKilled + v.worm.settings.name)
+							: (v.worm.settings.name + game.exe.strCommittedSuicide);
+					vga.drawText(game.exe, msg, rectX1 + 3, v.bannerY + 1, 0);
+					vga.drawText(game.exe, msg, rectX1 + 2, v.bannerY, 50);
+				}
+			}
+
+			// Bonuses
+			for (Bonus b : game.bonuses) {
+				if (!b.used) continue;
+				if (b.timer > game.exe.bonusFlickerTime || (game.cycles & 3) == 0) {
+					int f = game.exe.bonusFrames[b.frame];
+					int bx = ftoi(b.x) + offsX;
+					int by = ftoi(b.y) + offsY;
+					vga.blitImage(game.sprites.small[f], bx - 3, by - 3, 7, 7);
+					if (game.settings.shadow) {
+						vga.blitShadowImage(game.sprites.small[f], bx - 5, by - 1, 7, 7, game.exe);
+					}
+					if (game.settings.namesOnBonuses && b.frame == 0) {
+						String name = game.exe.weapons[b.weapon].name;
+						vga.drawTextSmall(game.sprites, name, bx - (name.length() * 4) / 2, by - 10);
+					}
+				}
+			}
+
+			// SObjects (explosions / flashes)
+			for (SObject s : game.sobjects) {
+				if (!s.used) continue;
+				LieroExeData.SObjectType t = game.exe.sObjects[s.id];
+				int frame = Math.min(game.sprites.large.length - 1, s.curFrame + t.startFrame);
+				vga.blitImage(game.sprites.large[frame], s.x + offsX, s.y + offsY, 16, 16);
+				if (game.settings.shadow && t.shadow) {
+					vga.blitShadowImage(game.sprites.large[frame], s.x + offsX - 3, s.y + offsY + 3, 16, 16, game.exe);
+				}
+			}
+
+			// WObjects (projectiles)
+			for (WObject o : game.wobjects) {
+				if (!o.used) continue;
+				LieroExeData.Weapon w = game.exe.weapons[o.id];
+				if (w.startFrame > -1) {
+					int cf = o.curFrame;
+					if (w.shotType == LieroExeData.ST_STEERABLE) {
+						cf = (cf + 4) >> 3;
+						if (cf < 0) cf = 15;
+						else if (cf > 15) cf -= 16;
+					} else if (w.shotType == LieroExeData.ST_DTYPE2) {
+						if (cf > 64) cf--;
+						cf = (cf - 12) >> 3;
+						if (cf < 0) cf = 0;
+						else if (cf > 12) cf = 12;
+					}
+					int frameIdx = Math.max(0, Math.min(game.sprites.small.length - 1, w.startFrame + cf));
+					int px = ftoi(o.x) - 3 + offsX;
+					int py = ftoi(o.y) - 3 + offsY;
+					if (game.settings.shadow && w.shadow) {
+						vga.blitShadowImage(game.sprites.small[frameIdx], px - 3, py + 3, 7, 7, game.exe);
+					}
+					vga.blitImage(game.sprites.small[frameIdx], px, py, 7, 7);
+				} else if (o.curFrame > 0) {
+					int px = ftoi(o.x) + offsX;
+					int py = ftoi(o.y) + offsY;
+					vga.putPixel(px, py, o.curFrame);
+					if (game.settings.shadow) {
+						int sx = px - 3;
+						int sy = py + 3;
+						if (vga.isInsideClip(sx, sy)) {
+							int pix = vga.getPixel(sx, sy);
+							if (game.exe.isSeeShadow(pix)) vga.putPixel(sx, sy, pix + 4);
+						}
+					}
+				}
+			}
+
+			// NObjects (gibs, shells, dirt, flags)
+			for (NObject o : game.nobjects) {
+				if (!o.used) continue;
+				LieroExeData.NObjectType t = game.exe.nObjects[o.id];
+				if (t.startFrame > 0) {
+					int px = ftoi(o.x) - 3 + offsX;
+					int py = ftoi(o.y) - 3 + offsY;
+					if (o.id >= 20 && o.id <= 21) {
+						py -= 2;
+						px += 3;
+					}
+					int frameIdx = Math.max(0, Math.min(game.sprites.small.length - 1, t.startFrame + o.curFrame));
+					if (game.settings.shadow) {
+						vga.blitShadowImage(game.sprites.small[frameIdx], px - 3, py + 3, 7, 7, game.exe);
+					}
+					vga.blitImage(game.sprites.small[frameIdx], px, py, 7, 7);
+				} else if (o.curFrame > 1) {
+					int px = ftoi(o.x) + offsX;
+					int py = ftoi(o.y) + offsY;
+					vga.putPixel(px, py, o.curFrame);
+					if (game.settings.shadow) {
+						int sx = px - 3;
+						int sy = py + 3;
+						if (vga.isInsideClip(sx, sy)) {
+							int pix = vga.getPixel(sx, sy);
+							if (game.exe.isSeeShadow(pix)) vga.putPixel(sx, sy, pix + 4);
+						}
+					}
+				}
+			}
+
+			// Worms (laser sight, ninja rope, fire cone, upright worm sprite + shadow)
+			for (Worm w : game.worms) {
+				if (!w.visible) continue;
+				int tempX = ftoi(w.x) - x - 7 + rectX1;
+				int tempY = ftoi(w.y) - y - 5 + rectY1;
+				int tempAng = ftoi(w.aimingAngle) - 12;
+				if (w.direction != 0) tempAng -= 49;
+				tempAng >>= 3;
+				if (tempAng < 0) tempAng = 0;
+				else if (tempAng > 6) tempAng = 6;
+				if (w.direction != 0) tempAng = 6 - tempAng;
+
+				WormWeapon www = w.weapons[w.currentWeapon];
+				LieroExeData.Weapon weap = game.exe.weapons[www.id];
+				if (www.available) {
+					int hsX = w.hotspotX + offsX;
+					int hsY = w.hotspotY + offsY;
+					if (weap.laserSight) {
+						vga.drawLaserSight(hsX, hsY, tempX + 7, tempY + 4, game.rand::nextInt);
+					}
+					if (www.id == game.exe.laserWeapon - 1 && w.testCtrl(game, LieroSettings.CTRL_FIRE)) {
+						vga.drawLine(hsX, hsY, tempX + 7, tempY + 4, weap.colourBullets);
+					}
+				}
+
+				if (w.ninjarope.out) {
+					int nrX = ftoi(w.ninjarope.x) + offsX;
+					int nrY = ftoi(w.ninjarope.y) + offsY;
+					vga.drawNinjarope(nrX, nrY, tempX + 7, tempY + 4, game.exe);
+					vga.blitImage(game.sprites.large[84], nrX - 1, nrY - 1, 16, 16);
+					if (game.settings.shadow) {
+						vga.drawShadowLine(nrX - 3, nrY + 3, tempX + 4, tempY + 7, game.exe);
+						vga.blitShadowImage(game.sprites.large[84], nrX - 4, nrY + 2, 16, 16, game.exe);
+					}
+				}
+
+				if (weap.fireCone > -1 && w.fireConeActive) {
+					int fcX = LieroVga.FIRE_CONE_OFFSET[w.direction][tempAng][0] + tempX;
+					int fcY = LieroVga.FIRE_CONE_OFFSET[w.direction][tempAng][1] + tempY;
+					vga.blitFireCone(game.sprites.fireCone[w.direction][tempAng], fcX, fcY, 16, 16);
+				}
+
+				if (w.animate) {
+					w.currentFrame = tempAng + LieroSettings.WORM_ANIM_TAB[(game.cycles & 31) >> 3];
+				} else {
+					w.currentFrame = tempAng + LieroSettings.WORM_ANIM_TAB[0];
+				}
+
+				byte[] wormSpr = game.sprites.worm[w.index][w.direction][w.currentFrame];
+				vga.blitImage(wormSpr, tempX, tempY, 16, 16);
+				if (game.settings.shadow) {
+					vga.blitShadowImage(wormSpr, tempX - 3, tempY + 3, 16, 16, game.exe);
+				}
+			}
+
+			// Own worm crosshair & weapon-change label
+			if (worm.visible) {
+				int ang = ftoi(worm.aimingAngle) & 127;
+				int cx = ftoi(worm.x) - x - 1 + ftoi(game.exe.cosTable(ang) * 16) + rectX1;
+				int cy = ftoi(worm.y) - y - 2 + ftoi(game.exe.sinTable(ang) * 16) + rectY1;
+				vga.blitImage(game.sprites.small[worm.makeSightGreen ? 44 : 43], cx, cy, 7, 7);
+
+				if (worm.testCtrl(game, LieroSettings.CTRL_CHANGE)) {
+					String name = game.exe.weapons[worm.weapons[worm.currentWeapon].id].name;
+					vga.drawTextSmall(game.sprites, name, ftoi(worm.x) + offsX - (name.length() * 4) / 2 + 1, ftoi(worm.y) + offsY - 10);
+				}
+			}
+
+			// BObjects (blood particles)
+			for (BObject b : game.bobjects) {
+				if (!b.used) continue;
+				int px = ftoi(b.x) + offsX;
+				int py = ftoi(b.y) + offsY;
+				vga.putPixel(px, py, b.colour);
+				if (game.settings.shadow) {
+					int sx = px - 3;
+					int sy = py + 3;
+					if (vga.isInsideClip(sx, sy)) {
+						int pix = vga.getPixel(sx, sy);
+						if (game.exe.isSeeShadow(pix)) vga.putPixel(sx, sy, pix + 4);
+					}
+				}
+			}
+
+			vga.resetClip();
+		}
+	}
+
+	public final LieroExeData exe;
+	public final LieroSprites sprites;
+	public final LieroAudio audio;
+	public final LieroInput input;
+	public final LieroVga vga;
+	public final LieroSettings settings;
+	public final LieroLevel level = new LieroLevel();
+	public final LieroRand rand = new LieroRand();
+
+	public final List<Worm> worms = new ArrayList<>();
+	public final List<Viewport> viewports = new ArrayList<>();
+	public final List<WObject> wobjects = new ArrayList<>();
+	public final List<NObject> nobjects = new ArrayList<>();
+	public final List<SObject> sobjects = new ArrayList<>();
+	public final List<BObject> bobjects = new ArrayList<>();
+	public final List<Bonus> bonuses = new ArrayList<>();
+
+	public int cycles;
+	public Worm lastKilled;
+	public boolean gotChanged;
+	public boolean gameStarted;
+	public boolean gameOver;
+	public final int[] flagBaseX = {60, 444};
+	public final int[] flagBaseY = {175, 175};
+
+	private int wobjCursor = 0;
+	private int nobjCursor = 0;
+	private int sobjCursor = 0;
+	private int bobjCursor = 0;
+	private int bonusCursor = 0;
+
+	public LieroGame(LieroExeData exe, LieroSprites sprites, LieroAudio audio, LieroInput input, LieroVga vga, LieroSettings settings, long seed) {
+		this.exe = exe;
+		this.sprites = sprites;
+		this.audio = audio;
+		this.input = input;
+		this.vga = vga;
+		this.settings = settings;
+		this.rand.seed(seed);
+
+		for (int i = 0; i < MAX_WOBJECTS; i++) wobjects.add(new WObject());
+		for (int i = 0; i < MAX_NOBJECTS; i++) nobjects.add(new NObject());
+		for (int i = 0; i < MAX_SOBJECTS; i++) sobjects.add(new SObject());
+		for (int i = 0; i < MAX_BOBJECTS; i++) bobjects.add(new BObject());
+		for (int i = 0; i < MAX_BONUSES; i++) bonuses.add(new Bonus());
+
+		initWorms();
+	}
+
+	private void initWorms() {
+		worms.clear();
+		viewports.clear();
+		Worm w0 = new Worm(settings.wormSettings[0], 0, 22);
+		Worm w1 = new Worm(settings.wormSettings[1], 1, 23);
+		worms.add(w0);
+		worms.add(w1);
+		Viewport vp0 = new Viewport(0, 0, 158, 158, 3, w0, level.width, level.height);
+		Viewport vp1 = new Viewport(162, 0, 158, 158, 217, w1, level.width, level.height);
+		w0.viewport = vp0;
+		w1.viewport = vp1;
+		viewports.add(vp0);
+		viewports.add(vp1);
+	}
+
+	public void applyWormColours() {
+		vga.origpal.setWormColours(32, settings.wormSettings[0].rgb);
+		vga.origpal.setWormColours(41, settings.wormSettings[1].rgb);
+		vga.pal.copyFrom(vga.origpal);
+		vga.activatePalette();
+	}
+
+	public int computedLoadingTime(int rawLoadingTime) {
+		int v = (rawLoadingTime * settings.loadingTime) / 100;
+		return v <= 0 ? 1 : v;
+	}
+
+	public void generateOrLoadLevel(Path assetsDir) {
+		boolean loaded = false;
+		if (!settings.randomLevel && settings.levelFile != null && !settings.levelFile.isEmpty() && assetsDir != null) {
+			Path lev = assetsDir.resolve(settings.levelFile + ".LEV");
+			loaded = level.load(lev, vga);
+		}
+		if (!loaded) {
+			level.generateRandom(exe, sprites, rand, vga, settings);
+		}
+		if (settings.shadow) {
+			level.makeShadow(exe);
+		}
+		applyWormColours();
+	}
+
+	public void startNewGame(Path assetsDir) {
+		clearEntities();
+		cycles = 0;
+		lastKilled = null;
+		gotChanged = false;
+		gameOver = false;
+		gameStarted = true;
+
+		if (settings.regenerateLevel || !hasLevelTerrain()) {
+			generateOrLoadLevel(assetsDir);
+		} else {
+			applyWormColours();
+		}
+
+		for (Worm w : worms) {
+			w.lives = settings.lives;
+			w.kills = 0;
+			w.timer = 0;
+			w.flags = 0;
+			w.flag = false;
+			w.health = w.settings.health;
+			w.visible = false;
+			w.ready = true;
+			w.killedTimer = 0;
+			w.currentWeapon = 0;
+			w.ninjarope.out = false;
+			w.ninjarope.attached = false;
+			for (int i = 0; i < LieroSettings.SELECTABLE_WEAPONS; i++) {
+				int wid = w.settings.weapons[i];
+				if (wid < 0 || wid >= 40) wid = 0;
+				w.weapons[i].id = wid;
+				w.weapons[i].ammo = Math.max(1, exe.weapons[wid].ammo);
+				w.weapons[i].delayLeft = 0;
+				w.weapons[i].loadingLeft = 0;
+				w.weapons[i].available = true;
+			}
+			w.beginRespawn(this);
+			w.viewport.setCenter(ftoi(w.x), ftoi(w.y));
+			w.viewport.process(this);
+			w.doRespawning(this);
+			w.viewport.process(this);
+		}
+
+		if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
+			lastKilled = worms.get(rand.nextInt(worms.size()));
+		} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
+			spawnFlag(0);
+			spawnFlag(1);
+		}
+	}
+
+	private boolean hasLevelTerrain() {
+		for (int i = 0; i < level.data.length; i += 97) {
+			if (level.data[i] != 0) return true;
+		}
+		return false;
+	}
+
+	public void spawnFlag(int teamIdx) {
+		int fx = teamIdx == 0 ? 60 : (level.width - 60);
+		int fy = 40;
+		while (fy + 4 < level.height - 10 && exe.isBackground(level.pixel(fx, fy + 4))) {
+			fy++;
+		}
+		flagBaseX[teamIdx] = fx;
+		flagBaseY[teamIdx] = fy;
+		level.drawDirtEffect(0, fx - 7, fy - 7, exe, sprites, rand);
+		createNObject1(20 + teamIdx, 0, 0, itof(fx), itof(fy - 4), 0, null);
+	}
+
+	public void clearEntities() {
+		for (WObject o : wobjects) o.used = false;
+		for (NObject o : nobjects) o.used = false;
+		for (SObject o : sobjects) o.used = false;
+		for (BObject o : bobjects) o.used = false;
+		for (Bonus o : bonuses) o.used = false;
+	}
+
+	public void processFrame() {
+		cycles++;
+
+		// Colour cycling animations on active palette
+		if ((cycles & 7) == 0) {
+			for (int i = 0; i < 4; i++) {
+				vga.origpal.rotate(vga.colourAnim[i][0], vga.colourAnim[i][1]);
+			}
+		}
+
+		// Game of Tag 1-second timer (70 ticks = 1 sec)
+		if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG && (cycles % 70) == 0 && lastKilled != null) {
+			lastKilled.timer++;
+		}
+
+		// Process all simulation entities in exact Liero 1.33 order
+		for (WObject o : wobjects) {
+			if (o.used) o.process(this);
+		}
+		for (NObject o : nobjects) {
+			if (o.used) o.process(this);
+		}
+		for (SObject o : sobjects) {
+			if (o.used) o.process(this);
+		}
+		for (BObject o : bobjects) {
+			if (o.used) o.process(this);
+		}
+		for (Bonus b : bonuses) {
+			if (b.used) b.process(this);
+		}
+		for (Worm w : worms) {
+			w.ninjarope.process(this, w);
+			w.process(this);
+		}
+		for (Viewport v : viewports) {
+			v.process(this);
+			if (v.shake > 0) {
+				v.shake = Math.max(0, v.shake - 4000);
+			}
+		}
+
+		// Bonus crate drops
+		if (settings.maxBonuses > 0 && rand.nextInt(Math.max(1, exe.bonusDropChance)) == 0) {
+			createBonus();
+		}
+
+		// Screen flash decay
+		if (vga.screenFlash > 0) {
+			vga.pal.copyFrom(vga.origpal);
+			vga.pal.lightUp(Math.min(32, vga.screenFlash));
+			vga.screenFlash--;
+		} else {
+			vga.pal.copyFrom(vga.origpal);
+		}
+		vga.activatePalette();
+
+		if (isGameOver()) {
+			gameOver = true;
+		}
+	}
+
+	public void renderInGame() {
+		vga.clear();
+		// Vertical divider between split-screen viewports
+		vga.fillRect(158, 0, 4, 158, 0);
+		vga.fillRect(0, 158, LieroVga.WIDTH, 42, 0);
+
+		for (Viewport v : viewports) {
+			v.draw(this, vga);
+		}
+
+		// Center minimap (106..214, y=160..199)
+		if (settings.map) {
+			drawMinimap();
+		}
+
+		// Scoreboard overlay if match finished
+		if (gameOver) {
+			vga.drawRoundedBox(70, 62, 0, 44, 180);
+			Worm winner = worms.get(0);
+			if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
+				winner = worms.get(0).timer <= worms.get(1).timer ? worms.get(0) : worms.get(1);
+			} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
+				winner = worms.get(0).flags >= worms.get(1).flags ? worms.get(0) : worms.get(1);
+			} else {
+				winner = worms.get(0).lives >= worms.get(1).lives ? worms.get(0) : worms.get(1);
+			}
+			String title = winner.settings.name + " WINS!";
+			int tw = vga.getTextWidth(exe, title);
+			vga.drawText(exe, title, 160 - tw / 2, 70, 168);
+			String sub = "PRESS ENTER OR ESC";
+			int sw = vga.getTextWidth(exe, sub);
+			vga.drawText(exe, sub, 160 - sw / 2, 90, 50);
+		}
+	}
+
+	private void drawMinimap() {
+		int mapX = 109;
+		int mapY = 160;
+		int mapW = 102;
+		int mapH = 38;
+		for (int my = 0; my < mapH; my++) {
+			int ly = (my * level.height) / mapH;
+			for (int mx = 0; mx < mapW; mx++) {
+				int lx = (mx * level.width) / mapW;
+				vga.putPixel(mapX + mx, mapY + my, level.pixel(lx, ly));
+			}
+		}
+		for (Worm w : worms) {
+			if (!w.visible) continue;
+			int wx = mapX + (ftoi(w.x) * mapW) / level.width;
+			int wy = mapY + (ftoi(w.y) * mapH) / level.height;
+			int col = w.settings.colour;
+			vga.fillRect(wx - 1, wy - 1, 2, 2, col);
+		}
+	}
+
+	public boolean isGameOver() {
+		if (settings.gameMode == LieroSettings.GM_KILL_EM_ALL) {
+			for (Worm w : worms) {
+				if (w.lives <= 0) return true;
+			}
+		} else if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
+			for (Worm w : worms) {
+				if (w.timer >= settings.timeToLose) return true;
+			}
+		} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
+			for (Worm w : worms) {
+				if (w.flags >= settings.flagsToWin) return true;
+			}
+		}
+		return false;
+	}
+
+	public void createBonus() {
+		int active = 0;
+		for (Bonus b : bonuses) {
+			if (b.used) active++;
+		}
+		if (active >= settings.maxBonuses) return;
+
+		int bx = 0;
+		int by = 0;
+		boolean found = false;
+		for (int tries = 0; tries < 50; tries++) {
+			bx = rand.nextInt(Math.max(1, exe.bonusSpawnRectW));
+			by = rand.nextInt(Math.max(1, exe.bonusSpawnRectH));
+			if (level.inside(bx, by) && exe.isBackground(level.pixel(bx, by))) {
+				found = true;
+				break;
+			}
+		}
+		if (!found) return;
+
+		Bonus b = allocBonus();
+		b.used = true;
+		b.x = itof(bx);
+		b.y = itof(by);
+		b.velY = 0;
+		b.frame = rand.nextInt(2);
+		int baseTimer = exe.bonusRandTimer[b.frame][0];
+		int varTimer = Math.max(1, exe.bonusRandTimer[b.frame][1]);
+		b.timer = baseTimer + rand.nextInt(varTimer);
+		if (b.frame == 0) {
+			int wIdx = rand.nextInt(40);
+			for (int t = 0; t < 40; t++) {
+				int cand = (wIdx + t) % 40;
+				if (settings.weapTable[cand] != 2) {
+					wIdx = cand;
+					break;
+				}
+			}
+			b.weapon = wIdx;
+		}
+	}
+
+	public void fireWeapon(LieroExeData.Weapon w, int angle, int velX, int velY, int speed, int x, int y, Worm owner) {
+		WObject obj = allocWObject();
+		obj.used = true;
+		obj.id = w.id;
+		obj.x = x;
+		obj.y = y;
+		obj.owner = owner;
+
+		if (w.distribution > 0) {
+			obj.velX = exe.cosTable(angle) * speed / 100 + velX + rand.nextInt(w.distribution * 2) - w.distribution;
+			obj.velY = exe.sinTable(angle) * speed / 100 + velY + rand.nextInt(w.distribution * 2) - w.distribution;
+		} else {
+			obj.velX = exe.cosTable(angle) * speed / 100 + velX;
+			obj.velY = exe.sinTable(angle) * speed / 100 + velY;
+		}
+
+		if (w.startFrame >= 0) {
+			if (w.shotType == LieroExeData.ST_NORMAL) {
+				if (w.loopAnim) {
+					obj.curFrame = w.numFrames > 0 ? rand.nextInt(w.numFrames + 1) : rand.nextInt(2);
+				} else {
+					obj.curFrame = 0;
+				}
+			} else if (w.shotType == LieroExeData.ST_DTYPE1) {
+				int a = angle > 64 ? angle - 1 : angle;
+				int cf = (a - 12) >> 3;
+				obj.curFrame = Math.max(0, Math.min(12, cf));
+			} else if (w.shotType == LieroExeData.ST_DTYPE2 || w.shotType == LieroExeData.ST_STEERABLE) {
+				obj.curFrame = angle;
+			} else {
+				obj.curFrame = 0;
+			}
+		} else {
+			obj.curFrame = w.colourBullets - rand.nextInt(2);
+		}
+
+		obj.timeLeft = w.timeToExplo;
+		if (w.timeToExploV > 0) {
+			obj.timeLeft -= rand.nextInt(w.timeToExploV);
+		}
+	}
+
+	public void createNObject1(int id, int velX, int velY, int x, int y, int colour, Worm owner) {
+		if (id < 0 || id >= exe.nObjects.length) return;
+		LieroExeData.NObjectType t = exe.nObjects[id];
+		NObject obj = allocNObject();
+		obj.used = true;
+		obj.id = id;
+		obj.owner = owner;
+		obj.x = x;
+		obj.y = y;
+		obj.velX = velX;
+		obj.velY = velY;
+		if (t.distribution > 0) {
+			obj.velX += t.distribution - rand.nextInt(t.distribution * 2);
+			obj.velY += t.distribution - rand.nextInt(t.distribution * 2);
+		}
+		if (t.startFrame > 0) {
+			obj.curFrame = rand.nextInt(t.numFrames + 1);
+		} else if (colour != 0) {
+			obj.curFrame = colour;
+		} else {
+			obj.curFrame = t.colourBullets;
+		}
+		obj.timeLeft = t.timeToExplo;
+		if (t.timeToExploV > 0) {
+			obj.timeLeft -= rand.nextInt(t.timeToExploV);
+		}
+	}
+
+	public void createNObject2(int id, int angle, int velX, int velY, int x, int y, int colour, Worm owner) {
+		if (id < 0 || id >= exe.nObjects.length) return;
+		LieroExeData.NObjectType t = exe.nObjects[id];
+		NObject obj = allocNObject();
+		obj.used = true;
+		obj.id = id;
+		obj.owner = owner;
+		obj.x = x;
+		obj.y = y;
+		int realSpeed = t.speed - (t.speedV > 0 ? rand.nextInt(t.speedV) : 0);
+		obj.velX = (exe.cosTable(angle) * realSpeed) / 100 + velX;
+		obj.velY = (exe.sinTable(angle) * realSpeed) / 100 + velY;
+		if (t.distribution > 0) {
+			obj.velX += rand.nextInt(t.distribution * 2) - t.distribution;
+			obj.velY += rand.nextInt(t.distribution * 2) - t.distribution;
+		}
+		obj.x += obj.velX;
+		obj.y += obj.velY;
+		if (t.startFrame > 0) {
+			obj.curFrame = rand.nextInt(t.numFrames + 1);
+		} else if (colour != 0) {
+			obj.curFrame = colour;
+		} else {
+			obj.curFrame = t.colourBullets;
+		}
+		obj.timeLeft = t.timeToExplo;
+		if (t.timeToExploV > 0) {
+			obj.timeLeft -= rand.nextInt(t.timeToExploV);
+		}
+	}
+
+	public void createSObject(int id, int x, int y, Worm owner) {
+		if (id < 0 || id >= exe.sObjects.length) return;
+		LieroExeData.SObjectType t = exe.sObjects[id];
+		SObject obj = allocSObject();
+		obj.used = true;
+		obj.id = id;
+		obj.x = x - 8;
+		obj.y = y - 8;
+		obj.curFrame = 0;
+		obj.animDelay = t.animDelay;
+
+		if (t.startSound >= 0 && t.numSounds > 0) {
+			audio.play(rand.nextInt(t.numSounds) + t.startSound, t.startSound, 0);
+		}
+		for (Viewport v : viewports) {
+			if (x > v.x && x < v.x + v.rectW && y > v.y && y < v.y + v.rectH) {
+				if (itof(t.shake) > v.shake) v.shake = itof(t.shake);
+			}
+		}
+		if (t.flash > vga.screenFlash) {
+			vga.screenFlash = t.flash;
+		}
+
+		if (t.damage > 0) {
+			for (Worm w : worms) {
+				int wix = ftoi(w.x);
+				int wiy = ftoi(w.y);
+				if (wix < x + t.detectRange && wix > x - t.detectRange
+						&& wiy < y + t.detectRange && wiy > y - t.detectRange) {
+					int delta = wix - x;
+					int power = t.detectRange - Math.abs(delta);
+					int powerSum = power;
+					if (Math.abs(w.velX) < itof(2)) {
+						w.velX += (delta > 0 ? t.blowAway : -t.blowAway) * power;
+					}
+					delta = wiy - y;
+					power = t.detectRange - Math.abs(delta);
+					powerSum = (powerSum + power) / 2;
+					if (Math.abs(w.velY) < itof(2)) {
+						w.velY += (delta > 0 ? t.blowAway : -t.blowAway) * power;
+					}
+					int dmg = t.damage * powerSum;
+					if (t.detectRange > 0) dmg /= t.detectRange;
+					if (w.health > 0) {
+						w.health -= dmg;
+						if (w.health <= 0) w.lastKilledBy = owner;
+						int bloodAmount = settings.blood * powerSum / 100;
+						for (int bi = 0; bi < bloodAmount; bi++) {
+							createNObject2(6, rand.nextInt(128), w.velX / 3, w.velY / 3, w.x, w.y, 0, w);
+						}
+						if (rand.nextInt(3) == 0 && !audio.isPlaying(w.wormSoundId)) {
+							audio.play(18 + rand.nextInt(3), w.wormSoundId, 0);
+						}
+					}
+				}
+			}
+
+			int objBlowAway = t.blowAway / 3;
+			for (WObject o : wobjects) {
+				if (!o.used) continue;
+				if (exe.weapons[o.id].affectByExplosions) {
+					int ix = ftoi(o.x);
+					int iy = ftoi(o.y);
+					if (ix < x + t.detectRange && ix > x - t.detectRange && iy < y + t.detectRange && iy > y - t.detectRange) {
+						int dx = ix - x;
+						int px = t.detectRange - Math.abs(dx);
+						if (px > 0) o.velX += (dx > 0 ? objBlowAway : (dx < 0 ? -objBlowAway : 0)) * px;
+						int dy = iy - y;
+						int py = t.detectRange - Math.abs(dy);
+						if (py > 0) o.velY += (dy > 0 ? objBlowAway : (dy < 0 ? -objBlowAway : 0)) * py;
+						if (o.id == 34) {
+							o.blowUpObject(this, owner);
+						}
+					}
+				}
+			}
+
+			for (NObject o : nobjects) {
+				if (!o.used) continue;
+				if (exe.nObjects[o.id].affectByExplosions) {
+					int ix = ftoi(o.x);
+					int iy = ftoi(o.y);
+					if (ix < x + t.detectRange && ix > x - t.detectRange && iy < y + t.detectRange && iy > y - t.detectRange) {
+						int dx = ix - x;
+						int px = t.detectRange - Math.abs(dx);
+						if (px > 0) o.velX += (dx > 0 ? objBlowAway : (dx < 0 ? -objBlowAway : 0)) * px;
+						int dy = iy - y;
+						int py = t.detectRange - Math.abs(dy);
+						if (py > 0) o.velY += (dy > 0 ? objBlowAway : (dy < 0 ? -objBlowAway : 0)) * py;
+					}
+				}
+			}
+
+			int half = t.detectRange / 2;
+			int rx1 = Math.max(0, x - half);
+			int ry1 = Math.max(0, y - half);
+			int rx2 = Math.min(level.width, x + half + 1);
+			int ry2 = Math.min(level.height, y + half + 1);
+			for (int cy = ry1; cy < ry2; cy++) {
+				for (int cx = rx1; cx < rx2; cx++) {
+					int pix = level.pixel(cx, cy);
+					if (exe.isDirt(pix) && rand.nextInt(8) == 0) {
+						createNObject2(2, rand.nextInt(128), 0, 0, itof(cx), itof(cy), pix, owner);
+					}
+				}
+			}
+		}
+
+		if (t.dirtEffect >= 0) {
+			level.drawDirtEffect(t.dirtEffect, x - 7, y - 7, exe, sprites, rand);
+			level.correctShadow(x - 10, y - 10, x + 11, y + 11, exe, settings.shadow);
+		}
+
+		for (Bonus b : bonuses) {
+			if (!b.used) continue;
+			int ix = ftoi(b.x);
+			int iy = ftoi(b.y);
+			if (ix > x - t.detectRange && ix < x + t.detectRange && iy > y - t.detectRange && iy < y + t.detectRange) {
+				b.used = false;
+				createSObject(0, ix, iy, owner);
+			}
+		}
+	}
+
+	public void createBObject(int x, int y, int velX, int velY) {
+		BObject obj = allocBObject();
+		obj.used = true;
+		obj.colour = rand.nextInt(Math.max(1, exe.numBloodColours)) + exe.firstBloodColour;
+		obj.x = x;
+		obj.y = y;
+		obj.velX = velX;
+		obj.velY = velY;
+	}
+
+	public boolean checkForWormHit(int x, int y, int dist, Worm ownWorm) {
+		for (Worm w : worms) {
+			if (w != ownWorm) {
+				return checkForSpecWormHit(x, y, dist, w);
+			}
+		}
+		return false;
+	}
+
+	public boolean checkForSpecWormHit(int x, int y, int dist, Worm w) {
+		if (!w.visible) return false;
+		byte[] spr = sprites.worm[0][w.direction][w.currentFrame];
+		int deltaX = x - ftoi(w.x) + 7;
+		int deltaY = y - ftoi(w.y) + 5;
+		int x1 = Math.max(0, deltaX - dist);
+		int y1 = Math.max(0, deltaY - dist);
+		int x2 = Math.min(16, deltaX + dist + 1);
+		int y2 = Math.min(16, deltaY + dist + 1);
+		for (int cy = y1; cy < y2; cy++) {
+			for (int cx = x1; cx < x2; cx++) {
+				if (exe.isWorm(spr[cy * 16 + cx] & 0xFF)) {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	public boolean checkRespawnPosition(int x2, int y2, int oldX, int oldY, int x, int y) {
+		int deltaX = oldX - x;
+		int deltaY = oldY - y;
+		int enemyDX = x2 - x;
+		int enemyDY = y2 - y;
+		if ((Math.abs(deltaX) <= exe.wormMinSpawnDistLast && Math.abs(deltaY) <= exe.wormMinSpawnDistLast)
+				|| (Math.abs(enemyDX) <= exe.wormMinSpawnDistEnemy && Math.abs(enemyDY) <= exe.wormMinSpawnDistEnemy)) {
+			return false;
+		}
+		int maxX = Math.min(level.width - 1, x + 3);
+		int maxY = Math.min(level.height - 1, y + 4);
+		int minX = Math.max(0, x - 3);
+		int minY = Math.max(0, y - 4);
+		for (int i = minX; i < maxX; i++) {
+			for (int j = minY; j < maxY; j++) {
+				if (exe.isRock(level.pixel(i, j))) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	private WObject allocWObject() {
+		for (int i = 0; i < MAX_WOBJECTS; i++) {
+			WObject o = wobjects.get(i);
+			if (!o.used) return o;
+		}
+		WObject o = wobjects.get(wobjCursor++ % MAX_WOBJECTS);
+		return o;
+	}
+
+	private NObject allocNObject() {
+		for (int i = 0; i < MAX_NOBJECTS; i++) {
+			NObject o = nobjects.get(i);
+			if (!o.used) return o;
+		}
+		return nobjects.get(nobjCursor++ % MAX_NOBJECTS);
+	}
+
+	private SObject allocSObject() {
+		for (int i = 0; i < MAX_SOBJECTS; i++) {
+			SObject o = sobjects.get(i);
+			if (!o.used) return o;
+		}
+		return sobjects.get(sobjCursor++ % MAX_SOBJECTS);
+	}
+
+	private BObject allocBObject() {
+		for (int i = 0; i < MAX_BOBJECTS; i++) {
+			BObject o = bobjects.get(i);
+			if (!o.used) return o;
+		}
+		return bobjects.get(bobjCursor++ % MAX_BOBJECTS);
+	}
+
+	private Bonus allocBonus() {
+		for (int i = 0; i < MAX_BONUSES; i++) {
+			Bonus b = bonuses.get(i);
+			if (!b.used) return b;
+		}
+		return bonuses.get(bonusCursor++ % MAX_BONUSES);
+	}
+}

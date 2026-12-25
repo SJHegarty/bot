@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n11
 NAME feature/audio-fallback-test
+TYPE FEATURE
 DESC Regression%0020test%0020that%0020audio%0020open%0020falls%0020through%0020to%0020the%0020next%0020mixer%0020candidate
 BASE n10
 COMMIT_BEGIN c-n11 1798151104947 the-moon Add%0020openWithFallback%0020regression%0020test

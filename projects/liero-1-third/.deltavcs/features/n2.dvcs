@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n2
 NAME feature/vga-renderer-and-controls
+TYPE FEATURE
 DESC Add%0020320x200%0020VGA%0020Mode%002013h%0020split-screen/overview%0020renderer,%0020LIERO.EXE%0020bitmap%0020font%0020HUD,%0020and%0020keyboard%0020controls
 BASE n1
 COMMIT_BEGIN c-n2 1798172962283 decompiler Add%0020320x200%0020VGA%0020Mode%002013h%0020split-screen/overview%0020renderer,%0020LIERO.EXE%0020bitmap%0020font%0020HUD,%0020and%0020keyboard%0020controls

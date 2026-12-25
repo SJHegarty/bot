@@ -1,8 +1,9 @@
 FORMAT 1
-FIX n20
-TARGET n18
-SUMMARY fix/studio-dock-test-determinism
-CREATED 1798166326080
+FEATURE n20
+NAME fix/studio-dock-test-determinism
+TYPE BUG_FIX
+PARENT n18
+DESC fix/studio-dock-test-determinism
 COMMIT_BEGIN c-n20 1798166326080 the-moon Single-target-set%0020DockDesktop%0020dispatch:%0020mouse%0020press%0020locks%0020exactly%0020one%0020interaction%0020(interactive%0020child%0020control,%0020docked%0020wall%0020/%0020free%0020edge%0020resize,%0020or%0020title-bar%0020cluster%0020move);%0020child%0020controls%0020keep%0020their%0020drags,%0020docked%0020walls%0020resize%0020as%0020one%0020seam%0020from%0020press-time%0020snapshots,%0020and%0020cluster%0020moves%0020translate%0020only%0020the%0020locked%0020set
 PATCH_BEGIN Main.java
 HUNK_BEGIN 772 2 772 6

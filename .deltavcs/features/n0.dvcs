@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n0
 NAME root
+TYPE FEATURE
 DESC Core%0020StudioApp%0020&%0020StudioContext%0020contracts
 COMMIT_BEGIN c-n0 1798088400000 the-moon Core%0020StudioApp%0020&%0020StudioContext%0020contracts
 PATCH_BEGIN studio/StudioApp.java

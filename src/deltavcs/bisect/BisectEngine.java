@@ -15,9 +15,9 @@ import java.util.function.Function;
  * Binary-search bisect engine over the DeltaVCS DAG.
  *
  * <p>Every probed history point is a DAG select: it contains every feature that point depends on
- * plus every bug fix attached to any of those included features. A bug that a fix attached to its
- * originating feature already resolved is therefore never rediscovered, and bisect isolates the
- * actual new regression.
+ * plus every subfeature (including {@code BUG_FIX} subfeatures) owned by any of those included
+ * features. A bug already resolved by a {@code BUG_FIX} subfeature on its originating feature is
+ * therefore never rediscovered, and bisect isolates the actual new regression.
  */
 public final class BisectEngine {
 
@@ -59,8 +59,8 @@ public final class BisectEngine {
 
 	/**
 	 * Runs binary search over the linear history leading to targetFeatureId to find
-	 * the first failing commit. Each probed commit is materialized as a DAG select, so fixes
-	 * attached to included features are always applied.
+	 * the first failing commit. Each probed commit is materialized as a DAG select, so every
+	 * subfeature owned by an included feature is automatically applied.
 	 */
 	public static BisectResult bisect(
 			RepoState repo,

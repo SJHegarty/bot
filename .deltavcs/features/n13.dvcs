@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n13
 NAME feature/editor-4-space-tabs
+TYPE FEATURE
 DESC Draw%0020editor%0020tabs%00204%0020spaces%0020wide%0020instead%0020of%0020the%0020Swing%0020default%0020of%00208
 BASE n12
 COMMIT_BEGIN c-n13 1798151818145 the-moon TextArea%0020tab%0020stops%0020at%00204%0020space%0020widths,%0020re-applied%0020after%0020edits,%0020highlighting%0020and%0020font%0020changes

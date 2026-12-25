@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n8
 NAME fix/studio-file-tree
+TYPE FEATURE
 DESC Nested%0020folder%0020TreeView%0020&%0020preserved%0020selection%0020in%0020CompactUiStudio
 BASE n6
 COMMIT_BEGIN c-n8 1798089400000 the-moon Use%0020real%0020nested%0020folder%0020TreeView%0020and%0020preserve%0020selection%0020in%0020CompactUiStudio

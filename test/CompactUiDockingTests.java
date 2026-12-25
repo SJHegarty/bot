@@ -6,7 +6,6 @@ import deltavcs.model.FeatureType;
 import deltavcs.model.LinePatch;
 import deltavcs.model.PlannedFeature;
 import deltavcs.store.RepoStore;
-import deltavcs.model.BugFix;
 import deltavcs.model.DeltaCommit;
 import deltavcs.model.FeatureNode;
 import deltavcs.model.NodeId;

@@ -1,0 +1,1711 @@
+FORMAT 1
+FEATURE n5
+NAME feature/1to1-menus-weapsel-modes-hud
+TYPE FEATURE
+DESC Translate%0020Liero%00201.33%0020Main%0020Menu,%0020Options,%0020Player%00201/2,%0020Weapon%0020Options,%0020Weapon%0020Select,%0020Game%0020of%0020Tag/CTF%0020modes,%0020and%0020non-blocking%002070Hz%0020state%0020machine
+BASE n4
+COMMIT_BEGIN c-n5 1798174911738 grok-bot[prime] Translate%0020Liero%00201.33%0020Main%0020Menu,%0020Options,%0020Player%00201/2,%0020Weapon%0020Options,%0020Weapon%0020Select,%0020Game%0020of%0020Tag/CTF%0020modes,%0020and%0020non-blocking%002070Hz%0020state%0020machine
+PATCH_BEGIN LieroMenus.java
+HUNK_BEGIN 0 0 0 465
+AD package%0020project;
+AD ~
+AD import%0020java.io.IOException;
+AD import%0020java.nio.file.Path;
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.List;
+AD ~
+AD /**
+AD %0020*%00201:1%0020non-blocking%0020translation%0020of%0020Liero%00201.33's%0020Menu%0020/%0020MenuItem%0020(menu.cpp)%0020and
+AD %0020*%0020Main%0020Menu%0020/%0020Options%0020/%0020Player%00201%0020&%00202%0020/%0020Weapon%0020Options%0020screens%0020(gfx.cpp).
+AD %0020*/
+AD public%0020final%0020class%0020LieroMenus%0020{
+AD ~
+AD %0009public%0020enum%0020Action%0020{
+AD %0009%0009NONE,
+AD %0009%0009NEW_GAME,
+AD %0009%0009RESUME_GAME,
+AD %0009%0009QUIT_REQUESTED
+AD %0009}
+AD ~
+AD %0009public%0020enum%0020SubScreen%0020{
+AD %0009%0009MAIN,
+AD %0009%0009OPTIONS,
+AD %0009%0009PLAYER1,
+AD %0009%0009PLAYER2,
+AD %0009%0009WEAPON_OPTIONS
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020MenuItem%0020{
+AD %0009%0009public%0020int%0020colour;
+AD %0009%0009public%0020int%0020disColour;
+AD %0009%0009public%0020String%0020text;
+AD ~
+AD %0009%0009public%0020MenuItem(int%0020colour,%0020int%0020disColour,%0020String%0020text)%0020{
+AD %0009%0009%0009this.colour%0020=%0020colour;
+AD %0009%0009%0009this.disColour%0020=%0020disColour;
+AD %0009%0009%0009this.text%0020=%0020text;
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020void%0020draw(LieroVga%0020vga,%0020LieroExeData%0020exe,%0020int%0020x,%0020int%0020y,%0020boolean%0020selected,%0020boolean%0020disabled,%0020boolean%0020centered)%0020{
+AD %0009%0009%0009int%0020wid%0020=%0020vga.getTextWidth(exe,%0020text);
+AD %0009%0009%0009if%0020(centered)%0020{
+AD %0009%0009%0009%0009x%0020-=%0020(wid%0020>>%00201);
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(selected)%0020{
+AD %0009%0009%0009%0009vga.drawRoundedBox(x,%0020y,%00200,%00207,%0020wid);
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009vga.drawText(exe,%0020text,%0020x%0020+%00203,%0020y%0020+%00202,%00200);
+AD %0009%0009%0009}
+AD %0009%0009%0009int%0020c%0020=%0020disabled%0020?%0020disColour%0020:%0020(selected%0020?%0020168%0020:%0020colour);
+AD %0009%0009%0009vga.drawText(exe,%0020text,%0020x%0020+%00202,%0020y%0020+%00201,%0020c);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020Menu%0020{
+AD %0009%0009public%0020final%0020List<MenuItem>%0020items%0020=%0020new%0020ArrayList<>();
+AD %0009%0009public%0020int%0020itemHeight%0020=%00208;
+AD %0009%0009public%0020boolean%0020centered;
+AD ~
+AD %0009%0009public%0020Menu(boolean%0020centered)%0020{
+AD %0009%0009%0009this.centered%0020=%0020centered;
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020void%0020draw(LieroVga%0020vga,%0020LieroExeData%0020exe,%0020int%0020x,%0020int%0020y,%0020boolean%0020disabled,%0020int%0020selection,%0020int%0020firstItem,%0020int%0020lastItem)%0020{
+AD %0009%0009%0009int%0020last%0020=%0020lastItem%0020<%00200%0020?%0020items.size()%0020-%00201%0020:%0020Math.min(lastItem,%0020items.size()%0020-%00201);
+AD %0009%0009%0009int%0020cy%0020=%0020y;
+AD %0009%0009%0009for%0020(int%0020c%0020=%0020firstItem;%0020c%0020<=%0020last;%0020c++)%0020{
+AD %0009%0009%0009%0009if%0020(disabled)%0020{
+AD %0009%0009%0009%0009%0009items.get(c).draw(vga,%0020exe,%0020x,%0020cy,%0020false,%0020true,%0020centered);
+AD %0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009items.get(c).draw(vga,%0020exe,%0020x,%0020cy,%0020c%0020==%0020selection,%0020false,%0020centered);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009cy%0020+=%0020itemHeight;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020static%0020final%0020String[]%0020GAME_MODE_NAMES%0020=%0020{
+AD %0009%0009"KILL'EM%0020ALL",
+AD %0009%0009"GAME%0020OF%0020TAG",
+AD %0009%0009"CAPTURE%0020THE%0020FLAG",
+AD %0009%0009"SIMPLE%0020CTF"
+AD %0009};
+AD %0009private%0020static%0020final%0020String[]%0020GAME_MODE_SPEC%0020=%0020{"LIVES",%0020"TIME%0020TO%0020LOSE",%0020"FLAGS%0020TO%0020WIN"};
+AD %0009private%0020static%0020final%0020String[]%0020ON_OFF%0020=%0020{"OFF",%0020"ON"};
+AD %0009private%0020static%0020final%0020String[]%0020CONTROLLERS%0020=%0020{"HUMAN",%0020"CPU"};
+AD %0009private%0020static%0020final%0020String[]%0020WEAP_STATES%0020=%0020{"AVAILABLE",%0020"BONUS",%0020"BANNED"};
+AD ~
+AD %0009private%0020final%0020LieroGame%0020game;
+AD %0009private%0020final%0020Path%0020assetsDir;
+AD %0009private%0020final%0020Menu%0020mainMenu%0020=%0020new%0020Menu(false);
+AD %0009private%0020final%0020Menu%0020settingsMenu%0020=%0020new%0020Menu(false);
+AD %0009private%0020final%0020Menu%0020settingsValues%0020=%0020new%0020Menu(true);
+AD %0009private%0020final%0020Menu%0020playerMenu%0020=%0020new%0020Menu(false);
+AD %0009private%0020final%0020Menu%0020playerValues%0020=%0020new%0020Menu(true);
+AD ~
+AD %0009public%0020SubScreen%0020subScreen%0020=%0020SubScreen.MAIN;
+AD %0009public%0020int%0020firstMenuItem%0020=%00201;%0020//%00201%0020=%0020hide%0020RESUME%0020GAME%0020until%0020a%0020match%0020has%0020started;%00200%0020=%0020show%0020RESUME%0020GAME
+AD %0009public%0020int%0020mainSel%0020=%00201;
+AD %0009public%0020int%0020optSel%0020=%00200;
+AD %0009public%0020int%0020playerSel%0020=%00200;
+AD %0009public%0020int%0020weapSel%0020=%00200;
+AD %0009public%0020int%0020weapTop%0020=%00200;
+AD %0009private%0020int%0020fadeValue%0020=%00200;
+AD %0009private%0020int%0020menuCyclic%0020=%00200;
+AD %0009private%0020String%0020statusNote%0020=%0020"";
+AD ~
+AD %0009public%0020LieroMenus(LieroGame%0020game,%0020Path%0020assetsDir)%0020{
+AD %0009%0009this.game%0020=%0020game;
+AD %0009%0009this.assetsDir%0020=%0020assetsDir;
+AD %0009%0009for%0020(LieroExeData.MenuEntry%0020e%0020:%0020game.exe.mainMenuEntries)%0020{
+AD %0009%0009%0009mainMenu.items.add(new%0020MenuItem(e.colour,%0020e.disColour,%0020e.text));
+AD %0009%0009}
+AD %0009%0009for%0020(LieroExeData.MenuEntry%0020e%0020:%0020game.exe.settingsMenuEntries)%0020{
+AD %0009%0009%0009settingsMenu.items.add(new%0020MenuItem(e.colour,%0020e.disColour,%0020e.text));
+AD %0009%0009}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002012;%0020i++)%0020{
+AD %0009%0009%0009settingsValues.items.add(new%0020MenuItem(48,%00207,%0020""));
+AD %0009%0009}
+AD %0009%0009for%0020(LieroExeData.MenuEntry%0020e%0020:%0020game.exe.playerMenuEntries)%0020{
+AD %0009%0009%0009playerMenu.items.add(new%0020MenuItem(e.colour,%0020e.disColour,%0020e.text));
+AD %0009%0009}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002013;%0020i++)%0020{
+AD %0009%0009%0009playerValues.items.add(new%0020MenuItem(48,%00207,%0020""));
+AD %0009%0009}
+AD %0009%0009updateSettingsMenu();
+AD %0009}
+AD ~
+AD %0009public%0020void%0020enter(boolean%0020canResume)%0020{
+AD %0009%0009this.firstMenuItem%0020=%0020canResume%0020?%00200%0020:%00201;
+AD %0009%0009this.mainSel%0020=%0020canResume%0020?%00200%0020:%00201;
+AD %0009%0009this.subScreen%0020=%0020SubScreen.MAIN;
+AD %0009%0009this.fadeValue%0020=%00200;
+AD %0009%0009this.statusNote%0020=%0020"";
+AD %0009%0009game.renderInGame();
+AD %0009%0009game.vga.fillRect(0,%0020151,%0020160,%00207,%00200);
+AD %0009%0009game.vga.drawText(game.exe,%0020"LIERO%00201.33%0020%0020(C)%00201998-99%0020METSA-ELAIN",%00202,%0020152,%002019);
+AD %0009%0009game.vga.freezeScreen();
+AD %0009%0009updateSettingsMenu();
+AD %0009}
+AD ~
+AD %0009public%0020Action%0020tick()%0020{
+AD %0009%0009menuCyclic%0020=%0020(menuCyclic%0020+%00201)%0020%0025%00205;
+AD %0009%0009game.vga.origpal.rotate(168,%0020174);
+AD %0009%0009if%0020(fadeValue%0020<%002032)%0020{
+AD %0009%0009%0009fadeValue%0020+=%00202;
+AD %0009%0009%0009if%0020(fadeValue%0020>%002032)%0020fadeValue%0020=%002032;
+AD %0009%0009}
+AD %0009%0009game.vga.pal.copyFrom(game.vga.origpal);
+AD %0009%0009if%0020(fadeValue%0020<%002032)%0020{
+AD %0009%0009%0009game.vga.pal.fade(fadeValue);
+AD %0009%0009}
+AD %0009%0009game.vga.activatePalette();
+AD ~
+AD %0009%0009return%0020switch%0020(subScreen)%0020{
+AD %0009%0009%0009case%0020MAIN%0020->%0020tickMain();
+AD %0009%0009%0009case%0020OPTIONS%0020->%0020tickOptions();
+AD %0009%0009%0009case%0020PLAYER1%0020->%0020tickPlayer(0);
+AD %0009%0009%0009case%0020PLAYER2%0020->%0020tickPlayer(1);
+AD %0009%0009%0009case%0020WEAPON_OPTIONS%0020->%0020tickWeaponOptions();
+AD %0009%0009};
+AD %0009}
+AD ~
+AD %0009private%0020Action%0020tickMain()%0020{
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_UP))%0020{
+AD %0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009mainSel--;
+AD %0009%0009%0009if%0020(mainSel%0020<%0020firstMenuItem)%0020mainSel%0020=%0020mainMenu.items.size()%0020-%00201;
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_DOWN))%0020{
+AD %0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009mainSel++;
+AD %0009%0009%0009if%0020(mainSel%0020>=%0020mainMenu.items.size())%0020mainSel%0020=%0020firstMenuItem;
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_F5))%0020{
+AD %0009%0009%0009saveOptions();
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_F6))%0020{
+AD %0009%0009%0009loadOptions();
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ENTER)%0020||%0020game.input.testKeyOnce(LieroInput.DOS_KP_ENTER)
+AD %0009%0009%0009%0009||%0020game.input.testKeyOnce(LieroInput.DOS_SPACE))%0020{
+AD %0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009return%0020switch%0020(mainSel)%0020{
+AD %0009%0009%0009%0009case%00200%0020->%0020Action.RESUME_GAME;
+AD %0009%0009%0009%0009case%00201%0020->%0020Action.NEW_GAME;
+AD %0009%0009%0009%0009case%00202%0020->%0020{
+AD %0009%0009%0009%0009%0009subScreen%0020=%0020SubScreen.OPTIONS;
+AD %0009%0009%0009%0009%0009optSel%0020=%00200;
+AD %0009%0009%0009%0009%0009updateSettingsMenu();
+AD %0009%0009%0009%0009%0009yield%0020Action.NONE;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%00203%0020->%0020Action.QUIT_REQUESTED;
+AD %0009%0009%0009%0009default%0020->%0020Action.NONE;
+AD %0009%0009%0009};
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ESC)%0020&&%0020firstMenuItem%0020==%00200)%0020{
+AD %0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009return%0020Action.RESUME_GAME;
+AD %0009%0009}
+AD %0009%0009return%0020Action.NONE;
+AD %0009}
+AD ~
+AD %0009private%0020Action%0020tickOptions()%0020{
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_UP))%0020{
+AD %0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009optSel%0020=%0020(optSel%0020-%00201%0020+%0020settingsMenu.items.size())%0020%0025%0020settingsMenu.items.size();
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_DOWN))%0020{
+AD %0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009optSel%0020=%0020(optSel%0020+%00201)%0020%0025%0020settingsMenu.items.size();
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_LEFT))%0020{
+AD %0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009settingLeftRight(-1,%0020optSel);
+AD %0009%0009%0009updateSettingsMenu();
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_RIGHT))%0020{
+AD %0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009settingLeftRight(1,%0020optSel);
+AD %0009%0009%0009updateSettingsMenu();
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ENTER)%0020||%0020game.input.testKeyOnce(LieroInput.DOS_KP_ENTER))%0020{
+AD %0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009if%0020(optSel%0020==%002012)%0020{
+AD %0009%0009%0009%0009subScreen%0020=%0020SubScreen.PLAYER1;
+AD %0009%0009%0009%0009playerSel%0020=%00200;
+AD %0009%0009%0009%0009updatePlayerMenu(0);
+AD %0009%0009%0009}%0020else%0020if%0020(optSel%0020==%002013)%0020{
+AD %0009%0009%0009%0009subScreen%0020=%0020SubScreen.PLAYER2;
+AD %0009%0009%0009%0009playerSel%0020=%00200;
+AD %0009%0009%0009%0009updatePlayerMenu(1);
+AD %0009%0009%0009}%0020else%0020if%0020(optSel%0020==%002014)%0020{
+AD %0009%0009%0009%0009subScreen%0020=%0020SubScreen.WEAPON_OPTIONS;
+AD %0009%0009%0009%0009weapSel%0020=%00200;
+AD %0009%0009%0009%0009weapTop%0020=%00200;
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009settingLeftRight(1,%0020optSel);
+AD %0009%0009%0009%0009updateSettingsMenu();
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ESC))%0020{
+AD %0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009subScreen%0020=%0020SubScreen.MAIN;
+AD %0009%0009}
+AD %0009%0009return%0020Action.NONE;
+AD %0009}
+AD ~
+AD %0009private%0020Action%0020tickPlayer(int%0020player)%0020{
+AD %0009%0009LieroSettings.WormSettings%0020ws%0020=%0020game.settings.wormSettings[player];
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_UP))%0020{
+AD %0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009playerSel%0020=%0020(playerSel%0020-%00201%0020+%002013)%0020%0025%002013;
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_DOWN))%0020{
+AD %0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009playerSel%0020=%0020(playerSel%0020+%00201)%0020%0025%002013;
+AD %0009%0009}
+AD %0009%0009if%0020(menuCyclic%0020==%00200%0020||%0020game.input.testKeyOnce(LieroInput.DOS_LEFT)%0020||%0020game.input.testKeyOnce(LieroInput.DOS_RIGHT))%0020{
+AD %0009%0009%0009boolean%0020left%0020=%0020game.input.testKey(LieroInput.DOS_LEFT);
+AD %0009%0009%0009boolean%0020right%0020=%0020game.input.testKey(LieroInput.DOS_RIGHT);
+AD %0009%0009%0009if%0020(playerSel%0020==%00201)%0020{
+AD %0009%0009%0009%0009if%0020(left%0020&&%0020ws.health%0020>%002010)%0020ws.health%0020-=%002010;
+AD %0009%0009%0009%0009if%0020(right%0020&&%0020ws.health%0020<%00201000)%0020ws.health%0020+=%002010;
+AD %0009%0009%0009%0009updatePlayerMenu(player);
+AD %0009%0009%0009}%0020else%0020if%0020(playerSel%0020>=%00202%0020&&%0020playerSel%0020<=%00204)%0020{
+AD %0009%0009%0009%0009int%0020ch%0020=%0020playerSel%0020-%00202;
+AD %0009%0009%0009%0009if%0020(left%0020&&%0020ws.rgb[ch]%0020>%00200)%0020ws.rgb[ch]--;
+AD %0009%0009%0009%0009if%0020(right%0020&&%0020ws.rgb[ch]%0020<%002063)%0020ws.rgb[ch]++;
+AD %0009%0009%0009%0009game.applyWormColours();
+AD %0009%0009%0009%0009updatePlayerMenu(player);
+AD %0009%0009%0009}%0020else%0020if%0020(playerSel%0020==%002012)%0020{
+AD %0009%0009%0009%0009if%0020(left%0020||%0020right)%0020{
+AD %0009%0009%0009%0009%0009game.input.releaseKey(LieroInput.DOS_LEFT);
+AD %0009%0009%0009%0009%0009game.input.releaseKey(LieroInput.DOS_RIGHT);
+AD %0009%0009%0009%0009%0009ws.controller%0020=%0020(ws.controller%0020+%00201)%0020&%00201;
+AD %0009%0009%0009%0009%0009updatePlayerMenu(player);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ENTER)%0020||%0020game.input.testKeyOnce(LieroInput.DOS_KP_ENTER))%0020{
+AD %0009%0009%0009if%0020(playerSel%0020==%002012)%0020{
+AD %0009%0009%0009%0009ws.controller%0020=%0020(ws.controller%0020+%00201)%0020&%00201;
+AD %0009%0009%0009%0009updatePlayerMenu(player);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ESC))%0020{
+AD %0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009subScreen%0020=%0020SubScreen.OPTIONS;
+AD %0009%0009}
+AD %0009%0009return%0020Action.NONE;
+AD %0009}
+AD ~
+AD %0009private%0020Action%0020tickWeaponOptions()%0020{
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_UP))%0020{
+AD %0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009if%0020(weapSel%0020>%00200)%0020weapSel--;
+AD %0009%0009%0009if%0020(weapTop%0020>%0020weapSel)%0020weapTop%0020=%0020weapSel;
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_DOWN))%0020{
+AD %0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009if%0020(weapSel%0020<%002039)%0020weapSel++;
+AD %0009%0009%0009if%0020(weapTop%0020+%002013%0020<%0020weapSel)%0020weapTop%0020=%0020weapSel%0020-%002013;
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_LEFT))%0020{
+AD %0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009int%0020wid%0020=%0020game.exe.weapOrder[weapSel];
+AD %0009%0009%0009game.settings.weapTable[wid]%0020=%0020(game.settings.weapTable[wid]%0020+%00202)%0020%0025%00203;
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_RIGHT)%0020||%0020game.input.testKeyOnce(LieroInput.DOS_ENTER))%0020{
+AD %0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009int%0020wid%0020=%0020game.exe.weapOrder[weapSel];
+AD %0009%0009%0009game.settings.weapTable[wid]%0020=%0020(game.settings.weapTable[wid]%0020+%00201)%0020%0025%00203;
+AD %0009%0009}
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ESC))%0020{
+AD %0009%0009%0009int%0020avail%0020=%00200;
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{
+AD %0009%0009%0009%0009if%0020(game.settings.weapTable[i]%0020==%00200)%0020avail++;
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(avail%0020>%00200)%0020{
+AD %0009%0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009%0009subScreen%0020=%0020SubScreen.OPTIONS;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020Action.NONE;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020settingLeftRight(int%0020delta,%0020int%0020item)%0020{
+AD %0009%0009LieroSettings%0020s%0020=%0020game.settings;
+AD %0009%0009switch%0020(item)%0020{
+AD %0009%0009%0009case%00200%0020->%0020s.gameMode%0020=%0020(s.gameMode%0020+%0020delta%0020+%00204)%0020%0025%00204;
+AD %0009%0009%0009case%00201%0020->%0020{
+AD %0009%0009%0009%0009if%0020(s.gameMode%0020==%0020LieroSettings.GM_KILL_EM_ALL)%0020{
+AD %0009%0009%0009%0009%0009s.lives%0020=%0020Math.max(1,%0020Math.min(999,%0020s.lives%0020+%0020delta));
+AD %0009%0009%0009%0009}%0020else%0020if%0020(s.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{
+AD %0009%0009%0009%0009%0009s.timeToLose%0020=%0020Math.max(10,%0020Math.min(3600,%0020s.timeToLose%0020+%0020delta%0020*%002010));
+AD %0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009s.flagsToWin%0020=%0020Math.max(1,%0020Math.min(999,%0020s.flagsToWin%0020+%0020delta));
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009case%00202%0020->%0020s.loadingTime%0020=%0020Math.max(0,%0020Math.min(999,%0020s.loadingTime%0020+%0020delta%0020*%002010));
+AD %0009%0009%0009case%00203%0020->%0020s.maxBonuses%0020=%0020Math.max(0,%0020Math.min(99,%0020s.maxBonuses%0020+%0020delta));
+AD %0009%0009%0009case%00204%0020->%0020s.namesOnBonuses%0020=%0020!s.namesOnBonuses;
+AD %0009%0009%0009case%00205%0020->%0020s.map%0020=%0020!s.map;
+AD %0009%0009%0009case%00206%0020->%0020s.blood%0020=%0020Math.max(0,%0020Math.min(500,%0020s.blood%0020+%0020delta%0020*%002010));
+AD %0009%0009%0009case%00207%0020->%0020s.randomLevel%0020=%0020!s.randomLevel;
+AD %0009%0009%0009case%00208%0020->%0020s.regenerateLevel%0020=%0020!s.regenerateLevel;
+AD %0009%0009%0009case%00209%0020->%0020s.shadow%0020=%0020!s.shadow;
+AD %0009%0009%0009case%002010%0020->%0020s.screenSync%0020=%0020!s.screenSync;
+AD %0009%0009%0009case%002011%0020->%0020s.loadChange%0020=%0020!s.loadChange;
+AD %0009%0009%0009default%0020->%0020{}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020void%0020updateSettingsMenu()%0020{
+AD %0009%0009LieroSettings%0020s%0020=%0020game.settings;
+AD %0009%0009settingsValues.items.get(0).text%0020=%0020GAME_MODE_NAMES[s.gameMode];
+AD %0009%0009if%0020(s.gameMode%0020==%0020LieroSettings.GM_KILL_EM_ALL)%0020{
+AD %0009%0009%0009settingsMenu.items.get(1).text%0020=%0020GAME_MODE_SPEC[0];
+AD %0009%0009%0009settingsValues.items.get(1).text%0020=%0020Integer.toString(s.lives);
+AD %0009%0009}%0020else%0020if%0020(s.gameMode%0020==%0020LieroSettings.GM_GAME_OF_TAG)%0020{
+AD %0009%0009%0009settingsMenu.items.get(1).text%0020=%0020GAME_MODE_SPEC[1];
+AD %0009%0009%0009settingsValues.items.get(1).text%0020=%0020LieroGame.timeToString(s.timeToLose);
+AD %0009%0009}%0020else%0020{
+AD %0009%0009%0009settingsMenu.items.get(1).text%0020=%0020GAME_MODE_SPEC[2];
+AD %0009%0009%0009settingsValues.items.get(1).text%0020=%0020Integer.toString(s.flagsToWin);
+AD %0009%0009}
+AD %0009%0009settingsValues.items.get(2).text%0020=%0020s.loadingTime%0020+%0020"%0025";
+AD %0009%0009settingsValues.items.get(3).text%0020=%0020Integer.toString(s.maxBonuses);
+AD %0009%0009settingsValues.items.get(4).text%0020=%0020ON_OFF[s.namesOnBonuses%0020?%00201%0020:%00200];
+AD %0009%0009settingsValues.items.get(5).text%0020=%0020ON_OFF[s.map%0020?%00201%0020:%00200];
+AD %0009%0009settingsValues.items.get(6).text%0020=%0020s.blood%0020+%0020"%0025";
+AD %0009%0009settingsValues.items.get(7).text%0020=%0020s.randomLevel%0020?%0020"RANDOM"%0020:%0020("\""%0020+%0020s.levelFile%0020+%0020"\"");
+AD %0009%0009settingsValues.items.get(8).text%0020=%0020ON_OFF[s.regenerateLevel%0020?%00201%0020:%00200];
+AD %0009%0009settingsValues.items.get(9).text%0020=%0020ON_OFF[s.shadow%0020?%00201%0020:%00200];
+AD %0009%0009settingsValues.items.get(10).text%0020=%0020ON_OFF[s.screenSync%0020?%00201%0020:%00200];
+AD %0009%0009settingsValues.items.get(11).text%0020=%0020ON_OFF[s.loadChange%0020?%00201%0020:%00200];
+AD %0009}
+AD ~
+AD %0009public%0020void%0020updatePlayerMenu(int%0020player)%0020{
+AD %0009%0009LieroSettings.WormSettings%0020ws%0020=%0020game.settings.wormSettings[player];
+AD %0009%0009playerValues.items.get(0).text%0020=%0020ws.name;
+AD %0009%0009playerValues.items.get(1).text%0020=%0020ws.health%0020+%0020"%0025";
+AD %0009%0009playerValues.items.get(2).text%0020=%0020Integer.toString(ws.rgb[0]);
+AD %0009%0009playerValues.items.get(3).text%0020=%0020Integer.toString(ws.rgb[1]);
+AD %0009%0009playerValues.items.get(4).text%0020=%0020Integer.toString(ws.rgb[2]);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00207;%0020i++)%0020{
+AD %0009%0009%0009playerValues.items.get(5%0020+%0020i).text%0020=%0020LieroInput.dosKeyName(ws.controls[i]);
+AD %0009%0009}
+AD %0009%0009playerValues.items.get(12).text%0020=%0020CONTROLLERS[ws.controller%0020&%00201];
+AD %0009}
+AD ~
+AD %0009private%0020void%0020saveOptions()%0020{
+AD %0009%0009if%0020(assetsDir%0020==%0020null)%0020return;
+AD %0009%0009try%0020{
+AD %0009%0009%0009game.settings.save(assetsDir.resolve("LIERO.OPT"));
+AD %0009%0009%0009statusNote%0020=%0020"SAVED%0020LIERO.OPT";
+AD %0009%0009}%0020catch%0020(IOException%0020ex)%0020{
+AD %0009%0009%0009statusNote%0020=%0020"SAVE%0020FAILED";
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020void%0020loadOptions()%0020{
+AD %0009%0009if%0020(assetsDir%0020==%0020null)%0020return;
+AD %0009%0009if%0020(game.settings.load(assetsDir.resolve("LIERO.OPT"),%0020assetsDir.resolve("NAMES.DAT"),%0020game.rand))%0020{
+AD %0009%0009%0009game.applyWormColours();
+AD %0009%0009%0009updateSettingsMenu();
+AD %0009%0009%0009statusNote%0020=%0020"LOADED%0020LIERO.OPT";
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020void%0020render()%0020{
+AD %0009%0009LieroVga%0020vga%0020=%0020game.vga;
+AD %0009%0009LieroExeData%0020exe%0020=%0020game.exe;
+AD %0009%0009vga.restoreFrozenScreen();
+AD ~
+AD %0009%0009//%0020Draw%0020basic%0020menu%0020footer%0020hints%0020on%0020left%0020viewport
+AD %0009%0009String%0020curOpt%0020=%0020statusNote.isEmpty()%0020?%0020"OPTIONS:%0020LIERO.OPT"%0020:%0020statusNote;
+AD %0009%0009vga.drawText(exe,%0020curOpt,%002036,%002066,%00200);
+AD %0009%0009vga.drawText(exe,%0020curOpt,%002035,%002065,%0020147);
+AD %0009%0009vga.drawText(exe,%0020"F5%0020-%0020SAVE%0020OPTIONS",%002036,%002074,%00200);
+AD %0009%0009vga.drawText(exe,%0020"F5%0020-%0020SAVE%0020OPTIONS",%002036,%002073,%002010);
+AD %0009%0009vga.drawText(exe,%0020"F6%0020-%0020LOAD%0020OPTIONS",%002036,%002081,%00200);
+AD %0009%0009vga.drawText(exe,%0020"F6%0020-%0020LOAD%0020OPTIONS",%002036,%002080,%002010);
+AD ~
+AD %0009%0009boolean%0020mainFocused%0020=%0020(subScreen%0020==%0020SubScreen.MAIN);
+AD %0009%0009mainMenu.draw(vga,%0020exe,%002053,%002020,%0020!mainFocused,%0020mainFocused%0020?%0020mainSel%0020:%0020-1,%0020firstMenuItem,%0020-1);
+AD ~
+AD %0009%0009if%0020(subScreen%0020==%0020SubScreen.OPTIONS)%0020{
+AD %0009%0009%0009settingsMenu.draw(vga,%0020exe,%0020178,%002020,%0020false,%0020optSel,%00200,%0020-1);
+AD %0009%0009%0009settingsValues.draw(vga,%0020exe,%0020273,%002020,%0020false,%0020optSel%0020<%002012%0020?%0020optSel%0020:%0020-1,%00200,%0020-1);
+AD %0009%0009}%0020else%0020if%0020(subScreen%0020==%0020SubScreen.PLAYER1%0020||%0020subScreen%0020==%0020SubScreen.PLAYER2)%0020{
+AD %0009%0009%0009int%0020pIdx%0020=%0020(subScreen%0020==%0020SubScreen.PLAYER1)%0020?%00200%0020:%00201;
+AD %0009%0009%0009LieroSettings.WormSettings%0020ws%0020=%0020game.settings.wormSettings[pIdx];
+AD %0009%0009%0009playerMenu.draw(vga,%0020exe,%0020178,%002020,%0020false,%0020playerSel,%00200,%0020-1);
+AD %0009%0009%0009playerValues.draw(vga,%0020exe,%0020273,%002020,%0020false,%0020playerSel,%00200,%0020-1);
+AD %0009%0009%0009for%0020(int%0020o%0020=%00202;%0020o%0020<=%00204;%0020o++)%0020{
+AD %0009%0009%0009%0009int%0020ypos%0020=%0020o%0020<<%00203;
+AD %0009%0009%0009%0009int%0020rgbVal%0020=%0020ws.rgb[o%0020-%00202];
+AD %0009%0009%0009%0009vga.drawRoundedBox(202,%0020ypos%0020+%002020,%0020o%0020==%0020playerSel%0020?%0020168%0020:%00200,%00207,%0020Math.max(1,%0020rgbVal%0020-%00201));
+AD %0009%0009%0009%0009vga.fillRect(203,%0020ypos%0020+%002021,%0020rgbVal,%00205,%0020ws.colour);
+AD %0009%0009%0009}
+AD %0009%0009%0009vga.drawRoundedBox(163,%002019,%00200,%002012,%002011);
+AD %0009%0009%0009vga.blitImage(game.sprites.worm[pIdx][1][2],%0020163,%002020,%002016,%002016);
+AD %0009%0009}%0020else%0020if%0020(subScreen%0020==%0020SubScreen.WEAPON_OPTIONS)%0020{
+AD %0009%0009%0009vga.drawRoundedBox(178,%002012,%00200,%0020134,%0020136);
+AD %0009%0009%0009for%0020(int%0020row%0020=%00200;%0020row%0020<%002014;%0020row++)%0020{
+AD %0009%0009%0009%0009int%0020idx%0020=%0020weapTop%0020+%0020row;
+AD %0009%0009%0009%0009if%0020(idx%0020>=%002040)%0020break;
+AD %0009%0009%0009%0009int%0020wid%0020=%0020exe.weapOrder[idx];
+AD %0009%0009%0009%0009int%0020y%0020=%002020%0020+%0020row%0020*%00208;
+AD %0009%0009%0009%0009boolean%0020sel%0020=%0020(idx%0020==%0020weapSel);
+AD %0009%0009%0009%0009String%0020name%0020=%0020exe.weapons[wid].name;
+AD %0009%0009%0009%0009String%0020stateStr%0020=%0020WEAP_STATES[game.settings.weapTable[wid]];
+AD %0009%0009%0009%0009if%0020(sel)%0020{
+AD %0009%0009%0009%0009%0009vga.drawRoundedBox(182,%0020y%0020-%00201,%00200,%00207,%0020126);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009vga.drawText(exe,%0020name,%0020184,%0020y,%0020sel%0020?%0020168%0020:%002048);
+AD %0009%0009%0009%0009int%0020sw%0020=%0020vga.getTextWidth(exe,%0020stateStr);
+AD %0009%0009%0009%0009vga.drawText(exe,%0020stateStr,%0020306%0020-%0020sw,%0020y,%0020sel%0020?%0020168%0020:%00207);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroOneThirdApp.java
+HUNK_BEGIN 7 1 7 0
+CB import%0020java.awt.Color;
+CB import%0020java.awt.Graphics2D;
+RM import%0020java.awt.event.KeyEvent;
+CA import%0020java.io.IOException;
+CA import%0020java.nio.file.Path;
+HUNK_END
+HUNK_BEGIN 13 1 12 4
+CB /**
+CB %0020*%0020Liero%00201%2153%0020%2014%00201:1%0020translation%0020of%0020Liero%00201.33's%0020MAIN_GAME%0020procedures%0020running%0020on
+RM %0020*%0020three%0020thin%0020hardware%0020shims%0020(LieroVga,%0020LieroAudio,%0020LieroInput).
+AD %0020*%0020three%0020thin%0020hardware%0020shims:
+AD %0020*%0020%0020%00201.%0020LieroVga%0020%0020%0020(VGA%0020Mode%002013h%0020320x200%00208-bit%0020paletted%0020framebuffer%0020+%0020blitters)
+AD %0020*%0020%0020%00202.%0020LieroAudio%0020(SMIX%00208-channel%002022,050%0020Hz%0020mixer%0020->%0020CompactAudio)
+AD %0020*%0020%0020%00203.%0020LieroInput%0020(DOS%0020177-scancode%0020keyboard%0020matrix%0020+%002070%0020Hz%0020step%0020loop)
+CA %0020*/
+CA public%0020final%0020class%0020LieroOneThirdApp%0020implements%0020StudioApp%0020{
+HUNK_END
+HUNK_BEGIN 17 0 19 6
+CB public%0020final%0020class%0020LieroOneThirdApp%0020implements%0020StudioApp%0020{
+CB ~
+AD %0009public%0020enum%0020State%0020{
+AD %0009%0009MAIN_MENU,
+AD %0009%0009WEAPON_SELECT,
+AD %0009%0009IN_GAME
+AD %0009}
+AD ~
+CA %0009private%0020StudioContext%0020ctx;
+CA %0009private%0020Path%0020assetsDir;
+HUNK_END
+HUNK_BEGIN 27 0 35 3
+CB %0009private%0020LieroSettings%0020settings;
+CB %0009private%0020LieroGame%0020game;
+AD %0009private%0020LieroMenus%0020menus;
+AD %0009private%0020LieroWeapSel%0020weapSel;
+AD %0009private%0020State%0020state%0020=%0020State.MAIN_MENU;
+CA %0009private%0020double%0020accum%0020=%00200.0;
+CA %0009private%0020long%0020ticks%0020=%00200;
+HUNK_END
+HUNK_BEGIN 45 1 56 3
+CB %0009%0009%0009LieroRand%0020optRand%0020=%0020new%0020LieroRand(ctx.seed());
+CB %0009%0009%0009this.settings.load(ctx.assetPath("LIERO.OPT"),%0020ctx.assetPath("NAMES.DAT"),%0020optRand);
+RM %0009%0009%0009this.settings.wormSettings[0].controller%0020=%00201;
+AD ~
+AD %0009%0009%0009//%0020Ensure%0020P1%0020defaults%0020to%0020human-playable%0020WASD%0020+%0020Space%0020+%0020Shift%0020+%0020E%0020if%0020LIERO.OPT%0020had%0020legacy%0020DOS%0020scancodes
+AD %0009%0009%0009this.settings.wormSettings[0].controller%0020=%00200;
+CA %0009%0009%0009this.settings.wormSettings[1].controller%0020=%00201;
+CA %0009%0009%0009this.game%0020=%0020new%0020LieroGame(exe,%0020sprites,%0020audio,%0020input,%0020vga,%0020settings,%0020ctx.seed());
+HUNK_END
+HUNK_BEGIN 48 2 61 10
+CB %0009%0009%0009this.settings.wormSettings[1].controller%0020=%00201;
+CB %0009%0009%0009this.game%0020=%0020new%0020LieroGame(exe,%0020sprites,%0020audio,%0020input,%0020vga,%0020settings,%0020ctx.seed());
+RM %0009%0009%0009this.game.startNewGame(assetsDir);
+RM %0009%0009%0009this.audio.start();
+AD %0009%0009%0009this.game.generateOrLoadLevel(assetsDir);
+AD %0009%0009%0009this.game.startNewGame(assetsDir);
+AD %0009%0009%0009this.game.gameStarted%0020=%0020false;
+AD ~
+AD %0009%0009%0009this.menus%0020=%0020new%0020LieroMenus(game,%0020assetsDir);
+AD %0009%0009%0009this.weapSel%0020=%0020new%0020LieroWeapSel(game);
+AD %0009%0009%0009this.menus.enter(false);
+AD %0009%0009%0009this.state%0020=%0020State.MAIN_MENU;
+AD %0009%0009%0009this.audio.start();
+AD ~
+CA %0009%0009%0009ctx.log("Liero%00201%2153%0020(1:1)%0020ready:%0020LIERO.EXE%0020("%0020+%0020exe.exeSize%0020+%0020"%0020B),%0020"
+CA %0009%0009%0009%0009%0009+%0020exe.weapons.length%0020+%0020"%0020weapons,%0020"%0020+%0020soundBank.count()%0020+%0020"%0020SFX");
+HUNK_END
+HUNK_BEGIN 65 1 86 1
+CB %0009%0009double%0020stepDt%0020=%00201.0%0020/%002070.0;
+CB %0009%0009while%0020(accum%0020>=%0020stepDt)%0020{
+RM %0009%0009%0009game.processFrame();
+AD %0009%0009%0009tick70Hz();
+CA %0009%0009%0009accum%0020-=%0020stepDt;
+CA %0009%0009}
+HUNK_END
+HUNK_BEGIN 70 0 91 60
+CB %0009}
+CB ~
+AD %0009private%0020void%0020tick70Hz()%0020{
+AD %0009%0009switch%0020(state)%0020{
+AD %0009%0009%0009case%0020MAIN_MENU%0020->%0020{
+AD %0009%0009%0009%0009LieroMenus.Action%0020act%0020=%0020menus.tick();
+AD %0009%0009%0009%0009if%0020(act%0020==%0020LieroMenus.Action.NEW_GAME)%0020{
+AD %0009%0009%0009%0009%0009if%0020(settings.regenerateLevel)%0020{
+AD %0009%0009%0009%0009%0009%0009game.generateOrLoadLevel(assetsDir);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009game.startNewGame(assetsDir);
+AD %0009%0009%0009%0009%0009weapSel.begin();
+AD %0009%0009%0009%0009%0009state%0020=%0020State.WEAPON_SELECT;
+AD %0009%0009%0009%0009}%0020else%0020if%0020(act%0020==%0020LieroMenus.Action.RESUME_GAME%0020&&%0020game.gameStarted)%0020{
+AD %0009%0009%0009%0009%0009state%0020=%0020State.IN_GAME;
+AD %0009%0009%0009%0009}%0020else%0020if%0020(act%0020==%0020LieroMenus.Action.QUIT_REQUESTED)%0020{
+AD %0009%0009%0009%0009%0009menus.enter(game.gameStarted);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009case%0020WEAPON_SELECT%0020->%0020{
+AD %0009%0009%0009%0009if%0020(input.testKeyOnce(LieroInput.DOS_ESC))%0020{
+AD %0009%0009%0009%0009%0009audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009%0009%0009menus.enter(false);
+AD %0009%0009%0009%0009%0009state%0020=%0020State.MAIN_MENU;
+AD %0009%0009%0009%0009}%0020else%0020if%0020(weapSel.tick())%0020{
+AD %0009%0009%0009%0009%0009//%0020Apply%0020chosen%0020weapons%0020to%0020worms%0020and%0020launch%0020live%0020match
+AD %0009%0009%0009%0009%0009for%0020(LieroGame.Worm%0020w%0020:%0020game.worms)%0020{
+AD %0009%0009%0009%0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020LieroSettings.SELECTABLE_WEAPONS;%0020j++)%0020{
+AD %0009%0009%0009%0009%0009%0009%0009int%0020wid%0020=%0020exe.weapOrder[w.settings.weapons[j]];
+AD %0009%0009%0009%0009%0009%0009%0009w.weapons[j].id%0020=%0020wid;
+AD %0009%0009%0009%0009%0009%0009%0009w.weapons[j].ammo%0020=%0020Math.max(1,%0020exe.weapons[wid].ammo);
+AD %0009%0009%0009%0009%0009%0009%0009w.weapons[j].available%0020=%0020true;
+AD %0009%0009%0009%0009%0009%0009%0009w.weapons[j].loadingLeft%0020=%00200;
+AD %0009%0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009game.gameStarted%0020=%0020true;
+AD %0009%0009%0009%0009%0009state%0020=%0020State.IN_GAME;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009case%0020IN_GAME%0020->%0020{
+AD %0009%0009%0009%0009if%0020(input.testKeyOnce(LieroInput.DOS_ESC))%0020{
+AD %0009%0009%0009%0009%0009audio.stopAll();
+AD %0009%0009%0009%0009%0009audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009%0009%0009menus.enter(!game.gameOver);
+AD %0009%0009%0009%0009%0009state%0020=%0020State.MAIN_MENU;
+AD %0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(game.gameOver%0020&&%0020(input.testKeyOnce(LieroInput.DOS_ENTER)%0020||%0020input.testKeyOnce(LieroInput.DOS_SPACE)))%0020{
+AD %0009%0009%0009%0009%0009audio.stopAll();
+AD %0009%0009%0009%0009%0009menus.enter(false);
+AD %0009%0009%0009%0009%0009state%0020=%0020State.MAIN_MENU;
+AD %0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(input.testKeyOnce(LieroInput.DOS_N))%0020{
+AD %0009%0009%0009%0009%0009game.generateOrLoadLevel(assetsDir);
+AD %0009%0009%0009%0009%0009game.startNewGame(assetsDir);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009game.processFrame();
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+CA %0009@Override
+CA %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020width,%0020int%0020height)%0020{
+HUNK_END
+HUNK_BEGIN 79 1 160 5
+CB %0009%0009%0009return;
+CB %0009%0009}
+RM %0009%0009game.renderInGame();
+AD %0009%0009switch%0020(state)%0020{
+AD %0009%0009%0009case%0020MAIN_MENU%0020->%0020menus.render();
+AD %0009%0009%0009case%0020WEAPON_SELECT%0020->%0020weapSel.render();
+AD %0009%0009%0009case%0020IN_GAME%0020->%0020game.renderInGame();
+AD %0009%0009}
+CA %0009%0009vga.present(g,%0020width,%0020height);
+CA %0009}
+HUNK_END
+HUNK_BEGIN 85 6 170 2
+CB %0009@Override
+CB %0009public%0020void%0020onKey(int%0020keyCode,%0020boolean%0020pressed)%0020{
+RM %0009%0009if%0020(input%0020==%0020null%0020||%0020game%0020==%0020null)%0020return;
+RM %0009%0009input.onJavaKey(keyCode,%0020pressed);
+RM %0009%0009if%0020(pressed%0020&&%0020keyCode%0020==%0020KeyEvent.VK_N)%0020{
+RM %0009%0009%0009game.generateOrLoadLevel(assetsDir);
+RM %0009%0009%0009game.startNewGame(assetsDir);
+RM %0009%0009}
+AD %0009%0009if%0020(input%0020==%0020null)%0020return;
+AD %0009%0009input.onJavaKey(keyCode,%0020pressed);
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 93 0 174 16
+CB %0009}
+CB ~
+AD %0009public%0020State%0020state()%0020{
+AD %0009%0009return%0020state;
+AD %0009}
+AD ~
+AD %0009public%0020LieroGame%0020game()%0020{
+AD %0009%0009return%0020game;
+AD %0009}
+AD ~
+AD %0009public%0020LieroAudio%0020audio()%0020{
+AD %0009%0009return%0020audio;
+AD %0009}
+AD ~
+AD %0009public%0020LieroSettings%0020settings()%0020{
+AD %0009%0009return%0020settings;
+AD %0009}
+AD ~
+CA %0009@Override
+CA %0009public%0020String%0020statusLine()%0020{
+HUNK_END
+HUNK_BEGIN 97 1 194 5
+CB %0009%0009if%0020(loadError%0020!=%0020null)%0020return%0020"ERROR:%0020"%0020+%0020loadError;
+CB %0009%0009if%0020(game%0020==%0020null)%0020return%0020"INIT";
+RM %0009%0009return%0020"LIERO%00201%2153%0020|%0020P1%0020"%0020+%0020game.worms.get(0).kills%0020+%0020"%0020-%0020"%0020+%0020game.worms.get(1).kills%0020+%0020"%0020P2";
+AD %0009%0009return%0020switch%0020(state)%0020{
+AD %0009%0009%0009case%0020MAIN_MENU%0020->%0020"LIERO%00201%2153%0020|%0020MAIN%0020MENU%0020(ENTER:%0020PLAY,%0020ARROWS:%0020NAV,%0020ESC:%0020BACK)";
+AD %0009%0009%0009case%0020WEAPON_SELECT%0020->%0020"LIERO%00201%2153%0020|%0020WEAPON%0020SELECT%0020(ARROWS:%0020PICK,%0020SPACE/ENTER:%0020READY)";
+AD %0009%0009%0009case%0020IN_GAME%0020->%0020"LIERO%00201%2153%0020|%0020P1%0020"%0020+%0020game.worms.get(0).kills%0020+%0020"%0020-%0020"%0020+%0020game.worms.get(1).kills%0020+%0020"%0020P2%0020(ESC:%0020MENU)";
+AD %0009%0009};
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 106 0 207 1
+CB %0009%0009return%0020switch%0020(key)%0020{
+CB %0009%0009%0009case%0020"cycles"%0020->%0020game.cycles;
+AD %0009%0009%0009case%0020"state"%0020->%0020state.ordinal();
+CA %0009%0009%0009case%0020"p1_health"%0020->%0020game.worms.get(0).health;
+CA %0009%0009%0009case%0020"p2_health"%0020->%0020game.worms.get(1).health;
+HUNK_END
+HUNK_BEGIN 110 0 212 1
+CB %0009%0009%0009case%0020"p1_kills"%0020->%0020game.worms.get(0).kills;
+CB %0009%0009%0009case%0020"p2_kills"%0020->%0020game.worms.get(1).kills;
+AD %0009%0009%0009case%0020"sfx_played"%0020->%0020audio%0020!=%0020null%0020?%0020audio.totalPlayed()%0020:%00200.0;
+CA %0009%0009%0009default%0020->%0020Double.NaN;
+CA %0009%0009};
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroWeapSel.java
+HUNK_BEGIN 0 0 0 214
+AD package%0020project;
+AD ~
+AD /**
+AD %0020*%00201:1%0020non-blocking%0020translation%0020of%0020Liero%00201.33's%0020Weapon%0020Selection%0020screen%0020(weapsel.cpp).
+AD %0020*%0020Both%0020players%0020choose%00205%0020weapons%0020from%0020all%002040%0020weapons%0020in%0020LIERO.EXE's%0020weapOrder,
+AD %0020*%0020respecting%0020weapTable%0020availability,%0020with%0020Randomize,%0020Done,%0020and%0020CPU%0020auto-ready.
+AD %0020*/
+AD public%0020final%0020class%0020LieroWeapSel%0020{
+AD ~
+AD %0009private%0020final%0020LieroGame%0020game;
+AD %0009private%0020final%0020LieroMenus.Menu[]%0020menus%0020=%0020{new%0020LieroMenus.Menu(false),%0020new%0020LieroMenus.Menu(false)};
+AD %0009private%0020final%0020int[]%0020curSel%0020=%0020new%0020int[2];
+AD %0009private%0020final%0020boolean[]%0020isReady%0020=%0020new%0020boolean[2];
+AD %0009private%0020int%0020fadeValue%0020=%00200;
+AD ~
+AD %0009public%0020LieroWeapSel(LieroGame%0020game)%0020{
+AD %0009%0009this.game%0020=%0020game;
+AD %0009}
+AD ~
+AD %0009public%0020void%0020begin()%0020{
+AD %0009%0009int%0020enabledWeaps%0020=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{
+AD %0009%0009%0009if%0020(game.settings.weapTable[i]%0020==%00200)%0020enabledWeaps++;
+AD %0009%0009}
+AD %0009%0009if%0020(enabledWeaps%0020==%00200)%0020{
+AD %0009%0009%0009game.settings.weapTable[0]%0020=%00200;
+AD %0009%0009%0009enabledWeaps%0020=%00201;
+AD %0009%0009}
+AD %0009%0009boolean%0020enoughWeapons%0020=%0020enabledWeaps%0020>=%0020LieroSettings.SELECTABLE_WEAPONS;
+AD ~
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{
+AD %0009%0009%0009menus[i].items.clear();
+AD %0009%0009%0009boolean[]%0020weapUsed%0020=%0020new%0020boolean[40];
+AD %0009%0009%0009LieroGame.Worm%0020worm%0020=%0020game.worms.get(i);
+AD %0009%0009%0009LieroSettings.WormSettings%0020ws%0020=%0020worm.settings;
+AD ~
+AD %0009%0009%0009menus[i].items.add(new%0020LieroMenus.MenuItem(1,%00201,%0020"RANDOMIZE"));
+AD ~
+AD %0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020LieroSettings.SELECTABLE_WEAPONS;%0020j++)%0020{
+AD %0009%0009%0009%0009int%0020orderIdx%0020=%0020ws.weapons[j];
+AD %0009%0009%0009%0009if%0020(orderIdx%0020<%00200%0020||%0020orderIdx%0020>=%002040)%0020{
+AD %0009%0009%0009%0009%0009orderIdx%0020=%0020game.rand.nextInt(40);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009int%0020guard%0020=%00200;
+AD %0009%0009%0009%0009while%0020(guard++%0020<%0020200)%0020{
+AD %0009%0009%0009%0009%0009int%0020w%0020=%0020game.exe.weapOrder[orderIdx];
+AD %0009%0009%0009%0009%0009if%0020((!enoughWeapons%0020||%0020!weapUsed[w])%0020&&%0020game.settings.weapTable[w]%0020==%00200)%0020{
+AD %0009%0009%0009%0009%0009%0009break;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009orderIdx%0020=%0020game.rand.nextInt(40);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009ws.weapons[j]%0020=%0020orderIdx;
+AD %0009%0009%0009%0009int%0020w%0020=%0020game.exe.weapOrder[orderIdx];
+AD %0009%0009%0009%0009weapUsed[w]%0020=%0020true;
+AD %0009%0009%0009%0009worm.weapons[j].id%0020=%0020w;
+AD %0009%0009%0009%0009worm.weapons[j].ammo%0020=%0020Math.max(1,%0020game.exe.weapons[w].ammo);
+AD %0009%0009%0009%0009worm.weapons[j].available%0020=%0020true;
+AD %0009%0009%0009%0009worm.weapons[j].loadingLeft%0020=%00200;
+AD %0009%0009%0009%0009worm.weapons[j].delayLeft%0020=%00200;
+AD %0009%0009%0009%0009menus[i].items.add(new%0020LieroMenus.MenuItem(48,%002048,%0020game.exe.weapons[w].name));
+AD %0009%0009%0009}
+AD ~
+AD %0009%0009%0009menus[i].items.add(new%0020LieroMenus.MenuItem(10,%002010,%0020"DONE"));
+AD %0009%0009%0009worm.currentWeapon%0020=%00200;
+AD %0009%0009%0009curSel[i]%0020=%00200;
+AD %0009%0009%0009isReady[i]%0020=%0020(ws.controller%0020!=%00200);
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020Freeze%0020backdrop%0020over%0020the%0020newly%0020generated%0020level
+AD %0009%0009game.renderInGame();
+AD %0009%0009LieroVga%0020vga%0020=%0020game.vga;
+AD %0009%0009LieroExeData%0020exe%0020=%0020game.exe;
+AD %0009%0009String%0020title%0020=%0020"SELECT%0020YOUR%0020WEAPONS";
+AD %0009%0009vga.drawRoundedBox(114,%00202,%00200,%00207,%0020vga.getTextWidth(exe,%0020title));
+AD %0009%0009vga.drawText(exe,%0020title,%0020116,%00203,%002050);
+AD ~
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{
+AD %0009%0009%0009LieroSettings.WormSettings%0020ws%0020=%0020game.settings.wormSettings[i];
+AD %0009%0009%0009int%0020w%0020=%0020vga.getTextWidth(exe,%0020ws.name);
+AD %0009%0009%0009vga.drawRoundedBox(ws.selWeapX%0020+%002029%0020-%0020w%0020/%00202,%002018,%00200,%00207,%0020w);
+AD %0009%0009%0009vga.drawText(exe,%0020ws.name,%0020ws.selWeapX%0020+%002031%0020-%0020w%0020/%00202,%002019,%0020ws.colour%0020+%00201);
+AD %0009%0009}
+AD %0009%0009String%0020levText%0020=%0020game.settings.randomLevel%0020||%0020game.settings.levelFile.isEmpty()
+AD %0009%0009%0009%0009?%0020"LEVEL:%0020RANDOM"
+AD %0009%0009%0009%0009:%0020("LEVEL:%0020"%0020+%0020game.settings.levelFile);
+AD %0009%0009vga.drawText(exe,%0020levText,%00204,%0020162,%002050);
+AD %0009%0009vga.freezeScreen();
+AD %0009%0009fadeValue%0020=%00200;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Advances%0020weapon%0020selection%0020by%0020one%002070%0020Hz%0020tick.%0020Returns%0020true%0020when%0020both%0020players%0020are%0020ready.
+AD %0009%0020*/
+AD %0009public%0020boolean%0020tick()%0020{
+AD %0009%0009game.vga.origpal.rotate(168,%0020174);
+AD %0009%0009if%0020(fadeValue%0020<%002032)%0020{
+AD %0009%0009%0009fadeValue%0020+=%00202;
+AD %0009%0009%0009if%0020(fadeValue%0020>%002032)%0020fadeValue%0020=%002032;
+AD %0009%0009}
+AD %0009%0009game.vga.pal.copyFrom(game.vga.origpal);
+AD %0009%0009if%0020(fadeValue%0020<%002032)%0020game.vga.pal.fade(fadeValue);
+AD %0009%0009game.vga.activatePalette();
+AD ~
+AD %0009%0009//%0020Quick-confirm%0020with%0020Enter%0020if%0020both%0020are%0020CPU%0020or%0020user%0020hits%0020Enter%0020to%0020jump%0020straight%0020into%0020match
+AD %0009%0009if%0020(game.input.testKeyOnce(LieroInput.DOS_ENTER)%0020||%0020game.input.testKeyOnce(LieroInput.DOS_KP_ENTER))%0020{
+AD %0009%0009%0009isReady[0]%0020=%0020true;
+AD %0009%0009%0009isReady[1]%0020=%0020true;
+AD %0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009return%0020true;
+AD %0009%0009}
+AD ~
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{
+AD %0009%0009%0009if%0020(isReady[i])%0020continue;
+AD %0009%0009%0009LieroGame.Worm%0020worm%0020=%0020game.worms.get(i);
+AD %0009%0009%0009LieroSettings.WormSettings%0020ws%0020=%0020worm.settings;
+AD %0009%0009%0009int%0020weapSlot%0020=%0020curSel[i]%0020-%00201;
+AD ~
+AD %0009%0009%0009if%0020(weapSlot%0020>=%00200%0020&&%0020weapSlot%0020<%0020LieroSettings.SELECTABLE_WEAPONS)%0020{
+AD %0009%0009%0009%0009if%0020(game.input.testKeyOnce(ws.controls[LieroSettings.CTRL_LEFT])
+AD %0009%0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020game.input.testKeyOnce(LieroInput.DOS_LEFT)))%0020{
+AD %0009%0009%0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009%0009%0009cycleSlot(i,%0020weapSlot,%0020-1);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(game.input.testKeyOnce(ws.controls[LieroSettings.CTRL_RIGHT])
+AD %0009%0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020game.input.testKeyOnce(LieroInput.DOS_RIGHT)))%0020{
+AD %0009%0009%0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009%0009%0009cycleSlot(i,%0020weapSlot,%00201);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD ~
+AD %0009%0009%0009if%0020(game.input.testKeyOnce(ws.controls[LieroSettings.CTRL_UP])
+AD %0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020game.input.testKeyOnce(LieroInput.DOS_UP)))%0020{
+AD %0009%0009%0009%0009game.audio.play(26,%0020-1,%00200);
+AD %0009%0009%0009%0009int%0020s%0020=%0020menus[i].items.size();
+AD %0009%0009%0009%0009curSel[i]%0020=%0020(curSel[i]%0020-%00201%0020+%0020s)%0020%0025%0020s;
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(game.input.testKeyOnce(ws.controls[LieroSettings.CTRL_DOWN])
+AD %0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020game.input.testKeyOnce(LieroInput.DOS_DOWN)))%0020{
+AD %0009%0009%0009%0009game.audio.play(25,%0020-1,%00200);
+AD %0009%0009%0009%0009int%0020s%0020=%0020menus[i].items.size();
+AD %0009%0009%0009%0009curSel[i]%0020=%0020(curSel[i]%0020+%00201)%0020%0025%0020s;
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(game.input.testKeyOnce(ws.controls[LieroSettings.CTRL_FIRE])
+AD %0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020game.input.testKeyOnce(LieroInput.DOS_SPACE)))%0020{
+AD %0009%0009%0009%0009if%0020(curSel[i]%0020==%00200)%0020{
+AD %0009%0009%0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009%0009%0009randomizePlayer(i);
+AD %0009%0009%0009%0009}%0020else%0020if%0020(curSel[i]%0020==%0020LieroSettings.SELECTABLE_WEAPONS%0020+%00201)%0020{
+AD %0009%0009%0009%0009%0009game.audio.play(27,%0020-1,%00200);
+AD %0009%0009%0009%0009%0009isReady[i]%0020=%0020true;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009return%0020isReady[0]%0020&&%0020isReady[1];
+AD %0009}
+AD ~
+AD %0009private%0020void%0020cycleSlot(int%0020player,%0020int%0020slot,%0020int%0020delta)%0020{
+AD %0009%0009LieroGame.Worm%0020worm%0020=%0020game.worms.get(player);
+AD %0009%0009LieroSettings.WormSettings%0020ws%0020=%0020worm.settings;
+AD %0009%0009int%0020idx%0020=%0020ws.weapons[slot];
+AD %0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002040;%0020t++)%0020{
+AD %0009%0009%0009idx%0020=%0020(idx%0020+%0020delta%0020+%002040)%0020%0025%002040;
+AD %0009%0009%0009int%0020wid%0020=%0020game.exe.weapOrder[idx];
+AD %0009%0009%0009if%0020(game.settings.weapTable[wid]%0020==%00200)%0020{
+AD %0009%0009%0009%0009ws.weapons[slot]%0020=%0020idx;
+AD %0009%0009%0009%0009worm.weapons[slot].id%0020=%0020wid;
+AD %0009%0009%0009%0009worm.weapons[slot].ammo%0020=%0020Math.max(1,%0020game.exe.weapons[wid].ammo);
+AD %0009%0009%0009%0009menus[player].items.get(slot%0020+%00201).text%0020=%0020game.exe.weapons[wid].name;
+AD %0009%0009%0009%0009break;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020void%0020randomizePlayer(int%0020player)%0020{
+AD %0009%0009LieroGame.Worm%0020worm%0020=%0020game.worms.get(player);
+AD %0009%0009LieroSettings.WormSettings%0020ws%0020=%0020worm.settings;
+AD %0009%0009boolean[]%0020used%0020=%0020new%0020boolean[40];
+AD %0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020LieroSettings.SELECTABLE_WEAPONS;%0020j++)%0020{
+AD %0009%0009%0009int%0020idx%0020=%0020game.rand.nextInt(40);
+AD %0009%0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002080;%0020t++)%0020{
+AD %0009%0009%0009%0009int%0020wid%0020=%0020game.exe.weapOrder[idx];
+AD %0009%0009%0009%0009if%0020(game.settings.weapTable[wid]%0020==%00200%0020&&%0020!used[wid])%0020{
+AD %0009%0009%0009%0009%0009used[wid]%0020=%0020true;
+AD %0009%0009%0009%0009%0009break;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009idx%0020=%0020game.rand.nextInt(40);
+AD %0009%0009%0009}
+AD %0009%0009%0009ws.weapons[j]%0020=%0020idx;
+AD %0009%0009%0009int%0020wid%0020=%0020game.exe.weapOrder[idx];
+AD %0009%0009%0009worm.weapons[j].id%0020=%0020wid;
+AD %0009%0009%0009worm.weapons[j].ammo%0020=%0020Math.max(1,%0020game.exe.weapons[wid].ammo);
+AD %0009%0009%0009menus[player].items.get(j%0020+%00201).text%0020=%0020game.exe.weapons[wid].name;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020void%0020render()%0020{
+AD %0009%0009LieroVga%0020vga%0020=%0020game.vga;
+AD %0009%0009LieroExeData%0020exe%0020=%0020game.exe;
+AD %0009%0009vga.restoreFrozenScreen();
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{
+AD %0009%0009%0009LieroSettings.WormSettings%0020ws%0020=%0020game.settings.wormSettings[i];
+AD %0009%0009%0009if%0020(!isReady[i])%0020{
+AD %0009%0009%0009%0009menus[i].draw(vga,%0020exe,%0020ws.selWeapX%0020-%00202,%002028,%0020false,%0020curSel[i],%00200,%0020-1);
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009String%0020readyTxt%0020=%0020"READY";
+AD %0009%0009%0009%0009int%0020w%0020=%0020vga.getTextWidth(exe,%0020readyTxt);
+AD %0009%0009%0009%0009vga.drawRoundedBox(ws.selWeapX%0020+%002029%0020-%0020w%0020/%00202,%002052,%00200,%00207,%0020w);
+AD %0009%0009%0009%0009vga.drawText(exe,%0020readyTxt,%0020ws.selWeapX%0020+%002031%0020-%0020w%0020/%00202,%002053,%002010);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 LieroMenus.java package%0020project;%000A%000Aimport%0020java.io.IOE
+KEY 40 INSERT 36 LieroMenus.java xception;%000Aimport%0020java.nio.file.Path;
+KEY 60 INSERT 72 LieroMenus.java %000Aimport%0020java.util.ArrayList;%000Aimport%0020
+KEY 80 INSERT 108 LieroMenus.java java.util.List;%000A%000A/**%000A%0020*%00201:1%0020non-bloc
+KEY 100 INSERT 144 LieroMenus.java king%0020translation%0020of%0020Liero%00201.33's%0020Men
+KEY 120 INSERT 180 LieroMenus.java u%0020/%0020MenuItem%0020(menu.cpp)%0020and%000A%0020*%0020Main%0020
+KEY 140 INSERT 216 LieroMenus.java Menu%0020/%0020Options%0020/%0020Player%00201%0020&%00202%0020/%0020Weap
+KEY 160 INSERT 252 LieroMenus.java on%0020Options%0020screens%0020(gfx.cpp).%000A%0020*/%000Apu
+KEY 180 INSERT 288 LieroMenus.java blic%0020final%0020class%0020LieroMenus%0020{%000A%000A%0009publ
+KEY 200 INSERT 324 LieroMenus.java ic%0020enum%0020Action%0020{%000A%0009%0009NONE,%000A%0009%0009NEW_GAME,
+KEY 220 INSERT 360 LieroMenus.java %000A%0009%0009RESUME_GAME,%000A%0009%0009QUIT_REQUESTED%000A%0009}%000A
+KEY 240 INSERT 396 LieroMenus.java %000A%0009public%0020enum%0020SubScreen%0020{%000A%0009%0009MAIN,%000A%0009%0009
+KEY 260 INSERT 432 LieroMenus.java OPTIONS,%000A%0009%0009PLAYER1,%000A%0009%0009PLAYER2,%000A%0009%0009WEA
+KEY 280 INSERT 468 LieroMenus.java PON_OPTIONS%000A%0009}%000A%000A%0009public%0020static%0020final
+KEY 300 INSERT 504 LieroMenus.java %0020class%0020MenuItem%0020{%000A%0009%0009public%0020int%0020colou
+KEY 320 INSERT 540 LieroMenus.java r;%000A%0009%0009public%0020int%0020disColour;%000A%0009%0009public%0020
+KEY 340 INSERT 576 LieroMenus.java String%0020text;%000A%000A%0009%0009public%0020MenuItem(int%0020
+KEY 360 INSERT 612 LieroMenus.java colour,%0020int%0020disColour,%0020String%0020text)%0020
+KEY 380 INSERT 648 LieroMenus.java {%000A%0009%0009%0009this.colour%0020=%0020colour;%000A%0009%0009%0009this.d
+KEY 400 INSERT 684 LieroMenus.java isColour%0020=%0020disColour;%000A%0009%0009%0009this.text%0020=
+KEY 420 INSERT 720 LieroMenus.java %0020text;%000A%0009%0009}%000A%000A%0009%0009public%0020void%0020draw(Liero
+KEY 440 INSERT 756 LieroMenus.java Vga%0020vga,%0020LieroExeData%0020exe,%0020int%0020x,%0020in
+KEY 460 INSERT 792 LieroMenus.java t%0020y,%0020boolean%0020selected,%0020boolean%0020disab
+KEY 480 INSERT 828 LieroMenus.java led,%0020boolean%0020centered)%0020{%000A%0009%0009%0009int%0020wid%0020
+KEY 500 INSERT 864 LieroMenus.java =%0020vga.getTextWidth(exe,%0020text);%000A%0009%0009%0009if
+KEY 520 INSERT 900 LieroMenus.java %0020(centered)%0020{%000A%0009%0009%0009%0009x%0020-=%0020(wid%0020>>%00201);%000A%0009
+KEY 540 INSERT 936 LieroMenus.java %0009%0009}%000A%0009%0009%0009if%0020(selected)%0020{%000A%0009%0009%0009%0009vga.drawR
+KEY 560 INSERT 972 LieroMenus.java oundedBox(x,%0020y,%00200,%00207,%0020wid);%000A%0009%0009%0009}%0020els
+KEY 580 INSERT 1008 LieroMenus.java e%0020{%000A%0009%0009%0009%0009vga.drawText(exe,%0020text,%0020x%0020+%0020
+KEY 600 INSERT 1044 LieroMenus.java 3,%0020y%0020+%00202,%00200);%000A%0009%0009%0009}%000A%0009%0009%0009int%0020c%0020=%0020disabl
+KEY 620 INSERT 1080 LieroMenus.java ed%0020?%0020disColour%0020:%0020(selected%0020?%0020168%0020:%0020c
+KEY 640 INSERT 1116 LieroMenus.java olour);%000A%0009%0009%0009vga.drawText(exe,%0020text,%0020x
+KEY 660 INSERT 1152 LieroMenus.java %0020+%00202,%0020y%0020+%00201,%0020c);%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020sta
+KEY 680 INSERT 1188 LieroMenus.java tic%0020final%0020class%0020Menu%0020{%000A%0009%0009public%0020fina
+KEY 700 INSERT 1224 LieroMenus.java l%0020List<MenuItem>%0020items%0020=%0020new%0020ArrayLi
+KEY 720 INSERT 1260 LieroMenus.java st<>();%000A%0009%0009public%0020int%0020itemHeight%0020=%00208;
+KEY 740 INSERT 1296 LieroMenus.java %000A%0009%0009public%0020boolean%0020centered;%000A%000A%0009%0009publi
+KEY 760 INSERT 1332 LieroMenus.java c%0020Menu(boolean%0020centered)%0020{%000A%0009%0009%0009this.c
+KEY 780 INSERT 1368 LieroMenus.java entered%0020=%0020centered;%000A%0009%0009}%000A%000A%0009%0009public%0020vo
+KEY 800 INSERT 1404 LieroMenus.java id%0020draw(LieroVga%0020vga,%0020LieroExeData%0020e
+KEY 820 INSERT 1440 LieroMenus.java xe,%0020int%0020x,%0020int%0020y,%0020boolean%0020disabled,%0020
+KEY 840 INSERT 1476 LieroMenus.java int%0020selection,%0020int%0020firstItem,%0020int%0020la
+KEY 860 INSERT 1512 LieroMenus.java stItem)%0020{%000A%0009%0009%0009int%0020last%0020=%0020lastItem%0020<%00200
+KEY 880 INSERT 1548 LieroMenus.java %0020?%0020items.size()%0020-%00201%0020:%0020Math.min(lastI
+KEY 900 INSERT 1584 LieroMenus.java tem,%0020items.size()%0020-%00201);%000A%0009%0009%0009int%0020cy%0020=%0020
+KEY 920 INSERT 1620 LieroMenus.java y;%000A%0009%0009%0009for%0020(int%0020c%0020=%0020firstItem;%0020c%0020<=%0020l
+KEY 940 INSERT 1656 LieroMenus.java ast;%0020c++)%0020{%000A%0009%0009%0009%0009if%0020(disabled)%0020{%000A%0009%0009%0009%0009
+KEY 960 INSERT 1692 LieroMenus.java %0009items.get(c).draw(vga,%0020exe,%0020x,%0020cy,%0020
+KEY 980 INSERT 1728 LieroMenus.java false,%0020true,%0020centered);%000A%0009%0009%0009%0009}%0020else%0020{
+KEY 1000 INSERT 1764 LieroMenus.java %000A%0009%0009%0009%0009%0009items.get(c).draw(vga,%0020exe,%0020x,
+KEY 1020 INSERT 1800 LieroMenus.java %0020cy,%0020c%0020==%0020selection,%0020false,%0020centered
+KEY 1040 INSERT 1836 LieroMenus.java );%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009cy%0020+=%0020itemHeight;%000A%0009%0009%0009}%000A
+KEY 1060 INSERT 1872 LieroMenus.java %0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020String
+KEY 1080 INSERT 1908 LieroMenus.java []%0020GAME_MODE_NAMES%0020=%0020{%000A%0009%0009"KILL'EM%0020AL
+KEY 1100 INSERT 1944 LieroMenus.java L",%000A%0009%0009"GAME%0020OF%0020TAG",%000A%0009%0009"CAPTURE%0020THE%0020
+KEY 1120 INSERT 1980 LieroMenus.java FLAG",%000A%0009%0009"SIMPLE%0020CTF"%000A%0009};%000A%0009private%0020s
+KEY 1140 INSERT 2016 LieroMenus.java tatic%0020final%0020String[]%0020GAME_MODE_SPEC%0020
+KEY 1160 INSERT 2052 LieroMenus.java =%0020{"LIVES",%0020"TIME%0020TO%0020LOSE",%0020"FLAGS%0020T
+KEY 1180 INSERT 2088 LieroMenus.java O%0020WIN"};%000A%0009private%0020static%0020final%0020Strin
+KEY 1200 INSERT 2124 LieroMenus.java g[]%0020ON_OFF%0020=%0020{"OFF",%0020"ON"};%000A%0009private
+KEY 1220 INSERT 2160 LieroMenus.java %0020static%0020final%0020String[]%0020CONTROLLERS%0020=
+KEY 1240 INSERT 2196 LieroMenus.java %0020{"HUMAN",%0020"CPU"};%000A%0009private%0020static%0020f
+KEY 1260 INSERT 2232 LieroMenus.java inal%0020String[]%0020WEAP_STATES%0020=%0020{"AVAILA
+KEY 1280 INSERT 2268 LieroMenus.java BLE",%0020"BONUS",%0020"BANNED"};%000A%000A%0009private%0020
+KEY 1300 INSERT 2304 LieroMenus.java final%0020LieroGame%0020game;%000A%0009private%0020final
+KEY 1320 INSERT 2340 LieroMenus.java %0020Path%0020assetsDir;%000A%0009private%0020final%0020Menu
+KEY 1340 INSERT 2376 LieroMenus.java %0020mainMenu%0020=%0020new%0020Menu(false);%000A%0009privat
+KEY 1360 INSERT 2412 LieroMenus.java e%0020final%0020Menu%0020settingsMenu%0020=%0020new%0020Menu
+KEY 1380 INSERT 2448 LieroMenus.java (false);%000A%0009private%0020final%0020Menu%0020setting
+KEY 1400 INSERT 2484 LieroMenus.java sValues%0020=%0020new%0020Menu(true);%000A%0009private%0020f
+KEY 1420 INSERT 2520 LieroMenus.java inal%0020Menu%0020playerMenu%0020=%0020new%0020Menu(fals
+KEY 1440 INSERT 2556 LieroMenus.java e);%000A%0009private%0020final%0020Menu%0020playerValues
+KEY 1460 INSERT 2592 LieroMenus.java %0020=%0020new%0020Menu(true);%000A%000A%0009public%0020SubScree
+KEY 1480 INSERT 2628 LieroMenus.java n%0020subScreen%0020=%0020SubScreen.MAIN;%000A%0009publi
+KEY 1500 INSERT 2664 LieroMenus.java c%0020int%0020firstMenuItem%0020=%00201;%0020//%00201%0020=%0020hide
+KEY 1520 INSERT 2700 LieroMenus.java %0020RESUME%0020GAME%0020until%0020a%0020match%0020has%0020start
+KEY 1540 INSERT 2736 LieroMenus.java ed;%00200%0020=%0020show%0020RESUME%0020GAME%000A%0009public%0020int
+KEY 1560 INSERT 2772 LieroMenus.java %0020mainSel%0020=%00201;%000A%0009public%0020int%0020optSel%0020=%00200
+KEY 1580 INSERT 2808 LieroMenus.java ;%000A%0009public%0020int%0020playerSel%0020=%00200;%000A%0009public
+KEY 1600 INSERT 2844 LieroMenus.java %0020int%0020weapSel%0020=%00200;%000A%0009public%0020int%0020weapTo
+KEY 1620 INSERT 2880 LieroMenus.java p%0020=%00200;%000A%0009private%0020int%0020fadeValue%0020=%00200;%000A%0009
+KEY 1640 INSERT 2916 LieroMenus.java private%0020int%0020menuCyclic%0020=%00200;%000A%0009private
+KEY 1660 INSERT 2952 LieroMenus.java %0020String%0020statusNote%0020=%0020"";%000A%000A%0009public%0020Li
+KEY 1680 INSERT 2988 LieroMenus.java eroMenus(LieroGame%0020game,%0020Path%0020assets
+KEY 1700 INSERT 3024 LieroMenus.java Dir)%0020{%000A%0009%0009this.game%0020=%0020game;%000A%0009%0009this.as
+KEY 1720 INSERT 3060 LieroMenus.java setsDir%0020=%0020assetsDir;%000A%0009%0009for%0020(LieroExe
+KEY 1740 INSERT 3096 LieroMenus.java Data.MenuEntry%0020e%0020:%0020game.exe.mainMenu
+KEY 1760 INSERT 3132 LieroMenus.java Entries)%0020{%000A%0009%0009%0009mainMenu.items.add(new
+KEY 1780 INSERT 3168 LieroMenus.java %0020MenuItem(e.colour,%0020e.disColour,%0020e.t
+KEY 1800 INSERT 3204 LieroMenus.java ext));%000A%0009%0009}%000A%0009%0009for%0020(LieroExeData.MenuE
+KEY 1820 INSERT 3240 LieroMenus.java ntry%0020e%0020:%0020game.exe.settingsMenuEntrie
+KEY 1840 INSERT 3276 LieroMenus.java s)%0020{%000A%0009%0009%0009settingsMenu.items.add(new%0020M
+KEY 1860 INSERT 3312 LieroMenus.java enuItem(e.colour,%0020e.disColour,%0020e.tex
+KEY 1880 INSERT 3348 LieroMenus.java t));%000A%0009%0009}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002012;%0020i
+KEY 1900 INSERT 3384 LieroMenus.java ++)%0020{%000A%0009%0009%0009settingsValues.items.add(ne
+KEY 1920 INSERT 3420 LieroMenus.java w%0020MenuItem(48,%00207,%0020""));%000A%0009%0009}%000A%0009%0009for%0020(L
+KEY 1940 INSERT 3456 LieroMenus.java ieroExeData.MenuEntry%0020e%0020:%0020game.exe.p
+KEY 1960 INSERT 3492 LieroMenus.java layerMenuEntries)%0020{%000A%0009%0009%0009playerMenu.it
+KEY 1980 INSERT 3528 LieroMenus.java ems.add(new%0020MenuItem(e.colour,%0020e.dis
+KEY 2000 INSERT 3564 LieroMenus.java Colour,%0020e.text));%000A%0009%0009}%000A%0009%0009for%0020(int%0020i%0020=
+KEY 2020 INSERT 3600 LieroMenus.java %00200;%0020i%0020<%002013;%0020i++)%0020{%000A%0009%0009%0009playerValues.i
+KEY 2040 INSERT 3636 LieroMenus.java tems.add(new%0020MenuItem(48,%00207,%0020""));%000A%0009
+KEY 2060 INSERT 3672 LieroMenus.java %0009}%000A%0009%0009updateSettingsMenu();%000A%0009}%000A%000A%0009publ
+KEY 2080 INSERT 3708 LieroMenus.java ic%0020void%0020enter(boolean%0020canResume)%0020{%000A%0009
+KEY 2100 INSERT 3744 LieroMenus.java %0009this.firstMenuItem%0020=%0020canResume%0020?%00200%0020
+KEY 2120 INSERT 3780 LieroMenus.java :%00201;%000A%0009%0009this.mainSel%0020=%0020canResume%0020?%00200%0020
+KEY 2140 INSERT 3816 LieroMenus.java :%00201;%000A%0009%0009this.subScreen%0020=%0020SubScreen.MA
+KEY 2160 INSERT 3852 LieroMenus.java IN;%000A%0009%0009this.fadeValue%0020=%00200;%000A%0009%0009this.sta
+KEY 2180 INSERT 3888 LieroMenus.java tusNote%0020=%0020"";%000A%0009%0009game.renderInGame();
+KEY 2200 INSERT 3924 LieroMenus.java %000A%0009%0009game.vga.fillRect(0,%0020151,%0020160,%00207,
+KEY 2220 INSERT 3960 LieroMenus.java %00200);%000A%0009%0009game.vga.drawText(game.exe,%0020"
+KEY 2240 INSERT 3996 LieroMenus.java LIERO%00201.33%0020%0020(C)%00201998-99%0020METSA-ELAIN"
+KEY 2260 INSERT 4032 LieroMenus.java ,%00202,%0020152,%002019);%000A%0009%0009game.vga.freezeScre
+KEY 2280 INSERT 4068 LieroMenus.java en();%000A%0009%0009updateSettingsMenu();%000A%0009}%000A%000A%0009p
+KEY 2300 INSERT 4104 LieroMenus.java ublic%0020Action%0020tick()%0020{%000A%0009%0009menuCyclic%0020=
+KEY 2320 INSERT 4140 LieroMenus.java %0020(menuCyclic%0020+%00201)%0020%0025%00205;%000A%0009%0009game.vga.or
+KEY 2340 INSERT 4176 LieroMenus.java igpal.rotate(168,%0020174);%000A%0009%0009if%0020(fadeVa
+KEY 2360 INSERT 4212 LieroMenus.java lue%0020<%002032)%0020{%000A%0009%0009%0009fadeValue%0020+=%00202;%000A%0009%0009%0009if
+KEY 2380 INSERT 4248 LieroMenus.java %0020(fadeValue%0020>%002032)%0020fadeValue%0020=%002032;%000A%0009%0009
+KEY 2400 INSERT 4284 LieroMenus.java }%000A%0009%0009game.vga.pal.copyFrom(game.vga.o
+KEY 2420 INSERT 4320 LieroMenus.java rigpal);%000A%0009%0009if%0020(fadeValue%0020<%002032)%0020{%000A%0009%0009%0009
+KEY 2440 INSERT 4356 LieroMenus.java game.vga.pal.fade(fadeValue);%000A%0009%0009}%000A%0009%0009
+KEY 2460 INSERT 4392 LieroMenus.java game.vga.activatePalette();%000A%000A%0009%0009retur
+KEY 2480 INSERT 4428 LieroMenus.java n%0020switch%0020(subScreen)%0020{%000A%0009%0009%0009case%0020MAIN%0020
+KEY 2500 INSERT 4464 LieroMenus.java ->%0020tickMain();%000A%0009%0009%0009case%0020OPTIONS%0020->%0020ti
+KEY 2520 INSERT 4500 LieroMenus.java ckOptions();%000A%0009%0009%0009case%0020PLAYER1%0020->%0020tick
+KEY 2540 INSERT 4536 LieroMenus.java Player(0);%000A%0009%0009%0009case%0020PLAYER2%0020->%0020tickPl
+KEY 2560 INSERT 4572 LieroMenus.java ayer(1);%000A%0009%0009%0009case%0020WEAPON_OPTIONS%0020->%0020t
+KEY 2580 INSERT 4608 LieroMenus.java ickWeaponOptions();%000A%0009%0009};%000A%0009}%000A%000A%0009privat
+KEY 2600 INSERT 4644 LieroMenus.java e%0020Action%0020tickMain()%0020{%000A%0009%0009if%0020(game.inp
+KEY 2620 INSERT 4680 LieroMenus.java ut.testKeyOnce(LieroInput.DOS_UP))%0020{
+KEY 2640 INSERT 4716 LieroMenus.java %000A%0009%0009%0009game.audio.play(26,%0020-1,%00200);%000A%0009%0009%0009m
+KEY 2660 INSERT 4752 LieroMenus.java ainSel--;%000A%0009%0009%0009if%0020(mainSel%0020<%0020firstMenu
+KEY 2680 INSERT 4788 LieroMenus.java Item)%0020mainSel%0020=%0020mainMenu.items.size(
+KEY 2700 INSERT 4824 LieroMenus.java )%0020-%00201;%000A%0009%0009}%000A%0009%0009if%0020(game.input.testKeyO
+KEY 2720 INSERT 4860 LieroMenus.java nce(LieroInput.DOS_DOWN))%0020{%000A%0009%0009%0009game.
+KEY 2740 INSERT 4896 LieroMenus.java audio.play(25,%0020-1,%00200);%000A%0009%0009%0009mainSel++;
+KEY 2760 INSERT 4932 LieroMenus.java %000A%0009%0009%0009if%0020(mainSel%0020>=%0020mainMenu.items.si
+KEY 2780 INSERT 4968 LieroMenus.java ze())%0020mainSel%0020=%0020firstMenuItem;%000A%0009%0009}%000A%0009
+KEY 2800 INSERT 5004 LieroMenus.java %0009if%0020(game.input.testKeyOnce(LieroInp
+KEY 2820 INSERT 5040 LieroMenus.java ut.DOS_F5))%0020{%000A%0009%0009%0009saveOptions();%000A%0009%0009}%000A
+KEY 2840 INSERT 5076 LieroMenus.java %0009%0009if%0020(game.input.testKeyOnce(LieroIn
+KEY 2860 INSERT 5112 LieroMenus.java put.DOS_F6))%0020{%000A%0009%0009%0009loadOptions();%000A%0009%0009}
+KEY 2880 INSERT 5148 LieroMenus.java %000A%0009%0009if%0020(game.input.testKeyOnce(LieroI
+KEY 2900 INSERT 5184 LieroMenus.java nput.DOS_ENTER)%0020||%0020game.input.testKe
+KEY 2920 INSERT 5220 LieroMenus.java yOnce(LieroInput.DOS_KP_ENTER)%000A%0009%0009%0009%0009|
+KEY 2940 INSERT 5256 LieroMenus.java |%0020game.input.testKeyOnce(LieroInput.
+KEY 2960 INSERT 5292 LieroMenus.java DOS_SPACE))%0020{%000A%0009%0009%0009game.audio.play(27,
+KEY 2980 INSERT 5328 LieroMenus.java %0020-1,%00200);%000A%0009%0009%0009return%0020switch%0020(mainSel)%0020
+KEY 3000 INSERT 5364 LieroMenus.java {%000A%0009%0009%0009%0009case%00200%0020->%0020Action.RESUME_GAME;%000A
+KEY 3020 INSERT 5400 LieroMenus.java %0009%0009%0009%0009case%00201%0020->%0020Action.NEW_GAME;%000A%0009%0009%0009%0009c
+KEY 3040 INSERT 5436 LieroMenus.java ase%00202%0020->%0020{%000A%0009%0009%0009%0009%0009subScreen%0020=%0020SubScree
+KEY 3060 INSERT 5472 LieroMenus.java n.OPTIONS;%000A%0009%0009%0009%0009%0009optSel%0020=%00200;%000A%0009%0009%0009%0009%0009upd
+KEY 3080 INSERT 5508 LieroMenus.java ateSettingsMenu();%000A%0009%0009%0009%0009%0009yield%0020Action
+KEY 3100 INSERT 5544 LieroMenus.java .NONE;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%00203%0020->%0020Action.QU
+KEY 3120 INSERT 5580 LieroMenus.java IT_REQUESTED;%000A%0009%0009%0009%0009default%0020->%0020Action.
+KEY 3140 INSERT 5616 LieroMenus.java NONE;%000A%0009%0009%0009};%000A%0009%0009}%000A%0009%0009if%0020(game.input.tes
+KEY 3160 INSERT 5652 LieroMenus.java tKeyOnce(LieroInput.DOS_ESC)%0020&&%0020firs
+KEY 3180 INSERT 5688 LieroMenus.java tMenuItem%0020==%00200)%0020{%000A%0009%0009%0009game.audio.play
+KEY 3200 INSERT 5724 LieroMenus.java (27,%0020-1,%00200);%000A%0009%0009%0009return%0020Action.RESUME
+KEY 3220 INSERT 5760 LieroMenus.java _GAME;%000A%0009%0009}%000A%0009%0009return%0020Action.NONE;%000A%0009}%000A
+KEY 3240 INSERT 5796 LieroMenus.java %000A%0009private%0020Action%0020tickOptions()%0020{%000A%0009%0009i
+KEY 3260 INSERT 5832 LieroMenus.java f%0020(game.input.testKeyOnce(LieroInput
+KEY 3280 INSERT 5868 LieroMenus.java .DOS_UP))%0020{%000A%0009%0009%0009game.audio.play(26,%0020-
+KEY 3300 INSERT 5904 LieroMenus.java 1,%00200);%000A%0009%0009%0009optSel%0020=%0020(optSel%0020-%00201%0020+%0020set
+KEY 3320 INSERT 5940 LieroMenus.java tingsMenu.items.size())%0020%0025%0020settingsMe
+KEY 3340 INSERT 5976 LieroMenus.java nu.items.size();%000A%0009%0009}%000A%0009%0009if%0020(game.inpu
+KEY 3360 INSERT 6012 LieroMenus.java t.testKeyOnce(LieroInput.DOS_DOWN))%0020
+KEY 3380 INSERT 6048 LieroMenus.java {%000A%0009%0009%0009game.audio.play(25,%0020-1,%00200);%000A%0009%0009%0009
+KEY 3400 INSERT 6084 LieroMenus.java optSel%0020=%0020(optSel%0020+%00201)%0020%0025%0020settingsMenu
+KEY 3420 INSERT 6120 LieroMenus.java .items.size();%000A%0009%0009}%000A%0009%0009if%0020(game.input.
+KEY 3440 INSERT 6156 LieroMenus.java testKeyOnce(LieroInput.DOS_LEFT))%0020{%000A
+KEY 3460 INSERT 6192 LieroMenus.java %0009%0009%0009game.audio.play(25,%0020-1,%00200);%000A%0009%0009%0009se
+KEY 3480 INSERT 6228 LieroMenus.java ttingLeftRight(-1,%0020optSel);%000A%0009%0009%0009updat
+KEY 3500 INSERT 6264 LieroMenus.java eSettingsMenu();%000A%0009%0009}%000A%0009%0009if%0020(game.inpu
+KEY 3520 INSERT 6300 LieroMenus.java t.testKeyOnce(LieroInput.DOS_RIGHT))
+KEY 3540 INSERT 6336 LieroMenus.java %0020{%000A%0009%0009%0009game.audio.play(26,%0020-1,%00200);%000A%0009%0009
+KEY 3560 INSERT 6372 LieroMenus.java %0009settingLeftRight(1,%0020optSel);%000A%0009%0009%0009upd
+KEY 3580 INSERT 6408 LieroMenus.java ateSettingsMenu();%000A%0009%0009}%000A%0009%0009if%0020(game.in
+KEY 3600 INSERT 6444 LieroMenus.java put.testKeyOnce(LieroInput.DOS_ENTER
+KEY 3620 INSERT 6480 LieroMenus.java )%0020||%0020game.input.testKeyOnce(LieroInp
+KEY 3640 INSERT 6516 LieroMenus.java ut.DOS_KP_ENTER))%0020{%000A%0009%0009%0009game.audio.pl
+KEY 3660 INSERT 6552 LieroMenus.java ay(27,%0020-1,%00200);%000A%0009%0009%0009if%0020(optSel%0020==%002012)%0020
+KEY 3680 INSERT 6588 LieroMenus.java {%000A%0009%0009%0009%0009subScreen%0020=%0020SubScreen.PLAYER1;
+KEY 3700 INSERT 6624 LieroMenus.java %000A%0009%0009%0009%0009playerSel%0020=%00200;%000A%0009%0009%0009%0009updatePlayer
+KEY 3720 INSERT 6660 LieroMenus.java Menu(0);%000A%0009%0009%0009}%0020else%0020if%0020(optSel%0020==%002013)
+KEY 3740 INSERT 6696 LieroMenus.java %0020{%000A%0009%0009%0009%0009subScreen%0020=%0020SubScreen.PLAYER2
+KEY 3760 INSERT 6732 LieroMenus.java ;%000A%0009%0009%0009%0009playerSel%0020=%00200;%000A%0009%0009%0009%0009updatePlaye
+KEY 3780 INSERT 6768 LieroMenus.java rMenu(1);%000A%0009%0009%0009}%0020else%0020if%0020(optSel%0020==%002014
+KEY 3800 INSERT 6804 LieroMenus.java )%0020{%000A%0009%0009%0009%0009subScreen%0020=%0020SubScreen.WEAPON
+KEY 3820 INSERT 6840 LieroMenus.java _OPTIONS;%000A%0009%0009%0009%0009weapSel%0020=%00200;%000A%0009%0009%0009%0009weapT
+KEY 3840 INSERT 6876 LieroMenus.java op%0020=%00200;%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009settingLeftR
+KEY 3860 INSERT 6912 LieroMenus.java ight(1,%0020optSel);%000A%0009%0009%0009%0009updateSettingsM
+KEY 3880 INSERT 6948 LieroMenus.java enu();%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(game.input.tes
+KEY 3900 INSERT 6984 LieroMenus.java tKeyOnce(LieroInput.DOS_ESC))%0020{%000A%0009%0009%0009g
+KEY 3920 INSERT 7020 LieroMenus.java ame.audio.play(27,%0020-1,%00200);%000A%0009%0009%0009subScr
+KEY 3940 INSERT 7056 LieroMenus.java een%0020=%0020SubScreen.MAIN;%000A%0009%0009}%000A%0009%0009return%0020A
+KEY 3960 INSERT 7092 LieroMenus.java ction.NONE;%000A%0009}%000A%000A%0009private%0020Action%0020tick
+KEY 3980 INSERT 7128 LieroMenus.java Player(int%0020player)%0020{%000A%0009%0009LieroSettings
+KEY 4000 INSERT 7164 LieroMenus.java .WormSettings%0020ws%0020=%0020game.settings.wor
+KEY 4020 INSERT 7200 LieroMenus.java mSettings[player];%000A%0009%0009if%0020(game.input.
+KEY 4040 INSERT 7236 LieroMenus.java testKeyOnce(LieroInput.DOS_UP))%0020{%000A%0009%0009
+KEY 4060 INSERT 7272 LieroMenus.java %0009game.audio.play(26,%0020-1,%00200);%000A%0009%0009%0009play
+KEY 4080 INSERT 7308 LieroMenus.java erSel%0020=%0020(playerSel%0020-%00201%0020+%002013)%0020%0025%002013;%000A%0009
+KEY 4100 INSERT 7344 LieroMenus.java %0009}%000A%0009%0009if%0020(game.input.testKeyOnce(Lier
+KEY 4120 INSERT 7380 LieroMenus.java oInput.DOS_DOWN))%0020{%000A%0009%0009%0009game.audio.pl
+KEY 4140 INSERT 7416 LieroMenus.java ay(25,%0020-1,%00200);%000A%0009%0009%0009playerSel%0020=%0020(playe
+KEY 4160 INSERT 7452 LieroMenus.java rSel%0020+%00201)%0020%0025%002013;%000A%0009%0009}%000A%0009%0009if%0020(menuCyclic
+KEY 4180 INSERT 7488 LieroMenus.java %0020==%00200%0020||%0020game.input.testKeyOnce(Lier
+KEY 4200 INSERT 7524 LieroMenus.java oInput.DOS_LEFT)%0020||%0020game.input.testK
+KEY 4220 INSERT 7560 LieroMenus.java eyOnce(LieroInput.DOS_RIGHT))%0020{%000A%0009%0009%0009b
+KEY 4240 INSERT 7596 LieroMenus.java oolean%0020left%0020=%0020game.input.testKey(Lie
+KEY 4260 INSERT 7632 LieroMenus.java roInput.DOS_LEFT);%000A%0009%0009%0009boolean%0020right%0020
+KEY 4280 INSERT 7668 LieroMenus.java =%0020game.input.testKey(LieroInput.DOS_
+KEY 4300 INSERT 7704 LieroMenus.java RIGHT);%000A%0009%0009%0009if%0020(playerSel%0020==%00201)%0020{%000A%0009%0009%0009
+KEY 4320 INSERT 7740 LieroMenus.java %0009if%0020(left%0020&&%0020ws.health%0020>%002010)%0020ws.heal
+KEY 4340 INSERT 7776 LieroMenus.java th%0020-=%002010;%000A%0009%0009%0009%0009if%0020(right%0020&&%0020ws.health
+KEY 4360 INSERT 7812 LieroMenus.java %0020<%00201000)%0020ws.health%0020+=%002010;%000A%0009%0009%0009%0009update
+KEY 4380 INSERT 7848 LieroMenus.java PlayerMenu(player);%000A%0009%0009%0009}%0020else%0020if%0020(pl
+KEY 4400 INSERT 7884 LieroMenus.java ayerSel%0020>=%00202%0020&&%0020playerSel%0020<=%00204)%0020{%000A%0009%0009
+KEY 4420 INSERT 7920 LieroMenus.java %0009%0009int%0020ch%0020=%0020playerSel%0020-%00202;%000A%0009%0009%0009%0009if%0020(le
+KEY 4440 INSERT 7956 LieroMenus.java ft%0020&&%0020ws.rgb[ch]%0020>%00200)%0020ws.rgb[ch]--;%000A
+KEY 4460 INSERT 7992 LieroMenus.java %0009%0009%0009%0009if%0020(right%0020&&%0020ws.rgb[ch]%0020<%002063)%0020ws
+KEY 4480 INSERT 8028 LieroMenus.java .rgb[ch]++;%000A%0009%0009%0009%0009game.applyWormColour
+KEY 4500 INSERT 8064 LieroMenus.java s();%000A%0009%0009%0009%0009updatePlayerMenu(player);%000A%0009
+KEY 4520 INSERT 8100 LieroMenus.java %0009%0009}%0020else%0020if%0020(playerSel%0020==%002012)%0020{%000A%0009%0009%0009%0009
+KEY 4540 INSERT 8136 LieroMenus.java if%0020(left%0020||%0020right)%0020{%000A%0009%0009%0009%0009%0009game.input
+KEY 4560 INSERT 8172 LieroMenus.java .releaseKey(LieroInput.DOS_LEFT);%000A%0009%0009
+KEY 4580 INSERT 8208 LieroMenus.java %0009%0009%0009game.input.releaseKey(LieroInput.
+KEY 4600 INSERT 8244 LieroMenus.java DOS_RIGHT);%000A%0009%0009%0009%0009%0009ws.controller%0020=%0020(ws
+KEY 4620 INSERT 8280 LieroMenus.java .controller%0020+%00201)%0020&%00201;%000A%0009%0009%0009%0009%0009updatePla
+KEY 4640 INSERT 8316 LieroMenus.java yerMenu(player);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if
+KEY 4660 INSERT 8352 LieroMenus.java %0020(game.input.testKeyOnce(LieroInput.
+KEY 4680 INSERT 8388 LieroMenus.java DOS_ENTER)%0020||%0020game.input.testKeyOnce
+KEY 4700 INSERT 8424 LieroMenus.java (LieroInput.DOS_KP_ENTER))%0020{%000A%0009%0009%0009if%0020(
+KEY 4720 INSERT 8460 LieroMenus.java playerSel%0020==%002012)%0020{%000A%0009%0009%0009%0009ws.controller
+KEY 4740 INSERT 8496 LieroMenus.java %0020=%0020(ws.controller%0020+%00201)%0020&%00201;%000A%0009%0009%0009%0009upda
+KEY 4760 INSERT 8532 LieroMenus.java tePlayerMenu(player);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020
+KEY 4780 INSERT 8568 LieroMenus.java (game.input.testKeyOnce(LieroInput.D
+KEY 4800 INSERT 8604 LieroMenus.java OS_ESC))%0020{%000A%0009%0009%0009game.audio.play(27,%0020-1
+KEY 4820 INSERT 8640 LieroMenus.java ,%00200);%000A%0009%0009%0009subScreen%0020=%0020SubScreen.OPTIO
+KEY 4840 INSERT 8676 LieroMenus.java NS;%000A%0009%0009}%000A%0009%0009return%0020Action.NONE;%000A%0009}%000A%000A%0009p
+KEY 4860 INSERT 8712 LieroMenus.java rivate%0020Action%0020tickWeaponOptions()%0020{%000A
+KEY 4880 INSERT 8748 LieroMenus.java %0009%0009if%0020(game.input.testKeyOnce(LieroIn
+KEY 4900 INSERT 8784 LieroMenus.java put.DOS_UP))%0020{%000A%0009%0009%0009game.audio.play(26
+KEY 4920 INSERT 8820 LieroMenus.java ,%0020-1,%00200);%000A%0009%0009%0009if%0020(weapSel%0020>%00200)%0020weapSe
+KEY 4940 INSERT 8856 LieroMenus.java l--;%000A%0009%0009%0009if%0020(weapTop%0020>%0020weapSel)%0020weapT
+KEY 4960 INSERT 8892 LieroMenus.java op%0020=%0020weapSel;%000A%0009%0009}%000A%0009%0009if%0020(game.input.t
+KEY 4980 INSERT 8928 LieroMenus.java estKeyOnce(LieroInput.DOS_DOWN))%0020{%000A%0009
+KEY 5000 INSERT 8964 LieroMenus.java %0009%0009game.audio.play(25,%0020-1,%00200);%000A%0009%0009%0009if%0020
+KEY 5020 INSERT 9000 LieroMenus.java (weapSel%0020<%002039)%0020weapSel++;%000A%0009%0009%0009if%0020(wea
+KEY 5040 INSERT 9036 LieroMenus.java pTop%0020+%002013%0020<%0020weapSel)%0020weapTop%0020=%0020weapS
+KEY 5060 INSERT 9072 LieroMenus.java el%0020-%002013;%000A%0009%0009}%000A%0009%0009if%0020(game.input.testKe
+KEY 5080 INSERT 9108 LieroMenus.java yOnce(LieroInput.DOS_LEFT))%0020{%000A%0009%0009%0009gam
+KEY 5100 INSERT 9144 LieroMenus.java e.audio.play(25,%0020-1,%00200);%000A%0009%0009%0009int%0020wid%0020
+KEY 5120 INSERT 9180 LieroMenus.java =%0020game.exe.weapOrder[weapSel];%000A%0009%0009%0009ga
+KEY 5140 INSERT 9216 LieroMenus.java me.settings.weapTable[wid]%0020=%0020(game.s
+KEY 5160 INSERT 9252 LieroMenus.java ettings.weapTable[wid]%0020+%00202)%0020%0025%00203;%000A%0009%0009}
+KEY 5180 INSERT 9288 LieroMenus.java %000A%0009%0009if%0020(game.input.testKeyOnce(LieroI
+KEY 5200 INSERT 9324 LieroMenus.java nput.DOS_RIGHT)%0020||%0020game.input.testKe
+KEY 5220 INSERT 9360 LieroMenus.java yOnce(LieroInput.DOS_ENTER))%0020{%000A%0009%0009%0009ga
+KEY 5240 INSERT 9396 LieroMenus.java me.audio.play(26,%0020-1,%00200);%000A%0009%0009%0009int%0020wid
+KEY 5260 INSERT 9432 LieroMenus.java %0020=%0020game.exe.weapOrder[weapSel];%000A%0009%0009%0009g
+KEY 5280 INSERT 9468 LieroMenus.java ame.settings.weapTable[wid]%0020=%0020(game.
+KEY 5300 INSERT 9504 LieroMenus.java settings.weapTable[wid]%0020+%00201)%0020%0025%00203;%000A%0009%0009
+KEY 5320 INSERT 9540 LieroMenus.java }%000A%0009%0009if%0020(game.input.testKeyOnce(Liero
+KEY 5340 INSERT 9576 LieroMenus.java Input.DOS_ESC))%0020{%000A%0009%0009%0009int%0020avail%0020=%00200;%000A
+KEY 5360 INSERT 9612 LieroMenus.java %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%000A%0009%0009
+KEY 5380 INSERT 9648 LieroMenus.java %0009%0009if%0020(game.settings.weapTable[i]%0020==%0020
+KEY 5400 INSERT 9684 LieroMenus.java 0)%0020avail++;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(avail%0020>%00200)%0020{
+KEY 5420 INSERT 9720 LieroMenus.java %000A%0009%0009%0009%0009game.audio.play(27,%0020-1,%00200);%000A%0009%0009%0009
+KEY 5440 INSERT 9756 LieroMenus.java %0009subScreen%0020=%0020SubScreen.OPTIONS;%000A%0009%0009%0009}
+KEY 5460 INSERT 9792 LieroMenus.java %000A%0009%0009}%000A%0009%0009return%0020Action.NONE;%000A%0009}%000A%000A%0009priv
+KEY 5480 INSERT 9828 LieroMenus.java ate%0020void%0020settingLeftRight(int%0020delta,
+KEY 5500 INSERT 9864 LieroMenus.java %0020int%0020item)%0020{%000A%0009%0009LieroSettings%0020s%0020=%0020gam
+KEY 5520 INSERT 9900 LieroMenus.java e.settings;%000A%0009%0009switch%0020(item)%0020{%000A%0009%0009%0009cas
+KEY 5540 INSERT 9936 LieroMenus.java e%00200%0020->%0020s.gameMode%0020=%0020(s.gameMode%0020+%0020de
+KEY 5560 INSERT 9972 LieroMenus.java lta%0020+%00204)%0020%0025%00204;%000A%0009%0009%0009case%00201%0020->%0020{%000A%0009%0009%0009%0009if%0020
+KEY 5580 INSERT 10008 LieroMenus.java (s.gameMode%0020==%0020LieroSettings.GM_KILL
+KEY 5600 INSERT 10044 LieroMenus.java _EM_ALL)%0020{%000A%0009%0009%0009%0009%0009s.lives%0020=%0020Math.max(1
+KEY 5620 INSERT 10080 LieroMenus.java ,%0020Math.min(999,%0020s.lives%0020+%0020delta));%000A%0009
+KEY 5640 INSERT 10116 LieroMenus.java %0009%0009%0009}%0020else%0020if%0020(s.gameMode%0020==%0020LieroSet
+KEY 5660 INSERT 10152 LieroMenus.java tings.GM_GAME_OF_TAG)%0020{%000A%0009%0009%0009%0009%0009s.timeT
+KEY 5680 INSERT 10188 LieroMenus.java oLose%0020=%0020Math.max(10,%0020Math.min(3600,%0020
+KEY 5700 INSERT 10224 LieroMenus.java s.timeToLose%0020+%0020delta%0020*%002010));%000A%0009%0009%0009%0009}%0020e
+KEY 5720 INSERT 10260 LieroMenus.java lse%0020{%000A%0009%0009%0009%0009%0009s.flagsToWin%0020=%0020Math.max(1
+KEY 5740 INSERT 10296 LieroMenus.java ,%0020Math.min(999,%0020s.flagsToWin%0020+%0020delta
+KEY 5760 INSERT 10332 LieroMenus.java ));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009case%00202%0020->%0020s.loadin
+KEY 5780 INSERT 10368 LieroMenus.java gTime%0020=%0020Math.max(0,%0020Math.min(999,%0020s.
+KEY 5800 INSERT 10404 LieroMenus.java loadingTime%0020+%0020delta%0020*%002010));%000A%0009%0009%0009case%0020
+KEY 5820 INSERT 10440 LieroMenus.java 3%0020->%0020s.maxBonuses%0020=%0020Math.max(0,%0020Math
+KEY 5840 INSERT 10476 LieroMenus.java .min(99,%0020s.maxBonuses%0020+%0020delta));%000A%0009%0009%0009
+KEY 5860 INSERT 10512 LieroMenus.java case%00204%0020->%0020s.namesOnBonuses%0020=%0020!s.name
+KEY 5880 INSERT 10548 LieroMenus.java sOnBonuses;%000A%0009%0009%0009case%00205%0020->%0020s.map%0020=%0020!s.
+KEY 5900 INSERT 10584 LieroMenus.java map;%000A%0009%0009%0009case%00206%0020->%0020s.blood%0020=%0020Math.max
+KEY 5920 INSERT 10620 LieroMenus.java (0,%0020Math.min(500,%0020s.blood%0020+%0020delta%0020*%0020
+KEY 5940 INSERT 10656 LieroMenus.java 10));%000A%0009%0009%0009case%00207%0020->%0020s.randomLevel%0020=%0020!
+KEY 5960 INSERT 10692 LieroMenus.java s.randomLevel;%000A%0009%0009%0009case%00208%0020->%0020s.regene
+KEY 5980 INSERT 10728 LieroMenus.java rateLevel%0020=%0020!s.regenerateLevel;%000A%0009%0009%0009c
+KEY 6000 INSERT 10764 LieroMenus.java ase%00209%0020->%0020s.shadow%0020=%0020!s.shadow;%000A%0009%0009%0009ca
+KEY 6020 INSERT 10800 LieroMenus.java se%002010%0020->%0020s.screenSync%0020=%0020!s.screenSyn
+KEY 6040 INSERT 10836 LieroMenus.java c;%000A%0009%0009%0009case%002011%0020->%0020s.loadChange%0020=%0020!s.l
+KEY 6060 INSERT 10872 LieroMenus.java oadChange;%000A%0009%0009%0009default%0020->%0020{}%000A%0009%0009}%000A%0009}%000A%000A
+KEY 6080 INSERT 10908 LieroMenus.java %0009public%0020void%0020updateSettingsMenu()%0020{%000A
+KEY 6100 INSERT 10944 LieroMenus.java %0009%0009LieroSettings%0020s%0020=%0020game.settings;%000A%0009
+KEY 6120 INSERT 10980 LieroMenus.java %0009settingsValues.items.get(0).text%0020=%0020
+KEY 6140 INSERT 11016 LieroMenus.java GAME_MODE_NAMES[s.gameMode];%000A%0009%0009if%0020(s
+KEY 6160 INSERT 11052 LieroMenus.java .gameMode%0020==%0020LieroSettings.GM_KILL_E
+KEY 6180 INSERT 11088 LieroMenus.java M_ALL)%0020{%000A%0009%0009%0009settingsMenu.items.get(1
+KEY 6200 INSERT 11124 LieroMenus.java ).text%0020=%0020GAME_MODE_SPEC[0];%000A%0009%0009%0009setti
+KEY 6220 INSERT 11160 LieroMenus.java ngsValues.items.get(1).text%0020=%0020Intege
+KEY 6240 INSERT 11196 LieroMenus.java r.toString(s.lives);%000A%0009%0009}%0020else%0020if%0020(s.
+KEY 6260 INSERT 11232 LieroMenus.java gameMode%0020==%0020LieroSettings.GM_GAME_OF
+KEY 6280 INSERT 11268 LieroMenus.java _TAG)%0020{%000A%0009%0009%0009settingsMenu.items.get(1)
+KEY 6300 INSERT 11304 LieroMenus.java .text%0020=%0020GAME_MODE_SPEC[1];%000A%0009%0009%0009settin
+KEY 6320 INSERT 11340 LieroMenus.java gsValues.items.get(1).text%0020=%0020LieroGa
+KEY 6340 INSERT 11376 LieroMenus.java me.timeToString(s.timeToLose);%000A%0009%0009}%0020e
+KEY 6360 INSERT 11412 LieroMenus.java lse%0020{%000A%0009%0009%0009settingsMenu.items.get(1).t
+KEY 6380 INSERT 11448 LieroMenus.java ext%0020=%0020GAME_MODE_SPEC[2];%000A%0009%0009%0009settings
+KEY 6400 INSERT 11484 LieroMenus.java Values.items.get(1).text%0020=%0020Integer.t
+KEY 6420 INSERT 11520 LieroMenus.java oString(s.flagsToWin);%000A%0009%0009}%000A%0009%0009setting
+KEY 6440 INSERT 11556 LieroMenus.java sValues.items.get(2).text%0020=%0020s.loadin
+KEY 6460 INSERT 11592 LieroMenus.java gTime%0020+%0020"%0025";%000A%0009%0009settingsValues.items.
+KEY 6480 INSERT 11628 LieroMenus.java get(3).text%0020=%0020Integer.toString(s.max
+KEY 6500 INSERT 11664 LieroMenus.java Bonuses);%000A%0009%0009settingsValues.items.get
+KEY 6520 INSERT 11700 LieroMenus.java (4).text%0020=%0020ON_OFF[s.namesOnBonuses%0020?
+KEY 6540 INSERT 11736 LieroMenus.java %00201%0020:%00200];%000A%0009%0009settingsValues.items.get(
+KEY 6560 INSERT 11772 LieroMenus.java 5).text%0020=%0020ON_OFF[s.map%0020?%00201%0020:%00200];%000A%0009%0009s
+KEY 6580 INSERT 11808 LieroMenus.java ettingsValues.items.get(6).text%0020=%0020s.
+KEY 6600 INSERT 11844 LieroMenus.java blood%0020+%0020"%0025";%000A%0009%0009settingsValues.items.
+KEY 6620 INSERT 11880 LieroMenus.java get(7).text%0020=%0020s.randomLevel%0020?%0020"RANDO
+KEY 6640 INSERT 11916 LieroMenus.java M"%0020:%0020("\""%0020+%0020s.levelFile%0020+%0020"\"");%000A%0009%0009
+KEY 6660 INSERT 11952 LieroMenus.java settingsValues.items.get(8).text%0020=%0020O
+KEY 6680 INSERT 11988 LieroMenus.java N_OFF[s.regenerateLevel%0020?%00201%0020:%00200];%000A%0009%0009
+KEY 6700 INSERT 12024 LieroMenus.java settingsValues.items.get(9).text%0020=%0020O
+KEY 6720 INSERT 12060 LieroMenus.java N_OFF[s.shadow%0020?%00201%0020:%00200];%000A%0009%0009settingsV
+KEY 6740 INSERT 12096 LieroMenus.java alues.items.get(10).text%0020=%0020ON_OFF[s.
+KEY 6760 INSERT 12132 LieroMenus.java screenSync%0020?%00201%0020:%00200];%000A%0009%0009settingsValue
+KEY 6780 INSERT 12168 LieroMenus.java s.items.get(11).text%0020=%0020ON_OFF[s.load
+KEY 6800 INSERT 12204 LieroMenus.java Change%0020?%00201%0020:%00200];%000A%0009}%000A%000A%0009public%0020void%0020up
+KEY 6820 INSERT 12240 LieroMenus.java datePlayerMenu(int%0020player)%0020{%000A%0009%0009Liero
+KEY 6840 INSERT 12276 LieroMenus.java Settings.WormSettings%0020ws%0020=%0020game.sett
+KEY 6860 INSERT 12312 LieroMenus.java ings.wormSettings[player];%000A%0009%0009playerV
+KEY 6880 INSERT 12348 LieroMenus.java alues.items.get(0).text%0020=%0020ws.name;%000A%0009
+KEY 6900 INSERT 12384 LieroMenus.java %0009playerValues.items.get(1).text%0020=%0020ws
+KEY 6920 INSERT 12420 LieroMenus.java .health%0020+%0020"%0025";%000A%0009%0009playerValues.items.
+KEY 6940 INSERT 12456 LieroMenus.java get(2).text%0020=%0020Integer.toString(ws.rg
+KEY 6960 INSERT 12492 LieroMenus.java b[0]);%000A%0009%0009playerValues.items.get(3).t
+KEY 6980 INSERT 12528 LieroMenus.java ext%0020=%0020Integer.toString(ws.rgb[1]);%000A%0009
+KEY 7000 INSERT 12564 LieroMenus.java %0009playerValues.items.get(4).text%0020=%0020In
+KEY 7020 INSERT 12600 LieroMenus.java teger.toString(ws.rgb[2]);%000A%0009%0009for%0020(in
+KEY 7040 INSERT 12636 LieroMenus.java t%0020i%0020=%00200;%0020i%0020<%00207;%0020i++)%0020{%000A%0009%0009%0009playerValu
+KEY 7060 INSERT 12672 LieroMenus.java es.items.get(5%0020+%0020i).text%0020=%0020LieroInpu
+KEY 7080 INSERT 12708 LieroMenus.java t.dosKeyName(ws.controls[i]);%000A%0009%0009}%000A%0009%0009
+KEY 7100 INSERT 12744 LieroMenus.java playerValues.items.get(12).text%0020=%0020CO
+KEY 7120 INSERT 12780 LieroMenus.java NTROLLERS[ws.controller%0020&%00201];%000A%0009}%000A%000A%0009p
+KEY 7140 INSERT 12816 LieroMenus.java rivate%0020void%0020saveOptions()%0020{%000A%0009%0009if%0020(as
+KEY 7160 INSERT 12852 LieroMenus.java setsDir%0020==%0020null)%0020return;%000A%0009%0009try%0020{%000A%0009%0009%0009
+KEY 7180 INSERT 12888 LieroMenus.java game.settings.save(assetsDir.resolve
+KEY 7200 INSERT 12924 LieroMenus.java ("LIERO.OPT"));%000A%0009%0009%0009statusNote%0020=%0020"SAV
+KEY 7220 INSERT 12960 LieroMenus.java ED%0020LIERO.OPT";%000A%0009%0009}%0020catch%0020(IOExceptio
+KEY 7240 INSERT 12996 LieroMenus.java n%0020ex)%0020{%000A%0009%0009%0009statusNote%0020=%0020"SAVE%0020FAILED
+KEY 7260 INSERT 13032 LieroMenus.java ";%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020loadOptions
+KEY 7280 INSERT 13068 LieroMenus.java ()%0020{%000A%0009%0009if%0020(assetsDir%0020==%0020null)%0020return
+KEY 7300 INSERT 13104 LieroMenus.java ;%000A%0009%0009if%0020(game.settings.load(assetsDir
+KEY 7320 INSERT 13140 LieroMenus.java .resolve("LIERO.OPT"),%0020assetsDir.res
+KEY 7340 INSERT 13176 LieroMenus.java olve("NAMES.DAT"),%0020game.rand))%0020{%000A%0009%0009%0009
+KEY 7360 INSERT 13212 LieroMenus.java game.applyWormColours();%000A%0009%0009%0009updateSe
+KEY 7380 INSERT 13248 LieroMenus.java ttingsMenu();%000A%0009%0009%0009statusNote%0020=%0020"LOADE
+KEY 7400 INSERT 13284 LieroMenus.java D%0020LIERO.OPT";%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020r
+KEY 7420 INSERT 13320 LieroMenus.java ender()%0020{%000A%0009%0009LieroVga%0020vga%0020=%0020game.vga;
+KEY 7440 INSERT 13356 LieroMenus.java %000A%0009%0009LieroExeData%0020exe%0020=%0020game.exe;%000A%0009%0009vg
+KEY 7460 INSERT 13392 LieroMenus.java a.restoreFrozenScreen();%000A%000A%0009%0009//%0020Draw%0020
+KEY 7480 INSERT 13428 LieroMenus.java basic%0020menu%0020footer%0020hints%0020on%0020left%0020view
+KEY 7500 INSERT 13464 LieroMenus.java port%000A%0009%0009String%0020curOpt%0020=%0020statusNote.is
+KEY 7520 INSERT 13500 LieroMenus.java Empty()%0020?%0020"OPTIONS:%0020LIERO.OPT"%0020:%0020sta
+KEY 7540 INSERT 13536 LieroMenus.java tusNote;%000A%0009%0009vga.drawText(exe,%0020curOpt,
+KEY 7560 INSERT 13572 LieroMenus.java %002036,%002066,%00200);%000A%0009%0009vga.drawText(exe,%0020cur
+KEY 7580 INSERT 13608 LieroMenus.java Opt,%002035,%002065,%0020147);%000A%0009%0009vga.drawText(ex
+KEY 7600 INSERT 13644 LieroMenus.java e,%0020"F5%0020-%0020SAVE%0020OPTIONS",%002036,%002074,%00200);%000A
+KEY 7620 INSERT 13680 LieroMenus.java %0009%0009vga.drawText(exe,%0020"F5%0020-%0020SAVE%0020OPTIO
+KEY 7640 INSERT 13716 LieroMenus.java NS",%002036,%002073,%002010);%000A%0009%0009vga.drawText(exe
+KEY 7660 INSERT 13752 LieroMenus.java ,%0020"F6%0020-%0020LOAD%0020OPTIONS",%002036,%002081,%00200);%000A%0009
+KEY 7680 INSERT 13788 LieroMenus.java %0009vga.drawText(exe,%0020"F6%0020-%0020LOAD%0020OPTION
+KEY 7700 INSERT 13824 LieroMenus.java S",%002036,%002080,%002010);%000A%000A%0009%0009boolean%0020mainFocu
+KEY 7720 INSERT 13860 LieroMenus.java sed%0020=%0020(subScreen%0020==%0020SubScreen.MAIN);
+KEY 7740 INSERT 13896 LieroMenus.java %000A%0009%0009mainMenu.draw(vga,%0020exe,%002053,%002020,%0020!
+KEY 7760 INSERT 13932 LieroMenus.java mainFocused,%0020mainFocused%0020?%0020mainSel%0020:
+KEY 7780 INSERT 13968 LieroMenus.java %0020-1,%0020firstMenuItem,%0020-1);%000A%000A%0009%0009if%0020(subS
+KEY 7800 INSERT 14004 LieroMenus.java creen%0020==%0020SubScreen.OPTIONS)%0020{%000A%0009%0009%0009set
+KEY 7820 INSERT 14040 LieroMenus.java tingsMenu.draw(vga,%0020exe,%0020178,%002020,%0020fa
+KEY 7840 INSERT 14076 LieroMenus.java lse,%0020optSel,%00200,%0020-1);%000A%0009%0009%0009settingsValu
+KEY 7860 INSERT 14112 LieroMenus.java es.draw(vga,%0020exe,%0020273,%002020,%0020false,%0020op
+KEY 7880 INSERT 14148 LieroMenus.java tSel%0020<%002012%0020?%0020optSel%0020:%0020-1,%00200,%0020-1);%000A%0009%0009}
+KEY 7900 INSERT 14184 LieroMenus.java %0020else%0020if%0020(subScreen%0020==%0020SubScreen.PLA
+KEY 7920 INSERT 14220 LieroMenus.java YER1%0020||%0020subScreen%0020==%0020SubScreen.PLAYE
+KEY 7940 INSERT 14256 LieroMenus.java R2)%0020{%000A%0009%0009%0009int%0020pIdx%0020=%0020(subScreen%0020==%0020Su
+KEY 7960 INSERT 14292 LieroMenus.java bScreen.PLAYER1)%0020?%00200%0020:%00201;%000A%0009%0009%0009LieroSe
+KEY 7980 INSERT 14328 LieroMenus.java ttings.WormSettings%0020ws%0020=%0020game.settin
+KEY 8000 INSERT 14364 LieroMenus.java gs.wormSettings[pIdx];%000A%0009%0009%0009playerMenu
+KEY 8020 INSERT 14400 LieroMenus.java .draw(vga,%0020exe,%0020178,%002020,%0020false,%0020play
+KEY 8040 INSERT 14436 LieroMenus.java erSel,%00200,%0020-1);%000A%0009%0009%0009playerValues.draw(
+KEY 8060 INSERT 14472 LieroMenus.java vga,%0020exe,%0020273,%002020,%0020false,%0020playerSel,
+KEY 8080 INSERT 14508 LieroMenus.java %00200,%0020-1);%000A%0009%0009%0009for%0020(int%0020o%0020=%00202;%0020o%0020<=%00204;%0020
+KEY 8100 INSERT 14544 LieroMenus.java o++)%0020{%000A%0009%0009%0009%0009int%0020ypos%0020=%0020o%0020<<%00203;%000A%0009%0009%0009%0009in
+KEY 8120 INSERT 14580 LieroMenus.java t%0020rgbVal%0020=%0020ws.rgb[o%0020-%00202];%000A%0009%0009%0009%0009vga.dr
+KEY 8140 INSERT 14616 LieroMenus.java awRoundedBox(202,%0020ypos%0020+%002020,%0020o%0020==%0020pl
+KEY 8160 INSERT 14652 LieroMenus.java ayerSel%0020?%0020168%0020:%00200,%00207,%0020Math.max(1,%0020rg
+KEY 8180 INSERT 14688 LieroMenus.java bVal%0020-%00201));%000A%0009%0009%0009%0009vga.fillRect(203,%0020yp
+KEY 8200 INSERT 14724 LieroMenus.java os%0020+%002021,%0020rgbVal,%00205,%0020ws.colour);%000A%0009%0009%0009}
+KEY 8220 INSERT 14760 LieroMenus.java %000A%0009%0009%0009vga.drawRoundedBox(163,%002019,%00200,%00201
+KEY 8240 INSERT 14796 LieroMenus.java 2,%002011);%000A%0009%0009%0009vga.blitImage(game.sprite
+KEY 8260 INSERT 14832 LieroMenus.java s.worm[pIdx][1][2],%0020163,%002020,%002016,%002016)
+KEY 8280 INSERT 14868 LieroMenus.java ;%000A%0009%0009}%0020else%0020if%0020(subScreen%0020==%0020SubScree
+KEY 8300 INSERT 14904 LieroMenus.java n.WEAPON_OPTIONS)%0020{%000A%0009%0009%0009vga.drawRound
+KEY 8320 INSERT 14940 LieroMenus.java edBox(178,%002012,%00200,%0020134,%0020136);%000A%0009%0009%0009for%0020
+KEY 8340 INSERT 14976 LieroMenus.java (int%0020row%0020=%00200;%0020row%0020<%002014;%0020row++)%0020{%000A%0009%0009%0009
+KEY 8360 INSERT 15012 LieroMenus.java %0009int%0020idx%0020=%0020weapTop%0020+%0020row;%000A%0009%0009%0009%0009if%0020(id
+KEY 8380 INSERT 15048 LieroMenus.java x%0020>=%002040)%0020break;%000A%0009%0009%0009%0009int%0020wid%0020=%0020exe.we
+KEY 8400 INSERT 15084 LieroMenus.java apOrder[idx];%000A%0009%0009%0009%0009int%0020y%0020=%002020%0020+%0020row%0020*
+KEY 8420 INSERT 15120 LieroMenus.java %00208;%000A%0009%0009%0009%0009boolean%0020sel%0020=%0020(idx%0020==%0020weapSe
+KEY 8440 INSERT 15156 LieroMenus.java l);%000A%0009%0009%0009%0009String%0020name%0020=%0020exe.weapons[wi
+KEY 8460 INSERT 15192 LieroMenus.java d].name;%000A%0009%0009%0009%0009String%0020stateStr%0020=%0020WEAP_
+KEY 8480 INSERT 15228 LieroMenus.java STATES[game.settings.weapTable[wid]]
+KEY 8500 INSERT 15264 LieroMenus.java ;%000A%0009%0009%0009%0009if%0020(sel)%0020{%000A%0009%0009%0009%0009%0009vga.drawRounde
+KEY 8520 INSERT 15300 LieroMenus.java dBox(182,%0020y%0020-%00201,%00200,%00207,%0020126);%000A%0009%0009%0009%0009}%000A%0009
+KEY 8540 INSERT 15336 LieroMenus.java %0009%0009%0009vga.drawText(exe,%0020name,%0020184,%0020y,%0020s
+KEY 8560 INSERT 15372 LieroMenus.java el%0020?%0020168%0020:%002048);%000A%0009%0009%0009%0009int%0020sw%0020=%0020vga.get
+KEY 8580 INSERT 15408 LieroMenus.java TextWidth(exe,%0020stateStr);%000A%0009%0009%0009%0009vga.dr
+KEY 8600 INSERT 15444 LieroMenus.java awText(exe,%0020stateStr,%0020306%0020-%0020sw,%0020y,%0020s
+KEY 8620 INSERT 15480 LieroMenus.java el%0020?%0020168%0020:%00207);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A}%000A
+KEY 8650 DELETE 136 LieroOneThirdApp.java awt.event.KeyEvent;%000Aimport%0020java.io.IOException;%000Aimport%0020java.nio.file.Path;%000A%000A/**%000A%0020*%0020Liero%00201%2153%0020%2014%00201:1%0020translation%0020of%0020Liero%00201.33's%0020MAIN_GAME%0020procedures%0020running%0020on%000A%0020*%0020three%0020thin%0020hardware%0020shims%0020(LieroVga,%0020LieroAudio,%0020LieroInput).%000A%0020*/%000Apublic%0020final%0020class%0020LieroOneThirdApp%0020implements%0020StudioApp%0020{%000A%000A%0009private%0020StudioContext%0020ctx;%000A%0009private%0020Path%0020assetsDir;%000A%0009private%0020LieroExeData%0020exe;%000A%0009private%0020LieroSprites%0020sprites;%000A%0009private%0020LieroSoundBank%0020soundBank;%000A%0009private%0020LieroVga%0020vga;%000A%0009private%0020LieroAudio%0020audio;%000A%0009private%0020LieroInput%0020input;%000A%0009private%0020LieroSettings%0020settings;%000A%0009private%0020LieroGame%0020game;%000A%0009private%0020double%0020accum%0020=%00200.0;%000A%0009private%0020long%0020ticks%0020=%00200;%000A%0009private%0020String%0020loadError;%000A%000A%0009@Override%000A%0009public%0020void%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009try%0020{%000A%0009%0009%0009this.assetsDir%0020=%0020ctx.assetPath("LIERO.EXE").getParent();%000A%0009%0009%0009this.exe%0020=%0020LieroExeData.load(ctx.assetPath("LIERO.EXE"));%000A%0009%0009%0009this.sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.seed());%000A%0009%0009%0009this.soundBank%0020=%0020LieroSoundBank.load(ctx.assetPath("LIERO.SND"));%000A%0009%0009%0009this.vga%0020=%0020new%0020LieroVga(exe);%000A%0009%0009%0009this.audio%0020=%0020new%0020LieroAudio(soundBank);%000A%0009%0009%0009this.input%0020=%0020new%0020LieroInput();%000A%0009%0009%0009this.settings%0020=%0020new%0020LieroSettings();%000A%0009%0009%0009LieroRand%0020optRand%0020=%0020new%0020LieroRand(ctx.seed());%000A%0009%0009%0009this.settings.load(ctx.assetPath("LIERO.OPT"),%0020ctx.assetPath("NAMES.DAT"),%0020optRand);%000A%0009%0009%0009this.settings.wormSettings[0].controller%0020=%00201;%000A%0009%0009%0009this.settings.wormSettings[1].controller%0020=%00201;%000A%0009%0009%0009this.game%0020=%0020new%0020LieroGame(exe,%0020sprites,%0020audio,%0020input,%0020vga,%0020settings,%0020ctx.seed());%000A%0009%0009%0009this.game.startNewGame(assetsDir);%000A%0009%0009%0009this.audio.start();%000A%0009%0009%0009ctx.log("Liero%00201%2153%0020(1:1)%0020ready:%0020LIERO.EXE%0020("%0020+%0020exe.exeSize%0020+%0020"%0020B),%0020"%000A%0009%0009%0009%0009%0009+%0020exe.weapons.length%0020+%0020"%0020weapons,%0020"%0020+%0020soundBank.count()%0020+%0020"%0020SFX");%000A%0009%0009}%0020catch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009this.loadError%0020=%0020ex.getMessage();%000A%0009%0009%0009ctx.log("Liero%00201%2153%0020asset%0020load%0020failed:%0020"%0020+%0020loadError);%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020step(double%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009%0009if%0020(game%0020==%0020null)%0020return;%000A%0009%0009accum%0020+=%0020Math.min(Math.max(dt,%00200.0),%00200.05);%000A%0009%0009double%0020stepDt%0020=%00201.0%0020/%002070.0;%000A%0009%0009while%0020(accum%0020>=%0020stepDt)%0020{%000A%0009%0009%0009game.processFrame();%000A%0009%0009%0009accum%0020-=%0020stepDt;%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020width,%0020int%0020height)%0020{%000A%0009%0009if%0020(game%0020==%0020null%0020||%0020vga%0020==%0020null)%0020{%000A%0009%0009%0009g.setColor(Color.BLACK);%000A%0009%0009%0009g.fillRect(0,%00200,%0020width,%0020height);%000A%0009%0009%0009g.setColor(Color.RED);%000A%0009%0009%0009g.drawString("LIERO%00201%2153%0020error:%0020"%0020+%0020loadError,%002012,%002024);%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009game.renderInGame();%000A%0009%0009vga.present(g,%0020width,%0020height);%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020onKey(int%0020keyCode,%0020boolean%0020pressed)%0020{%000A%0009%0009if%0020(input%0020==%0020null%0020||%0020game%0020==%0020null)%0020return;%000A%0009%0009input.onJavaKey(keyCode,%0020pressed);%000A%0009%0009if%0020(pressed%0020&&%0020keyCode%0020==%0020KeyEvent.VK_N)%0020{%000A%0009%0009%0009game.generateOrLoadLevel(assetsDir);%000A%0009%0009%0009game.startNewGame(assetsDir);%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020String%0020statusLine()%0020{%000A%0009%0009if%0020(loadError%0020!=%0020null)%0020return%0020"ERROR:%0020"%0020+%0020loadError;%000A%0009%0009if%0020(game%0020==%0020null)%0020return%0020"INIT";%000A%0009%0009return%0020"LIERO%00201%2153%0020|%0020P1%0020"%0020+%0020game.worms.get(0).kills%0020+%0020"%0020-%0020"%0020+%0020game.worms.get(1).kills%0020+%0020"%0020P2";%000A%0009}%000A%000A%0009@Override%000A%0009public%0020double%0020metric(String%0020key)%0020{%000A%0009%0009if%0020("ticks".equals(key))%0020return%0020ticks;%000A%0009%0009if%0020(game%0020==%0020null)%0020return%0020Double.NaN;%000A%0009%0009return%0020switch%0020(key)%0020{%000A%0009%0009%0009case%0020"cycles"%0020->%0020game.cycles;%000A%0009%0009%0009case%0020"p1_health"%0020->%0020game.worms.get(0).health;%000A%0009%0009%0009case%0020"p2_health"%0020->%0020game.worms.get(1).health;%000A%0009%0009%0009case%0020"p1_kills"%0020->%0020game.worms.get(0).kills;%000A%0009%0009%0009case%0020"p2_kills"%0020->%0020game.worms.get(1).kills
+KEY 8670 INSERT 136 LieroOneThirdApp.java io.IOException;%000Aimport%0020java.nio.file
+KEY 8690 INSERT 172 LieroOneThirdApp.java .Path;%000A%000A/**%000A%0020*%0020Liero%00201%2153%0020%2014%00201:1%0020transl
+KEY 8710 INSERT 208 LieroOneThirdApp.java ation%0020of%0020Liero%00201.33's%0020MAIN_GAME%0020proc
+KEY 8730 INSERT 244 LieroOneThirdApp.java edures%0020running%0020on%000A%0020*%0020three%0020thin%0020hard
+KEY 8750 INSERT 280 LieroOneThirdApp.java ware%0020shims:%000A%0020*%0020%0020%00201.%0020LieroVga%0020%0020%0020(VGA%0020
+KEY 8770 INSERT 316 LieroOneThirdApp.java Mode%002013h%0020320x200%00208-bit%0020paletted%0020fram
+KEY 8790 INSERT 352 LieroOneThirdApp.java ebuffer%0020+%0020blitters)%000A%0020*%0020%0020%00202.%0020LieroAud
+KEY 8810 INSERT 388 LieroOneThirdApp.java io%0020(SMIX%00208-channel%002022,050%0020Hz%0020mixer%0020-
+KEY 8830 INSERT 424 LieroOneThirdApp.java >%0020CompactAudio)%000A%0020*%0020%0020%00203.%0020LieroInput%0020(
+KEY 8850 INSERT 460 LieroOneThirdApp.java DOS%0020177-scancode%0020keyboard%0020matrix%0020+%00207
+KEY 8870 INSERT 496 LieroOneThirdApp.java 0%0020Hz%0020step%0020loop)%000A%0020*/%000Apublic%0020final%0020cla
+KEY 8890 INSERT 532 LieroOneThirdApp.java ss%0020LieroOneThirdApp%0020implements%0020Studi
+KEY 8910 INSERT 568 LieroOneThirdApp.java oApp%0020{%000A%000A%0009public%0020enum%0020State%0020{%000A%0009%0009MAIN_
+KEY 8930 INSERT 604 LieroOneThirdApp.java MENU,%000A%0009%0009WEAPON_SELECT,%000A%0009%0009IN_GAME%000A%0009}%000A
+KEY 8950 INSERT 640 LieroOneThirdApp.java %000A%0009private%0020StudioContext%0020ctx;%000A%0009privat
+KEY 8970 INSERT 676 LieroOneThirdApp.java e%0020Path%0020assetsDir;%000A%0009private%0020LieroExeD
+KEY 8990 INSERT 712 LieroOneThirdApp.java ata%0020exe;%000A%0009private%0020LieroSprites%0020sprit
+KEY 9010 INSERT 748 LieroOneThirdApp.java es;%000A%0009private%0020LieroSoundBank%0020soundBan
+KEY 9030 INSERT 784 LieroOneThirdApp.java k;%000A%0009private%0020LieroVga%0020vga;%000A%0009private%0020L
+KEY 9050 INSERT 820 LieroOneThirdApp.java ieroAudio%0020audio;%000A%0009private%0020LieroInput
+KEY 9070 INSERT 856 LieroOneThirdApp.java %0020input;%000A%0009private%0020LieroSettings%0020setti
+KEY 9090 INSERT 892 LieroOneThirdApp.java ngs;%000A%0009private%0020LieroGame%0020game;%000A%0009priva
+KEY 9110 INSERT 928 LieroOneThirdApp.java te%0020LieroMenus%0020menus;%000A%0009private%0020LieroW
+KEY 9130 INSERT 964 LieroOneThirdApp.java eapSel%0020weapSel;%000A%0009private%0020State%0020state
+KEY 9150 INSERT 1000 LieroOneThirdApp.java %0020=%0020State.MAIN_MENU;%000A%0009private%0020double%0020
+KEY 9170 INSERT 1036 LieroOneThirdApp.java accum%0020=%00200.0;%000A%0009private%0020long%0020ticks%0020=%00200
+KEY 9190 INSERT 1072 LieroOneThirdApp.java ;%000A%0009private%0020String%0020loadError;%000A%000A%0009@Over
+KEY 9210 INSERT 1108 LieroOneThirdApp.java ride%000A%0009public%0020void%0020init(StudioContext
+KEY 9230 INSERT 1144 LieroOneThirdApp.java %0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009try%0020{%000A%0009%0009
+KEY 9250 INSERT 1180 LieroOneThirdApp.java %0009this.assetsDir%0020=%0020ctx.assetPath("LIE
+KEY 9270 INSERT 1216 LieroOneThirdApp.java RO.EXE").getParent();%000A%0009%0009%0009this.exe%0020=%0020
+KEY 9290 INSERT 1252 LieroOneThirdApp.java LieroExeData.load(ctx.assetPath("LIE
+KEY 9310 INSERT 1288 LieroOneThirdApp.java RO.EXE"));%000A%0009%0009%0009this.sprites%0020=%0020LieroSp
+KEY 9330 INSERT 1324 LieroOneThirdApp.java rites.load(ctx.assetPath("LIERO.CHR"
+KEY 9350 INSERT 1360 LieroOneThirdApp.java ),%0020ctx.seed());%000A%0009%0009%0009this.soundBank%0020=%0020
+KEY 9370 INSERT 1396 LieroOneThirdApp.java LieroSoundBank.load(ctx.assetPath("L
+KEY 9390 INSERT 1432 LieroOneThirdApp.java IERO.SND"));%000A%0009%0009%0009this.vga%0020=%0020new%0020Liero
+KEY 9410 INSERT 1468 LieroOneThirdApp.java Vga(exe);%000A%0009%0009%0009this.audio%0020=%0020new%0020LieroA
+KEY 9430 INSERT 1504 LieroOneThirdApp.java udio(soundBank);%000A%0009%0009%0009this.input%0020=%0020new
+KEY 9450 INSERT 1540 LieroOneThirdApp.java %0020LieroInput();%000A%0009%0009%0009this.settings%0020=%0020ne
+KEY 9470 INSERT 1576 LieroOneThirdApp.java w%0020LieroSettings();%000A%0009%0009%0009LieroRand%0020optR
+KEY 9490 INSERT 1612 LieroOneThirdApp.java and%0020=%0020new%0020LieroRand(ctx.seed());%000A%0009%0009%0009
+KEY 9510 INSERT 1648 LieroOneThirdApp.java this.settings.load(ctx.assetPath("LI
+KEY 9530 INSERT 1684 LieroOneThirdApp.java ERO.OPT"),%0020ctx.assetPath("NAMES.DAT"
+KEY 9550 INSERT 1720 LieroOneThirdApp.java ),%0020optRand);%000A%000A%0009%0009%0009//%0020Ensure%0020P1%0020defaul
+KEY 9570 INSERT 1756 LieroOneThirdApp.java ts%0020to%0020human-playable%0020WASD%0020+%0020Space%0020+%0020
+KEY 9590 INSERT 1792 LieroOneThirdApp.java Shift%0020+%0020E%0020if%0020LIERO.OPT%0020had%0020legacy%0020DO
+KEY 9610 INSERT 1828 LieroOneThirdApp.java S%0020scancodes%000A%0009%0009%0009this.settings.wormSet
+KEY 9630 INSERT 1864 LieroOneThirdApp.java tings[0].controller%0020=%00200;%000A%0009%0009%0009this.set
+KEY 9650 INSERT 1900 LieroOneThirdApp.java tings.wormSettings[1].controller%0020=%00201
+KEY 9670 INSERT 1936 LieroOneThirdApp.java ;%000A%0009%0009%0009this.game%0020=%0020new%0020LieroGame(exe,%0020
+KEY 9690 INSERT 1972 LieroOneThirdApp.java sprites,%0020audio,%0020input,%0020vga,%0020settings
+KEY 9710 INSERT 2008 LieroOneThirdApp.java ,%0020ctx.seed());%000A%0009%0009%0009this.game.generate
+KEY 9730 INSERT 2044 LieroOneThirdApp.java OrLoadLevel(assetsDir);%000A%0009%0009%0009this.game
+KEY 9750 INSERT 2080 LieroOneThirdApp.java .startNewGame(assetsDir);%000A%0009%0009%0009this.ga
+KEY 9770 INSERT 2116 LieroOneThirdApp.java me.gameStarted%0020=%0020false;%000A%000A%0009%0009%0009this.men
+KEY 9790 INSERT 2152 LieroOneThirdApp.java us%0020=%0020new%0020LieroMenus(game,%0020assetsDir)
+KEY 9810 INSERT 2188 LieroOneThirdApp.java ;%000A%0009%0009%0009this.weapSel%0020=%0020new%0020LieroWeapSel
+KEY 9830 INSERT 2224 LieroOneThirdApp.java (game);%000A%0009%0009%0009this.menus.enter(false);%000A
+KEY 9850 INSERT 2260 LieroOneThirdApp.java %0009%0009%0009this.state%0020=%0020State.MAIN_MENU;%000A%0009%0009%0009
+KEY 9870 INSERT 2296 LieroOneThirdApp.java this.audio.start();%000A%000A%0009%0009%0009ctx.log("Lie
+KEY 9890 INSERT 2332 LieroOneThirdApp.java ro%00201%2153%0020(1:1)%0020ready:%0020LIERO.EXE%0020("%0020+%0020ex
+KEY 9910 INSERT 2368 LieroOneThirdApp.java e.exeSize%0020+%0020"%0020B),%0020"%000A%0009%0009%0009%0009%0009+%0020exe.weapo
+KEY 9930 INSERT 2404 LieroOneThirdApp.java ns.length%0020+%0020"%0020weapons,%0020"%0020+%0020soundBank
+KEY 9950 INSERT 2440 LieroOneThirdApp.java .count()%0020+%0020"%0020SFX");%000A%0009%0009}%0020catch%0020(IOExc
+KEY 9970 INSERT 2476 LieroOneThirdApp.java eption%0020ex)%0020{%000A%0009%0009%0009this.loadError%0020=%0020ex.
+KEY 9990 INSERT 2512 LieroOneThirdApp.java getMessage();%000A%0009%0009%0009ctx.log("Liero%00201%2153%0020a
+KEY 10010 INSERT 2548 LieroOneThirdApp.java sset%0020load%0020failed:%0020"%0020+%0020loadError);%000A%0009%0009
+KEY 10030 INSERT 2584 LieroOneThirdApp.java }%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020step(d
+KEY 10050 INSERT 2620 LieroOneThirdApp.java ouble%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009%0009if%0020(game%0020==
+KEY 10070 INSERT 2656 LieroOneThirdApp.java %0020null)%0020return;%000A%0009%0009accum%0020+=%0020Math.min(M
+KEY 10090 INSERT 2692 LieroOneThirdApp.java ath.max(dt,%00200.0),%00200.05);%000A%0009%0009double%0020st
+KEY 10110 INSERT 2728 LieroOneThirdApp.java epDt%0020=%00201.0%0020/%002070.0;%000A%0009%0009while%0020(accum%0020>=
+KEY 10130 INSERT 2764 LieroOneThirdApp.java %0020stepDt)%0020{%000A%0009%0009%0009tick70Hz();%000A%0009%0009%0009accum%0020-
+KEY 10150 INSERT 2800 LieroOneThirdApp.java =%0020stepDt;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020tick
+KEY 10170 INSERT 2836 LieroOneThirdApp.java 70Hz()%0020{%000A%0009%0009switch%0020(state)%0020{%000A%0009%0009%0009case%0020
+KEY 10190 INSERT 2872 LieroOneThirdApp.java MAIN_MENU%0020->%0020{%000A%0009%0009%0009%0009LieroMenus.Action
+KEY 10210 INSERT 2908 LieroOneThirdApp.java %0020act%0020=%0020menus.tick();%000A%0009%0009%0009%0009if%0020(act%0020==%0020
+KEY 10230 INSERT 2944 LieroOneThirdApp.java LieroMenus.Action.NEW_GAME)%0020{%000A%0009%0009%0009%0009%0009i
+KEY 10250 INSERT 2980 LieroOneThirdApp.java f%0020(settings.regenerateLevel)%0020{%000A%0009%0009%0009%0009%0009
+KEY 10270 INSERT 3016 LieroOneThirdApp.java %0009game.generateOrLoadLevel(assetsDir)
+KEY 10290 INSERT 3052 LieroOneThirdApp.java ;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009game.startNewGame(asse
+KEY 10310 INSERT 3088 LieroOneThirdApp.java tsDir);%000A%0009%0009%0009%0009%0009weapSel.begin();%000A%0009%0009%0009%0009%0009s
+KEY 10330 INSERT 3124 LieroOneThirdApp.java tate%0020=%0020State.WEAPON_SELECT;%000A%0009%0009%0009%0009}%0020el
+KEY 10350 INSERT 3160 LieroOneThirdApp.java se%0020if%0020(act%0020==%0020LieroMenus.Action.RESU
+KEY 10370 INSERT 3196 LieroOneThirdApp.java ME_GAME%0020&&%0020game.gameStarted)%0020{%000A%0009%0009%0009%0009%0009
+KEY 10390 INSERT 3232 LieroOneThirdApp.java state%0020=%0020State.IN_GAME;%000A%0009%0009%0009%0009}%0020else%0020if
+KEY 10410 INSERT 3268 LieroOneThirdApp.java %0020(act%0020==%0020LieroMenus.Action.QUIT_REQU
+KEY 10430 INSERT 3304 LieroOneThirdApp.java ESTED)%0020{%000A%0009%0009%0009%0009%0009menus.enter(game.gameS
+KEY 10450 INSERT 3340 LieroOneThirdApp.java tarted);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009case%0020WEAPON_S
+KEY 10470 INSERT 3376 LieroOneThirdApp.java ELECT%0020->%0020{%000A%0009%0009%0009%0009if%0020(input.testKeyOnce
+KEY 10490 INSERT 3412 LieroOneThirdApp.java (LieroInput.DOS_ESC))%0020{%000A%0009%0009%0009%0009%0009audio.p
+KEY 10510 INSERT 3448 LieroOneThirdApp.java lay(27,%0020-1,%00200);%000A%0009%0009%0009%0009%0009menus.enter(fal
+KEY 10530 INSERT 3484 LieroOneThirdApp.java se);%000A%0009%0009%0009%0009%0009state%0020=%0020State.MAIN_MENU;%000A%0009
+KEY 10550 INSERT 3520 LieroOneThirdApp.java %0009%0009%0009}%0020else%0020if%0020(weapSel.tick())%0020{%000A%0009%0009%0009%0009
+KEY 10570 INSERT 3556 LieroOneThirdApp.java %0009//%0020Apply%0020chosen%0020weapons%0020to%0020worms%0020an
+KEY 10590 INSERT 3592 LieroOneThirdApp.java d%0020launch%0020live%0020match%000A%0009%0009%0009%0009%0009for%0020(LieroG
+KEY 10610 INSERT 3628 LieroOneThirdApp.java ame.Worm%0020w%0020:%0020game.worms)%0020{%000A%0009%0009%0009%0009%0009%0009for
+KEY 10630 INSERT 3664 LieroOneThirdApp.java %0020(int%0020j%0020=%00200;%0020j%0020<%0020LieroSettings.SELEC
+KEY 10650 INSERT 3700 LieroOneThirdApp.java TABLE_WEAPONS;%0020j++)%0020{%000A%0009%0009%0009%0009%0009%0009%0009int%0020wid
+KEY 10670 INSERT 3736 LieroOneThirdApp.java %0020=%0020exe.weapOrder[w.settings.weapons[
+KEY 10690 INSERT 3772 LieroOneThirdApp.java j]];%000A%0009%0009%0009%0009%0009%0009%0009w.weapons[j].id%0020=%0020wid;%000A%0009
+KEY 10710 INSERT 3808 LieroOneThirdApp.java %0009%0009%0009%0009%0009%0009w.weapons[j].ammo%0020=%0020Math.max(1
+KEY 10730 INSERT 3844 LieroOneThirdApp.java ,%0020exe.weapons[wid].ammo);%000A%0009%0009%0009%0009%0009%0009%0009w.w
+KEY 10750 INSERT 3880 LieroOneThirdApp.java eapons[j].available%0020=%0020true;%000A%0009%0009%0009%0009%0009%0009%0009w
+KEY 10770 INSERT 3916 LieroOneThirdApp.java .weapons[j].loadingLeft%0020=%00200;%000A%0009%0009%0009%0009%0009%0009}
+KEY 10790 INSERT 3952 LieroOneThirdApp.java %000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009game.gameStarted%0020=%0020true
+KEY 10810 INSERT 3988 LieroOneThirdApp.java ;%000A%0009%0009%0009%0009%0009state%0020=%0020State.IN_GAME;%000A%0009%0009%0009%0009}%000A
+KEY 10830 INSERT 4024 LieroOneThirdApp.java %0009%0009%0009}%000A%0009%0009%0009case%0020IN_GAME%0020->%0020{%000A%0009%0009%0009%0009if%0020(in
+KEY 10850 INSERT 4060 LieroOneThirdApp.java put.testKeyOnce(LieroInput.DOS_ESC))
+KEY 10870 INSERT 4096 LieroOneThirdApp.java %0020{%000A%0009%0009%0009%0009%0009audio.stopAll();%000A%0009%0009%0009%0009%0009audio.
+KEY 10890 INSERT 4132 LieroOneThirdApp.java play(27,%0020-1,%00200);%000A%0009%0009%0009%0009%0009menus.enter(!g
+KEY 10910 INSERT 4168 LieroOneThirdApp.java ame.gameOver);%000A%0009%0009%0009%0009%0009state%0020=%0020State.MA
+KEY 10930 INSERT 4204 LieroOneThirdApp.java IN_MENU;%000A%0009%0009%0009%0009%0009return;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(
+KEY 10950 INSERT 4240 LieroOneThirdApp.java game.gameOver%0020&&%0020(input.testKeyOnce(
+KEY 10970 INSERT 4276 LieroOneThirdApp.java LieroInput.DOS_ENTER)%0020||%0020input.testK
+KEY 10990 INSERT 4312 LieroOneThirdApp.java eyOnce(LieroInput.DOS_SPACE)))%0020{%000A%0009%0009%0009
+KEY 11010 INSERT 4348 LieroOneThirdApp.java %0009%0009audio.stopAll();%000A%0009%0009%0009%0009%0009menus.enter(
+KEY 11030 INSERT 4384 LieroOneThirdApp.java false);%000A%0009%0009%0009%0009%0009state%0020=%0020State.MAIN_MENU
+KEY 11050 INSERT 4420 LieroOneThirdApp.java ;%000A%0009%0009%0009%0009%0009return;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(input.t
+KEY 11070 INSERT 4456 LieroOneThirdApp.java estKeyOnce(LieroInput.DOS_N))%0020{%000A%0009%0009%0009%0009
+KEY 11090 INSERT 4492 LieroOneThirdApp.java %0009game.generateOrLoadLevel(assetsDir)
+KEY 11110 INSERT 4528 LieroOneThirdApp.java ;%000A%0009%0009%0009%0009%0009game.startNewGame(assetsDir);
+KEY 11130 INSERT 4564 LieroOneThirdApp.java %000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009game.processFrame();%000A%0009%0009%0009}
+KEY 11150 INSERT 4600 LieroOneThirdApp.java %000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020ren
+KEY 11170 INSERT 4636 LieroOneThirdApp.java der(Graphics2D%0020g,%0020int%0020width,%0020int%0020hei
+KEY 11190 INSERT 4672 LieroOneThirdApp.java ght)%0020{%000A%0009%0009if%0020(game%0020==%0020null%0020||%0020vga%0020==%0020
+KEY 11210 INSERT 4708 LieroOneThirdApp.java null)%0020{%000A%0009%0009%0009g.setColor(Color.BLACK);%000A
+KEY 11230 INSERT 4744 LieroOneThirdApp.java %0009%0009%0009g.fillRect(0,%00200,%0020width,%0020height);%000A
+KEY 11250 INSERT 4780 LieroOneThirdApp.java %0009%0009%0009g.setColor(Color.RED);%000A%0009%0009%0009g.drawS
+KEY 11270 INSERT 4816 LieroOneThirdApp.java tring("LIERO%00201%2153%0020error:%0020"%0020+%0020loadError
+KEY 11290 INSERT 4852 LieroOneThirdApp.java ,%002012,%002024);%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009switch%0020(
+KEY 11310 INSERT 4888 LieroOneThirdApp.java state)%0020{%000A%0009%0009%0009case%0020MAIN_MENU%0020->%0020menus.
+KEY 11330 INSERT 4924 LieroOneThirdApp.java render();%000A%0009%0009%0009case%0020WEAPON_SELECT%0020->%0020w
+KEY 11350 INSERT 4960 LieroOneThirdApp.java eapSel.render();%000A%0009%0009%0009case%0020IN_GAME%0020->%0020
+KEY 11370 INSERT 4996 LieroOneThirdApp.java game.renderInGame();%000A%0009%0009}%000A%0009%0009vga.prese
+KEY 11390 INSERT 5032 LieroOneThirdApp.java nt(g,%0020width,%0020height);%000A%0009}%000A%000A%0009@Override
+KEY 11410 INSERT 5068 LieroOneThirdApp.java %000A%0009public%0020void%0020onKey(int%0020keyCode,%0020boo
+KEY 11430 INSERT 5104 LieroOneThirdApp.java lean%0020pressed)%0020{%000A%0009%0009if%0020(input%0020==%0020null)
+KEY 11450 INSERT 5140 LieroOneThirdApp.java %0020return;%000A%0009%0009input.onJavaKey(keyCode,%0020
+KEY 11470 INSERT 5176 LieroOneThirdApp.java pressed);%000A%0009}%000A%000A%0009public%0020State%0020state()%0020
+KEY 11490 INSERT 5212 LieroOneThirdApp.java {%000A%0009%0009return%0020state;%000A%0009}%000A%000A%0009public%0020LieroG
+KEY 11510 INSERT 5248 LieroOneThirdApp.java ame%0020game()%0020{%000A%0009%0009return%0020game;%000A%0009}%000A%000A%0009pub
+KEY 11530 INSERT 5284 LieroOneThirdApp.java lic%0020LieroAudio%0020audio()%0020{%000A%0009%0009return%0020au
+KEY 11550 INSERT 5320 LieroOneThirdApp.java dio;%000A%0009}%000A%000A%0009public%0020LieroSettings%0020setti
+KEY 11570 INSERT 5356 LieroOneThirdApp.java ngs()%0020{%000A%0009%0009return%0020settings;%000A%0009}%000A%000A%0009@Ove
+KEY 11590 INSERT 5392 LieroOneThirdApp.java rride%000A%0009public%0020String%0020statusLine()%0020{%000A
+KEY 11610 INSERT 5428 LieroOneThirdApp.java %0009%0009if%0020(loadError%0020!=%0020null)%0020return%0020"ERR
+KEY 11630 INSERT 5464 LieroOneThirdApp.java OR:%0020"%0020+%0020loadError;%000A%0009%0009if%0020(game%0020==%0020nul
+KEY 11650 INSERT 5500 LieroOneThirdApp.java l)%0020return%0020"INIT";%000A%0009%0009return%0020switch%0020(s
+KEY 11670 INSERT 5536 LieroOneThirdApp.java tate)%0020{%000A%0009%0009%0009case%0020MAIN_MENU%0020->%0020"LIERO%0020
+KEY 11690 INSERT 5572 LieroOneThirdApp.java 1%2153%0020|%0020MAIN%0020MENU%0020(ENTER:%0020PLAY,%0020ARROWS:
+KEY 11710 INSERT 5608 LieroOneThirdApp.java %0020NAV,%0020ESC:%0020BACK)";%000A%0009%0009%0009case%0020WEAPON_SE
+KEY 11730 INSERT 5644 LieroOneThirdApp.java LECT%0020->%0020"LIERO%00201%2153%0020|%0020WEAPON%0020SELECT%0020(A
+KEY 11750 INSERT 5680 LieroOneThirdApp.java RROWS:%0020PICK,%0020SPACE/ENTER:%0020READY)";%000A%0009
+KEY 11770 INSERT 5716 LieroOneThirdApp.java %0009%0009case%0020IN_GAME%0020->%0020"LIERO%00201%2153%0020|%0020P1%0020"%0020+
+KEY 11790 INSERT 5752 LieroOneThirdApp.java %0020game.worms.get(0).kills%0020+%0020"%0020-%0020"%0020+%0020g
+KEY 11810 INSERT 5788 LieroOneThirdApp.java ame.worms.get(1).kills%0020+%0020"%0020P2%0020(ESC:%0020
+KEY 11830 INSERT 5824 LieroOneThirdApp.java MENU)";%000A%0009%0009};%000A%0009}%000A%000A%0009@Override%000A%0009public%0020
+KEY 11850 INSERT 5860 LieroOneThirdApp.java double%0020metric(String%0020key)%0020{%000A%0009%0009if%0020("t
+KEY 11870 INSERT 5896 LieroOneThirdApp.java icks".equals(key))%0020return%0020ticks;%000A%0009%0009i
+KEY 11890 INSERT 5932 LieroOneThirdApp.java f%0020(game%0020==%0020null)%0020return%0020Double.NaN;%000A
+KEY 11910 INSERT 5968 LieroOneThirdApp.java %0009%0009return%0020switch%0020(key)%0020{%000A%0009%0009%0009case%0020"cyc
+KEY 11930 INSERT 6004 LieroOneThirdApp.java les"%0020->%0020game.cycles;%000A%0009%0009%0009case%0020"state"
+KEY 11950 INSERT 6040 LieroOneThirdApp.java %0020->%0020state.ordinal();%000A%0009%0009%0009case%0020"p1_hea
+KEY 11970 INSERT 6076 LieroOneThirdApp.java lth"%0020->%0020game.worms.get(0).health;%000A%0009%0009
+KEY 11990 INSERT 6112 LieroOneThirdApp.java %0009case%0020"p2_health"%0020->%0020game.worms.get(
+KEY 12010 INSERT 6148 LieroOneThirdApp.java 1).health;%000A%0009%0009%0009case%0020"p1_kills"%0020->%0020gam
+KEY 12030 INSERT 6184 LieroOneThirdApp.java e.worms.get(0).kills;%000A%0009%0009%0009case%0020"p2_ki
+KEY 12050 INSERT 6220 LieroOneThirdApp.java lls"%0020->%0020game.worms.get(1).kills;%000A%0009%0009%0009
+KEY 12070 INSERT 6256 LieroOneThirdApp.java case%0020"sfx_played"%0020->%0020audio%0020!=%0020null%0020?
+KEY 12090 INSERT 6292 LieroOneThirdApp.java %0020audio.totalPlayed()%0020:%00200.0
+KEY 12110 INSERT 0 LieroWeapSel.java package%0020project;%000A%000A/**%000A%0020*%00201:1%0020non-blo
+KEY 12130 INSERT 36 LieroWeapSel.java cking%0020translation%0020of%0020Liero%00201.33's%0020We
+KEY 12150 INSERT 72 LieroWeapSel.java apon%0020Selection%0020screen%0020(weapsel.cpp).
+KEY 12170 INSERT 108 LieroWeapSel.java %000A%0020*%0020Both%0020players%0020choose%00205%0020weapons%0020fr
+KEY 12190 INSERT 144 LieroWeapSel.java om%0020all%002040%0020weapons%0020in%0020LIERO.EXE's%0020wea
+KEY 12210 INSERT 180 LieroWeapSel.java pOrder,%000A%0020*%0020respecting%0020weapTable%0020avai
+KEY 12230 INSERT 216 LieroWeapSel.java lability,%0020with%0020Randomize,%0020Done,%0020and%0020
+KEY 12250 INSERT 252 LieroWeapSel.java CPU%0020auto-ready.%000A%0020*/%000Apublic%0020final%0020cla
+KEY 12270 INSERT 288 LieroWeapSel.java ss%0020LieroWeapSel%0020{%000A%000A%0009private%0020final%0020Li
+KEY 12290 INSERT 324 LieroWeapSel.java eroGame%0020game;%000A%0009private%0020final%0020LieroMe
+KEY 12310 INSERT 360 LieroWeapSel.java nus.Menu[]%0020menus%0020=%0020{new%0020LieroMenus.M
+KEY 12330 INSERT 396 LieroWeapSel.java enu(false),%0020new%0020LieroMenus.Menu(fals
+KEY 12350 INSERT 432 LieroWeapSel.java e)};%000A%0009private%0020final%0020int[]%0020curSel%0020=%0020n
+KEY 12370 INSERT 468 LieroWeapSel.java ew%0020int[2];%000A%0009private%0020final%0020boolean[]%0020
+KEY 12390 INSERT 504 LieroWeapSel.java isReady%0020=%0020new%0020boolean[2];%000A%0009private%0020i
+KEY 12410 INSERT 540 LieroWeapSel.java nt%0020fadeValue%0020=%00200;%000A%000A%0009public%0020LieroWeap
+KEY 12430 INSERT 576 LieroWeapSel.java Sel(LieroGame%0020game)%0020{%000A%0009%0009this.game%0020=%0020
+KEY 12450 INSERT 612 LieroWeapSel.java game;%000A%0009}%000A%000A%0009public%0020void%0020begin()%0020{%000A%0009%0009i
+KEY 12470 INSERT 648 LieroWeapSel.java nt%0020enabledWeaps%0020=%00200;%000A%0009%0009for%0020(int%0020i%0020=%0020
+KEY 12490 INSERT 684 LieroWeapSel.java 0;%0020i%0020<%002040;%0020i++)%0020{%000A%0009%0009%0009if%0020(game.settin
+KEY 12510 INSERT 720 LieroWeapSel.java gs.weapTable[i]%0020==%00200)%0020enabledWeaps++
+KEY 12530 INSERT 756 LieroWeapSel.java ;%000A%0009%0009}%000A%0009%0009if%0020(enabledWeaps%0020==%00200)%0020{%000A%0009%0009%0009
+KEY 12550 INSERT 792 LieroWeapSel.java game.settings.weapTable[0]%0020=%00200;%000A%0009%0009%0009e
+KEY 12570 INSERT 828 LieroWeapSel.java nabledWeaps%0020=%00201;%000A%0009%0009}%000A%0009%0009boolean%0020enoug
+KEY 12590 INSERT 864 LieroWeapSel.java hWeapons%0020=%0020enabledWeaps%0020>=%0020LieroSett
+KEY 12610 INSERT 900 LieroWeapSel.java ings.SELECTABLE_WEAPONS;%000A%000A%0009%0009for%0020(int
+KEY 12630 INSERT 936 LieroWeapSel.java %0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{%000A%0009%0009%0009menus[i].it
+KEY 12650 INSERT 972 LieroWeapSel.java ems.clear();%000A%0009%0009%0009boolean[]%0020weapUsed%0020=
+KEY 12670 INSERT 1008 LieroWeapSel.java %0020new%0020boolean[40];%000A%0009%0009%0009LieroGame.Worm%0020
+KEY 12690 INSERT 1044 LieroWeapSel.java worm%0020=%0020game.worms.get(i);%000A%0009%0009%0009LieroSe
+KEY 12710 INSERT 1080 LieroWeapSel.java ttings.WormSettings%0020ws%0020=%0020worm.settin
+KEY 12730 INSERT 1116 LieroWeapSel.java gs;%000A%000A%0009%0009%0009menus[i].items.add(new%0020Liero
+KEY 12750 INSERT 1152 LieroWeapSel.java Menus.MenuItem(1,%00201,%0020"RANDOMIZE"));%000A
+KEY 12770 INSERT 1188 LieroWeapSel.java %000A%0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020LieroSetting
+KEY 12790 INSERT 1224 LieroWeapSel.java s.SELECTABLE_WEAPONS;%0020j++)%0020{%000A%0009%0009%0009%0009int
+KEY 12810 INSERT 1260 LieroWeapSel.java %0020orderIdx%0020=%0020ws.weapons[j];%000A%0009%0009%0009%0009if%0020(o
+KEY 12830 INSERT 1296 LieroWeapSel.java rderIdx%0020<%00200%0020||%0020orderIdx%0020>=%002040)%0020{%000A%0009%0009%0009
+KEY 12850 INSERT 1332 LieroWeapSel.java %0009%0009orderIdx%0020=%0020game.rand.nextInt(40);%000A
+KEY 12870 INSERT 1368 LieroWeapSel.java %0009%0009%0009%0009}%000A%0009%0009%0009%0009int%0020guard%0020=%00200;%000A%0009%0009%0009%0009while%0020(
+KEY 12890 INSERT 1404 LieroWeapSel.java guard++%0020<%0020200)%0020{%000A%0009%0009%0009%0009%0009int%0020w%0020=%0020game.e
+KEY 12910 INSERT 1440 LieroWeapSel.java xe.weapOrder[orderIdx];%000A%0009%0009%0009%0009%0009if%0020((!e
+KEY 12930 INSERT 1476 LieroWeapSel.java noughWeapons%0020||%0020!weapUsed[w])%0020&&%0020gam
+KEY 12950 INSERT 1512 LieroWeapSel.java e.settings.weapTable[w]%0020==%00200)%0020{%000A%0009%0009%0009%0009
+KEY 12970 INSERT 1548 LieroWeapSel.java %0009%0009break;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009orderIdx%0020=%0020game
+KEY 12990 INSERT 1584 LieroWeapSel.java .rand.nextInt(40);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009ws.weap
+KEY 13010 INSERT 1620 LieroWeapSel.java ons[j]%0020=%0020orderIdx;%000A%0009%0009%0009%0009int%0020w%0020=%0020game.
+KEY 13030 INSERT 1656 LieroWeapSel.java exe.weapOrder[orderIdx];%000A%0009%0009%0009%0009weapUse
+KEY 13050 INSERT 1692 LieroWeapSel.java d[w]%0020=%0020true;%000A%0009%0009%0009%0009worm.weapons[j].id%0020
+KEY 13070 INSERT 1728 LieroWeapSel.java =%0020w;%000A%0009%0009%0009%0009worm.weapons[j].ammo%0020=%0020Math
+KEY 13090 INSERT 1764 LieroWeapSel.java .max(1,%0020game.exe.weapons[w].ammo);%000A%0009
+KEY 13110 INSERT 1800 LieroWeapSel.java %0009%0009%0009worm.weapons[j].available%0020=%0020true;
+KEY 13130 INSERT 1836 LieroWeapSel.java %000A%0009%0009%0009%0009worm.weapons[j].loadingLeft%0020=%00200
+KEY 13150 INSERT 1872 LieroWeapSel.java ;%000A%0009%0009%0009%0009worm.weapons[j].delayLeft%0020=%00200;
+KEY 13170 INSERT 1908 LieroWeapSel.java %000A%0009%0009%0009%0009menus[i].items.add(new%0020LieroMen
+KEY 13190 INSERT 1944 LieroWeapSel.java us.MenuItem(48,%002048,%0020game.exe.weapons
+KEY 13210 INSERT 1980 LieroWeapSel.java [w].name));%000A%0009%0009%0009}%000A%000A%0009%0009%0009menus[i].items.
+KEY 13230 INSERT 2016 LieroWeapSel.java add(new%0020LieroMenus.MenuItem(10,%002010,%0020
+KEY 13250 INSERT 2052 LieroWeapSel.java "DONE"));%000A%0009%0009%0009worm.currentWeapon%0020=%00200;
+KEY 13270 INSERT 2088 LieroWeapSel.java %000A%0009%0009%0009curSel[i]%0020=%00200;%000A%0009%0009%0009isReady[i]%0020=%0020(
+KEY 13290 INSERT 2124 LieroWeapSel.java ws.controller%0020!=%00200);%000A%0009%0009}%000A%000A%0009%0009//%0020Freez
+KEY 13310 INSERT 2160 LieroWeapSel.java e%0020backdrop%0020over%0020the%0020newly%0020generated%0020
+KEY 13330 INSERT 2196 LieroWeapSel.java level%000A%0009%0009game.renderInGame();%000A%0009%0009Liero
+KEY 13350 INSERT 2232 LieroWeapSel.java Vga%0020vga%0020=%0020game.vga;%000A%0009%0009LieroExeData%0020e
+KEY 13370 INSERT 2268 LieroWeapSel.java xe%0020=%0020game.exe;%000A%0009%0009String%0020title%0020=%0020"SEL
+KEY 13390 INSERT 2304 LieroWeapSel.java ECT%0020YOUR%0020WEAPONS";%000A%0009%0009vga.drawRounded
+KEY 13410 INSERT 2340 LieroWeapSel.java Box(114,%00202,%00200,%00207,%0020vga.getTextWidth(e
+KEY 13430 INSERT 2376 LieroWeapSel.java xe,%0020title));%000A%0009%0009vga.drawText(exe,%0020tit
+KEY 13450 INSERT 2412 LieroWeapSel.java le,%0020116,%00203,%002050);%000A%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 13470 INSERT 2448 LieroWeapSel.java i%0020<%00202;%0020i++)%0020{%000A%0009%0009%0009LieroSettings.WormS
+KEY 13490 INSERT 2484 LieroWeapSel.java ettings%0020ws%0020=%0020game.settings.wormSetti
+KEY 13510 INSERT 2520 LieroWeapSel.java ngs[i];%000A%0009%0009%0009int%0020w%0020=%0020vga.getTextWidth(
+KEY 13530 INSERT 2556 LieroWeapSel.java exe,%0020ws.name);%000A%0009%0009%0009vga.drawRoundedBox
+KEY 13550 INSERT 2592 LieroWeapSel.java (ws.selWeapX%0020+%002029%0020-%0020w%0020/%00202,%002018,%00200,%00207,
+KEY 13570 INSERT 2628 LieroWeapSel.java %0020w);%000A%0009%0009%0009vga.drawText(exe,%0020ws.name,%0020w
+KEY 13590 INSERT 2664 LieroWeapSel.java s.selWeapX%0020+%002031%0020-%0020w%0020/%00202,%002019,%0020ws.colo
+KEY 13610 INSERT 2700 LieroWeapSel.java ur%0020+%00201);%000A%0009%0009}%000A%0009%0009String%0020levText%0020=%0020game
+KEY 13630 INSERT 2736 LieroWeapSel.java .settings.randomLevel%0020||%0020game.settin
+KEY 13650 INSERT 2772 LieroWeapSel.java gs.levelFile.isEmpty()%000A%0009%0009%0009%0009?%0020"LEVEL:
+KEY 13670 INSERT 2808 LieroWeapSel.java %0020RANDOM"%000A%0009%0009%0009%0009:%0020("LEVEL:%0020"%0020+%0020game.set
+KEY 13690 INSERT 2844 LieroWeapSel.java tings.levelFile);%000A%0009%0009vga.drawText(exe
+KEY 13710 INSERT 2880 LieroWeapSel.java ,%0020levText,%00204,%0020162,%002050);%000A%0009%0009vga.freeze
+KEY 13730 INSERT 2916 LieroWeapSel.java Screen();%000A%0009%0009fadeValue%0020=%00200;%000A%0009}%000A%000A%0009/**%000A
+KEY 13750 INSERT 2952 LieroWeapSel.java %0009%0020*%0020Advances%0020weapon%0020selection%0020by%0020one
+KEY 13770 INSERT 2988 LieroWeapSel.java %002070%0020Hz%0020tick.%0020Returns%0020true%0020when%0020both%0020
+KEY 13790 INSERT 3024 LieroWeapSel.java players%0020are%0020ready.%000A%0009%0020*/%000A%0009public%0020bool
+KEY 13810 INSERT 3060 LieroWeapSel.java ean%0020tick()%0020{%000A%0009%0009game.vga.origpal.rota
+KEY 13830 INSERT 3096 LieroWeapSel.java te(168,%0020174);%000A%0009%0009if%0020(fadeValue%0020<%002032)%0020
+KEY 13850 INSERT 3132 LieroWeapSel.java {%000A%0009%0009%0009fadeValue%0020+=%00202;%000A%0009%0009%0009if%0020(fadeValu
+KEY 13870 INSERT 3168 LieroWeapSel.java e%0020>%002032)%0020fadeValue%0020=%002032;%000A%0009%0009}%000A%0009%0009game.v
+KEY 13890 INSERT 3204 LieroWeapSel.java ga.pal.copyFrom(game.vga.origpal);%000A%0009
+KEY 13910 INSERT 3240 LieroWeapSel.java %0009if%0020(fadeValue%0020<%002032)%0020game.vga.pal.fa
+KEY 13930 INSERT 3276 LieroWeapSel.java de(fadeValue);%000A%0009%0009game.vga.activatePa
+KEY 13950 INSERT 3312 LieroWeapSel.java lette();%000A%000A%0009%0009//%0020Quick-confirm%0020with%0020En
+KEY 13970 INSERT 3348 LieroWeapSel.java ter%0020if%0020both%0020are%0020CPU%0020or%0020user%0020hits%0020Ent
+KEY 13990 INSERT 3384 LieroWeapSel.java er%0020to%0020jump%0020straight%0020into%0020match%000A%0009%0009if%0020
+KEY 14010 INSERT 3420 LieroWeapSel.java (game.input.testKeyOnce(LieroInput.D
+KEY 14030 INSERT 3456 LieroWeapSel.java OS_ENTER)%0020||%0020game.input.testKeyOnce(
+KEY 14050 INSERT 3492 LieroWeapSel.java LieroInput.DOS_KP_ENTER))%0020{%000A%0009%0009%0009isRea
+KEY 14070 INSERT 3528 LieroWeapSel.java dy[0]%0020=%0020true;%000A%0009%0009%0009isReady[1]%0020=%0020true;%000A
+KEY 14090 INSERT 3564 LieroWeapSel.java %0009%0009%0009game.audio.play(27,%0020-1,%00200);%000A%0009%0009%0009re
+KEY 14110 INSERT 3600 LieroWeapSel.java turn%0020true;%000A%0009%0009}%000A%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020
+KEY 14130 INSERT 3636 LieroWeapSel.java <%00202;%0020i++)%0020{%000A%0009%0009%0009if%0020(isReady[i])%0020conti
+KEY 14150 INSERT 3672 LieroWeapSel.java nue;%000A%0009%0009%0009LieroGame.Worm%0020worm%0020=%0020game.w
+KEY 14170 INSERT 3708 LieroWeapSel.java orms.get(i);%000A%0009%0009%0009LieroSettings.WormSe
+KEY 14190 INSERT 3744 LieroWeapSel.java ttings%0020ws%0020=%0020worm.settings;%000A%0009%0009%0009int%0020we
+KEY 14210 INSERT 3780 LieroWeapSel.java apSlot%0020=%0020curSel[i]%0020-%00201;%000A%000A%0009%0009%0009if%0020(weap
+KEY 14230 INSERT 3816 LieroWeapSel.java Slot%0020>=%00200%0020&&%0020weapSlot%0020<%0020LieroSetting
+KEY 14250 INSERT 3852 LieroWeapSel.java s.SELECTABLE_WEAPONS)%0020{%000A%0009%0009%0009%0009if%0020(game
+KEY 14270 INSERT 3888 LieroWeapSel.java .input.testKeyOnce(ws.controls[Liero
+KEY 14290 INSERT 3924 LieroWeapSel.java Settings.CTRL_LEFT])%000A%0009%0009%0009%0009%0009%0009||%0020(i%0020==%0020
+KEY 14310 INSERT 3960 LieroWeapSel.java 0%0020&&%0020game.input.testKeyOnce(LieroInp
+KEY 14330 INSERT 3996 LieroWeapSel.java ut.DOS_LEFT)))%0020{%000A%0009%0009%0009%0009%0009game.audio.pla
+KEY 14350 INSERT 4032 LieroWeapSel.java y(25,%0020-1,%00200);%000A%0009%0009%0009%0009%0009cycleSlot(i,%0020weap
+KEY 14370 INSERT 4068 LieroWeapSel.java Slot,%0020-1);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(game.input.
+KEY 14390 INSERT 4104 LieroWeapSel.java testKeyOnce(ws.controls[LieroSetting
+KEY 14410 INSERT 4140 LieroWeapSel.java s.CTRL_RIGHT])%000A%0009%0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020g
+KEY 14430 INSERT 4176 LieroWeapSel.java ame.input.testKeyOnce(LieroInput.DOS
+KEY 14450 INSERT 4212 LieroWeapSel.java _RIGHT)))%0020{%000A%0009%0009%0009%0009%0009game.audio.play(26,
+KEY 14470 INSERT 4248 LieroWeapSel.java %0020-1,%00200);%000A%0009%0009%0009%0009%0009cycleSlot(i,%0020weapSlot,
+KEY 14490 INSERT 4284 LieroWeapSel.java %00201);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009if%0020(game.input.t
+KEY 14510 INSERT 4320 LieroWeapSel.java estKeyOnce(ws.controls[LieroSettings
+KEY 14530 INSERT 4356 LieroWeapSel.java .CTRL_UP])%000A%0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020game.i
+KEY 14550 INSERT 4392 LieroWeapSel.java nput.testKeyOnce(LieroInput.DOS_UP))
+KEY 14570 INSERT 4428 LieroWeapSel.java )%0020{%000A%0009%0009%0009%0009game.audio.play(26,%0020-1,%00200);%000A
+KEY 14590 INSERT 4464 LieroWeapSel.java %0009%0009%0009%0009int%0020s%0020=%0020menus[i].items.size();%000A%0009
+KEY 14610 INSERT 4500 LieroWeapSel.java %0009%0009%0009curSel[i]%0020=%0020(curSel[i]%0020-%00201%0020+%0020s)%0020%0025
+KEY 14630 INSERT 4536 LieroWeapSel.java %0020s;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(game.input.testKeyOn
+KEY 14650 INSERT 4572 LieroWeapSel.java ce(ws.controls[LieroSettings.CTRL_DO
+KEY 14670 INSERT 4608 LieroWeapSel.java WN])%000A%0009%0009%0009%0009%0009||%0020(i%0020==%00200%0020&&%0020game.input.t
+KEY 14690 INSERT 4644 LieroWeapSel.java estKeyOnce(LieroInput.DOS_DOWN)))%0020{%000A
+KEY 14710 INSERT 4680 LieroWeapSel.java %0009%0009%0009%0009game.audio.play(25,%0020-1,%00200);%000A%0009%0009%0009%0009
+KEY 14730 INSERT 4716 LieroWeapSel.java int%0020s%0020=%0020menus[i].items.size();%000A%0009%0009%0009%0009c
+KEY 14750 INSERT 4752 LieroWeapSel.java urSel[i]%0020=%0020(curSel[i]%0020+%00201)%0020%0025%0020s;%000A%0009%0009%0009}
+KEY 14770 INSERT 4788 LieroWeapSel.java %000A%0009%0009%0009if%0020(game.input.testKeyOnce(ws.co
+KEY 14790 INSERT 4824 LieroWeapSel.java ntrols[LieroSettings.CTRL_FIRE])%000A%0009%0009%0009
+KEY 14810 INSERT 4860 LieroWeapSel.java %0009%0009||%0020(i%0020==%00200%0020&&%0020game.input.testKeyOn
+KEY 14830 INSERT 4896 LieroWeapSel.java ce(LieroInput.DOS_SPACE)))%0020{%000A%0009%0009%0009%0009if%0020
+KEY 14850 INSERT 4932 LieroWeapSel.java (curSel[i]%0020==%00200)%0020{%000A%0009%0009%0009%0009%0009game.audio.p
+KEY 14870 INSERT 4968 LieroWeapSel.java lay(27,%0020-1,%00200);%000A%0009%0009%0009%0009%0009randomizePlayer
+KEY 14890 INSERT 5004 LieroWeapSel.java (i);%000A%0009%0009%0009%0009}%0020else%0020if%0020(curSel[i]%0020==%0020Lie
+KEY 14910 INSERT 5040 LieroWeapSel.java roSettings.SELECTABLE_WEAPONS%0020+%00201)%0020{
+KEY 14930 INSERT 5076 LieroWeapSel.java %000A%0009%0009%0009%0009%0009game.audio.play(27,%0020-1,%00200);%000A%0009%0009
+KEY 14950 INSERT 5112 LieroWeapSel.java %0009%0009%0009isReady[i]%0020=%0020true;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}
+KEY 14970 INSERT 5148 LieroWeapSel.java %000A%000A%0009%0009return%0020isReady[0]%0020&&%0020isReady[1];
+KEY 14990 INSERT 5184 LieroWeapSel.java %000A%0009}%000A%000A%0009private%0020void%0020cycleSlot(int%0020pla
+KEY 15010 INSERT 5220 LieroWeapSel.java yer,%0020int%0020slot,%0020int%0020delta)%0020{%000A%0009%0009LieroG
+KEY 15030 INSERT 5256 LieroWeapSel.java ame.Worm%0020worm%0020=%0020game.worms.get(playe
+KEY 15050 INSERT 5292 LieroWeapSel.java r);%000A%0009%0009LieroSettings.WormSettings%0020ws%0020
+KEY 15070 INSERT 5328 LieroWeapSel.java =%0020worm.settings;%000A%0009%0009int%0020idx%0020=%0020ws.weap
+KEY 15090 INSERT 5364 LieroWeapSel.java ons[slot];%000A%0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002040;
+KEY 15110 INSERT 5400 LieroWeapSel.java %0020t++)%0020{%000A%0009%0009%0009idx%0020=%0020(idx%0020+%0020delta%0020+%002040)%0020
+KEY 15130 INSERT 5436 LieroWeapSel.java %0025%002040;%000A%0009%0009%0009int%0020wid%0020=%0020game.exe.weapOrde
+KEY 15150 INSERT 5472 LieroWeapSel.java r[idx];%000A%0009%0009%0009if%0020(game.settings.weapTab
+KEY 15170 INSERT 5508 LieroWeapSel.java le[wid]%0020==%00200)%0020{%000A%0009%0009%0009%0009ws.weapons[slot]
+KEY 15190 INSERT 5544 LieroWeapSel.java %0020=%0020idx;%000A%0009%0009%0009%0009worm.weapons[slot].id%0020=%0020
+KEY 15210 INSERT 5580 LieroWeapSel.java wid;%000A%0009%0009%0009%0009worm.weapons[slot].ammo%0020=%0020M
+KEY 15230 INSERT 5616 LieroWeapSel.java ath.max(1,%0020game.exe.weapons[wid].amm
+KEY 15250 INSERT 5652 LieroWeapSel.java o);%000A%0009%0009%0009%0009menus[player].items.get(slot
+KEY 15270 INSERT 5688 LieroWeapSel.java %0020+%00201).text%0020=%0020game.exe.weapons[wid].n
+KEY 15290 INSERT 5724 LieroWeapSel.java ame;%000A%0009%0009%0009%0009break;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009privat
+KEY 15310 INSERT 5760 LieroWeapSel.java e%0020void%0020randomizePlayer(int%0020player)%0020{
+KEY 15330 INSERT 5796 LieroWeapSel.java %000A%0009%0009LieroGame.Worm%0020worm%0020=%0020game.worms.
+KEY 15350 INSERT 5832 LieroWeapSel.java get(player);%000A%0009%0009LieroSettings.WormSet
+KEY 15370 INSERT 5868 LieroWeapSel.java tings%0020ws%0020=%0020worm.settings;%000A%0009%0009boolean[
+KEY 15390 INSERT 5904 LieroWeapSel.java ]%0020used%0020=%0020new%0020boolean[40];%000A%0009%0009for%0020(int
+KEY 15410 INSERT 5940 LieroWeapSel.java %0020j%0020=%00200;%0020j%0020<%0020LieroSettings.SELECTABLE
+KEY 15430 INSERT 5976 LieroWeapSel.java _WEAPONS;%0020j++)%0020{%000A%0009%0009%0009int%0020idx%0020=%0020game.r
+KEY 15450 INSERT 6012 LieroWeapSel.java and.nextInt(40);%000A%0009%0009%0009for%0020(int%0020t%0020=%00200;%0020
+KEY 15470 INSERT 6048 LieroWeapSel.java t%0020<%002080;%0020t++)%0020{%000A%0009%0009%0009%0009int%0020wid%0020=%0020game.ex
+KEY 15490 INSERT 6084 LieroWeapSel.java e.weapOrder[idx];%000A%0009%0009%0009%0009if%0020(game.setti
+KEY 15510 INSERT 6120 LieroWeapSel.java ngs.weapTable[wid]%0020==%00200%0020&&%0020!used[wid
+KEY 15530 INSERT 6156 LieroWeapSel.java ])%0020{%000A%0009%0009%0009%0009%0009used[wid]%0020=%0020true;%000A%0009%0009%0009%0009%0009bre
+KEY 15550 INSERT 6192 LieroWeapSel.java ak;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009idx%0020=%0020game.rand.nextIn
+KEY 15570 INSERT 6228 LieroWeapSel.java t(40);%000A%0009%0009%0009}%000A%0009%0009%0009ws.weapons[j]%0020=%0020idx;%000A
+KEY 15590 INSERT 6264 LieroWeapSel.java %0009%0009%0009int%0020wid%0020=%0020game.exe.weapOrder[idx]
+KEY 15610 INSERT 6300 LieroWeapSel.java ;%000A%0009%0009%0009worm.weapons[j].id%0020=%0020wid;%000A%0009%0009%0009wo
+KEY 15630 INSERT 6336 LieroWeapSel.java rm.weapons[j].ammo%0020=%0020Math.max(1,%0020gam
+KEY 15650 INSERT 6372 LieroWeapSel.java e.exe.weapons[wid].ammo);%000A%0009%0009%0009menus[p
+KEY 15670 INSERT 6408 LieroWeapSel.java layer].items.get(j%0020+%00201).text%0020=%0020game.
+KEY 15690 INSERT 6444 LieroWeapSel.java exe.weapons[wid].name;%000A%0009%0009}%000A%0009}%000A%000A%0009publ
+KEY 15710 INSERT 6480 LieroWeapSel.java ic%0020void%0020render()%0020{%000A%0009%0009LieroVga%0020vga%0020=%0020
+KEY 15730 INSERT 6516 LieroWeapSel.java game.vga;%000A%0009%0009LieroExeData%0020exe%0020=%0020game.
+KEY 15750 INSERT 6552 LieroWeapSel.java exe;%000A%0009%0009vga.restoreFrozenScreen();%000A%0009%0009
+KEY 15770 INSERT 6588 LieroWeapSel.java for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{%000A%0009%0009%0009Lie
+KEY 15790 INSERT 6624 LieroWeapSel.java roSettings.WormSettings%0020ws%0020=%0020game.se
+KEY 15810 INSERT 6660 LieroWeapSel.java ttings.wormSettings[i];%000A%0009%0009%0009if%0020(!isRe
+KEY 15830 INSERT 6696 LieroWeapSel.java ady[i])%0020{%000A%0009%0009%0009%0009menus[i].draw(vga,%0020exe
+KEY 15850 INSERT 6732 LieroWeapSel.java ,%0020ws.selWeapX%0020-%00202,%002028,%0020false,%0020curSel
+KEY 15870 INSERT 6768 LieroWeapSel.java [i],%00200,%0020-1);%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009String%0020
+KEY 15890 INSERT 6804 LieroWeapSel.java readyTxt%0020=%0020"READY";%000A%0009%0009%0009%0009int%0020w%0020=%0020vga.
+KEY 15910 INSERT 6840 LieroWeapSel.java getTextWidth(exe,%0020readyTxt);%000A%0009%0009%0009%0009vga
+KEY 15930 INSERT 6876 LieroWeapSel.java .drawRoundedBox(ws.selWeapX%0020+%002029%0020-%0020w
+KEY 15950 INSERT 6912 LieroWeapSel.java %0020/%00202,%002052,%00200,%00207,%0020w);%000A%0009%0009%0009%0009vga.drawText
+KEY 15970 INSERT 6948 LieroWeapSel.java (exe,%0020readyTxt,%0020ws.selWeapX%0020+%002031%0020-%0020w
+KEY 15990 INSERT 6984 LieroWeapSel.java %0020/%00202,%002053,%002010);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A}%000A
+COMMIT_END

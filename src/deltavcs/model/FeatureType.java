@@ -1,7 +1,7 @@
 package deltavcs.model;
 
 /**
- * Classification of a planned feature in the project Feature DAG.
+ * Classification of a feature or subfeature in the DeltaVCS DAG and project Feature DAG.
  */
 public enum FeatureType {
 	FOUNDATION("Foundation"),
@@ -9,7 +9,8 @@ public enum FeatureType {
 	UI("UI"),
 	ENGINE("Engine"),
 	TOOLING("Tooling"),
-	REFACTOR("Refactor");
+	REFACTOR("Refactor"),
+	BUG_FIX("Bug Fix");
 
 	private final String label;
 

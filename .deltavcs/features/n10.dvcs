@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n10
 NAME feature/core-regression-tests
+TYPE FEATURE
 DESC Automated%0020regression%0020tests%0020for%0020TreeView,%0020magnetic%0020docking%0020&%0020system%0020mixer%0020scoring
 BASE n9
 COMMIT_BEGIN c-n10 1798089900000 the-moon Add%0020automated%0020regression%0020tests%0020for%0020TreeView,%0020magnetic%0020docking,%0020and%0020system%0020audio%0020mixer%0020selection

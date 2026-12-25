@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n27
 NAME feature/two-tab-app-and-capabilities-workbench
+TYPE FEATURE
 DESC Two%0020primary%0020Studio%0020tabs:%0020APP%0020shows%0020only%0020the%0020running%0020application%0020full-bleed%0020below%0020a%0020slim%0020top%0020bar%0020with%0020a%0020minimal%0020project%0020selector;%0020CAPABILITIES%0020sequesters%0020the%0020IDE%0020workbench%0020(Feature%0020DAG,%0020CODE,%0020UI%0020BUILDER,%0020DELTA-DAG,%0020file%0020tree,%0020build/commit%0020controls)%0020behind%0020an%0020inner%0020tab%0020strip
 BASE n26
 COMMIT_BEGIN c-n27 1798169972096 the-moon Studio%0020two-tab%0020top%0020bar:%0020APP%0020shows%0020only%0020the%0020running%0020application%0020full-bleed;%0020CAPABILITIES%0020sequesters%0020the%0020workbench%0020with%0020inner%0020CAPABILITIES%0020|%0020CODE%0020|%0020UI%0020BUILDER%0020|%0020DELTA-DAG%0020sub-tabs

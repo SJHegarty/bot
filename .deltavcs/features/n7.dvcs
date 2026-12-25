@@ -1,8 +1,9 @@
 FORMAT 1
-FIX n7
-TARGET n1
-SUMMARY fix/treeview-selection
-CREATED 1798089200000
+FEATURE n7
+NAME fix/treeview-selection
+TYPE BUG_FIX
+PARENT n1
+DESC fix/treeview-selection
 COMMIT_BEGIN c-n7 1798089200000 the-moon Fix%0020TreeView%0020layout,%0020viewport%0020sizing,%0020hit-testing,%0020and%0020scroll%0020selection
 PATCH_BEGIN compactui/CompactUi.java
 HUNK_BEGIN 407 0 407 1

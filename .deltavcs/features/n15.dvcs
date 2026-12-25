@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n15
 NAME feature/history-view-layout
+TYPE FEATURE
 DESC Hide%0020and%0020pause%0020the%0020live%0020runtime%0020viewport%0020on%0020the%0020DELTA-DAG%0020history%0020screen
 BASE n14
 COMMIT_BEGIN c-n15 1798153743767 the-moon DELTA-DAG%0020hides%0020the%0020live%0020runtime%0020viewport%0020and%0020expands%0020to%0020full%0020width,%0020pauses%0020the%0020app%0020loop%0020and%0020playback,%0020highlights%0020the%0020active%0020tab,%0020and%0020restores%0020the%0020previous%0020state%0020on%0020return

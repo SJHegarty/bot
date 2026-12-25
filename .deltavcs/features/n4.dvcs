@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n4
 NAME feature/ui-builder
+TYPE FEATURE
 DESC Add%0020Visual%0020UI%0020Builder%0020model%0020&%00208px%0020snap-grid%0020panel
 BASE n3
 COMMIT_BEGIN c-n4 1798088640000 the-moon Add%0020Visual%0020UI%0020Builder%0020model%0020&%00208px%0020snap-grid%0020panel

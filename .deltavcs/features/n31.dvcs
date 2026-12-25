@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n31
 NAME feature/unify-dag-auto-apply-fixes
+TYPE FEATURE
 DESC Remove%0020the%0020RAW%0020vs%0020FIX_AWARE%0020mode:%0020materializing%0020is%0020a%0020DAG%0020select%0020that%0020includes%0020every%0020dependency%0020plus%0020every%0020fix%0020attached%0020to%0020an%0020included%0020feature
 BASE n28
 COMMIT_BEGIN c-n31 1798171492509 the-moon DeltaVCS:%0020drop%0020MaterializationMode%0020(RAW%0020vs%0020FIX_AWARE).%0020materialize/materializeAt/materializeFeatureSubset%0020and%0020BisectEngine%0020now%0020take%0020no%0020mode;%0020selecting%0020a%0020node%0020builds%0020its%0020dependencies%0020plus%0020every%0020fix%0020attached%0020to%0020any%0020included%0020feature.%0020DAG%0020UI:%0020single%0020CHECKOUT%0020button,%0020BISECT%0020button,%0020no%0020MODE%0020status%0020or%0020mode%0020colouring.%0020Recorded%0020keystroke%0020replay%0020and%0020commit%0020diffs%0020keep%0020using%0020the%0020authored-history%0020base%0020internally;%0020studio%0020commits%0020rebase%0020edits%0020onto%0020that%0020lineage.

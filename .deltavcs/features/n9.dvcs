@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n9
 NAME feature/magnetic-docking
+TYPE FEATURE
 DESC Composable%0020magnetic%0020docking%0020(DockDesktop/DockPanel)%0020&%0020generic%0020StudioApp%0020view%0020mounting
 BASE n8
 COMMIT_BEGIN c-n9 1798089600000 the-moon Add%0020composable%0020DockDesktop/DockPanel%0020magnetic%0020docking%0020and%0020generic%0020StudioApp.createView()

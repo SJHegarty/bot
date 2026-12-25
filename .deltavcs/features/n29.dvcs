@@ -1,8 +1,9 @@
 FORMAT 1
-FIX n29
-TARGET n21
-SUMMARY fix/compactui-dropdown-lag-and-size-cap
-CREATED 1798171012362
+FEATURE n29
+NAME fix/compactui-dropdown-lag-and-size-cap
+TYPE BUG_FIX
+PARENT n21
+DESC fix/compactui-dropdown-lag-and-size-cap
 COMMIT_BEGIN c-n29 1798171012362 the-moon CompactUi.Dropdown:%0020popup%0020for%0020dropdowns%0020outside%0020a%0020DockDesktop%0020(Studio%0020top-bar%0020project%0020selector)%0020is%0020hosted%0020on%0020the%0020window%0020layered%0020pane%0020POPUP_LAYER%0020instead%0020of%0020the%0020BorderLayout%0020content%0020pane,%0020so%0020it%0020is%0020no%0020longer%0020stretched%0020over%0020the%0020whole%0020window%0020and%0020no%0020longer%0020painted%0020over/hidden%0020by%0020sibling%0020repaints%0020(live%0020app%0020view%0020at%002060%0020FPS),%0020making%0020open/hover/select/close%0020respond%0020instantly%0020and%0020visibly;%0020popup%0020width%0020capped%0020at%0020max(field%0020width,%0020360px)%0020and%0020host%0020width,%0020rows%0020clipped,%0020max%002010%0020visible%0020rows%0020with%0020scrolling;%0020closed%0020field%0020gets%0020a%0020content-sized%0020preferred%0020width%0020and%0020a%0020maximum%0020size%0020equal%0020to%0020its%0020preferred%0020size%0020so%0020it%0020no%0020longer%0020stretches%0020across%0020toolbars/panels;%0020popup%0020made%0020opaque
 PATCH_BEGIN compactui/CompactUi.java
 HUNK_BEGIN 934 0 934 4

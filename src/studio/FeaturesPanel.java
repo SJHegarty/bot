@@ -659,7 +659,7 @@ public final class FeaturesPanel extends JPanel {
 			RepoState.LinkedCommit lc = currentLinkedCommits.get(i);
 			DagEngine.FeatureSourceChanges ch;
 			try {
-				ch = DagEngine.sourceChangesForCommit(repo, lc.isBugFix() ? lc.nodeId() : lc.commit().id());
+				ch = DagEngine.sourceChangesForCommit(repo, lc.commit().id());
 			} catch (RuntimeException ex) {
 				ch = new DagEngine.FeatureSourceChanges(java.util.Map.of(), java.util.Map.of(), List.of());
 			}
@@ -701,7 +701,7 @@ public final class FeaturesPanel extends JPanel {
 	private static String commitLabel(RepoState.LinkedCommit lc, int fileCount) {
 		String msg = lc.commit().message().replace('\n', ' ').trim();
 		if (msg.length() > 48) msg = msg.substring(0, 47) + "…";
-		String tag = lc.isBugFix() ? "FIX" : "COMMIT";
+		String tag = lc.isBugFix() ? "BUG_FIX" : (lc.isSubfeature() ? "SUBFEATURE:" + lc.featureType().name() : lc.featureType().name());
 		// Count comes before the branch/message so it stays visible when the tree column is narrow.
 		String branch = lc.nodeName();
 		if (branch.startsWith("feature/")) branch = branch.substring("feature/".length());
@@ -756,7 +756,9 @@ public final class FeaturesPanel extends JPanel {
 		RepoState.LinkedCommit lc = currentLinkedCommits.get(idx);
 		DagEngine.FeatureSourceChanges ch = commitChanges.get(idx);
 		List<String> lines = new ArrayList<>();
-		lines.add((lc.isBugFix() ? "BUG FIX " : "COMMIT ") + lc.nodeId().value() + "  (" + lc.commit().id().value() + ")");
+		String kindLabel = lc.isBugFix() ? "BUG_FIX " : (lc.isSubfeature() ? "SUBFEATURE[" + lc.featureType().name() + "] " : "FEATURE ");
+		lines.add(kindLabel + lc.nodeId().value() + "  (" + lc.commit().id().value() + ")"
+				+ (lc.isSubfeature() ? "  -> " + lc.parentFeatureId().value() : ""));
 		lines.add("Branch:  " + lc.nodeName());
 		lines.add("Author:  " + lc.commit().author() + "    "
 				+ COMMENT_TIME_FMT.format(Instant.ofEpochMilli(lc.commit().createdAtMs())));
@@ -821,6 +823,7 @@ public final class FeaturesPanel extends JPanel {
 			case FEATURE -> new Color(0x7FA8FF);
 			case TOOLING -> new Color(0xC792EA);
 			case REFACTOR -> new Color(0xFF8F6B);
+			case BUG_FIX -> CompactUi.LED;
 		};
 	}
 

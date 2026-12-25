@@ -6,7 +6,6 @@ import deltavcs.model.FeatureType;
 import deltavcs.model.LinePatch;
 import deltavcs.model.PlannedFeature;
 import deltavcs.store.RepoStore;
-import deltavcs.model.BugFix;
 import deltavcs.model.DeltaCommit;
 import deltavcs.model.FeatureNode;
 import deltavcs.model.NodeId;
@@ -142,7 +141,37 @@ final class FeatureDagTests {
 				PatchEngine.diffTrees(Map.of("AppKernel.java", coreV0), Map.of("AppKernel.java", coreFixed)),
 				List.of(), "feat-core"
 		);
-		BugFix fixCore = new BugFix(NodeId.of("fix0"), NodeId.of("n0"), "Fix kernel name", 1100L, cFix);
+		FeatureNode fixCore = new FeatureNode(
+				NodeId.of("fix0"), "Fix kernel name", List.of(), "Fix kernel name",
+				List.of(cFix), FeatureType.BUG_FIX, NodeId.of("n0"));
+
+		String audioMeters = "public final class AudioMeters {\n"
+				+ "\tpublic static int bands() { return 16; }\n"
+				+ "}\n";
+		String audioMetersPeak = "public final class AudioMeters {\n"
+				+ "\tpublic static int bands() { return 16; }\n"
+				+ "\tpublic static boolean peakHold() { return true; }\n"
+				+ "}\n";
+		DeltaCommit cAudioSub = new DeltaCommit(
+				NodeId.of("csub1"), "test", 2600L, "Add AudioMeters UI subfeature",
+				PatchEngine.diffTrees(
+						Map.of("AppKernel.java", coreFixed, "AudioModule.java", audioV2),
+						Map.of("AppKernel.java", coreFixed, "AudioModule.java", audioV2, "AudioMeters.java", audioMeters)),
+				List.of()
+		);
+		FeatureNode subAudioMeters = new FeatureNode(
+				NodeId.of("sub1"), "audio-meters", List.of(), "AudioMeters UI subfeature",
+				List.of(cAudioSub), FeatureType.UI, NodeId.of("n1"));
+		DeltaCommit cAudioSubNested = new DeltaCommit(
+				NodeId.of("csub1a"), "test", 2700L, "Add peakHold nested subfeature",
+				PatchEngine.diffTrees(
+						Map.of("AppKernel.java", coreFixed, "AudioModule.java", audioV2, "AudioMeters.java", audioMeters),
+						Map.of("AppKernel.java", coreFixed, "AudioModule.java", audioV2, "AudioMeters.java", audioMetersPeak)),
+				List.of()
+		);
+		FeatureNode subAudioPeak = new FeatureNode(
+				NodeId.of("sub1a"), "audio-meters-peak", List.of(), "Peak hold nested subfeature",
+				List.of(cAudioSubNested), FeatureType.FEATURE, NodeId.of("sub1"));
 
 		DeltaCommit cAudio1 = new DeltaCommit(
 				NodeId.of("c1"), "test", 2000L, "Add AudioModule v1",
@@ -172,11 +201,14 @@ final class FeatureDagTests {
 
 		Map<NodeId, FeatureNode> nodes = new LinkedHashMap<>();
 		nodes.put(nCore.id(), nCore);
+		nodes.put(fixCore.id(), fixCore);
 		nodes.put(nAudio.id(), nAudio);
+		nodes.put(subAudioMeters.id(), subAudioMeters);
+		nodes.put(subAudioPeak.id(), subAudioPeak);
 		nodes.put(nTheme.id(), nTheme);
 		nodes.put(nOverlap.id(), nOverlap);
 		dag = dag.withFeatureComment("feat-audio", new FeatureComment("the-moon", 4000L, "Ensure 48kHz fallback works on PipeWire"));
-		RepoState repo = new RepoState(nodes, Map.of(fixCore.id(), fixCore), nTheme.id(), dag);
+		RepoState repo = new RepoState(nodes, nTheme.id(), dag);
 
 		// 3. Persistence round-trip via RepoStore
 		Path tmpRepo = Files.createTempDirectory("feature-dag-test-");
@@ -225,6 +257,27 @@ final class FeatureDagTests {
 			DagEngine.SubsetVersionResult conflicting = DagEngine.materializeFeatureSubset(
 					reloaded, List.of("feat-audio", "feat-overlap"));
 			TestSupport.check(!conflicting.overlaps().isEmpty(), "Conflicting subset reports overlap cleanly");
+
+			// 5b. Verify unified subfeatures (both BUG_FIX and non-fix UI subfeatures) persist and auto-fold on DAG select
+			TestSupport.check(!Files.exists(tmpRepo.resolve(".deltavcs/fixes")),
+					"RepoStore persists subfeatures uniformly under .deltavcs/features/ without fixes/");
+			FeatureNode reloadedFix = reloaded.feature(NodeId.of("fix0"));
+			TestSupport.check(reloadedFix.isBugFix() && reloadedFix.isSubfeature() && NodeId.of("n0").equals(reloadedFix.parentFeatureId()),
+					"Reloaded fix0 preserves BUG_FIX type and parentFeatureId=n0");
+			FeatureNode reloadedSub = reloaded.feature(NodeId.of("sub1"));
+			TestSupport.check(reloadedSub.type() == FeatureType.UI && reloadedSub.isSubfeature() && NodeId.of("n1").equals(reloadedSub.parentFeatureId()),
+					"Reloaded sub1 preserves UI type and parentFeatureId=n1");
+			DagEngine.MaterializedState audioSelect = DagEngine.materialize(reloaded, NodeId.of("n1"));
+			TestSupport.check(audioSelect.files().get("AppKernel.java").contains("CLEAN"),
+					"DAG select of n1 automatically folds in BUG_FIX subfeature fix0 from ancestor n0");
+			TestSupport.check(audioSelect.files().containsKey("AudioMeters.java")
+					&& audioSelect.files().get("AudioMeters.java").contains("bands()")
+					&& audioSelect.files().get("AudioMeters.java").contains("peakHold()"),
+					"DAG select of n1 automatically folds in non-fix UI subfeature sub1 and nested subfeature sub1a");
+			DagEngine.MaterializedState themeSelect = DagEngine.materialize(reloaded, NodeId.of("n2"));
+			TestSupport.check(themeSelect.files().get("AppKernel.java").contains("CLEAN")
+					&& !themeSelect.files().containsKey("AudioMeters.java"),
+					"DAG select of n2 folds in n0's BUG_FIX subfeature without leaking n1's subfeature");
 
 			// 6. Feature source-changes inspection
 			DagEngine.FeatureSourceChanges changes = DagEngine.sourceChangesForPlannedFeature(reloaded, "feat-audio");

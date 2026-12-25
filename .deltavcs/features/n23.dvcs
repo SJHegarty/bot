@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n23
 NAME feature/feature-dag-engine
+TYPE FEATURE
 DESC First-class%0020Feature%0020DAG%0020model,%0020.deltavcs%0020persistence,%0020multi-commit%0020linkage,%0020overlap%0020detection,%0020and%0020arbitrary%0020feature-subset%0020version%0020generation
 BASE n22
 COMMIT_BEGIN c-n23 1798167814879 the-moon Feature%0020DAG:%0020PlannedFeature/FeatureDag%0020model,%0020RepoStore%0020persistence,%0020overlap%0020detection,%0020and%0020subset%0020version%0020generator

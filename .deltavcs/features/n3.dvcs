@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n3
 NAME feature/project-runtime
+TYPE FEATURE
 DESC Add%0020InMemoryJavaCompiler,%0020ProjectLoader%0020&%0020SelfHostedStudioApp
 BASE n2
 COMMIT_BEGIN c-n3 1798088580000 the-moon Add%0020InMemoryJavaCompiler,%0020ProjectLoader%0020&%0020SelfHostedStudioApp

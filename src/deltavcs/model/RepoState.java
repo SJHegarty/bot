@@ -9,43 +9,56 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Immutable snapshot of a DeltaVCS repository: commit/branch DAG, attached bug fixes,
+ * Immutable snapshot of a DeltaVCS repository: unified feature/subfeature DAG,
  * HEAD, and the project's planned {@link FeatureDag}.
  */
 public final class RepoState {
 
 	/**
-	 * A commit (from a feature branch or an attached bug fix) linked to a {@link PlannedFeature}.
+	 * A commit from a {@link FeatureNode} (top-level feature or typed subfeature, including
+	 * {@link FeatureType#BUG_FIX}) linked to a {@link PlannedFeature}.
 	 */
 	public record LinkedCommit(
 			NodeId nodeId,
 			String nodeName,
 			int commitIndex,
 			DeltaCommit commit,
-			boolean isBugFix
-	) {}
+			FeatureType featureType,
+			NodeId parentFeatureId
+	) {
+		public boolean isBugFix() {
+			return featureType == FeatureType.BUG_FIX;
+		}
+
+		public boolean isSubfeature() {
+			return parentFeatureId != null;
+		}
+	}
 
 	private final Map<NodeId, FeatureNode> features;
-	private final Map<NodeId, BugFix> fixes;
 	private final NodeId headFeatureId;
 	private final FeatureDag featureDag;
 
-	public RepoState(Map<NodeId, FeatureNode> features, Map<NodeId, BugFix> fixes, NodeId headFeatureId) {
-		this(features, fixes, headFeatureId, FeatureDag.empty());
+	public RepoState(Map<NodeId, FeatureNode> features, NodeId headFeatureId) {
+		this(features, headFeatureId, FeatureDag.empty());
 	}
 
 	public RepoState(
 			Map<NodeId, FeatureNode> features,
-			Map<NodeId, BugFix> fixes,
 			NodeId headFeatureId,
 			FeatureDag featureDag
 	) {
 		this.features = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(features)));
-		this.fixes = Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(fixes)));
 		this.headFeatureId = Objects.requireNonNull(headFeatureId);
 		this.featureDag = Objects.requireNonNull(featureDag, "featureDag cannot be null");
 		if (!this.features.containsKey(headFeatureId)) {
 			throw new IllegalArgumentException("HEAD feature does not exist: " + headFeatureId);
+		}
+		for (FeatureNode fn : this.features.values()) {
+			if (fn.parentFeatureId() != null && !this.features.containsKey(fn.parentFeatureId())) {
+				throw new IllegalArgumentException(
+						"Subfeature " + fn.id() + " references unknown parent feature: " + fn.parentFeatureId());
+			}
 		}
 	}
 
@@ -53,8 +66,34 @@ public final class RepoState {
 		return features;
 	}
 
-	public Map<NodeId, BugFix> fixes() {
-		return fixes;
+	public List<FeatureNode> topLevelFeatures() {
+		List<FeatureNode> out = new ArrayList<>();
+		for (FeatureNode fn : features.values()) {
+			if (!fn.isSubfeature()) {
+				out.add(fn);
+			}
+		}
+		return List.copyOf(out);
+	}
+
+	public List<FeatureNode> subfeatures() {
+		List<FeatureNode> out = new ArrayList<>();
+		for (FeatureNode fn : features.values()) {
+			if (fn.isSubfeature()) {
+				out.add(fn);
+			}
+		}
+		return List.copyOf(out);
+	}
+
+	public List<FeatureNode> subfeaturesOf(NodeId parentFeatureId) {
+		List<FeatureNode> out = new ArrayList<>();
+		for (FeatureNode fn : features.values()) {
+			if (parentFeatureId.equals(fn.parentFeatureId())) {
+				out.add(fn);
+			}
+		}
+		return List.copyOf(out);
 	}
 
 	public NodeId headFeatureId() {
@@ -82,15 +121,6 @@ public final class RepoState {
 		return Optional.empty();
 	}
 
-	public Optional<BugFix> findFix(String id) {
-		for (BugFix fix : fixes.values()) {
-			if (fix.id().value().equals(id) || fix.commit().id().value().equals(id)) {
-				return Optional.of(fix);
-			}
-		}
-		return Optional.empty();
-	}
-
 	public Optional<DeltaCommit> findCommit(String id) {
 		for (FeatureNode f : features.values()) {
 			for (DeltaCommit c : f.commits()) {
@@ -99,26 +129,16 @@ public final class RepoState {
 				}
 			}
 		}
-		for (BugFix fix : fixes.values()) {
-			if (fix.id().value().equals(id) || fix.commit().id().value().equals(id)) {
-				return Optional.of(fix.commit());
+		for (FeatureNode f : features.values()) {
+			if (f.id().value().equals(id) && !f.commits().isEmpty()) {
+				return Optional.of(f.commits().get(f.commits().size() - 1));
 			}
 		}
 		return Optional.empty();
 	}
 
-	public List<BugFix> fixesFor(NodeId featureId) {
-		List<BugFix> result = new ArrayList<>();
-		for (BugFix fix : fixes.values()) {
-			if (fix.targetFeatureId().equals(featureId)) {
-				result.add(fix);
-			}
-		}
-		return result;
-	}
-
 	/**
-	 * Returns all commits (across feature nodes and bug fixes) linked to the given {@link PlannedFeature} ID.
+	 * Returns all commits (across top-level features and subfeatures) linked to the given {@link PlannedFeature} ID.
 	 */
 	public List<LinkedCommit> commitsForPlannedFeature(String plannedFeatureId) {
 		if (plannedFeatureId == null || plannedFeatureId.isBlank()) {
@@ -129,13 +149,8 @@ public final class RepoState {
 			for (int i = 0; i < fn.commits().size(); i++) {
 				DeltaCommit c = fn.commits().get(i);
 				if (plannedFeatureId.equals(c.featureId())) {
-					result.add(new LinkedCommit(fn.id(), fn.name(), i, c, false));
+					result.add(new LinkedCommit(fn.id(), fn.name(), i, c, fn.type(), fn.parentFeatureId()));
 				}
-			}
-		}
-		for (BugFix fix : fixes.values()) {
-			if (plannedFeatureId.equals(fix.commit().featureId())) {
-				result.add(new LinkedCommit(fix.id(), "FIX:" + fix.summary(), 0, fix.commit(), true));
 			}
 		}
 		return List.copyOf(result);
@@ -144,7 +159,17 @@ public final class RepoState {
 	public RepoState withFeature(FeatureNode feature, boolean moveHead) {
 		Map<NodeId, FeatureNode> nextFeatures = new LinkedHashMap<>(features);
 		nextFeatures.put(feature.id(), feature);
-		return new RepoState(nextFeatures, fixes, moveHead ? feature.id() : headFeatureId, featureDag);
+		return new RepoState(nextFeatures, moveHead ? feature.id() : headFeatureId, featureDag);
+	}
+
+	public RepoState withSubfeature(FeatureNode subfeature) {
+		if (!subfeature.isSubfeature()) {
+			throw new IllegalArgumentException("Subfeature must specify a parentFeatureId: " + subfeature.id());
+		}
+		if (!features.containsKey(subfeature.parentFeatureId())) {
+			throw new IllegalArgumentException("Cannot attach subfeature to unknown feature: " + subfeature.parentFeatureId());
+		}
+		return withFeature(subfeature, false);
 	}
 
 	public RepoState withCommit(NodeId featureId, DeltaCommit commit) {
@@ -152,21 +177,12 @@ public final class RepoState {
 		return withFeature(existing.withAddedCommit(commit), false);
 	}
 
-	public RepoState withBugFix(BugFix fix) {
-		if (!features.containsKey(fix.targetFeatureId())) {
-			throw new IllegalArgumentException("Cannot attach fix to unknown feature: " + fix.targetFeatureId());
-		}
-		Map<NodeId, BugFix> nextFixes = new LinkedHashMap<>(fixes);
-		nextFixes.put(fix.id(), fix);
-		return new RepoState(features, nextFixes, headFeatureId, featureDag);
-	}
-
 	public RepoState withHead(NodeId newHead) {
-		return new RepoState(features, fixes, newHead, featureDag);
+		return new RepoState(features, newHead, featureDag);
 	}
 
 	public RepoState withFeatureDag(FeatureDag nextDag) {
-		return new RepoState(features, fixes, headFeatureId, nextDag);
+		return new RepoState(features, headFeatureId, nextDag);
 	}
 
 	public RepoState withPlannedFeature(PlannedFeature plannedFeature) {

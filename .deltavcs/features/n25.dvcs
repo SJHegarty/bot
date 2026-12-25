@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n25
 NAME feature/feature-dag-comments
+TYPE FEATURE
 DESC Planned%0020feature%0020discussion%0020comments%0020(FeatureComment%0020model,%0020.deltavcs/FEATURE_DAG.dvcs%0020persistence,%0020FeaturesPanel%0020UI%0020composer)%0020and%0020seeded%0020DeltaVCS%0020concurrency%0020roadmap%0020features
 BASE n24
 COMMIT_BEGIN c-n25 1798168337953 the-moon Feature%0020DAG:%0020add%0020FeatureComment%0020persistence%0020+%0020Studio%0020comment%0020composer%0020and%0020seed%00203%0020DeltaVCS%0020concurrency%0020features

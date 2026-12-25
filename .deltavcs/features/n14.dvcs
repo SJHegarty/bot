@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n14
 NAME feature/dag-commit-diff-view
+TYPE FEATURE
 DESC Commit%0020inspector:%0020changed-files%0020tree%0020and%0020coloured%0020unified%0020diff%0020as%0020the%0020primary%0020view,%0020keystroke%0020replay%0020secondary
 BASE n13
 COMMIT_BEGIN c-n14 1798151829597 the-moon DagPanel%0020shows%0020a%0020changed-files%0020tree%0020beside%0020the%0020selected%0020file%0020diff%0020by%0020default,%0020with%0020DIFF/REPLAY%0020toggle

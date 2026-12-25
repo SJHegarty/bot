@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n21
 NAME feature/compactui-dropdown
+TYPE FEATURE
 DESC Reusable%0020styled%0020drop-down%0020selector%0020for%0020the%0020CompactUi%0020standard%0020library,%0020used%0020by%0020grooverack%0020layer%0020voice%0020pickers
 BASE n18
 COMMIT_BEGIN c-n21 1798167038795 the-moon Core%0020CompactUi.Dropdown:%0020sunken%0020LCD%0020field%0020with%0020raised%0020arrow%0020button,%0020popup%0020list%0020hosted%0020on%0020the%0020DockDesktop%0020(hover,%0020highlight,%0020selected%0020marker,%0020scrolling),%0020mouse%0020open/pick/drag-release,%0020keyboard%0020open/navigate/pick/cancel%0020and%0020type-ahead,%0020selectedIndex/selectedItem/setItems/setSelectedIndex,%0020onChange/onSelect%0020callbacks,%0020DockPanel.dropdown%0020and%0020Window.dropdown%0020helpers;%0020dropdown%0020and%0020popup%0020are%0020interactive%0020child%0020controls%0020(they%0020handle%0020their%0020own%0020mouse%0020input)%0020in%0020single-target-set%0020dispatch

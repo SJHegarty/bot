@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n5
 NAME feature/dag-panel
+TYPE FEATURE
 DESC Add%0020interactive%0020Delta-DAG,%0020Replay%0020&%0020Bisect%0020panel
 BASE n4
 COMMIT_BEGIN c-n5 1798088700000 the-moon Add%0020interactive%0020Delta-DAG,%0020Replay%0020&%0020Bisect%0020panel

@@ -8,8 +8,9 @@ import java.nio.file.Path;
 /**
  * Authentic binary loader for Liero 1.33 (LIERO.EXE, 135,856 bytes, Borland Turbo Pascal 7.0 MZ).
  * Reads all 40 weapons, 14 sObject types, 24 nObject types, 9 textures, 256 material bitmasks,
- * 256-entry 16.16 fixed-point sintab, 250-glyph 8x8 bitmap font, 256-color VGA palette,
- * 30 sound names, AI parameters, and 41 physics constants straight out of LIERO.EXE.
+ * 256-entry 16.16 fixed-point sintab, 250-glyph 8x8 bitmap font, 256-color 6-bit VGA palette,
+ * 4 colour animations, 30 sound names, menu item tables, AI parameters, and all x86 physics
+ * constants straight out of LIERO.EXE.
  */
 public final class LieroExeData {
 
@@ -139,6 +140,18 @@ public final class LieroExeData {
 		public int width;
 	}
 
+	public static final class MenuEntry {
+		public final int colour;
+		public final int disColour;
+		public final String text;
+
+		public MenuEntry(int colour, int disColour, String text) {
+			this.colour = colour;
+			this.disColour = disColour;
+			this.text = text;
+		}
+	}
+
 	// Tables read directly from LIERO.EXE
 	public final String[] soundNames = new String[30];
 	public final Weapon[] weapons = new Weapon[40];
@@ -150,9 +163,22 @@ public final class LieroExeData {
 	public final int[] sintab = new int[256];
 	public final FontGlyph[] font = new FontGlyph[250];
 	public final int[] paletteRgb = new int[256];
+	public final int[][] palette6 = new int[256][3];
+	public final int[][] colourAnim = new int[4][2];
 	public final int[][] bonusRandTimer = new int[2][2];
 	public final int[][] aiParams = new int[2][7];
 	public final int[] bonusSObjects = new int[2];
+	public final int[] bonusFrames = new int[2];
+	public final MenuEntry[] mainMenuEntries = new MenuEntry[4];
+	public final MenuEntry[] settingsMenuEntries = new MenuEntry[15];
+	public final MenuEntry[] playerMenuEntries = new MenuEntry[13];
+
+	// Strings extracted from LIERO.EXE
+	public final String strCommittedSuicide;
+	public final String strKilled;
+	public final String strYoureIt;
+	public final String strLoadingAndThinking;
+	public final String strPressAnyKey;
 
 	// Physics constants extracted from 16-bit x86 immediate operands in LIERO.EXE
 	public final int nrInitialLength;
@@ -178,6 +204,12 @@ public final class LieroExeData {
 	public final int bObjGravity;
 	public final int wormFricMult;
 	public final int wormFricDiv;
+	public final int wormMinSpawnDistLast;
+	public final int wormMinSpawnDistEnemy;
+	public final int wormSpawnRectX;
+	public final int wormSpawnRectY;
+	public final int wormSpawnRectW;
+	public final int wormSpawnRectH;
 	public final int aimFricMult;
 	public final int aimFricDiv;
 	public final int nrThrowVelX;
@@ -187,6 +219,14 @@ public final class LieroExeData {
 	public final int nrForceShlY;
 	public final int nrForceDivY;
 	public final int nrForceLenShl;
+	public final int bonusBounceMul;
+	public final int bonusBounceDiv;
+	public final int bonusFlickerTime;
+	public final int bonusDropChance;
+	public final int splinterLarpaVelDiv;
+	public final int splinterCracklerVelDiv;
+	public final int bonusSpawnRectW;
+	public final int bonusSpawnRectH;
 	public final int nrPullVel;
 	public final int nrReleaseVel;
 	public final int aimMaxRight;
@@ -195,6 +235,9 @@ public final class LieroExeData {
 	public final int aimMinLeft;
 	public final int nrColourBegin;
 	public final int nrColourEnd;
+	public final int bonusExplodeRisk;
+	public final int bonusHealthVar;
+	public final int bonusMinHealth;
 	public final int firstBloodColour;
 	public final int numBloodColours;
 	public final int laserWeapon;
@@ -202,7 +245,7 @@ public final class LieroExeData {
 
 	private LieroExeData(byte[] exe) {
 		this.exeSize = exe.length;
-		if (exe.length < 0x209a6 || exe[0] != 'M' || exe[1] != 'Z') {
+		if (exe.length < 0x209AE || exe[0] != 'M' || exe[1] != 'Z') {
 			throw new IllegalArgumentException("Invalid LIERO.EXE binary (expected 135,856-byte DOS MZ executable)");
 		}
 
@@ -230,6 +273,12 @@ public final class LieroExeData {
 		this.bObjGravity = s24(exe, 0x744A, 0x7450);
 		this.wormFricMult = s16(exe, 0x39BD);
 		this.wormFricDiv = s16(exe, 0x39C7);
+		this.wormMinSpawnDistLast = s16(exe, 0x242E);
+		this.wormMinSpawnDistEnemy = s16(exe, 0x244B);
+		this.wormSpawnRectX = s16(exe, 0x4913);
+		this.wormSpawnRectY = s16(exe, 0x4925);
+		this.wormSpawnRectW = s16(exe, 0x490B);
+		this.wormSpawnRectH = s16(exe, 0x491D);
 		this.aimFricMult = s16(exe, 0x3003);
 		this.aimFricDiv = s16(exe, 0x300D);
 		this.nrThrowVelX = s16(exe, 0x329B);
@@ -239,6 +288,14 @@ public final class LieroExeData {
 		this.nrForceShlY = s16(exe, 0xA8DA);
 		this.nrForceDivY = s16(exe, 0xA8E4);
 		this.nrForceLenShl = s16(exe, 0xA91E);
+		this.bonusBounceMul = s16(exe, 0x731F);
+		this.bonusBounceDiv = s16(exe, 0x7329);
+		this.bonusFlickerTime = s16(exe, 0x87B8);
+		this.bonusDropChance = s16(exe, 0xBECA);
+		this.splinterLarpaVelDiv = s16(exe, 0x677D);
+		this.splinterCracklerVelDiv = s16(exe, 0x67D0);
+		this.bonusSpawnRectW = s16(exe, 0x2311);
+		this.bonusSpawnRectH = s16(exe, 0x231F);
 		this.nrPullVel = exe[0x31D0];
 		this.nrReleaseVel = exe[0x31F0];
 		this.aimMaxRight = u8(exe, 0x3030);
@@ -247,26 +304,37 @@ public final class LieroExeData {
 		this.aimMinLeft = u8(exe, 0x3080);
 		this.nrColourBegin = u8(exe, 0x10FD2);
 		this.nrColourEnd = u8(exe, 0x11069);
+		this.bonusExplodeRisk = u8(exe, 0x2DB2);
+		this.bonusHealthVar = u8(exe, 0x2D56);
+		this.bonusMinHealth = u8(exe, 0x2D5D);
 		this.firstBloodColour = u8(exe, 0x2388);
 		this.numBloodColours = u8(exe, 0x2381);
 		this.laserWeapon = u8(exe, 0x7255);
 
-		// 2. 30 sound names (String[8] at 0x1af14)
+		// Strings from LIERO.EXE
+		this.strCommittedSuicide = readPascalString(exe, 0xE70C);
+		this.strKilled = readPascalString(exe, 0xE71F);
+		this.strYoureIt = readPascalString(exe, 0x75C5);
+		this.strLoadingAndThinking = readPascalString(exe, 0xFB92);
+		this.strPressAnyKey = readPascalString(exe, 0xFBAB);
+
+		// 2. 30 Sound names (0x1afd8, 9 bytes each Pascal string)
 		for (int i = 0; i < 30; i++) {
-			soundNames[i] = readPascalString(exe, 0x1AF14 + i * 9);
+			soundNames[i] = readPascalString(exe, 0x1AFD8 + i * 9);
 		}
 
-		// 3. 40 weapon names (String[13] at 0x1b676) & 40 weapon structs (0x1b8a6..0x1c1de)
+		// 3. 40 Weapons (0x1b676..0x1c5df)
 		for (int i = 0; i < 40; i++) {
 			weapons[i] = new Weapon();
 			weapons[i].id = i;
 			weapons[i].name = readPascalString(exe, 0x1B676 + i * 14);
+			weapOrder[i] = i;
 		}
 		int p = 0x1B8A6;
 		for (int i = 0; i < 40; i++) weapons[i].detectDistance = u8(exe, p++);
 		for (int i = 0; i < 40; i++) weapons[i].affectByWorm = exe[p++] != 0;
 		for (int i = 0; i < 40; i++) weapons[i].blowAway = u8(exe, p++);
-		for (int i = 0; i < 40; i++) weapOrder[i] = u8(exe, p++) - 1;
+		p = 0x1B91E;
 		for (int i = 0; i < 40; i++) { weapons[i].gravity = s16(exe, p); p += 2; }
 		for (int i = 0; i < 40; i++) weapons[i].shadow = exe[p++] != 0;
 		for (int i = 0; i < 40; i++) weapons[i].laserSight = exe[p++] != 0;
@@ -312,6 +380,17 @@ public final class LieroExeData {
 		for (int i = 0; i < 40; i++) weapons[i].partTrailType = u8(exe, p++);
 		for (int i = 0; i < 40; i++) weapons[i].partTrailObj = u8(exe, p++) - 1;
 		for (int i = 0; i < 40; i++) weapons[i].partTrailDelay = u8(exe, p++);
+
+		// Sort weapOrder[0..39] alphabetically by weapon name (exact Liero 1.33 weapon menu order)
+		for (int i = 0; i < 40; i++) {
+			for (int j = i + 1; j < 40; j++) {
+				if (weapons[weapOrder[i]].name.compareToIgnoreCase(weapons[weapOrder[j]].name) > 0) {
+					int tmp = weapOrder[i];
+					weapOrder[i] = weapOrder[j];
+					weapOrder[j] = tmp;
+				}
+			}
+		}
 
 		// 4. 14 sObject types (0x1c212..0x1c2e0)
 		for (int i = 0; i < 14; i++) {
@@ -410,15 +489,47 @@ public final class LieroExeData {
 			font[i] = g;
 		}
 
-		// 10. 256-color 6-bit VGA palette (0x206a6)
+		// 10. 256-color 6-bit VGA palette (0x206a6) + 4 colour animations (0x209a6)
 		for (int i = 0; i < 256; i++) {
-			int r = (u8(exe, 0x206A6 + i * 3) & 63) * 255 / 63;
-			int g = (u8(exe, 0x206A6 + i * 3 + 1) & 63) * 255 / 63;
-			int b = (u8(exe, 0x206A6 + i * 3 + 2) & 63) * 255 / 63;
+			int r6 = u8(exe, 0x206A6 + i * 3) & 63;
+			int g6 = u8(exe, 0x206A6 + i * 3 + 1) & 63;
+			int b6 = u8(exe, 0x206A6 + i * 3 + 2) & 63;
+			palette6[i][0] = r6;
+			palette6[i][1] = g6;
+			palette6[i][2] = b6;
+			int r = r6 * 255 / 63;
+			int g = g6 * 255 / 63;
+			int b = b6 * 255 / 63;
 			paletteRgb[i] = (r << 16) | (g << 8) | b;
 		}
+		for (int i = 0; i < 4; i++) {
+			colourAnim[i][0] = u8(exe, 0x1AF0C + i * 2);
+			colourAnim[i][1] = u8(exe, 0x1AF0C + i * 2 + 1);
+		}
 
-		// 11. Bonus & AI tables
+		// 11. Menu item tables directly from LIERO.EXE
+		p = 0x1B08A;
+		for (int i = 0; i < 4; i++) {
+			int len = u8(exe, p);
+			int col = u8(exe, p + 2);
+			String txt = new String(exe, p + 3, Math.max(0, len - 2), StandardCharsets.ISO_8859_1);
+			mainMenuEntries[i] = new MenuEntry(col, col, txt);
+			p += 14;
+		}
+		p = 0x1B0C2;
+		for (int i = 0; i < 15; i++) {
+			String txt = readPascalString(exe, p);
+			settingsMenuEntries[i] = new MenuEntry(48, 7, txt);
+			p += 21;
+		}
+		p = 0x1B210;
+		for (int i = 0; i < 13; i++) {
+			String txt = readPascalString(exe, p);
+			playerMenuEntries[i] = new MenuEntry(48, 7, txt);
+			p += 13;
+		}
+
+		// 12. Bonus & AI tables
 		p = 0x1C1E2;
 		for (int i = 0; i < 2; i++) {
 			for (int j = 0; j < 2; j++) {
@@ -435,6 +546,8 @@ public final class LieroExeData {
 		}
 		bonusSObjects[0] = u8(exe, 0x1BB74) - 1;
 		bonusSObjects[1] = u8(exe, 0x1BB75) - 1;
+		bonusFrames[0] = u8(exe, 0x1877);
+		bonusFrames[1] = u8(exe, 0x1878);
 	}
 
 	public static LieroExeData load(Path exePath) throws IOException {
@@ -453,6 +566,18 @@ public final class LieroExeData {
 		return (materials[palIdx & 0xFF] & (MAT_DIRT | MAT_DIRT2 | MAT_ROCK)) != 0;
 	}
 
+	public boolean isDirtBack(int palIdx) {
+		return (materials[palIdx & 0xFF] & (MAT_DIRT | MAT_DIRT2 | MAT_BACKGROUND)) != 0;
+	}
+
+	public boolean isDirt1(int palIdx) {
+		return (materials[palIdx & 0xFF] & MAT_DIRT) != 0;
+	}
+
+	public boolean isDirt2(int palIdx) {
+		return (materials[palIdx & 0xFF] & MAT_DIRT2) != 0;
+	}
+
 	public boolean isDirt(int palIdx) {
 		return (materials[palIdx & 0xFF] & (MAT_DIRT | MAT_DIRT2)) != 0;
 	}
@@ -467,6 +592,10 @@ public final class LieroExeData {
 
 	public boolean isSeeShadow(int palIdx) {
 		return (materials[palIdx & 0xFF] & MAT_SEE_SHADOW) != 0;
+	}
+
+	public boolean isWorm(int palIdx) {
+		return (materials[palIdx & 0xFF] & MAT_WORM) != 0;
 	}
 
 	private static int u8(byte[] b, int off) {

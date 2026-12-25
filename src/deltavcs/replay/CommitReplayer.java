@@ -96,7 +96,9 @@ public final class CommitReplayer {
 
 		Map<String, String> snapshot = new LinkedHashMap<>();
 		for (Map.Entry<String, StringBuilder> e : buffers.entrySet()) {
-			snapshot.put(e.getKey(), e.getValue().toString());
+			if (e.getValue().length() > 0) {
+				snapshot.put(e.getKey(), e.getValue().toString());
+			}
 		}
 		return new ReplayFrame(clamped, timeMs, activeFile, caretOffset, last, snapshot);
 	}

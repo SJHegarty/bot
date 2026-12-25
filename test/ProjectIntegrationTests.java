@@ -6,7 +6,6 @@ import deltavcs.model.FeatureType;
 import deltavcs.model.LinePatch;
 import deltavcs.model.PlannedFeature;
 import deltavcs.store.RepoStore;
-import deltavcs.model.BugFix;
 import deltavcs.model.DeltaCommit;
 import deltavcs.model.FeatureNode;
 import deltavcs.model.NodeId;
@@ -83,7 +82,7 @@ final class ProjectIntegrationTests {
 				builds = 1;
 			} else {
 				// Standalone project: compile & step the DAG select of EVERY node (dependencies + attached fixes)
-				for (FeatureNode fn : repo.features().values()) {
+				for (FeatureNode fn : repo.topLevelFeatures()) {
 					DagEngine.MaterializedState mat = DagEngine.materialize(repo, fn.id());
 					InMemoryJavaCompiler.CompileResult cr = InMemoryJavaCompiler.compile(mat.files());
 					TestSupport.check(cr.success(), proj.name() + " " + fn.id().value() + ": " + cr.firstErrorSummary());
@@ -99,26 +98,16 @@ final class ProjectIntegrationTests {
 				}
 			}
 
-			// 2. Verify keystroke replay reproduces every commit byte-for-byte
+			// 2. Verify keystroke replay reproduces every feature & subfeature commit byte-for-byte
 			int replayedCommits = 0;
 			int totalEvents = 0;
 			for (FeatureNode fn : repo.features().values()) {
-				// Recorded feature keystrokes replay from the authored history base to the authored result.
 				Map<String, String> base = DagEngine.replayBaseForFeature(repo, fn.id());
-				Map<String, String> expected = DagEngine.authoredState(repo, fn.id());
+				Map<String, String> expected = DagEngine.replayExpectedForFeature(repo, fn.id());
 				DeltaCommit commit = fn.commits().get(fn.commits().size() - 1);
 				CommitReplayer replayer = new CommitReplayer(base, commit.keystrokes());
 				CommitReplayer.ReplayFrame end = replayer.frameAtEvent(replayer.totalEvents());
 				TestSupport.check(expected.equals(end.files()), "Keystroke replay mismatch in " + proj.name() + " @ " + fn.id().value());
-				replayedCommits++;
-				totalEvents += replayer.totalEvents();
-			}
-			for (BugFix fix : repo.fixes().values()) {
-				Map<String, String> base = DagEngine.baseFilesBeforeCommit(repo, fix.id());
-				Map<String, String> expected = DagEngine.materialize(repo, fix.targetFeatureId()).files();
-				CommitReplayer replayer = new CommitReplayer(base, fix.commit().keystrokes());
-				CommitReplayer.ReplayFrame end = replayer.frameAtEvent(replayer.totalEvents());
-				TestSupport.check(expected.equals(end.files()), "Keystroke replay mismatch in " + proj.name() + " fix @ " + fix.id().value());
 				replayedCommits++;
 				totalEvents += replayer.totalEvents();
 			}

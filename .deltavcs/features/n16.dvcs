@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n16
 NAME feature/side-by-side-merge-diff
+TYPE FEATURE
 DESC Two-pane%0020side-by-side%0020merge-style%0020diff%0020in%0020the%0020commit%0020inspector
 BASE n15
 COMMIT_BEGIN c-n16 1798154470391 the-moon Replace%0020the%0020unified%0020diff%0020with%0020a%0020BASE%0020vs%0020COMMIT%0020side-by-side%0020diff,%0020aligned%0020rows,%0020synchronized%0020scrolling,%0020hunk%0020navigation,%0020and%0020merge-ready%0020hunk%0020resolution

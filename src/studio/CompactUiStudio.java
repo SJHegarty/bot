@@ -4,9 +4,9 @@ import compactui.CompactUi;
 import deltavcs.bisect.BisectEngine;
 import deltavcs.dag.DagEngine;
 import deltavcs.dag.PatchEngine;
-import deltavcs.model.BugFix;
 import deltavcs.model.DeltaCommit;
 import deltavcs.model.FeatureNode;
+import deltavcs.model.FeatureType;
 import deltavcs.model.KeystrokeEvent;
 import deltavcs.model.LinePatch;
 import deltavcs.model.NodeId;
@@ -330,7 +330,7 @@ public final class CompactUiStudio {
 		FeatureNode fn = new FeatureNode(newId, name, List.of(checkedOutNode), message, List.of(commit));
 		Map<NodeId, FeatureNode> features = new LinkedHashMap<>(repo.features());
 		features.put(newId, fn);
-		repo = new RepoState(features, repo.fixes(), newId, repo.featureDag());
+		repo = new RepoState(features, newId, repo.featureDag());
 		checkedOutNode = newId;
 		recorder.clear();
 		persistActiveProject();
@@ -350,27 +350,30 @@ public final class CompactUiStudio {
 	}
 
 	public void attachFix(NodeId targetFeatureId, String summary) {
-		// Fixes are authored on top of the built (DAG-selected) state of the feature they fix.
-		Map<String, String> base = DagEngine.materialize(repo, targetFeatureId).files();
+		attachSubfeature(targetFeatureId, FeatureType.BUG_FIX, summary, summary);
+	}
+
+	public void attachSubfeature(NodeId parentFeatureId, FeatureType type, String name, String description) {
+		// Subfeatures (including BUG_FIX) are authored on top of the DAG-selected state of their parent feature.
+		Map<String, String> base = DagEngine.materialize(repo, parentFeatureId).files();
 		List<LinePatch> patches = computePatches(base, workingFiles);
-		NodeId fixId = new NodeId("fix-" + (customCommitSeq++));
+		String prefix = type == FeatureType.BUG_FIX ? "fix-" : "sub-";
+		NodeId subId = new NodeId(prefix + (customCommitSeq++));
 		List<KeystrokeEvent> tape = recorder.snapshot();
 		if (tape.isEmpty()) {
 			tape = synthesizeTape(base, workingFiles);
 		}
 		long nowMs = Instant.now().toEpochMilli();
 		DeltaCommit commit = new DeltaCommit(
-				new NodeId("c-" + fixId.value()),
+				new NodeId("c-" + subId.value()),
 				"studio",
 				nowMs,
-				summary,
+				description,
 				patches,
 				tape
 		);
-		BugFix fix = new BugFix(fixId, targetFeatureId, summary, nowMs, commit);
-		Map<NodeId, BugFix> fixes = new LinkedHashMap<>(repo.fixes());
-		fixes.put(fixId, fix);
-		repo = new RepoState(repo.features(), fixes, repo.headFeatureId(), repo.featureDag());
+		FeatureNode sub = new FeatureNode(subId, name, List.of(), description, List.of(commit), type, parentFeatureId);
+		repo = repo.withSubfeature(sub);
 		recorder.clear();
 		persistActiveProject();
 		checkout(checkedOutNode);

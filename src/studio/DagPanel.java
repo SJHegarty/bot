@@ -4,7 +4,7 @@ import compactui.CompactUi;
 import deltavcs.bisect.BisectEngine;
 import deltavcs.dag.DagEngine;
 import deltavcs.dag.PatchEngine;
-import deltavcs.model.BugFix;
+import deltavcs.model.FeatureType;
 import deltavcs.model.DeltaCommit;
 import deltavcs.model.FeatureNode;
 import deltavcs.model.LinePatch;
@@ -328,9 +328,11 @@ public final class DagPanel extends JPanel {
 		if (selectedFeatureId == null && selectedFixId == null) {
 			selectedFeatureId = cur;
 		}
+		List<FeatureNode> subs = actions.repo().subfeatures();
+		long bugFixCount = subs.stream().filter(FeatureNode::isBugFix).count();
 		statusLabel.text("HEAD=" + cur.value()
-				+ " | FEATURES=" + actions.repo().features().size()
-				+ " | FIXES=" + actions.repo().fixes().size());
+				+ " | FEATURES=" + actions.repo().topLevelFeatures().size()
+				+ " | SUBFEATURES=" + subs.size() + " (" + bugFixCount + " BUG_FIX)");
 		inspectSelectedNode();
 	}
 
@@ -340,16 +342,11 @@ public final class DagPanel extends JPanel {
 
 	private void prepareReplayer() {
 		RepoState repo = actions.repo();
-		if (selectedFixId != null) {
-			BugFix fix = repo.fixes().get(selectedFixId);
-			if (fix != null) {
-				Map<String, String> base = DagEngine.baseFilesBeforeCommit(repo, fix.id());
-				activeReplayer = new CommitReplayer(base, fix.commit().keystrokes());
-			}
-		} else {
-			NodeId fid = selectedFeatureId != null ? selectedFeatureId : actions.checkedOutNode();
-			FeatureNode fn = repo.feature(fid);
-			// Recorded feature keystrokes start from the authored history (fixes not folded in).
+		NodeId fid = selectedFixId != null
+				? selectedFixId
+				: (selectedFeatureId != null ? selectedFeatureId : actions.checkedOutNode());
+		FeatureNode fn = repo.feature(fid);
+		if (fn != null && !fn.commits().isEmpty()) {
 			Map<String, String> base = DagEngine.replayBaseForFeature(repo, fid);
 			DeltaCommit last = fn.commits().get(fn.commits().size() - 1);
 			activeReplayer = new CommitReplayer(base, last.keystrokes());
@@ -430,7 +427,7 @@ public final class DagPanel extends JPanel {
 		for (int x = 0; x < w; x += 24) g.drawLine(x, 0, x, h);
 		for (int y = 0; y < h; y += 24) g.drawLine(0, y, w, y);
 
-		List<FeatureNode> nodes = new ArrayList<>(repo.features().values());
+		List<FeatureNode> nodes = new ArrayList<>(repo.topLevelFeatures());
 		int count = Math.max(1, nodes.size());
 		int marginX = 16;
 		int boxW = Math.min(108, Math.max(76, (w - marginX * 2 - (count - 1) * 14) / count));
@@ -464,36 +461,42 @@ public final class DagPanel extends JPanel {
 			}
 		}
 
-		// Attached BugFix nodes & dashed edges
+		// Attached subfeature nodes (BUG_FIX and general typed subfeatures) & dashed edges
 		Stroke oldStroke = g.getStroke();
 		Stroke dashed = new BasicStroke(1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 4f, new float[]{4f, 3f}, 0f);
-		int fixIdx = 0;
-		for (BugFix fix : repo.fixes().values()) {
-			Point target = centers.get(fix.targetFeatureId());
+		int subIdx = 0;
+		for (FeatureNode sub : repo.subfeatures()) {
+			Point target = centers.get(sub.parentFeatureId());
 			if (target == null) continue;
-			int fx = Math.max(10, Math.min(w - 122, target.x - 56 + fixIdx * 18));
+			int fx = Math.max(10, Math.min(w - 134, target.x - 62 + subIdx * 18));
 			int fy = rowY + boxH + 28;
-			Rectangle rect = new Rectangle(fx, fy, 114, 34);
-			if (fixHitboxes != null) fixHitboxes.put(fix.id(), rect);
+			Rectangle rect = new Rectangle(fx, fy, 126, 34);
+			if (fixHitboxes != null) fixHitboxes.put(sub.id(), rect);
+			centers.put(sub.id(), new Point(rect.x + rect.width / 2, rect.y + rect.height / 2));
+
+			boolean isBugFix = sub.type() == FeatureType.BUG_FIX;
+			Color accent = isBugFix ? CompactUi.LED : new Color(0x5CCFE6);
+			Color fill = isBugFix ? new Color(0x10341C) : new Color(0x142A3A);
 
 			g.setStroke(dashed);
-			g.setColor(CompactUi.LED);
-			g.drawLine(fx + 57, fy, target.x, target.y + boxH / 2);
+			g.setColor(accent);
+			g.drawLine(fx + rect.width / 2, fy, target.x, target.y + boxH / 2);
 			g.setStroke(oldStroke);
 
-			boolean isSel = fix.id().equals(selectedFix);
-			g.setColor(new Color(0x10341C));
+			boolean isSel = sub.id().equals(selectedFix) || sub.id().equals(selectedFeature);
+			g.setColor(fill);
 			g.fillRect(rect.x, rect.y, rect.width, rect.height);
-			g.setColor(isSel ? CompactUi.ACCENT : CompactUi.LED);
+			g.setColor(isSel ? CompactUi.ACCENT : accent);
 			g.drawRect(rect.x, rect.y, rect.width, rect.height);
 
 			g.setFont(CompactUi.font(8, true));
-			g.setColor(CompactUi.LED);
-			g.drawString(fix.id().value() + " [FIX -> " + fix.targetFeatureId().value() + "]", rect.x + 5, rect.y + 12);
+			g.setColor(accent);
+			String badge = sub.type().name();
+			g.drawString(sub.id().value() + " [" + badge + " -> " + sub.parentFeatureId().value() + "]", rect.x + 5, rect.y + 12);
 			g.setFont(CompactUi.font(8, false));
 			g.setColor(CompactUi.TEXT);
-			g.drawString(truncate(fix.summary(), 17), rect.x + 5, rect.y + 25);
-			fixIdx++;
+			g.drawString(truncate(sub.name(), 19), rect.x + 5, rect.y + 25);
+			subIdx++;
 		}
 
 		// Feature boxes
@@ -564,14 +567,16 @@ public final class DagPanel extends JPanel {
 	/** Programmatic node selection (same effect as clicking the node in the graph). */
 	public void selectNode(NodeId id) {
 		RepoState repo = actions.repo();
-		if (repo.fixes().containsKey(id)) {
+		if (!repo.features().containsKey(id)) {
+			return;
+		}
+		FeatureNode fn = repo.feature(id);
+		if (fn.isSubfeature()) {
 			selectedFixId = id;
 			selectedFeatureId = null;
-		} else if (repo.features().containsKey(id)) {
+		} else {
 			selectedFeatureId = id;
 			selectedFixId = null;
-		} else {
-			return;
 		}
 		inspectSelectedNode();
 		graphCanvas.repaint();
@@ -618,21 +623,18 @@ public final class DagPanel extends JPanel {
 		Map<String, String> before;
 		Map<String, String> after;
 		String title;
-		if (selectedFixId != null && repo.fixes().containsKey(selectedFixId)) {
-			BugFix fix = repo.fixes().get(selectedFixId);
-			inspectedNode = fix.id();
-			Map<NodeId, BugFix> without = new LinkedHashMap<>(repo.fixes());
-			without.remove(fix.id());
-			RepoState prior = new RepoState(repo.features(), without, repo.headFeatureId(), repo.featureDag());
-			before = DagEngine.materialize(prior, fix.targetFeatureId()).files();
-			after = DagEngine.materialize(repo, fix.targetFeatureId()).files();
-			title = "FIX " + fix.id().value() + " -> " + fix.targetFeatureId().value() + "   " + fix.summary();
-			baseLabel = fix.targetFeatureId().value() + " before fix";
+		NodeId fid = selectedFixId != null
+				? selectedFixId
+				: (selectedFeatureId != null ? selectedFeatureId : actions.checkedOutNode());
+		if (!repo.features().containsKey(fid)) return;
+		FeatureNode fn = repo.feature(fid);
+		inspectedNode = fn.id();
+		if (fn.isSubfeature()) {
+			before = DagEngine.replayBaseForFeature(repo, fn.id());
+			after = DagEngine.replayExpectedForFeature(repo, fn.id());
+			title = fn.type().name() + " " + fn.id().value() + " -> " + fn.parentFeatureId().value() + "   " + fn.name();
+			baseLabel = fn.parentFeatureId().value() + " before " + fn.type().label().toLowerCase();
 		} else {
-			NodeId fid = selectedFeatureId != null ? selectedFeatureId : actions.checkedOutNode();
-			FeatureNode fn = repo.feature(fid);
-			if (fn == null) return;
-			inspectedNode = fn.id();
 			before = fn.bases().isEmpty()
 					? Map.of()
 					: DagEngine.materialize(repo, fn.bases().get(0)).files();
@@ -1166,7 +1168,8 @@ public final class DagPanel extends JPanel {
 						if (en.getValue().contains(e.getPoint())) {
 							selectedFixId = en.getKey();
 							selectedFeatureId = null;
-							statusLabel.text("Selected FIX " + selectedFixId.value() + " — changed files and diff shown below.");
+							FeatureNode sub = actions.repo().feature(selectedFixId);
+							statusLabel.text("Selected " + sub.type().name() + " " + selectedFixId.value() + " -> " + sub.parentFeatureId().value() + " — changed files and diff shown below.");
 							inspectSelectedNode();
 							repaint();
 							return;

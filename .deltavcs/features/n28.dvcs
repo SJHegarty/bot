@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n28
 NAME feature/feature-changes-commit-tree
+TYPE FEATURE
 DESC Features%0020page%0020associated%0020changes:%0020commit%0020tree%0020with%0020changed-file%0020leaves
 BASE n27
 COMMIT_BEGIN c-n28 1798170671653 the-moon Features%0020page:%0020associated%0020source%0020changes%0020shown%0020as%0020a%0020tree%0020of%0020linked%0020commits,%0020each%0020with%0020its%0020changed%0020files%0020(+/%007E/-,%0020path)%0020as%0020leaves;%0020selecting%0020a%0020file%0020leaf%0020opens%0020that%0020file%0020diff%0020in%0020that%0020commit,%0020selecting%0020a%0020commit%0020shows%0020its%0020summary,%0020commits%0020expanded%0020by%0020default%0020and%0020toggled%0020via%0020the%0020[-]/[+]%0020marker;%0020removed%0020the%0020redundant%0020CHANGES%0020commit%0020dropdown

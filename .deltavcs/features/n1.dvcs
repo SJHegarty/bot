@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n1
 NAME feature/compactui-framework
+TYPE FEATURE
 DESC Add%0020CompactUi%0020Swing%0020UI%0020framework
 BASE n0
 COMMIT_BEGIN c-n1 1798088460000 the-moon Add%0020CompactUi%0020Swing%0020UI%0020framework

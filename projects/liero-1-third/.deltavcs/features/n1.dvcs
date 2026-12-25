@@ -1,6 +1,7 @@
 FORMAT 1
 FEATURE n1
 NAME feature/decompiled-game-engine
+TYPE FEATURE
 DESC Implement%0020decompiled%002070Hz%0020fixed-point%0020Liero%00201.33%0020terrain,%0020worm%0020physics,%0020ninja%0020rope,%0020and%002040-weapon%0020engine
 BASE n0
 COMMIT_BEGIN c-n1 1798172959861 decompiler Implement%0020decompiled%002070Hz%0020fixed-point%0020Liero%00201.33%0020terrain,%0020worm%0020physics,%0020ninja%0020rope,%0020and%002040-weapon%0020engine

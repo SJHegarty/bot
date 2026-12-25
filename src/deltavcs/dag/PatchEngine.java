@@ -292,7 +292,11 @@ public final class PatchEngine {
 		for (LinePatch patch : patches) {
 			String current = working.getOrDefault(patch.file(), "");
 			PatchResult res = apply(current, patch);
-			working.put(patch.file(), res.text());
+			if (res.text().isEmpty()) {
+				working.remove(patch.file());
+			} else {
+				working.put(patch.file(), res.text());
+			}
 			conflicts.addAll(res.conflicts());
 		}
 		return new TreePatchResult(working, conflicts);
