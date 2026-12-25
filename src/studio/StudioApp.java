@@ -35,7 +35,7 @@ public interface StudioApp {
 	}
 
 	/**
-	 * Optional project-defined invariant check used by generic Classic vs Fix-Aware Bisect.
+	 * Optional project-defined invariant check used by generic DAG bisect.
 	 * Return {@code null} when healthy, or {@code "CATEGORY: reason"} on failure.
 	 */
 	default String selfCheck() {

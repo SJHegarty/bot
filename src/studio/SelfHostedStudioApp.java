@@ -67,7 +67,7 @@ public final class SelfHostedStudioApp implements StudioApp {
 
 		String[] modules = {
 				"compactui/   Compact Swing UI Framework",
-				"deltavcs/    Delta-DAG · Replay · Fix-Aware Bisect",
+				"deltavcs/    Delta-DAG · DAG Select · Replay · Bisect",
 				"studio/      InMemoryJavaCompiler · UiBuilder · IDE",
 				"Main.java    Generic CLI (--open, --test, --render)"
 		};

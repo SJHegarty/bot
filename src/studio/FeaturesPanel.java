@@ -88,12 +88,15 @@ public final class FeaturesPanel extends JPanel {
 	private final CompactUi.Label detailMetaLabel = CompactUi.label("");
 	private final CompactUi.TextArea detailArea = CompactUi.textArea();
 	private final CompactUi.TextField commentField = CompactUi.textField("Add a comment on this feature...");
-	private final CompactUi.Dropdown commitSelector;
 	private List<RepoState.LinkedCommit> currentLinkedCommits = List.of();
-	private boolean updatingCommitSelector;
 
-	// Associated source changes (changed files + syntax-highlighted side-by-side diff)
-	private final CompactUi.TreeView<String> changedFilesTree;
+	// Associated source changes: commit tree (commits -> changed-file leaves) + syntax-highlighted side-by-side diff
+	private final CompactUi.TreeView<ChangeRef> changedFilesTree;
+	/** Per linked commit (same order as {@link #currentLinkedCommits}): before/after snapshots of that commit alone. */
+	private final List<DagEngine.FeatureSourceChanges> commitChanges = new ArrayList<>();
+	/** Feature whose commit tree is currently built, so refreshes of the same feature keep expansion/selection. */
+	private String treeFeatureId;
+	private int selectedCommitIndex = -1;
 	private final DagPanel.DiffPane leftPane = new DagPanel.DiffPane(true);
 	private final DagPanel.DiffPane rightPane = new DagPanel.DiffPane(false);
 	private final CompactUi.Label leftHeader = CompactUi.label("BEFORE");
@@ -101,6 +104,14 @@ public final class FeaturesPanel extends JPanel {
 	private DagEngine.FeatureSourceChanges currentChanges = new DagEngine.FeatureSourceChanges(
 			java.util.Map.of(), java.util.Map.of(), List.of());
 	private String selectedFile;
+
+	/**
+	 * Identifies a row of the associated-changes tree: {@code file == null} is a commit node,
+	 * otherwise a changed-file leaf under the commit at {@code commitIndex}.
+	 */
+	public record ChangeRef(int commitIndex, String file) {
+		public boolean isCommit() { return file == null; }
+	}
 	private boolean syncingScroll;
 
 	// Version generator output banner
@@ -215,21 +226,6 @@ public final class FeaturesPanel extends JPanel {
 		detailHeader.add(detailTitleLabel, BorderLayout.NORTH);
 		detailHeader.add(detailMetaLabel, BorderLayout.SOUTH);
 
-		JPanel commitBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
-		commitBar.setOpaque(false);
-		CompactUi.Label commitLbl = CompactUi.label("CHANGES:");
-		commitLbl.setFont(CompactUi.font(9, true));
-		commitLbl.color(CompactUi.TEXT_DIM);
-		commitSelector = new CompactUi.Dropdown(new String[]{"(No commits linked)"}, idx -> {
-			if (!updatingCommitSelector) {
-				loadSelectedCommitDiff();
-			}
-		});
-		commitSelector.setPreferredSize(new Dimension(260, 20));
-		commitBar.add(commitLbl);
-		commitBar.add(commitSelector);
-		detailHeader.add(commitBar, BorderLayout.EAST);
-
 		detailArea.editable(false).wrap(true);
 		detailArea.setPreferredSize(new Dimension(500, 118));
 		JPanel commentBar = new JPanel(new BorderLayout(4, 0));
@@ -252,19 +248,14 @@ public final class FeaturesPanel extends JPanel {
 		changesCard.setBackground(CompactUi.BG_LO);
 		changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
 
-		CompactUi.Label changesHdr = CompactUi.label("  ASSOCIATED SOURCE CHANGES (SIDE-BY-SIDE SYNTAX DIFF)");
+		CompactUi.Label changesHdr = CompactUi.label("  ASSOCIATED SOURCE CHANGES: COMMITS > CHANGED FILES (SIDE-BY-SIDE SYNTAX DIFF)");
 		changesHdr.setFont(CompactUi.font(9, true));
 		changesHdr.color(CompactUi.TEXT_DIM);
 		changesHdr.setPreferredSize(new Dimension(300, 18));
 		changesCard.add(changesHdr, BorderLayout.NORTH);
 
-		changedFilesTree = CompactUi.treeView(node -> {
-			if (node != null && node.value != null) {
-				selectedFile = node.value;
-				renderFileDiff();
-			}
-		});
-		changedFilesTree.setPreferredSize(new Dimension(190, 220));
+		changedFilesTree = CompactUi.treeView(this::onChangeTreeSelected);
+		changedFilesTree.setPreferredSize(new Dimension(320, 220));
 
 		JPanel diffPair = new JPanel(new GridLayout(1, 2, 3, 0));
 		diffPair.setBackground(CompactUi.BG_LO);
@@ -275,7 +266,7 @@ public final class FeaturesPanel extends JPanel {
 		diffPair.add(rightScroll);
 
 		JSplitPane changesSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, changedFilesTree, diffPair);
-		changesSplit.setDividerLocation(195);
+		changesSplit.setDividerLocation(330);
 		changesSplit.setDividerSize(4);
 		changesSplit.setBorder(BorderFactory.createEmptyBorder());
 		changesSplit.setBackground(CompactUi.BG_LO);
@@ -524,7 +515,7 @@ public final class FeaturesPanel extends JPanel {
 			return null;
 		}
 		DagEngine.SubsetVersionResult subset = DagEngine.materializeFeatureSubset(
-				repo, checkedFeatureIds, DagEngine.Mode.FIX_AWARE);
+				repo, checkedFeatureIds);
 		InMemoryJavaCompiler.CompileResult compile = subset.files().isEmpty()
 				? null
 				: InMemoryJavaCompiler.compile(subset.files());
@@ -580,7 +571,7 @@ public final class FeaturesPanel extends JPanel {
 		return rightPane;
 	}
 
-	public CompactUi.TreeView<String> changedFilesTree() {
+	public CompactUi.TreeView<ChangeRef> changedFilesTree() {
 		return changedFilesTree;
 	}
 
@@ -592,7 +583,6 @@ public final class FeaturesPanel extends JPanel {
 			detailArea.text("Planned features capture what each capability does, why it exists (architectural reason), "
 					+ "which other features it depends on, and all commits that implement it.");
 			currentLinkedCommits = List.of();
-			setCommitDropdownItems(List.of("(No commits linked)"));
 			clearDiff("Select or add a feature to view its associated source changes.");
 			return;
 		}
@@ -634,58 +624,167 @@ public final class FeaturesPanel extends JPanel {
 		}
 		detailArea.text(sb.toString());
 
-		List<String> commitItems = new ArrayList<>();
-		if (currentLinkedCommits.isEmpty()) {
-			commitItems.add("(No commits linked yet)");
-		} else {
-			if (currentLinkedCommits.size() > 1) {
-				commitItems.add("All " + currentLinkedCommits.size() + " commits combined");
-			}
-			for (RepoState.LinkedCommit lc : currentLinkedCommits) {
-				commitItems.add(lc.nodeId().value() + " :: " + lc.commit().message());
-			}
-		}
-		setCommitDropdownItems(commitItems);
-		loadSelectedCommitDiff();
+		rebuildCommitTree(repo);
 	}
 
-	private void setCommitDropdownItems(List<String> items) {
-		updatingCommitSelector = true;
-		try {
-			commitSelector.setItems(items);
-		} finally {
-			updatingCommitSelector = false;
-		}
-	}
-
-	private void loadSelectedCommitDiff() {
-		RepoState repo = actions.repo();
-		if (repo == null || selectedFeatureId == null || currentLinkedCommits.isEmpty()) {
+	/**
+	 * Rebuilds the associated-changes tree for the selected feature: one top-level node per linked commit,
+	 * with that commit's changed files as leaves underneath. Commits start expanded; the first changed file
+	 * of the first commit is selected so its diff shows immediately. When the same feature is refreshed
+	 * (e.g. after posting a comment) the previous expansion and selection are kept.
+	 */
+	private void rebuildCommitTree(RepoState repo) {
+		if (selectedFeatureId == null || currentLinkedCommits.isEmpty()) {
+			treeFeatureId = null;
+			commitChanges.clear();
+			selectedCommitIndex = -1;
 			clearDiff("Planned feature — no commits linked yet.\n"
 					+ "Link commits to '" + (selectedFeatureId == null ? "" : selectedFeatureId)
 					+ "' from the DELTA-DAG commit selector to inspect source changes here.");
 			return;
 		}
-		int idx = commitSelector.selectedIndex();
-		if (currentLinkedCommits.size() > 1 && idx <= 0) {
-			currentChanges = DagEngine.sourceChangesForPlannedFeature(repo, selectedFeatureId);
-		} else {
-			int commitIdx = currentLinkedCommits.size() > 1 ? Math.max(0, idx - 1) : 0;
-			commitIdx = Math.min(commitIdx, currentLinkedCommits.size() - 1);
-			RepoState.LinkedCommit lc = currentLinkedCommits.get(commitIdx);
-			currentChanges = DagEngine.sourceChangesForCommit(repo, lc.isBugFix() ? lc.nodeId() : lc.commit().id());
+
+		boolean sameFeature = selectedFeatureId.equals(treeFeatureId);
+		ChangeRef previous = sameFeature ? changedFilesTree.selectedValue() : null;
+		Set<String> collapsed = new LinkedHashSet<>();
+		if (sameFeature) {
+			for (CompactUi.TreeNode<ChangeRef> root : changedFilesTree.roots()) {
+				if (!root.expanded() && root.value != null) collapsed.add(commitKey(root.value.commitIndex()));
+			}
 		}
 
-		List<String> files = currentChanges.changedFiles();
-		changedFilesTree.items(files, files);
-		if (files.isEmpty()) {
+		commitChanges.clear();
+		List<CompactUi.TreeNode<ChangeRef>> roots = new ArrayList<>();
+		for (int i = 0; i < currentLinkedCommits.size(); i++) {
+			RepoState.LinkedCommit lc = currentLinkedCommits.get(i);
+			DagEngine.FeatureSourceChanges ch;
+			try {
+				ch = DagEngine.sourceChangesForCommit(repo, lc.isBugFix() ? lc.nodeId() : lc.commit().id());
+			} catch (RuntimeException ex) {
+				ch = new DagEngine.FeatureSourceChanges(java.util.Map.of(), java.util.Map.of(), List.of());
+			}
+			commitChanges.add(ch);
+			List<String> files = ch.changedFiles();
+			CompactUi.TreeNode<ChangeRef> commitNode = CompactUi.node(commitLabel(lc, files.size()), new ChangeRef(i, null));
+			for (String f : files) {
+				commitNode.add(CompactUi.node(fileStatus(ch, f) + "  " + f, new ChangeRef(i, f)));
+			}
+			if (files.isEmpty()) commitNode.branch(false);
+			roots.add(commitNode);
+		}
+		treeFeatureId = selectedFeatureId;
+		changedFilesTree.roots(roots);
+		for (int i = 0; i < roots.size(); i++) {
+			if (!collapsed.contains(commitKey(i))) changedFilesTree.expand(roots.get(i));
+		}
+
+		CompactUi.TreeNode<ChangeRef> target = previous == null ? null : findRef(roots, previous);
+		if (target == null) target = firstFileLeaf(roots);
+		if (target == null && !roots.isEmpty()) target = roots.get(0);
+		if (target == null) {
+			selectedCommitIndex = -1;
 			selectedFile = null;
-			clearDiff("Selected commit has no file deltas.");
+			clearDiff("Linked commits have no file deltas.");
+			return;
+		}
+		// Make sure the restored leaf is visible even if its commit was collapsed.
+		if (target.parent() != null && !target.parent().expanded()) changedFilesTree.expand(target.parent());
+		changedFilesTree.select(target);
+	}
+
+	private String commitKey(int i) {
+		if (i < 0 || i >= currentLinkedCommits.size()) return "#" + i;
+		RepoState.LinkedCommit lc = currentLinkedCommits.get(i);
+		return lc.nodeId().value() + "/" + lc.commit().id().value() + "/" + lc.commitIndex();
+	}
+
+	private static String commitLabel(RepoState.LinkedCommit lc, int fileCount) {
+		String msg = lc.commit().message().replace('\n', ' ').trim();
+		if (msg.length() > 48) msg = msg.substring(0, 47) + "…";
+		String tag = lc.isBugFix() ? "FIX" : "COMMIT";
+		// Count comes before the branch/message so it stays visible when the tree column is narrow.
+		String branch = lc.nodeName();
+		if (branch.startsWith("feature/")) branch = branch.substring("feature/".length());
+		return lc.nodeId().value() + "  [" + tag + "]  " + fileCount + (fileCount == 1 ? " file" : " files")
+				+ "  " + branch + (msg.isEmpty() ? "" : "  — " + msg);
+	}
+
+	/** "+" added, "-" deleted, "~" modified, judged from that commit's own before/after snapshots. */
+	private static String fileStatus(DagEngine.FeatureSourceChanges ch, String file) {
+		boolean before = ch.beforeFiles().containsKey(file);
+		boolean after = ch.afterFiles().containsKey(file);
+		if (!before && after) return "+";
+		if (before && !after) return "-";
+		return "~";
+	}
+
+	private static CompactUi.TreeNode<ChangeRef> findRef(List<CompactUi.TreeNode<ChangeRef>> nodes, ChangeRef ref) {
+		for (CompactUi.TreeNode<ChangeRef> n : nodes) {
+			if (ref.equals(n.value)) return n;
+			CompactUi.TreeNode<ChangeRef> c = findRef(n.children(), ref);
+			if (c != null) return c;
+		}
+		return null;
+	}
+
+	private static CompactUi.TreeNode<ChangeRef> firstFileLeaf(List<CompactUi.TreeNode<ChangeRef>> roots) {
+		for (CompactUi.TreeNode<ChangeRef> c : roots) {
+			for (CompactUi.TreeNode<ChangeRef> leaf : c.children()) {
+				if (leaf.value != null && !leaf.value.isCommit()) return leaf;
+			}
+		}
+		return null;
+	}
+
+	/** File leaf: diff of that file in that commit. Commit node: commit summary. */
+	private void onChangeTreeSelected(CompactUi.TreeNode<ChangeRef> node) {
+		if (node == null || node.value == null) return;
+		ChangeRef ref = node.value;
+		if (ref.commitIndex() < 0 || ref.commitIndex() >= commitChanges.size()) return;
+		selectedCommitIndex = ref.commitIndex();
+		if (ref.isCommit()) {
+			selectedFile = null;
+			showCommitSummary(ref.commitIndex());
 		} else {
-			selectedFile = files.get(0);
-			changedFilesTree.selectRow(0);
+			selectedFile = ref.file();
+			currentChanges = commitChanges.get(ref.commitIndex());
 			renderFileDiff();
 		}
+	}
+
+	private void showCommitSummary(int idx) {
+		RepoState.LinkedCommit lc = currentLinkedCommits.get(idx);
+		DagEngine.FeatureSourceChanges ch = commitChanges.get(idx);
+		List<String> lines = new ArrayList<>();
+		lines.add((lc.isBugFix() ? "BUG FIX " : "COMMIT ") + lc.nodeId().value() + "  (" + lc.commit().id().value() + ")");
+		lines.add("Branch:  " + lc.nodeName());
+		lines.add("Author:  " + lc.commit().author() + "    "
+				+ COMMENT_TIME_FMT.format(Instant.ofEpochMilli(lc.commit().createdAtMs())));
+		lines.add("Message: " + lc.commit().message());
+		lines.add("");
+		lines.add("Changed files (" + ch.changedFiles().size() + "):");
+		for (String f : ch.changedFiles()) {
+			lines.add("  " + fileStatus(ch, f) + "  " + f);
+		}
+		lines.add("");
+		lines.add("Click a file under this commit to open its side-by-side diff; click the [+]/[-] marker to collapse or expand.");
+		List<SideBySideDiff.Row> rows = new ArrayList<>();
+		for (String l : lines) rows.add(new SideBySideDiff.Row(0, l, 0, l, SideBySideDiff.Kind.EQUAL, -1));
+		currentChanges = ch;
+		leftHeader.text("COMMIT " + lc.nodeId().value() + " :: SUMMARY");
+		rightHeader.text(lc.nodeName() + " :: " + ch.changedFiles().size() + " file" + (ch.changedFiles().size() == 1 ? "" : "s") + " changed");
+		leftPane.rows(rows, "");
+		rightPane.rows(rows, "");
+	}
+
+	/** Index of the linked commit currently shown (selected commit node or the commit owning the selected file), or -1. */
+	public int selectedCommitIndex() {
+		return selectedCommitIndex;
+	}
+
+	/** Changed file currently shown in the diff pane, or null when a commit summary is shown. */
+	public String selectedChangedFile() {
+		return selectedFile;
 	}
 
 	private void renderFileDiff() {
@@ -696,15 +795,18 @@ public final class FeaturesPanel extends JPanel {
 		String before = currentChanges.beforeFiles().getOrDefault(selectedFile, "");
 		String after = currentChanges.afterFiles().getOrDefault(selectedFile, "");
 		SideBySideDiff.Result diff = SideBySideDiff.align(before, after);
-		leftHeader.text("BEFORE :: " + selectedFile);
-		rightHeader.text("AFTER :: " + selectedFile + " (" + diff.hunks().size() + " hunks)");
+		String commitId = selectedCommitIndex >= 0 && selectedCommitIndex < currentLinkedCommits.size()
+				? currentLinkedCommits.get(selectedCommitIndex).nodeId().value() : "?";
+		leftHeader.text("BEFORE " + commitId + " :: " + selectedFile);
+		rightHeader.text("AFTER " + commitId + " :: " + selectedFile + " (" + diff.hunks().size() + " hunks)");
 		leftPane.rows(diff.rows(), "");
 		rightPane.rows(diff.rows(), "");
 	}
 
 	private void clearDiff(String msg) {
 		currentChanges = new DagEngine.FeatureSourceChanges(java.util.Map.of(), java.util.Map.of(), List.of());
-		changedFilesTree.items(List.of(), List.of());
+		selectedFile = null;
+		changedFilesTree.roots(List.of());
 		leftHeader.text("BEFORE");
 		rightHeader.text("AFTER");
 		leftPane.rows(List.of(), msg);

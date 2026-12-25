@@ -1,0 +1,92 @@
+FORMAT 1
+FIX n29
+TARGET n21
+SUMMARY fix/compactui-dropdown-lag-and-size-cap
+CREATED 1798171012362
+COMMIT_BEGIN c-n29 1798171012362 the-moon CompactUi.Dropdown:%0020popup%0020for%0020dropdowns%0020outside%0020a%0020DockDesktop%0020(Studio%0020top-bar%0020project%0020selector)%0020is%0020hosted%0020on%0020the%0020window%0020layered%0020pane%0020POPUP_LAYER%0020instead%0020of%0020the%0020BorderLayout%0020content%0020pane,%0020so%0020it%0020is%0020no%0020longer%0020stretched%0020over%0020the%0020whole%0020window%0020and%0020no%0020longer%0020painted%0020over/hidden%0020by%0020sibling%0020repaints%0020(live%0020app%0020view%0020at%002060%0020FPS),%0020making%0020open/hover/select/close%0020respond%0020instantly%0020and%0020visibly;%0020popup%0020width%0020capped%0020at%0020max(field%0020width,%0020360px)%0020and%0020host%0020width,%0020rows%0020clipped,%0020max%002010%0020visible%0020rows%0020with%0020scrolling;%0020closed%0020field%0020gets%0020a%0020content-sized%0020preferred%0020width%0020and%0020a%0020maximum%0020size%0020equal%0020to%0020its%0020preferred%0020size%0020so%0020it%0020no%0020longer%0020stretches%0020across%0020toolbars/panels;%0020popup%0020made%0020opaque
+PATCH_BEGIN compactui/CompactUi.java
+HUNK_BEGIN 934 0 934 4
+CB %0009%0009public%0020static%0020final%0020int%0020ROW_H%0020=%002014;
+CB %0009%0009public%0020static%0020final%0020int%0020MAX_VISIBLE_ROWS%0020=%002010;
+AD %0009%0009/**%0020Upper%0020bound%0020for%0020the%0020open%0020popup%0020list%0020width;%0020longer%0020rows%0020are%0020clipped%0020at%0020the%0020popup%0020edge.%0020*/
+AD %0009%0009public%0020static%0020final%0020int%0020MAX_POPUP_W%0020=%0020360;
+AD %0009%0009/**%0020Upper%0020bound%0020for%0020the%0020closed%0020field's%0020natural%0020width.%0020*/
+AD %0009%0009public%0020static%0020final%0020int%0020MAX_CLOSED_W%0020=%0020280;
+CA %0009%0009final%0020List<String>%0020items%0020=%0020new%0020ArrayList<>();
+CA %0009%0009int%0020selected%0020=%0020-1;
+HUNK_END
+HUNK_BEGIN 981 0 985 19
+CB %0009%0009}
+CB ~
+AD %0009%0009/**%0020Natural%0020closed%0020width:%0020widest%0020item%0020plus%0020text%0020padding%0020and%0020the%0020arrow%0020button,%0020clamped%0020to%0020a%0020compact%0020range.%0020*/
+AD %0009%0009int%0020preferredClosedWidth()%0020{
+AD %0009%0009%0009FontMetrics%0020fm%0020=%0020getFontMetrics(font(9,%0020true));
+AD %0009%0009%0009int%0020w%0020=%00200;
+AD %0009%0009%0009for%0020(String%0020s%0020:%0020items)%0020w%0020=%0020Math.max(w,%0020fm.stringWidth(s));
+AD %0009%0009%0009return%0020Math.max(60,%0020Math.min(MAX_CLOSED_W,%0020w%0020+%00208%0020+%002016));
+AD %0009%0009}
+AD ~
+AD %0009%0009@Override%0020public%0020Dimension%0020getPreferredSize()%0020{
+AD %0009%0009%0009if%0020(isPreferredSizeSet())%0020return%0020super.getPreferredSize();
+AD %0009%0009%0009return%0020new%0020Dimension(preferredClosedWidth(),%002018);
+AD %0009%0009}
+AD ~
+AD %0009%0009@Override%0020public%0020Dimension%0020getMaximumSize()%0020{
+AD %0009%0009%0009if%0020(isMaximumSizeSet())%0020return%0020super.getMaximumSize();
+AD %0009%0009%0009Dimension%0020p%0020=%0020getPreferredSize();
+AD %0009%0009%0009return%0020new%0020Dimension(p.width,%0020p.height);
+AD %0009%0009}
+AD ~
+CA %0009%0009//%0020------------------------------------------------------------%0020model
+CA %0009%0009public%0020List<String>%0020items()%0020{%0020return%0020Collections.unmodifiableList(items);%0020}
+HUNK_END
+HUNK_BEGIN 1066 1 1089 5
+CB %0009%0009%0009for%0020(Container%0020c%0020=%0020getParent();%0020c%0020!=%0020null;%0020c%0020=%0020c.getParent())%0020if%0020(c%0020instanceof%0020DockDesktop)%0020return%0020c;
+CB %0009%0009%0009java.awt.Window%0020w%0020=%0020SwingUtilities.getWindowAncestor(this);
+RM %0009%0009%0009if%0020(w%0020instanceof%0020RootPaneContainer%0020rp)%0020return%0020rp.getContentPane();
+AD %0009%0009%0009//%0020The%0020window's%0020layered%0020pane%0020(POPUP_LAYER),%0020never%0020the%0020content%0020pane:%0020the%0020content%0020pane%0020uses
+AD %0009%0009%0009//%0020BorderLayout,%0020which%0020stretches%0020an%0020added%0020popup%0020over%0020its%0020whole%0020CENTER%0020area,%0020and%0020it%0020reports
+AD %0009%0009%0009//%0020optimized%0020drawing%0020even%0020though%0020the%0020popup%0020overlaps%0020its%0020siblings,%0020so%0020sibling%0020repaints%0020(e.g.%0020a
+AD %0009%0009%0009//%0020live%0020app%0020view%0020repainting%0020every%0020frame)%0020paint%0020straight%0020over%0020the%0020popup%0020and%0020hide%0020it.
+AD %0009%0009%0009if%0020(w%0020instanceof%0020RootPaneContainer%0020rp)%0020return%0020rp.getLayeredPane();
+CA %0009%0009%0009Container%0020top%0020=%0020getParent();
+CA %0009%0009%0009while%0020(top%0020!=%0020null%0020&&%0020top.getParent()%0020!=%0020null%0020&&%0020!(top.getParent()%0020instanceof%0020java.awt.Window))%0020top%0020=%0020top.getParent();
+HUNK_END
+HUNK_BEGIN 1080 0 1107 4
+CB %0009%0009%0009int%0020ph%0020=%0020rows%0020*%0020ROW_H%0020+%00204;
+CB %0009%0009%0009int%0020pw%0020=%0020Math.max(getWidth(),%0020preferredPopupWidth());
+AD %0009%0009%0009//%0020Keep%0020the%0020list%0020compact:%0020never%0020wider%0020than%0020MAX_POPUP_W%0020unless%0020the%0020closed%0020field%0020itself%0020is%0020wider,
+AD %0009%0009%0009//%0020and%0020never%0020wider%0020than%0020the%0020host.
+AD %0009%0009%0009pw%0020=%0020Math.min(pw,%0020Math.max(getWidth(),%0020MAX_POPUP_W));
+AD %0009%0009%0009if%0020(popupHost.getWidth()%0020>%00200)%0020pw%0020=%0020Math.min(pw,%0020popupHost.getWidth());
+CA %0009%0009%0009int%0020y%0020=%0020origin.y%0020+%0020getHeight();
+CA %0009%0009%0009if%0020(y%0020+%0020ph%0020>%0020popupHost.getHeight()%0020&&%0020origin.y%0020-%0020ph%0020>=%00200)%0020y%0020=%0020origin.y%0020-%0020ph;
+HUNK_END
+HUNK_BEGIN 1211 0 1242 1
+CB %0009%0009%0009DropdownPopup()%0020{
+CB %0009%0009%0009%0009setFocusable(false);
+AD %0009%0009%0009%0009setOpaque(true);
+CA %0009%0009%0009%0009addMouseListener(new%0020MouseAdapter()%0020{
+CA %0009%0009%0009%0009%0009@Override%0020public%0020void%0020mousePressed(MouseEvent%0020e)%0020{%0020hoverAt(e.getX(),%0020e.getY());%0020}
+HUNK_END
+HUNK_BEGIN 1263 1 1295 4
+CB %0009%0009%0009%0009%0009g.setColor(idx%0020==%0020selected%0020?%0020LED%0020:%0020TEXT);
+CB %0009%0009%0009%0009%0009if%0020(idx%0020==%0020selected)%0020g.drawString("%2022",%00204,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202);
+RM %0009%0009%0009%0009%0009g.drawString(items.get(idx),%002012,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202);
+AD %0009%0009%0009%0009%0009Shape%0020oldClip%0020=%0020g.getClip();
+AD %0009%0009%0009%0009%0009g.clipRect(12,%0020y,%0020Math.max(0,%0020w%0020-%002012%0020-%0020(items.size()%0020>%0020rows%0020?%00206%0020:%00203)),%0020ROW_H);
+AD %0009%0009%0009%0009%0009g.drawString(items.get(idx),%002012,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202);
+AD %0009%0009%0009%0009%0009g.setClip(oldClip);
+CA %0009%0009%0009%0009}
+CA %0009%0009%0009%0009if%0020(items.size()%0020>%0020rows)%0020{
+HUNK_END
+PATCH_END
+KEY 40 INSERT 45310 compactui/CompactUi.java %0009%0009/**%0020Upper%0020bound%0020for%0020the%0020open%0020popup%0020list%0020width;%0020longer%0020rows%0020are%0020clipped%0020at%0020the%0020popup%0020edge.%0020*/%000A%0009%0009public%0020static%0020final%0020int%0020MAX_POPUP_W%0020=%0020360;%000A%0009%0009/**%0020Upper%0020bound%0020for%0020the%0020closed%0020field's%0020natural%0020width.%0020*/%000A%0009%0009public%0020static%0020final%0020int%0020MAX_CLOSED_W%0020=%0020280;%000A
+KEY 80 INSERT 47363 compactui/CompactUi.java %0009%0009/**%0020Natural%0020closed%0020width:%0020widest%0020item%0020plus%0020text%0020padding%0020and%0020the%0020arrow%0020button,%0020clamped%0020to%0020a%0020compact%0020range.%0020*/%000A%0009%0009int%0020preferredClosedWidth()%0020{%000A%0009%0009%0009FontMetrics%0020fm%0020=%0020getFontMetrics(font(9,%0020true));%000A%0009%0009%0009int%0020w%0020=%00200;%000A%0009%0009%0009for%0020(String%0020s%0020:%0020items)%0020w%0020=%0020Math.max(w,%0020fm.stringWidth(s));%000A%0009%0009%0009return%0020Math.max(60,%0020Math.min(MAX_CLOSED_W,%0020w%0020+%00208%0020+%002016));%000A%0009%0009}%000A%000A%0009%0009@Override%0020public%0020Dimension%0020getPreferredSize()%0020{%000A%0009%0009%0009if%0020(isPreferredSizeSet())%0020return%0020super.getPreferredSize();%000A%0009%0009%0009return%0020new%0020Dimension(preferredClosedWidth(),%002018);%000A%0009%0009}%000A%000A%0009%0009@Override%0020public%0020Dimension%0020getMaximumSize()%0020{%000A%0009%0009%0009if%0020(isMaximumSizeSet())%0020return%0020super.getMaximumSize();%000A%0009%0009%0009Dimension%0020p%0020=%0020getPreferredSize();%000A%0009%0009%0009return%0020new%0020Dimension(p.width,%0020p.height);%000A%0009%0009}%000A%000A
+KEY 120 DELETE 51345 compactui/CompactUi.java %0009%0009%0009if%0020(w%0020instanceof%0020RootPaneContainer%0020rp)%0020return%0020rp.getContentPane();%000A
+KEY 160 INSERT 51345 compactui/CompactUi.java %0009%0009%0009//%0020The%0020window's%0020layered%0020pane%0020(POPUP_LAYER),%0020never%0020the%0020content%0020pane:%0020the%0020content%0020pane%0020uses%000A%0009%0009%0009//%0020BorderLayout,%0020which%0020stretches%0020an%0020added%0020popup%0020over%0020its%0020whole%0020CENTER%0020area,%0020and%0020it%0020reports%000A%0009%0009%0009//%0020optimized%0020drawing%0020even%0020though%0020the%0020popup%0020overlaps%0020its%0020siblings,%0020so%0020sibling%0020repaints%0020(e.g.%0020a%000A%0009%0009%0009//%0020live%0020app%0020view%0020repainting%0020every%0020frame)%0020paint%0020straight%0020over%0020the%0020popup%0020and%0020hide%0020it.%000A%0009%0009%0009if%0020(w%0020instanceof%0020RootPaneContainer%0020rp)%0020return%0020rp.getLayeredPane();%000A
+KEY 200 INSERT 52307 compactui/CompactUi.java %0009%0009%0009//%0020Keep%0020the%0020list%0020compact:%0020never%0020wider%0020than%0020MAX_POPUP_W%0020unless%0020the%0020closed%0020field%0020itself%0020is%0020wider,%000A%0009%0009%0009//%0020and%0020never%0020wider%0020than%0020the%0020host.%000A%0009%0009%0009pw%0020=%0020Math.min(pw,%0020Math.max(getWidth(),%0020MAX_POPUP_W));%000A%0009%0009%0009if%0020(popupHost.getWidth()%0020>%00200)%0020pw%0020=%0020Math.min(pw,%0020popupHost.getWidth());%000A
+KEY 240 INSERT 57665 compactui/CompactUi.java %0009%0009%0009%0009setOpaque(true);%000A
+KEY 280 INSERT 59644 compactui/CompactUi.java %0009%0009%0009%0009%0009Shape%0020oldClip%0020=%0020g.getClip();%000A%0009%0009%0009%0009%0009g.clipRect(12,%0020y,%0020Math.max(0,%0020w%0020-%002012%0020-%0020(items.size()%0020>%0020rows%0020?%00206%0020:%00203)),%0020ROW_H);%000A
+KEY 320 INSERT 59853 compactui/CompactUi.java %0009%0009%0009%0009%0009g.setClip(oldClip);%000A
+COMMIT_END

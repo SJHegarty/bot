@@ -72,7 +72,6 @@ public final class CompactUiStudio {
 	private StudioContext context;
 	private RepoState repo;
 	private NodeId checkedOutNode;
-	private DagEngine.Mode checkoutMode = DagEngine.Mode.FIX_AWARE;
 	private Map<String, String> workingFiles = new LinkedHashMap<>();
 	private String activeFile;
 	private boolean suppressDocEvents = false;
@@ -182,10 +181,6 @@ public final class CompactUiStudio {
 		return checkedOutNode;
 	}
 
-	public DagEngine.Mode checkoutMode() {
-		return checkoutMode;
-	}
-
 	public Map<String, String> workingFiles() {
 		return workingFiles;
 	}
@@ -215,15 +210,17 @@ public final class CompactUiStudio {
 		this.context = new StudioContext(this.project.dir(), 1337L);
 		this.repo = this.project.repo();
 		this.checkedOutNode = this.repo.headFeatureId();
-		this.checkoutMode = DagEngine.Mode.FIX_AWARE;
 		this.activeFile = null;
-		checkout(this.checkedOutNode, this.checkoutMode);
+		checkout(this.checkedOutNode);
 	}
 
-	public void checkout(NodeId nodeId, DagEngine.Mode mode) {
+	/**
+	 * Checks out a DAG node by selecting it: the working tree gets every feature the node depends
+	 * on plus every bug fix attached to any of those included features.
+	 */
+	public void checkout(NodeId nodeId) {
 		this.checkedOutNode = nodeId;
-		this.checkoutMode = mode;
-		DagEngine.MaterializedState state = DagEngine.materialize(repo, nodeId, mode);
+		DagEngine.MaterializedState state = DagEngine.materialize(repo, nodeId);
 		this.workingFiles = new LinkedHashMap<>(state.files());
 
 		String layoutFile = findLayoutFile();
@@ -308,12 +305,18 @@ public final class CompactUiStudio {
 	}
 
 	public void commitFeature(String name, String message, String plannedFeatureId) {
-		Map<String, String> base = DagEngine.materialize(repo, checkedOutNode, checkoutMode).files();
-		List<LinePatch> patches = computePatches(base, workingFiles);
+		// The working tree is a DAG select (attached fixes folded in). Store the commit as a delta
+		// against the authored history, which is the lineage replay and later selects apply it on.
+		Map<String, String> builtBase = DagEngine.materialize(repo, checkedOutNode).files();
+		Map<String, String> base = DagEngine.authoredState(repo, checkedOutNode);
+		Map<String, String> committed = builtBase.equals(base)
+				? workingFiles
+				: DagEngine.rebaseOntoAuthoredHistory(repo, checkedOutNode, workingFiles);
+		List<LinePatch> patches = computePatches(base, committed);
 		NodeId newId = new NodeId("u" + (customCommitSeq++));
-		List<KeystrokeEvent> tape = recorder.snapshot();
+		List<KeystrokeEvent> tape = committed == workingFiles ? recorder.snapshot() : List.of();
 		if (tape.isEmpty()) {
-			tape = synthesizeTape(base, workingFiles);
+			tape = synthesizeTape(base, committed);
 		}
 		DeltaCommit commit = new DeltaCommit(
 				new NodeId("c-" + newId.value()),
@@ -347,7 +350,8 @@ public final class CompactUiStudio {
 	}
 
 	public void attachFix(NodeId targetFeatureId, String summary) {
-		Map<String, String> base = DagEngine.materialize(repo, targetFeatureId, DagEngine.Mode.RAW).files();
+		// Fixes are authored on top of the built (DAG-selected) state of the feature they fix.
+		Map<String, String> base = DagEngine.materialize(repo, targetFeatureId).files();
 		List<LinePatch> patches = computePatches(base, workingFiles);
 		NodeId fixId = new NodeId("fix-" + (customCommitSeq++));
 		List<KeystrokeEvent> tape = recorder.snapshot();
@@ -369,7 +373,7 @@ public final class CompactUiStudio {
 		repo = new RepoState(repo.features(), fixes, repo.headFeatureId(), repo.featureDag());
 		recorder.clear();
 		persistActiveProject();
-		checkout(checkedOutNode, DagEngine.Mode.FIX_AWARE);
+		checkout(checkedOutNode);
 	}
 
 	private void persistActiveProject() {
@@ -381,10 +385,11 @@ public final class CompactUiStudio {
 	}
 
 	/**
-	 * Runs generic Classic (RAW) vs Fix-Aware bisect on the currently open project using
-	 * {@link StudioApp#selfCheck()}. Knows nothing about any specific project.
+	 * Runs generic bisect on the currently open project using {@link StudioApp#selfCheck()}.
+	 * Every probed commit is a DAG select, so fixes attached to included features are applied and
+	 * already-fixed bugs are not rediscovered. Knows nothing about any specific project.
 	 */
-	public String runBisectComparison() {
+	public String runBisect() {
 		Function<DagEngine.MaterializedState, BisectEngine.TestVerdict> oracle = state -> {
 			InMemoryJavaCompiler.CompileResult cr = InMemoryJavaCompiler.compile(state.files());
 			if (!cr.success()) {
@@ -413,15 +418,11 @@ public final class CompactUiStudio {
 			}
 		};
 
-		BisectEngine.BisectResult classic = BisectEngine.bisect(repo, repo.headFeatureId(), DagEngine.Mode.RAW, oracle);
-		BisectEngine.BisectResult fixAware = BisectEngine.bisect(repo, repo.headFeatureId(), DagEngine.Mode.FIX_AWARE, oracle);
-		String cStr = classic.culprit() == null
-				? "PASS"
-				: classic.culprit().featureId().value() + " [" + classic.culpritVerdict().category() + "]";
-		String fStr = fixAware.culprit() == null
-				? "PASS"
-				: fixAware.culprit().featureId().value() + " [" + fixAware.culpritVerdict().category() + "]";
-		return "CLASSIC(RAW) -> " + cStr + "  |  FIX-AWARE -> " + fStr;
+		BisectEngine.BisectResult result = BisectEngine.bisect(repo, repo.headFeatureId(), oracle);
+		if (result.culprit() == null) {
+			return "PASS";
+		}
+		return result.culprit().featureId().value() + " [" + result.culpritVerdict().category() + "]";
 	}
 
 	/** Java syntax highlighting; delegates to the shared {@link CompactUi#highlightJava} tokenizer used by the diff panes too. */
@@ -584,8 +585,7 @@ public final class CompactUiStudio {
 			dagPanel = new DagPanel(new DagPanel.Actions() {
 				@Override public RepoState repo() { return repo; }
 				@Override public NodeId checkedOutNode() { return checkedOutNode; }
-				@Override public DagEngine.Mode checkoutMode() { return checkoutMode; }
-				@Override public void onCheckout(NodeId nodeId, DagEngine.Mode mode) { checkout(nodeId, mode); }
+				@Override public void onCheckout(NodeId nodeId) { checkout(nodeId); }
 				@Override public void onCommitFeature() {
 					onCommitFeature("");
 				}
@@ -614,7 +614,7 @@ public final class CompactUiStudio {
 					switchTab("CODE");
 				}
 				@Override public String onRunBisectComparison() {
-					return runBisectComparison();
+					return runBisect();
 				}
 			});
 
@@ -730,7 +730,7 @@ public final class CompactUiStudio {
 				if (app != null) {
 					app.step(1.0 / 60.0);
 					if (activeAppView != null) activeAppView.repaint(); else runtimeCanvas.repaint();
-					statusReadout.text("HEAD=" + checkedOutNode.value() + " (" + checkoutMode + ") | " + app.statusLine());
+					statusReadout.text("HEAD=" + checkedOutNode.value() + " | " + app.statusLine());
 				}
 			});
 			appLoop.start();
@@ -1315,7 +1315,7 @@ public final class CompactUiStudio {
 				activeApp.step(1.0 / 60.0);
 			}
 		}
-		String bisectSummary = runBisectComparison();
+		String bisectSummary = runBisect();
 
 		int W = 1360;
 		int H = 820;
@@ -1360,7 +1360,7 @@ public final class CompactUiStudio {
 			px += pw + 6;
 		}
 		g.setColor(new Color(0xFF7B7B));
-		g.drawString("● REC KEYSTROKES  |  HEAD=" + checkedOutNode.value() + " (" + checkoutMode + ")", wx + ww - 315, ty + 15);
+		g.drawString("● REC KEYSTROKES  |  HEAD=" + checkedOutNode.value(), wx + ww - 315, ty + 15);
 
 		int topY = ty + 30;
 		int topH = 430;
@@ -1511,9 +1511,9 @@ public final class CompactUiStudio {
 
 		// 5) Bottom-Right Live Delta-DAG & Generic Bisect Strip
 		int dgX = ubX + ubW + 8, dgW = ww - (dgX - wx) - 6;
-		drawPanelFrame(g, dgX, botY, dgW, botH, "DELTA-DAG (.deltavcs/ · Fix-Aware · Replay · Bisect)");
+		drawPanelFrame(g, dgX, botY, dgW, botH, "DELTA-DAG (.deltavcs/ · DAG Select · Replay · Bisect)");
 		Graphics2D gd = (Graphics2D) g.create(dgX + 8, botY + 24, dgW - 16, botH - 56);
-		DagPanel.paintDag(gd, dgW - 16, botH - 56, repo, checkedOutNode, checkoutMode, checkedOutNode, null, null, null);
+		DagPanel.paintDag(gd, dgW - 16, botH - 56, repo, checkedOutNode, checkedOutNode, null, null, null);
 		gd.dispose();
 
 		int bsY = botY + botH - 28;

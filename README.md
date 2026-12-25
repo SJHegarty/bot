@@ -12,6 +12,7 @@ Even the IDE itself is a self-hosted project with its own `project.properties` a
 ├── .deltavcs/                 # 7-node Delta-DAG of the IDE's own source code
 ├── src/
 │   ├── Main.java              # Generic CLI (--open, --test, --render) & GUI launcher
+├── test/                      # Automated verification suites (TestRunner + focused *Tests classes)
 │   ├── compactui/             # Reusable CompactUi Swing framework
 │   ├── deltavcs/              # Modular Delta-DAG VCS (model, dag, replay, bisect, store)
 │   └── studio/                # Generic Studio framework (0 references to any specific demo)
@@ -52,7 +53,9 @@ java -cp out Main
 java -cp out Main --open projects/winamp
 
 # Run generic automated verification across all discovered projects + blank project scaffold
-java -Djava.awt.headless=true -cp out Main --test
+# (test suites live under test/, separate from the production sources in src/)
+javac -Xlint:all -cp out -d out-test $(find test -name '*.java')
+java -Djava.awt.headless=true -cp out:out-test TestRunner
 
 # Render headless preview PNG of any project
 java -Djava.awt.headless=true -cp out Main --render projects/liero preview-liero.png

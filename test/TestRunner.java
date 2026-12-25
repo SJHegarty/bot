@@ -1,0 +1,54 @@
+import java.nio.file.Path;
+
+/**
+ * Entry point for the CompactUi Studio automated verification suites (sources under test/).
+ *
+ * Compile & run (from the project root):
+ *   javac -Xlint:all -d out $(find src -name '*.java')
+ *   javac -Xlint:all -cp out -d out-test $(find test -name '*.java')
+ *   java -Djava.awt.headless=true -cp out:out-test TestRunner
+ */
+public final class TestRunner {
+
+	private TestRunner() {}
+
+	public static void main(String[] args) {
+		Path workspaceRoot = Path.of(args.length > 0 ? args[0] : ".").toAbsolutePath().normalize();
+		// Swing timers (studio app loop, DAG replay) keep non-daemon threads alive, so exit explicitly.
+		int code = 0;
+		try {
+			runAll(workspaceRoot);
+		} catch (Throwable t) {
+			t.printStackTrace();
+			code = 1;
+		}
+		System.exit(code);
+	}
+
+	static void runAll(Path workspaceRoot) throws Exception {
+		System.out.println("=== CompactUi Studio (Java 21) Generic Automated Verification ===");
+
+		ProjectIntegrationTests.runGenericTests(workspaceRoot);
+
+		// Core CompactUi regression tests: TreeView selection/scroll/keys & DockDesktop magnetic docking
+		CompactUiWidgetTests.verifyTreeViewInteractions();
+		CompactUiDockingTests.verifyMagneticDocking();
+		CompactUiAudioTests.verifyAudioMixerScoring(workspaceRoot);
+		CompactUiWidgetTests.verifyFourSpaceTabs();
+		DeltaVcsDagTests.verifyDagCommitDiffView(workspaceRoot);
+		StudioShellTests.verifyHistoryViewLayout(workspaceRoot);
+		DeltaVcsDagTests.verifySideBySideMergeDiff(workspaceRoot);
+		DeltaVcsDagTests.verifyDiffSyntaxHighlighting(workspaceRoot);
+		CompactUiDockingTests.verifyDockPanelResize();
+		StudioShellTests.verifyStudioOnCompactUi(workspaceRoot);
+
+		CompactUiWidgetTests.verifyDropdown();
+		FeatureDagTests.verifyFeatureDagAndVersionGenerator();
+		FeatureDagTests.verifyStudioFeaturesPage(workspaceRoot);
+		CompactUiWidgetTests.verifyTabBar();
+		StudioShellTests.verifyStudioTopTabs(workspaceRoot);
+		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
+		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
+		CompactUiDockingTests.verifySingleTargetDispatch();
+	}
+}

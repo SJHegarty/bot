@@ -12,10 +12,12 @@ import java.util.Objects;
 import java.util.function.Function;
 
 /**
- * Binary-search bisect engine over the DeltaVCS DAG supporting both:
- * - RAW (classic git-like): often bangs into earlier, already-resolved bugs.
- * - FIX_AWARE: automatically applies bug fixes attached to ancestor features,
- *   cleanly isolating the actual new regression.
+ * Binary-search bisect engine over the DeltaVCS DAG.
+ *
+ * <p>Every probed history point is a DAG select: it contains every feature that point depends on
+ * plus every bug fix attached to any of those included features. A bug that a fix attached to its
+ * originating feature already resolved is therefore never rediscovered, and bisect isolates the
+ * actual new regression.
  */
 public final class BisectEngine {
 
@@ -42,7 +44,6 @@ public final class BisectEngine {
 	}
 
 	public record BisectResult(
-			DagEngine.Mode mode,
 			NodeId targetFeatureId,
 			HistoryPoint culprit,
 			TestVerdict culpritVerdict,
@@ -58,17 +59,16 @@ public final class BisectEngine {
 
 	/**
 	 * Runs binary search over the linear history leading to targetFeatureId to find
-	 * the first failing commit under the given materialization mode.
+	 * the first failing commit. Each probed commit is materialized as a DAG select, so fixes
+	 * attached to included features are always applied.
 	 */
 	public static BisectResult bisect(
 			RepoState repo,
 			NodeId targetFeatureId,
-			DagEngine.Mode mode,
 			Function<MaterializedState, TestVerdict> oracle
 	) {
 		Objects.requireNonNull(repo);
 		Objects.requireNonNull(targetFeatureId);
-		Objects.requireNonNull(mode);
 		Objects.requireNonNull(oracle);
 
 		List<HistoryPoint> history = DagEngine.linearHistory(repo, targetFeatureId);
@@ -82,29 +82,27 @@ public final class BisectEngine {
 		// First verify the tip actually fails.
 		int hi = history.size() - 1;
 		HistoryPoint tip = history.get(hi);
-		MaterializedState tipState = DagEngine.materializeAt(repo, tip.featureId(), tip.commitIndex(), mode);
+		MaterializedState tipState = DagEngine.materializeAt(repo, tip.featureId(), tip.commitIndex());
 		TestVerdict tipVerdict = oracle.apply(tipState);
 		steps.add(new BisectStep(stepNo++, hi, tip, tipVerdict, tipState.appliedFixIds()));
 		if (tipVerdict.passed()) {
 			return new BisectResult(
-					mode,
 					targetFeatureId,
 					null,
 					tipVerdict,
 					steps,
-					"Tip already passes under " + mode + " mode; no regression found."
+					"Tip already passes; no regression found."
 			);
 		}
 
 		// Verify the root commit passes (good baseline).
 		int lo = 0;
 		HistoryPoint root = history.get(lo);
-		MaterializedState rootState = DagEngine.materializeAt(repo, root.featureId(), root.commitIndex(), mode);
+		MaterializedState rootState = DagEngine.materializeAt(repo, root.featureId(), root.commitIndex());
 		TestVerdict rootVerdict = oracle.apply(rootState);
 		steps.add(new BisectStep(stepNo++, lo, root, rootVerdict, rootState.appliedFixIds()));
 		if (!rootVerdict.passed()) {
 			return new BisectResult(
-					mode,
 					targetFeatureId,
 					root,
 					rootVerdict,
@@ -118,7 +116,7 @@ public final class BisectEngine {
 		while (lo + 1 < hi) {
 			int mid = (lo + hi) >>> 1;
 			HistoryPoint point = history.get(mid);
-			MaterializedState state = DagEngine.materializeAt(repo, point.featureId(), point.commitIndex(), mode);
+			MaterializedState state = DagEngine.materializeAt(repo, point.featureId(), point.commitIndex());
 			TestVerdict verdict = oracle.apply(state);
 			steps.add(new BisectStep(stepNo++, mid, point, verdict, state.appliedFixIds()));
 			if (verdict.passed()) {
@@ -130,12 +128,9 @@ public final class BisectEngine {
 		}
 
 		HistoryPoint culprit = history.get(hi);
-		String summary = mode == DagEngine.Mode.RAW
-				? "CLASSIC bisect blamed " + culprit.featureName() + " (" + culprit.commit().id() + "): "
-						+ hiVerdict.category() + " - " + hiVerdict.reason()
-				: "FIX-AWARE bisect isolated " + culprit.featureName() + " (" + culprit.commit().id() + "): "
-						+ hiVerdict.category() + " - " + hiVerdict.reason();
+		String summary = "Bisect isolated " + culprit.featureName() + " (" + culprit.commit().id() + "): "
+				+ hiVerdict.category() + " - " + hiVerdict.reason();
 
-		return new BisectResult(mode, targetFeatureId, culprit, hiVerdict, steps, summary);
+		return new BisectResult(targetFeatureId, culprit, hiVerdict, steps, summary);
 	}
 }

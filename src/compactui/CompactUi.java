@@ -935,6 +935,10 @@ public final class CompactUi {
 	public static final class Dropdown extends JComponent {
 		public static final int ROW_H = 14;
 		public static final int MAX_VISIBLE_ROWS = 10;
+		/** Upper bound for the open popup list width; longer rows are clipped at the popup edge. */
+		public static final int MAX_POPUP_W = 360;
+		/** Upper bound for the closed field's natural width. */
+		public static final int MAX_CLOSED_W = 280;
 		final List<String> items = new ArrayList<>();
 		int selected = -1;
 		int highlight = -1;
@@ -980,6 +984,25 @@ public final class CompactUi {
 			addHierarchyListener(e -> {
 				if ((e.getChangeFlags() & HierarchyEvent.DISPLAYABILITY_CHANGED) != 0 && !isDisplayable()) closePopup();
 			});
+		}
+
+		/** Natural closed width: widest item plus text padding and the arrow button, clamped to a compact range. */
+		int preferredClosedWidth() {
+			FontMetrics fm = getFontMetrics(font(9, true));
+			int w = 0;
+			for (String s : items) w = Math.max(w, fm.stringWidth(s));
+			return Math.max(60, Math.min(MAX_CLOSED_W, w + 8 + 16));
+		}
+
+		@Override public Dimension getPreferredSize() {
+			if (isPreferredSizeSet()) return super.getPreferredSize();
+			return new Dimension(preferredClosedWidth(), 18);
+		}
+
+		@Override public Dimension getMaximumSize() {
+			if (isMaximumSizeSet()) return super.getMaximumSize();
+			Dimension p = getPreferredSize();
+			return new Dimension(p.width, p.height);
 		}
 
 		// ------------------------------------------------------------ model
@@ -1067,7 +1090,11 @@ public final class CompactUi {
 		Container popupHostFor() {
 			for (Container c = getParent(); c != null; c = c.getParent()) if (c instanceof DockDesktop) return c;
 			java.awt.Window w = SwingUtilities.getWindowAncestor(this);
-			if (w instanceof RootPaneContainer rp) return rp.getContentPane();
+			// The window's layered pane (POPUP_LAYER), never the content pane: the content pane uses
+			// BorderLayout, which stretches an added popup over its whole CENTER area, and it reports
+			// optimized drawing even though the popup overlaps its siblings, so sibling repaints (e.g. a
+			// live app view repainting every frame) paint straight over the popup and hide it.
+			if (w instanceof RootPaneContainer rp) return rp.getLayeredPane();
 			Container top = getParent();
 			while (top != null && top.getParent() != null && !(top.getParent() instanceof java.awt.Window)) top = top.getParent();
 			return top;
@@ -1081,6 +1108,10 @@ public final class CompactUi {
 			int rows = visibleRows();
 			int ph = rows * ROW_H + 4;
 			int pw = Math.max(getWidth(), preferredPopupWidth());
+			// Keep the list compact: never wider than MAX_POPUP_W unless the closed field itself is wider,
+			// and never wider than the host.
+			pw = Math.min(pw, Math.max(getWidth(), MAX_POPUP_W));
+			if (popupHost.getWidth() > 0) pw = Math.min(pw, popupHost.getWidth());
 			int y = origin.y + getHeight();
 			if (y + ph > popupHost.getHeight() && origin.y - ph >= 0) y = origin.y - ph;
 			int x = Math.max(0, Math.min(origin.x, popupHost.getWidth() - pw));
@@ -1212,6 +1243,7 @@ public final class CompactUi {
 			int hoverRow = -1;
 			DropdownPopup() {
 				setFocusable(false);
+				setOpaque(true);
 				addMouseListener(new MouseAdapter() {
 					@Override public void mousePressed(MouseEvent e) { hoverAt(e.getX(), e.getY()); }
 					@Override public void mouseReleased(MouseEvent e) {
@@ -1264,7 +1296,10 @@ public final class CompactUi {
 					}
 					g.setColor(idx == selected ? LED : TEXT);
 					if (idx == selected) g.drawString("•", 4, y + (ROW_H + fm.getAscent() - fm.getDescent()) / 2);
+					Shape oldClip = g.getClip();
+					g.clipRect(12, y, Math.max(0, w - 12 - (items.size() > rows ? 6 : 3)), ROW_H);
 					g.drawString(items.get(idx), 12, y + (ROW_H + fm.getAscent() - fm.getDescent()) / 2);
+					g.setClip(oldClip);
 				}
 				if (items.size() > rows) {
 					int trackH = h - 4;

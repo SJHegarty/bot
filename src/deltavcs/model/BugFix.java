@@ -4,7 +4,7 @@ import java.util.Objects;
 
 /**
  * A bug fix attached directly to the originating feature node that introduced the bug.
- * In fix-aware materialization and bisect, any history point that includes targetFeatureId
+ * Because materializing is a DAG select, any build or history point that includes targetFeatureId
  * automatically folds in this fix.
  */
 public record BugFix(

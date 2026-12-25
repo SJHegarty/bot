@@ -49,8 +49,8 @@ import java.util.function.Supplier;
 /**
  * Interactive Swing Delta-DAG panel:
  * renders feature nodes, attached bug-fix nodes, parent/fix edges,
- * checkout (Fix-Aware / Raw), Commit Feature, Attach Fix, live Keystroke Replay,
- * and Classic vs Fix-Aware Bisect.
+ * checkout (a DAG select: the node's dependencies plus every fix attached to them),
+ * Commit Feature, Attach Fix, live Keystroke Replay, and Bisect.
  *
  * Selecting a node opens the commit inspector below the graph: by default (DIFF)
  * a tree of the files that commit changed beside a coloured unified diff of the
@@ -62,8 +62,7 @@ public final class DagPanel extends JPanel {
 	public interface Actions {
 		RepoState repo();
 		NodeId checkedOutNode();
-		DagEngine.Mode checkoutMode();
-		void onCheckout(NodeId nodeId, DagEngine.Mode mode);
+		void onCheckout(NodeId nodeId);
 		void onCommitFeature();
 		default void onCommitFeature(String plannedFeatureId) { onCommitFeature(); }
 		void onAttachFix(NodeId targetFeatureId);
@@ -147,21 +146,16 @@ public final class DagPanel extends JPanel {
 			refresh();
 		});
 
-		CompactUi.Button btnCheckoutFix = btn("CHECKOUT (FIX-AWARE)");
-		btnCheckoutFix.onClick(() -> {
+		CompactUi.Button btnCheckout = btn("CHECKOUT");
+		btnCheckout.setToolTipText("Select this node on the DAG: its dependencies plus every fix attached to them");
+		btnCheckout.onClick(() -> {
 			NodeId target = selectedFeatureId != null ? selectedFeatureId : actions.checkedOutNode();
-			actions.onCheckout(target, DagEngine.Mode.FIX_AWARE);
+			actions.onCheckout(target);
 			refresh();
 		});
 
-		CompactUi.Button btnCheckoutRaw = btn("CHECKOUT (RAW)");
-		btnCheckoutRaw.onClick(() -> {
-			NodeId target = selectedFeatureId != null ? selectedFeatureId : actions.checkedOutNode();
-			actions.onCheckout(target, DagEngine.Mode.RAW);
-			refresh();
-		});
-
-		CompactUi.Button btnBisect = btn("CLASSIC vs FIX-AWARE BISECT");
+		CompactUi.Button btnBisect = btn("BISECT");
+		btnBisect.setToolTipText("Bisect with every fix attached to an included feature applied");
 		btnBisect.onClick(() -> {
 			String summary = actions.onRunBisectComparison();
 			statusLabel.text(summary);
@@ -175,8 +169,7 @@ public final class DagPanel extends JPanel {
 		top.add(commitFeatureDropdown);
 		top.add(btnCommit);
 		top.add(btnFix);
-		top.add(btnCheckoutFix);
-		top.add(btnCheckoutRaw);
+		top.add(btnCheckout);
 		top.add(btnBisect);
 		add(top, BorderLayout.NORTH);
 
@@ -336,7 +329,6 @@ public final class DagPanel extends JPanel {
 			selectedFeatureId = cur;
 		}
 		statusLabel.text("HEAD=" + cur.value()
-				+ " | MODE=" + actions.checkoutMode()
 				+ " | FEATURES=" + actions.repo().features().size()
 				+ " | FIXES=" + actions.repo().fixes().size());
 		inspectSelectedNode();
@@ -351,15 +343,14 @@ public final class DagPanel extends JPanel {
 		if (selectedFixId != null) {
 			BugFix fix = repo.fixes().get(selectedFixId);
 			if (fix != null) {
-				Map<String, String> base = DagEngine.materialize(repo, fix.targetFeatureId(), DagEngine.Mode.RAW).files();
+				Map<String, String> base = DagEngine.baseFilesBeforeCommit(repo, fix.id());
 				activeReplayer = new CommitReplayer(base, fix.commit().keystrokes());
 			}
 		} else {
 			NodeId fid = selectedFeatureId != null ? selectedFeatureId : actions.checkedOutNode();
 			FeatureNode fn = repo.feature(fid);
-			Map<String, String> base = fn.bases().isEmpty()
-					? Map.of()
-					: DagEngine.materialize(repo, fn.bases().get(0), DagEngine.Mode.RAW).files();
+			// Recorded feature keystrokes start from the authored history (fixes not folded in).
+			Map<String, String> base = DagEngine.replayBaseForFeature(repo, fid);
 			DeltaCommit last = fn.commits().get(fn.commits().size() - 1);
 			activeReplayer = new CommitReplayer(base, last.keystrokes());
 		}
@@ -426,7 +417,6 @@ public final class DagPanel extends JPanel {
 			int h,
 			RepoState repo,
 			NodeId checkedOut,
-			DagEngine.Mode mode,
 			NodeId selectedFeature,
 			NodeId selectedFix,
 			Map<NodeId, Rectangle> featureHitboxes,
@@ -487,12 +477,12 @@ public final class DagPanel extends JPanel {
 			if (fixHitboxes != null) fixHitboxes.put(fix.id(), rect);
 
 			g.setStroke(dashed);
-			g.setColor(mode == DagEngine.Mode.FIX_AWARE ? CompactUi.LED : CompactUi.ACCENT);
+			g.setColor(CompactUi.LED);
 			g.drawLine(fx + 57, fy, target.x, target.y + boxH / 2);
 			g.setStroke(oldStroke);
 
 			boolean isSel = fix.id().equals(selectedFix);
-			g.setColor(mode == DagEngine.Mode.FIX_AWARE ? new Color(0x10341C) : new Color(0x302612));
+			g.setColor(new Color(0x10341C));
 			g.fillRect(rect.x, rect.y, rect.width, rect.height);
 			g.setColor(isSel ? CompactUi.ACCENT : CompactUi.LED);
 			g.drawRect(rect.x, rect.y, rect.width, rect.height);
@@ -634,8 +624,8 @@ public final class DagPanel extends JPanel {
 			Map<NodeId, BugFix> without = new LinkedHashMap<>(repo.fixes());
 			without.remove(fix.id());
 			RepoState prior = new RepoState(repo.features(), without, repo.headFeatureId(), repo.featureDag());
-			before = DagEngine.materialize(prior, fix.targetFeatureId(), DagEngine.Mode.FIX_AWARE).files();
-			after = DagEngine.materialize(repo, fix.targetFeatureId(), DagEngine.Mode.FIX_AWARE).files();
+			before = DagEngine.materialize(prior, fix.targetFeatureId()).files();
+			after = DagEngine.materialize(repo, fix.targetFeatureId()).files();
 			title = "FIX " + fix.id().value() + " -> " + fix.targetFeatureId().value() + "   " + fix.summary();
 			baseLabel = fix.targetFeatureId().value() + " before fix";
 		} else {
@@ -645,8 +635,8 @@ public final class DagPanel extends JPanel {
 			inspectedNode = fn.id();
 			before = fn.bases().isEmpty()
 					? Map.of()
-					: DagEngine.materialize(repo, fn.bases().get(0), DagEngine.Mode.FIX_AWARE).files();
-			after = DagEngine.materialize(repo, fn.id(), DagEngine.Mode.FIX_AWARE).files();
+					: DagEngine.materialize(repo, fn.bases().get(0)).files();
+			after = DagEngine.materialize(repo, fn.id()).files();
 			title = "COMMIT " + fn.id().value() + "   " + fn.name() + "   — " + fn.description();
 			baseLabel = fn.bases().isEmpty() ? "empty" : fn.bases().get(0).value();
 		}
@@ -1204,7 +1194,7 @@ public final class DagPanel extends JPanel {
 			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
 			featureBoxes.clear();
 			fixBoxes.clear();
-			paintDag(g, getWidth(), getHeight(), actions.repo(), actions.checkedOutNode(), actions.checkoutMode(),
+			paintDag(g, getWidth(), getHeight(), actions.repo(), actions.checkedOutNode(),
 					selectedFeatureId, selectedFixId, featureBoxes, fixBoxes);
 			g.dispose();
 		}

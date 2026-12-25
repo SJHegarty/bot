@@ -21,17 +21,15 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * Resolves the feature DAG in topological order and materializes working trees
- * in either RAW (classic) mode or FIX_AWARE mode (automatically applying bug fixes
- * attached to any ancestor feature in scope), as well as arbitrary subsets of
- * {@link PlannedFeature}s from a project's {@link FeatureDag}.
+ * Resolves the feature DAG in topological order and materializes working trees.
+ *
+ * <p>Materializing (building) a node is a <em>select</em> on the DAG: the result contains every
+ * feature the selected node depends on, plus every bug fix attached to any of those included
+ * features. There is no separate mode; a fix belongs to the feature that introduced the bug, so
+ * any build that includes that feature automatically incorporates the fix. The same rule applies
+ * to arbitrary subsets of {@link PlannedFeature}s from a project's {@link FeatureDag}.
  */
 public final class DagEngine {
-
-	public enum Mode {
-		RAW,
-		FIX_AWARE
-	}
 
 	public record MaterializedState(
 			Map<String, String> files,
@@ -138,22 +136,44 @@ public final class DagEngine {
 	}
 
 	/**
-	 * Materializes the full tip of targetFeatureId in the requested mode.
+	 * Selects targetFeatureId on the DAG: materializes the full tip of targetFeatureId together with
+	 * every feature it depends on and every bug fix attached to any of those included features.
 	 */
-	public static MaterializedState materialize(RepoState repo, NodeId targetFeatureId, Mode mode) {
+	public static MaterializedState materialize(RepoState repo, NodeId targetFeatureId) {
 		FeatureNode target = repo.feature(targetFeatureId);
 		int lastIdx = target.commits().size() - 1;
-		return materializeAt(repo, targetFeatureId, lastIdx, mode);
+		return materializeAt(repo, targetFeatureId, lastIdx);
 	}
 
 	/**
-	 * Materializes up to a specific commitIndex (inclusive; -1 means base only) of targetFeatureId.
+	 * Selects targetFeatureId up to a specific commitIndex (inclusive; -1 means base only).
+	 * Every dependency of targetFeatureId is included, and every bug fix attached to an included
+	 * feature is folded in automatically (the target's own fixes once at least one of its commits
+	 * is included).
 	 */
 	public static MaterializedState materializeAt(
 			RepoState repo,
 			NodeId targetFeatureId,
+			int commitIndex
+	) {
+		return walk(repo, targetFeatureId, commitIndex, true);
+	}
+
+	/**
+	 * Walks the dependency chain exactly as {@link #materializeAt} does, optionally folding in the
+	 * bug fixes attached to the included features.
+	 *
+	 * <p>Recorded commits and their keystroke tapes are deltas against the history as it was
+	 * authored, before attached fixes are folded in. Replaying a tape, or showing the change a
+	 * commit itself made, therefore starts from that authored base ({@code foldFixes == false}).
+	 * This is an internal reconstruction detail, not a user-selectable build mode: every build,
+	 * checkout and bisect step uses the DAG select with fixes folded in.
+	 */
+	private static MaterializedState walk(
+			RepoState repo,
+			NodeId targetFeatureId,
 			int commitIndex,
-			Mode mode
+			boolean foldFixes
 	) {
 		List<FeatureNode> ancestors = resolveAncestors(repo, targetFeatureId);
 		Map<String, String> files = new LinkedHashMap<>();
@@ -175,9 +195,9 @@ public final class DagEngine {
 				steps.add(feature.name() + ":" + commit.id());
 			}
 
-			// In FIX_AWARE mode, any feature that has at least one commit applied
-			// automatically folds in all bug fixes attached directly to it.
-			if (mode == Mode.FIX_AWARE && maxCommit >= 0) {
+			// Any feature that has at least one commit applied automatically folds in
+			// all bug fixes attached directly to it.
+			if (foldFixes && maxCommit >= 0) {
 				for (BugFix fix : repo.fixesFor(feature.id())) {
 					PatchEngine.TreePatchResult res = PatchEngine.applyPatches(files, fix.commit().patches());
 					files = res.files();
@@ -215,13 +235,12 @@ public final class DagEngine {
 	/**
 	 * Generates an arbitrary custom version from ANY selected subset of {@link PlannedFeature}s:
 	 * computes the transitive dependency closure in topological order, detects overlapping deltas
-	 * between independent features, and materializes the resulting working tree (with optional
-	 * {@link Mode#FIX_AWARE} bug-fix folding).
+	 * between independent features, and materializes the resulting working tree. As with any DAG
+	 * select, every bug fix attached to a feature node introduced by an included feature is folded in.
 	 */
 	public static SubsetVersionResult materializeFeatureSubset(
 			RepoState repo,
-			Collection<String> selectedFeatureIds,
-			Mode mode
+			Collection<String> selectedFeatureIds
 	) {
 		FeatureDag dag = repo.featureDag();
 		List<String> requested = List.copyOf(selectedFeatureIds);
@@ -266,22 +285,20 @@ public final class DagEngine {
 				}
 			}
 
-			// In FIX_AWARE mode, fold in bug fixes attached to any FeatureNode introduced by this feature.
-			if (mode == Mode.FIX_AWARE) {
-				for (RepoState.LinkedCommit lc : linked) {
-					if (lc.isBugFix()) continue;
-					for (BugFix fix : repo.fixesFor(lc.nodeId())) {
-						if (!appliedFixSet.add(fix.id())) {
-							continue;
-						}
-						appliedCommitIds.add(fix.commit().id());
-						PatchEngine.TreePatchResult res = PatchEngine.applyPatches(files, fix.commit().patches());
-						files = res.files();
-						conflicts.addAll(res.conflicts());
-						steps.add("FIX(" + lc.nodeName() + "):" + fix.id());
-						appliedFixes.add(fix.id().value());
-						includedNodes.add(fix.id());
+			// Fold in bug fixes attached to any FeatureNode introduced by this feature.
+			for (RepoState.LinkedCommit lc : linked) {
+				if (lc.isBugFix()) continue;
+				for (BugFix fix : repo.fixesFor(lc.nodeId())) {
+					if (!appliedFixSet.add(fix.id())) {
+						continue;
 					}
+					appliedCommitIds.add(fix.commit().id());
+					PatchEngine.TreePatchResult res = PatchEngine.applyPatches(files, fix.commit().patches());
+					files = res.files();
+					conflicts.addAll(res.conflicts());
+					steps.add("FIX(" + lc.nodeName() + "):" + fix.id());
+					appliedFixes.add(fix.id().value());
+					includedNodes.add(fix.id());
 				}
 			}
 		}
@@ -336,23 +353,99 @@ public final class DagEngine {
 	}
 
 	/**
-	 * Materializes the exact base state immediately before a specific commit (or bug fix) was authored,
-	 * which serves as the starting buffer for keystroke replay.
+	 * Returns the base state immediately before a specific commit (or bug fix) was authored,
+	 * which serves as the starting buffer for keystroke replay and for the commit's own diff.
+	 *
+	 * <p>A feature commit's tape was recorded against the authored history (attached fixes not yet
+	 * folded in), so its base is the authored state just before it. A bug fix is authored on top of
+	 * the built (DAG-selected) state of the feature it fixes, so its base is that feature's select
+	 * with every other attached fix folded in but not the fix itself.
 	 */
 	public static Map<String, String> baseFilesBeforeCommit(RepoState repo, NodeId commitOrFixId) {
 		for (FeatureNode f : repo.features().values()) {
 			for (int i = 0; i < f.commits().size(); i++) {
 				if (f.commits().get(i).id().equals(commitOrFixId)) {
-					return materializeAt(repo, f.id(), i - 1, Mode.RAW).files();
+					return authoredStateAt(repo, f.id(), i - 1);
 				}
 			}
 		}
 		for (BugFix fix : repo.fixes().values()) {
 			if (fix.id().equals(commitOrFixId) || fix.commit().id().equals(commitOrFixId)) {
-				return materialize(repo, fix.targetFeatureId(), Mode.RAW).files();
+				return materialize(withoutFix(repo, fix.id()), fix.targetFeatureId()).files();
 			}
 		}
 		throw new IllegalArgumentException("Unknown commit or fix id: " + commitOrFixId);
+	}
+
+	/**
+	 * Authored history state up to commitIndex (inclusive; -1 means base only) of targetFeatureId:
+	 * the dependency chain with attached bug fixes not folded in. Used only as the base for
+	 * replaying recorded keystrokes and for showing the change a commit itself made.
+	 */
+	public static Map<String, String> authoredStateAt(RepoState repo, NodeId targetFeatureId, int commitIndex) {
+		return walk(repo, targetFeatureId, commitIndex, false).files();
+	}
+
+	/**
+	 * Authored history state at the full tip of targetFeatureId (attached bug fixes not folded in).
+	 */
+	public static Map<String, String> authoredState(RepoState repo, NodeId targetFeatureId) {
+		FeatureNode target = repo.feature(targetFeatureId);
+		return authoredStateAt(repo, targetFeatureId, target.commits().size() - 1);
+	}
+
+	/**
+	 * Starting buffer for replaying the keystrokes of the last commit of a feature node.
+	 */
+	public static Map<String, String> replayBaseForFeature(RepoState repo, NodeId featureId) {
+		FeatureNode f = repo.feature(featureId);
+		if (f.commits().isEmpty()) {
+			return authoredStateAt(repo, featureId, -1);
+		}
+		return baseFilesBeforeCommit(repo, f.commits().get(f.commits().size() - 1).id());
+	}
+
+	/**
+	 * Rebases an edit made on the built (DAG-selected) tree of baseFeatureId onto that node's
+	 * authored history, so the stored commit stays a delta against the authored lineage that
+	 * replay and later DAG selects expect. Files untouched by attached fixes are copied as-is.
+	 */
+	public static Map<String, String> rebaseOntoAuthoredHistory(
+			RepoState repo,
+			NodeId baseFeatureId,
+			Map<String, String> editedFiles
+	) {
+		Map<String, String> built = materialize(repo, baseFeatureId).files();
+		Map<String, String> authored = new LinkedHashMap<>(authoredState(repo, baseFeatureId));
+		Set<String> paths = new TreeSet<>(editedFiles.keySet());
+		paths.addAll(built.keySet());
+		for (String path : paths) {
+			String edited = editedFiles.get(path);
+			String builtText = built.get(path);
+			if (edited == null) {
+				if (builtText != null) {
+					authored.remove(path);
+				}
+				continue;
+			}
+			if (edited.equals(builtText)) {
+				continue;
+			}
+			String authoredText = authored.get(path);
+			if (builtText == null || authoredText == null || authoredText.equals(builtText)) {
+				authored.put(path, edited);
+				continue;
+			}
+			LinePatch delta = PatchEngine.diff(path, builtText, edited);
+			authored.put(path, PatchEngine.apply(authoredText, delta).text());
+		}
+		return authored;
+	}
+
+	private static RepoState withoutFix(RepoState repo, NodeId fixId) {
+		Map<NodeId, BugFix> fixes = new LinkedHashMap<>(repo.fixes());
+		fixes.remove(fixId);
+		return new RepoState(repo.features(), fixes, repo.headFeatureId(), repo.featureDag());
 	}
 
 	/**
