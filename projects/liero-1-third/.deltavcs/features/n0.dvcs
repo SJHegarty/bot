@@ -1,0 +1,1600 @@
+FORMAT 1
+FEATURE n0
+NAME root
+DESC Load%0020LIERO.EXE%00201.33%0020binary%0020tables,%0020upright%0020LIERO.CHR%0020sprites,%0020and%0020LIERO.SND%0020sound%0020bank
+COMMIT_BEGIN c-n0 1798172958348 studio Load%0020LIERO.EXE%00201.33%0020binary%0020tables,%0020upright%0020LIERO.CHR%0020sprites,%0020and%0020LIERO.SND%0020sound%0020bank
+PATCH_BEGIN LieroExeData.java
+HUNK_BEGIN 0 0 0 504
+AD package%0020project;
+AD ~
+AD import%0020java.io.IOException;
+AD import%0020java.nio.charset.StandardCharsets;
+AD import%0020java.nio.file.Files;
+AD import%0020java.nio.file.Path;
+AD ~
+AD /**
+AD %0020*%0020Authentic%0020binary%0020loader%0020for%0020Liero%00201.33%0020(LIERO.EXE,%0020135,856%0020bytes,%0020Borland%0020Turbo%0020Pascal%00207.0%0020MZ).
+AD %0020*%0020Reads%0020all%002040%0020weapons,%002014%0020sObject%0020types,%002024%0020nObject%0020types,%00209%0020textures,%0020256%0020material%0020bitmasks,
+AD %0020*%0020256-entry%002016.16%0020fixed-point%0020sintab,%0020250-glyph%00208x8%0020bitmap%0020font,%0020256-color%0020VGA%0020palette,
+AD %0020*%002030%0020sound%0020names,%0020AI%0020parameters,%0020and%002041%0020physics%0020constants%0020straight%0020out%0020of%0020LIERO.EXE.
+AD %0020*/
+AD public%0020final%0020class%0020LieroExeData%0020{
+AD ~
+AD %0009public%0020static%0020final%0020int%0020MAT_DIRT%0020=%00201%0020<<%00200;
+AD %0009public%0020static%0020final%0020int%0020MAT_DIRT2%0020=%00201%0020<<%00201;
+AD %0009public%0020static%0020final%0020int%0020MAT_ROCK%0020=%00201%0020<<%00202;
+AD %0009public%0020static%0020final%0020int%0020MAT_BACKGROUND%0020=%00201%0020<<%00203;
+AD %0009public%0020static%0020final%0020int%0020MAT_SEE_SHADOW%0020=%00201%0020<<%00204;
+AD %0009public%0020static%0020final%0020int%0020MAT_WORM%0020=%00201%0020<<%00205;
+AD ~
+AD %0009public%0020static%0020final%0020int%0020ST_NORMAL%0020=%00200;
+AD %0009public%0020static%0020final%0020int%0020ST_DTYPE1%0020=%00201;
+AD %0009public%0020static%0020final%0020int%0020ST_STEERABLE%0020=%00202;
+AD %0009public%0020static%0020final%0020int%0020ST_DTYPE2%0020=%00203;
+AD %0009public%0020static%0020final%0020int%0020ST_LASER%0020=%00204;
+AD ~
+AD %0009public%0020static%0020final%0020class%0020Weapon%0020{
+AD %0009%0009public%0020int%0020id;
+AD %0009%0009public%0020String%0020name;
+AD %0009%0009public%0020int%0020detectDistance;
+AD %0009%0009public%0020boolean%0020affectByWorm;
+AD %0009%0009public%0020int%0020blowAway;
+AD %0009%0009public%0020int%0020gravity;
+AD %0009%0009public%0020boolean%0020shadow;
+AD %0009%0009public%0020boolean%0020laserSight;
+AD %0009%0009public%0020int%0020launchSound;
+AD %0009%0009public%0020boolean%0020loopSound;
+AD %0009%0009public%0020int%0020exploSound;
+AD %0009%0009public%0020int%0020speed;
+AD %0009%0009public%0020int%0020addSpeed;
+AD %0009%0009public%0020int%0020distribution;
+AD %0009%0009public%0020int%0020parts;
+AD %0009%0009public%0020int%0020recoil;
+AD %0009%0009public%0020int%0020multSpeed;
+AD %0009%0009public%0020int%0020delay;
+AD %0009%0009public%0020int%0020loadingTime;
+AD %0009%0009public%0020int%0020ammo;
+AD %0009%0009public%0020int%0020createOnExp;
+AD %0009%0009public%0020int%0020dirtEffect;
+AD %0009%0009public%0020int%0020leaveShells;
+AD %0009%0009public%0020int%0020leaveShellDelay;
+AD %0009%0009public%0020boolean%0020playReloadSound;
+AD %0009%0009public%0020boolean%0020wormExplode;
+AD %0009%0009public%0020boolean%0020explGround;
+AD %0009%0009public%0020boolean%0020wormCollide;
+AD %0009%0009public%0020int%0020fireCone;
+AD %0009%0009public%0020boolean%0020collideWithObjects;
+AD %0009%0009public%0020boolean%0020affectByExplosions;
+AD %0009%0009public%0020int%0020bounce;
+AD %0009%0009public%0020int%0020timeToExplo;
+AD %0009%0009public%0020int%0020timeToExploV;
+AD %0009%0009public%0020int%0020hitDamage;
+AD %0009%0009public%0020int%0020bloodOnHit;
+AD %0009%0009public%0020int%0020startFrame;
+AD %0009%0009public%0020int%0020numFrames;
+AD %0009%0009public%0020boolean%0020loopAnim;
+AD %0009%0009public%0020int%0020shotType;
+AD %0009%0009public%0020int%0020colourBullets;
+AD %0009%0009public%0020int%0020splinterAmount;
+AD %0009%0009public%0020int%0020splinterColour;
+AD %0009%0009public%0020int%0020splinterType;
+AD %0009%0009public%0020int%0020splinterScatter;
+AD %0009%0009public%0020int%0020objTrailType;
+AD %0009%0009public%0020int%0020objTrailDelay;
+AD %0009%0009public%0020int%0020partTrailType;
+AD %0009%0009public%0020int%0020partTrailObj;
+AD %0009%0009public%0020int%0020partTrailDelay;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020SObjectType%0020{
+AD %0009%0009public%0020int%0020id;
+AD %0009%0009public%0020int%0020startSound;
+AD %0009%0009public%0020int%0020numSounds;
+AD %0009%0009public%0020int%0020animDelay;
+AD %0009%0009public%0020int%0020startFrame;
+AD %0009%0009public%0020int%0020numFrames;
+AD %0009%0009public%0020int%0020detectRange;
+AD %0009%0009public%0020int%0020damage;
+AD %0009%0009public%0020int%0020blowAway;
+AD %0009%0009public%0020boolean%0020shadow;
+AD %0009%0009public%0020int%0020shake;
+AD %0009%0009public%0020int%0020flash;
+AD %0009%0009public%0020int%0020dirtEffect;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020NObjectType%0020{
+AD %0009%0009public%0020int%0020id;
+AD %0009%0009public%0020int%0020detectDistance;
+AD %0009%0009public%0020int%0020gravity;
+AD %0009%0009public%0020int%0020speed;
+AD %0009%0009public%0020int%0020speedV;
+AD %0009%0009public%0020int%0020distribution;
+AD %0009%0009public%0020int%0020blowAway;
+AD %0009%0009public%0020int%0020bounce;
+AD %0009%0009public%0020int%0020hitDamage;
+AD %0009%0009public%0020boolean%0020wormExplode;
+AD %0009%0009public%0020boolean%0020explGround;
+AD %0009%0009public%0020boolean%0020wormDestroy;
+AD %0009%0009public%0020int%0020bloodOnHit;
+AD %0009%0009public%0020int%0020startFrame;
+AD %0009%0009public%0020int%0020numFrames;
+AD %0009%0009public%0020boolean%0020drawOnMap;
+AD %0009%0009public%0020int%0020colourBullets;
+AD %0009%0009public%0020int%0020createOnExp;
+AD %0009%0009public%0020boolean%0020affectByExplosions;
+AD %0009%0009public%0020int%0020dirtEffect;
+AD %0009%0009public%0020int%0020splinterAmount;
+AD %0009%0009public%0020int%0020splinterColour;
+AD %0009%0009public%0020int%0020splinterType;
+AD %0009%0009public%0020boolean%0020bloodTrail;
+AD %0009%0009public%0020int%0020bloodTrailDelay;
+AD %0009%0009public%0020int%0020leaveObj;
+AD %0009%0009public%0020int%0020leaveObjDelay;
+AD %0009%0009public%0020int%0020timeToExplo;
+AD %0009%0009public%0020int%0020timeToExploV;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020Texture%0020{
+AD %0009%0009public%0020boolean%0020nDrawBack;
+AD %0009%0009public%0020int%0020mFrame;
+AD %0009%0009public%0020int%0020sFrame;
+AD %0009%0009public%0020int%0020rFrame;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020FontGlyph%0020{
+AD %0009%0009public%0020final%0020byte[]%0020pixels%0020=%0020new%0020byte[56];%0020//%00207x8
+AD %0009%0009public%0020int%0020width;
+AD %0009}
+AD ~
+AD %0009//%0020Tables%0020read%0020directly%0020from%0020LIERO.EXE
+AD %0009public%0020final%0020String[]%0020soundNames%0020=%0020new%0020String[30];
+AD %0009public%0020final%0020Weapon[]%0020weapons%0020=%0020new%0020Weapon[40];
+AD %0009public%0020final%0020int[]%0020weapOrder%0020=%0020new%0020int[40];
+AD %0009public%0020final%0020SObjectType[]%0020sObjects%0020=%0020new%0020SObjectType[14];
+AD %0009public%0020final%0020NObjectType[]%0020nObjects%0020=%0020new%0020NObjectType[24];
+AD %0009public%0020final%0020Texture[]%0020textures%0020=%0020new%0020Texture[9];
+AD %0009public%0020final%0020int[]%0020materials%0020=%0020new%0020int[256];
+AD %0009public%0020final%0020int[]%0020sintab%0020=%0020new%0020int[256];
+AD %0009public%0020final%0020FontGlyph[]%0020font%0020=%0020new%0020FontGlyph[250];
+AD %0009public%0020final%0020int[]%0020paletteRgb%0020=%0020new%0020int[256];
+AD %0009public%0020final%0020int[][]%0020bonusRandTimer%0020=%0020new%0020int[2][2];
+AD %0009public%0020final%0020int[][]%0020aiParams%0020=%0020new%0020int[2][7];
+AD %0009public%0020final%0020int[]%0020bonusSObjects%0020=%0020new%0020int[2];
+AD ~
+AD %0009//%0020Physics%0020constants%0020extracted%0020from%002016-bit%0020x86%0020immediate%0020operands%0020in%0020LIERO.EXE
+AD %0009public%0020final%0020int%0020nrInitialLength;
+AD %0009public%0020final%0020int%0020nrAttachLength;
+AD %0009public%0020final%0020int%0020wormGravity;
+AD %0009public%0020final%0020int%0020walkVelLeft;
+AD %0009public%0020final%0020int%0020maxVelLeft;
+AD %0009public%0020final%0020int%0020walkVelRight;
+AD %0009public%0020final%0020int%0020maxVelRight;
+AD %0009public%0020final%0020int%0020jumpForce;
+AD %0009public%0020final%0020int%0020minBounceUp;
+AD %0009public%0020final%0020int%0020minBounceDown;
+AD %0009public%0020final%0020int%0020minBounceLeft;
+AD %0009public%0020final%0020int%0020minBounceRight;
+AD %0009public%0020final%0020int%0020maxAimVelLeft;
+AD %0009public%0020final%0020int%0020aimAccLeft;
+AD %0009public%0020final%0020int%0020maxAimVelRight;
+AD %0009public%0020final%0020int%0020aimAccRight;
+AD %0009public%0020final%0020int%0020ninjaropeGravity;
+AD %0009public%0020final%0020int%0020nrMinLength;
+AD %0009public%0020final%0020int%0020nrMaxLength;
+AD %0009public%0020final%0020int%0020bonusGravity;
+AD %0009public%0020final%0020int%0020bObjGravity;
+AD %0009public%0020final%0020int%0020wormFricMult;
+AD %0009public%0020final%0020int%0020wormFricDiv;
+AD %0009public%0020final%0020int%0020aimFricMult;
+AD %0009public%0020final%0020int%0020aimFricDiv;
+AD %0009public%0020final%0020int%0020nrThrowVelX;
+AD %0009public%0020final%0020int%0020nrThrowVelY;
+AD %0009public%0020final%0020int%0020nrForceShlX;
+AD %0009public%0020final%0020int%0020nrForceDivX;
+AD %0009public%0020final%0020int%0020nrForceShlY;
+AD %0009public%0020final%0020int%0020nrForceDivY;
+AD %0009public%0020final%0020int%0020nrForceLenShl;
+AD %0009public%0020final%0020int%0020nrPullVel;
+AD %0009public%0020final%0020int%0020nrReleaseVel;
+AD %0009public%0020final%0020int%0020aimMaxRight;
+AD %0009public%0020final%0020int%0020aimMinRight;
+AD %0009public%0020final%0020int%0020aimMaxLeft;
+AD %0009public%0020final%0020int%0020aimMinLeft;
+AD %0009public%0020final%0020int%0020nrColourBegin;
+AD %0009public%0020final%0020int%0020nrColourEnd;
+AD %0009public%0020final%0020int%0020firstBloodColour;
+AD %0009public%0020final%0020int%0020numBloodColours;
+AD %0009public%0020final%0020int%0020laserWeapon;
+AD %0009public%0020final%0020int%0020exeSize;
+AD ~
+AD %0009private%0020LieroExeData(byte[]%0020exe)%0020{
+AD %0009%0009this.exeSize%0020=%0020exe.length;
+AD %0009%0009if%0020(exe.length%0020<%00200x209a6%0020||%0020exe[0]%0020!=%0020'M'%0020||%0020exe[1]%0020!=%0020'Z')%0020{
+AD %0009%0009%0009throw%0020new%0020IllegalArgumentException("Invalid%0020LIERO.EXE%0020binary%0020(expected%0020135,856-byte%0020DOS%0020MZ%0020executable)");
+AD %0009%0009}
+AD ~
+AD %0009%0009//%00201.%0020Physics%0020constants%0020from%0020x86%0020immediate%0020operands%0020in%0020seg%00200x0000%0020and%0020seg%00200x0ec2
+AD %0009%0009this.nrInitialLength%0020=%0020s32Split(exe,%00200x32D7,%00200x32DD);
+AD %0009%0009this.nrAttachLength%0020=%0020s32Split(exe,%00200xA679,%00200xA67F);
+AD %0009%0009this.wormGravity%0020=%0020s24(exe,%00200x3BDE,%00200x3BD7);
+AD %0009%0009this.walkVelLeft%0020=%0020s24(exe,%00200x3F97,%00200x3F9D);
+AD %0009%0009this.maxVelLeft%0020=%0020s24(exe,%00200x3F8C,%00200x3F83);
+AD %0009%0009this.walkVelRight%0020=%0020s24(exe,%00200x4018,%00200x401E);
+AD %0009%0009this.maxVelRight%0020=%0020s24(exe,%00200x400D,%00200x4004);
+AD %0009%0009this.jumpForce%0020=%0020s24(exe,%00200x3327,%00200x332D);
+AD %0009%0009this.minBounceUp%0020=%0020s24(exe,%00200x3B7D,%00200x3B74);
+AD %0009%0009this.minBounceDown%0020=%0020s24(exe,%00200x3B00,%00200x3AF7);
+AD %0009%0009this.minBounceLeft%0020=%0020s24(exe,%00200x3A83,%00200x3A7A);
+AD %0009%0009this.minBounceRight%0020=%0020s24(exe,%00200x3A06,%00200x39FD);
+AD %0009%0009this.maxAimVelLeft%0020=%0020s24(exe,%00200x30F2,%00200x30E9);
+AD %0009%0009this.aimAccLeft%0020=%0020s24(exe,%00200x30FD,%00200x3103);
+AD %0009%0009this.maxAimVelRight%0020=%0020s24(exe,%00200x311A,%00200x3111);
+AD %0009%0009this.aimAccRight%0020=%0020s24(exe,%00200x3125,%00200x312B);
+AD %0009%0009this.ninjaropeGravity%0020=%0020s24(exe,%00200xA895,%00200xA89B);
+AD %0009%0009this.nrMinLength%0020=%0020s24(exe,%00200x3206,%00200x31FD);
+AD %0009%0009this.nrMaxLength%0020=%0020s24(exe,%00200x3229,%00200x3220);
+AD %0009%0009this.bonusGravity%0020=%0020s24(exe,%00200x72C3,%00200x72C9);
+AD %0009%0009this.bObjGravity%0020=%0020s24(exe,%00200x744A,%00200x7450);
+AD %0009%0009this.wormFricMult%0020=%0020s16(exe,%00200x39BD);
+AD %0009%0009this.wormFricDiv%0020=%0020s16(exe,%00200x39C7);
+AD %0009%0009this.aimFricMult%0020=%0020s16(exe,%00200x3003);
+AD %0009%0009this.aimFricDiv%0020=%0020s16(exe,%00200x300D);
+AD %0009%0009this.nrThrowVelX%0020=%0020s16(exe,%00200x329B);
+AD %0009%0009this.nrThrowVelY%0020=%0020s16(exe,%00200x32BF);
+AD %0009%0009this.nrForceShlX%0020=%0020s16(exe,%00200xA8AD);
+AD %0009%0009this.nrForceDivX%0020=%0020s16(exe,%00200xA8B7);
+AD %0009%0009this.nrForceShlY%0020=%0020s16(exe,%00200xA8DA);
+AD %0009%0009this.nrForceDivY%0020=%0020s16(exe,%00200xA8E4);
+AD %0009%0009this.nrForceLenShl%0020=%0020s16(exe,%00200xA91E);
+AD %0009%0009this.nrPullVel%0020=%0020exe[0x31D0];
+AD %0009%0009this.nrReleaseVel%0020=%0020exe[0x31F0];
+AD %0009%0009this.aimMaxRight%0020=%0020u8(exe,%00200x3030);
+AD %0009%0009this.aimMinRight%0020=%0020u8(exe,%00200x304A);
+AD %0009%0009this.aimMaxLeft%0020=%0020u8(exe,%00200x3066);
+AD %0009%0009this.aimMinLeft%0020=%0020u8(exe,%00200x3080);
+AD %0009%0009this.nrColourBegin%0020=%0020u8(exe,%00200x10FD2);
+AD %0009%0009this.nrColourEnd%0020=%0020u8(exe,%00200x11069);
+AD %0009%0009this.firstBloodColour%0020=%0020u8(exe,%00200x2388);
+AD %0009%0009this.numBloodColours%0020=%0020u8(exe,%00200x2381);
+AD %0009%0009this.laserWeapon%0020=%0020u8(exe,%00200x7255);
+AD ~
+AD %0009%0009//%00202.%002030%0020sound%0020names%0020(String[8]%0020at%00200x1af14)
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002030;%0020i++)%0020{
+AD %0009%0009%0009soundNames[i]%0020=%0020readPascalString(exe,%00200x1AF14%0020+%0020i%0020*%00209);
+AD %0009%0009}
+AD ~
+AD %0009%0009//%00203.%002040%0020weapon%0020names%0020(String[13]%0020at%00200x1b676)%0020&%002040%0020weapon%0020structs%0020(0x1b8a6..0x1c1de)
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{
+AD %0009%0009%0009weapons[i]%0020=%0020new%0020Weapon();
+AD %0009%0009%0009weapons[i].id%0020=%0020i;
+AD %0009%0009%0009weapons[i].name%0020=%0020readPascalString(exe,%00200x1B676%0020+%0020i%0020*%002014);
+AD %0009%0009}
+AD %0009%0009int%0020p%0020=%00200x1B8A6;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].detectDistance%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].affectByWorm%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].blowAway%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapOrder[i]%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].gravity%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].shadow%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].laserSight%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].launchSound%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].loopSound%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].exploSound%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].speed%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].addSpeed%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].distribution%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].parts%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].recoil%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].multSpeed%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].delay%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].loadingTime%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].ammo%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].createOnExp%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].dirtEffect%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].leaveShells%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].leaveShellDelay%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].playReloadSound%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].wormExplode%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].explGround%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].wormCollide%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].fireCone%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].collideWithObjects%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].affectByExplosions%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].bounce%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].timeToExplo%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].timeToExploV%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].hitDamage%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].bloodOnHit%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].startFrame%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].numFrames%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].loopAnim%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].shotType%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].colourBullets%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].splinterAmount%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].splinterColour%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].splinterType%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].splinterScatter%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].objTrailType%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].objTrailDelay%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].partTrailType%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].partTrailObj%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].partTrailDelay%0020=%0020u8(exe,%0020p++);
+AD ~
+AD %0009%0009//%00204.%002014%0020sObject%0020types%0020(0x1c212..0x1c2e0)
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020{
+AD %0009%0009%0009sObjects[i]%0020=%0020new%0020SObjectType();
+AD %0009%0009%0009sObjects[i].id%0020=%0020i;
+AD %0009%0009}
+AD %0009%0009p%0020=%00200x1C212;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].startSound%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].numSounds%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].animDelay%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].startFrame%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].numFrames%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].detectRange%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].damage%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020{%0020sObjects[i].blowAway%0020=%0020s32(exe,%0020p);%0020p%0020+=%00204;%0020}
+AD %0009%0009p%0020=%00200x1C2A8;%0020//%002014th%0020blowAway%0020overlaps%0020shadow[0..3]%0020in%0020original%0020LIERO.EXE
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].shadow%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].shake%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].flash%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].dirtEffect%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD ~
+AD %0009%0009//%00205.%002024%0020nObject%0020types%0020(0x1b346..0x1b676)
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{
+AD %0009%0009%0009nObjects[i]%0020=%0020new%0020NObjectType();
+AD %0009%0009%0009nObjects[i].id%0020=%0020i;
+AD %0009%0009}
+AD %0009%0009p%0020=%00200x1B346;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].detectDistance%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%0020nObjects[i].gravity%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%0020nObjects[i].speed%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%0020nObjects[i].speedV%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%0020nObjects[i].distribution%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].blowAway%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].bounce%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].hitDamage%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].wormExplode%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].explGround%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].wormDestroy%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].bloodOnHit%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].startFrame%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].numFrames%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].drawOnMap%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].colourBullets%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].createOnExp%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].affectByExplosions%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].dirtEffect%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].splinterAmount%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].splinterColour%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].splinterType%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].bloodTrail%0020=%0020exe[p++]%0020!=%00200;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].bloodTrailDelay%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].leaveObj%0020=%0020u8(exe,%0020p++)%0020-%00201;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].leaveObjDelay%0020=%0020u8(exe,%0020p++);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%0020nObjects[i].timeToExplo%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%0020nObjects[i].timeToExploV%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+AD ~
+AD %0009%0009//%00206.%00209%0020textures
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00209;%0020i++)%0020{
+AD %0009%0009%0009textures[i]%0020=%0020new%0020Texture();
+AD %0009%0009%0009textures[i].nDrawBack%0020=%0020exe[0x1BDD4%0020+%0020i]%0020!=%00200;
+AD %0009%0009%0009textures[i].mFrame%0020=%0020u8(exe,%00200x1C1EA%0020+%0020i);
+AD %0009%0009%0009textures[i].sFrame%0020=%0020u8(exe,%00200x1C1F4%0020+%0020i);
+AD %0009%0009%0009textures[i].rFrame%0020=%0020u8(exe,%00200x1C1FE%0020+%0020i);
+AD %0009%0009}
+AD ~
+AD %0009%0009//%00207.%0020256%0020materials%0020(5%0020bitsets%0020at%00200x1c2e0%0020+%00206th%0020bitset%0020at%00200x1aea8)
+AD %0009%0009for%0020(int%0020bit%0020=%00200;%0020bit%0020<%00205;%0020bit++)%0020{
+AD %0009%0009%0009int%0020baseOff%0020=%00200x1C2E0%0020+%0020bit%0020*%002032;
+AD %0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020256;%0020j++)%0020{
+AD %0009%0009%0009%0009if%0020(((u8(exe,%0020baseOff%0020+%0020(j%0020>>%00203))%0020>>%0020(j%0020&%00207))%0020&%00201)%0020!=%00200)%0020{
+AD %0009%0009%0009%0009%0009materials[j]%0020|=%0020(1%0020<<%0020bit);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020256;%0020j++)%0020{
+AD %0009%0009%0009if%0020(((u8(exe,%00200x1AEA8%0020+%0020(j%0020>>%00203))%0020>>%0020(j%0020&%00207))%0020&%00201)%0020!=%00200)%0020{
+AD %0009%0009%0009%0009materials[j]%0020|=%0020MAT_WORM;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009//%00208.%0020256-entry%0020fixed-point%0020sintab%0020(0x1c41e)
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020256;%0020i++)%0020{
+AD %0009%0009%0009sintab[i]%0020=%0020s32(exe,%00200x1C41E%0020+%0020i%0020*%00204);
+AD %0009%0009}
+AD ~
+AD %0009%0009//%00209.%0020250-glyph%00208x8%0020bitmap%0020font%0020(0x1c825)
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020250;%0020i++)%0020{
+AD %0009%0009%0009FontGlyph%0020g%0020=%0020new%0020FontGlyph();
+AD %0009%0009%0009int%0020gOff%0020=%00200x1C825%0020+%0020i%0020*%002064%0020+%00201;
+AD %0009%0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%00208;%0020y++)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%00207;%0020x++)%0020{
+AD %0009%0009%0009%0009%0009g.pixels[y%0020*%00207%0020+%0020x]%0020=%0020exe[gOff%0020+%0020y%0020*%00208%0020+%0020x];
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009g.width%0020=%0020u8(exe,%0020gOff%0020+%002063);
+AD %0009%0009%0009font[i]%0020=%0020g;
+AD %0009%0009}
+AD ~
+AD %0009%0009//%002010.%0020256-color%00206-bit%0020VGA%0020palette%0020(0x206a6)
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020256;%0020i++)%0020{
+AD %0009%0009%0009int%0020r%0020=%0020(u8(exe,%00200x206A6%0020+%0020i%0020*%00203)%0020&%002063)%0020*%0020255%0020/%002063;
+AD %0009%0009%0009int%0020g%0020=%0020(u8(exe,%00200x206A6%0020+%0020i%0020*%00203%0020+%00201)%0020&%002063)%0020*%0020255%0020/%002063;
+AD %0009%0009%0009int%0020b%0020=%0020(u8(exe,%00200x206A6%0020+%0020i%0020*%00203%0020+%00202)%0020&%002063)%0020*%0020255%0020/%002063;
+AD %0009%0009%0009paletteRgb[i]%0020=%0020(r%0020<<%002016)%0020|%0020(g%0020<<%00208)%0020|%0020b;
+AD %0009%0009}
+AD ~
+AD %0009%0009//%002011.%0020Bonus%0020&%0020AI%0020tables
+AD %0009%0009p%0020=%00200x1C1E2;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{
+AD %0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%00202;%0020j++)%0020{
+AD %0009%0009%0009%0009bonusRandTimer[j][i]%0020=%0020u16(exe,%0020p);
+AD %0009%0009%0009%0009p%0020+=%00202;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009p%0020=%00200x1AEF0;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i++)%0020{
+AD %0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%00207;%0020j++)%0020{
+AD %0009%0009%0009%0009aiParams[i][j]%0020=%0020u16(exe,%0020p);
+AD %0009%0009%0009%0009p%0020+=%00202;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009bonusSObjects[0]%0020=%0020u8(exe,%00200x1BB74)%0020-%00201;
+AD %0009%0009bonusSObjects[1]%0020=%0020u8(exe,%00200x1BB75)%0020-%00201;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020LieroExeData%0020load(Path%0020exePath)%0020throws%0020IOException%0020{
+AD %0009%0009return%0020new%0020LieroExeData(Files.readAllBytes(exePath));
+AD %0009}
+AD ~
+AD %0009public%0020int%0020cosTable(int%0020angle128)%0020{
+AD %0009%0009return%0020sintab[(angle128%0020&%0020127)%0020+%002032];
+AD %0009}
+AD ~
+AD %0009public%0020int%0020sinTable(int%0020angle128)%0020{
+AD %0009%0009return%0020sintab[angle128%0020&%0020127];
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020isDirtRock(int%0020palIdx)%0020{
+AD %0009%0009return%0020(materials[palIdx%0020&%00200xFF]%0020&%0020(MAT_DIRT%0020|%0020MAT_DIRT2%0020|%0020MAT_ROCK))%0020!=%00200;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020isDirt(int%0020palIdx)%0020{
+AD %0009%0009return%0020(materials[palIdx%0020&%00200xFF]%0020&%0020(MAT_DIRT%0020|%0020MAT_DIRT2))%0020!=%00200;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020isRock(int%0020palIdx)%0020{
+AD %0009%0009return%0020(materials[palIdx%0020&%00200xFF]%0020&%0020MAT_ROCK)%0020!=%00200;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020isBackground(int%0020palIdx)%0020{
+AD %0009%0009return%0020(materials[palIdx%0020&%00200xFF]%0020&%0020MAT_BACKGROUND)%0020!=%00200;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020isSeeShadow(int%0020palIdx)%0020{
+AD %0009%0009return%0020(materials[palIdx%0020&%00200xFF]%0020&%0020MAT_SEE_SHADOW)%0020!=%00200;
+AD %0009}
+AD ~
+AD %0009private%0020static%0020int%0020u8(byte[]%0020b,%0020int%0020off)%0020{
+AD %0009%0009return%0020b[off]%0020&%00200xFF;
+AD %0009}
+AD ~
+AD %0009private%0020static%0020int%0020u16(byte[]%0020b,%0020int%0020off)%0020{
+AD %0009%0009return%0020(b[off]%0020&%00200xFF)%0020|%0020((b[off%0020+%00201]%0020&%00200xFF)%0020<<%00208);
+AD %0009}
+AD ~
+AD %0009private%0020static%0020int%0020s16(byte[]%0020b,%0020int%0020off)%0020{
+AD %0009%0009return%0020(short)%0020u16(b,%0020off);
+AD %0009}
+AD ~
+AD %0009private%0020static%0020int%0020s32(byte[]%0020b,%0020int%0020off)%0020{
+AD %0009%0009return%0020(b[off]%0020&%00200xFF)
+AD %0009%0009%0009%0009|%0020((b[off%0020+%00201]%0020&%00200xFF)%0020<<%00208)
+AD %0009%0009%0009%0009|%0020((b[off%0020+%00202]%0020&%00200xFF)%0020<<%002016)
+AD %0009%0009%0009%0009|%0020((b[off%0020+%00203]%0020&%00200xFF)%0020<<%002024);
+AD %0009}
+AD ~
+AD %0009private%0020static%0020int%0020s24(byte[]%0020b,%0020int%0020loOff,%0020int%0020hiOff)%0020{
+AD %0009%0009return%0020(b[hiOff]%0020<<%002016)%0020|%0020u16(b,%0020loOff);
+AD %0009}
+AD ~
+AD %0009private%0020static%0020int%0020s32Split(byte[]%0020b,%0020int%0020loOff,%0020int%0020hiOff)%0020{
+AD %0009%0009return%0020(s16(b,%0020hiOff)%0020<<%002016)%0020|%0020u16(b,%0020loOff);
+AD %0009}
+AD ~
+AD %0009private%0020static%0020String%0020readPascalString(byte[]%0020b,%0020int%0020off)%0020{
+AD %0009%0009int%0020len%0020=%0020b[off]%0020&%00200xFF;
+AD %0009%0009return%0020new%0020String(b,%0020off%0020+%00201,%0020len,%0020StandardCharsets.ISO_8859_1);
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroOneThirdApp.java
+HUNK_BEGIN 0 0 0 121
+AD package%0020project;
+AD ~
+AD import%0020studio.StudioApp;
+AD import%0020studio.StudioContext;
+AD ~
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.awt.RenderingHints;
+AD import%0020java.awt.image.BufferedImage;
+AD import%0020java.io.IOException;
+AD ~
+AD /**
+AD %0020*%0020Liero%00201%2153%0020%2014%0020Decompiled%0020Liero%00201.33%0020binary%0020engine%0020(Stage%0020n0:%0020LIERO.EXE%0020/%0020LIERO.CHR%0020/%0020LIERO.SND%0020loader).
+AD %0020*/
+AD public%0020final%0020class%0020LieroOneThirdApp%0020implements%0020StudioApp%0020{
+AD ~
+AD %0009private%0020StudioContext%0020ctx;
+AD %0009private%0020LieroExeData%0020exe;
+AD %0009private%0020LieroSprites%0020sprites;
+AD %0009private%0020LieroSoundBank%0020sounds;
+AD %0009private%0020BufferedImage%0020vgaFrame;
+AD %0009private%0020final%0020byte[]%0020fb%0020=%0020new%0020byte[320%0020*%0020200];
+AD %0009private%0020final%0020int[]%0020rgbRow%0020=%0020new%0020int[320%0020*%0020200];
+AD %0009private%0020long%0020ticks;
+AD %0009private%0020String%0020loadError;
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020init(StudioContext%0020ctx)%0020{
+AD %0009%0009this.ctx%0020=%0020ctx;
+AD %0009%0009this.vgaFrame%0020=%0020new%0020BufferedImage(320,%0020200,%0020BufferedImage.TYPE_INT_RGB);
+AD %0009%0009try%0020{
+AD %0009%0009%0009this.exe%0020=%0020LieroExeData.load(ctx.assetPath("LIERO.EXE"));
+AD %0009%0009%0009this.sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.seed());
+AD %0009%0009%0009this.sounds%0020=%0020LieroSoundBank.load(ctx.assetPath("LIERO.SND"));
+AD %0009%0009%0009ctx.log("Loaded%0020LIERO.EXE%0020("%0020+%0020exe.exeSize%0020+%0020"%0020B):%0020"%0020+%0020exe.weapons.length%0020+%0020"%0020weapons,%0020"
+AD %0009%0009%0009%0009%0009+%0020exe.nObjects.length%0020+%0020"%0020nObjects,%0020"%0020+%0020exe.sObjects.length%0020+%0020"%0020sObjects,%0020"
+AD %0009%0009%0009%0009%0009+%0020sounds.count()%0020+%0020"%0020SFX");
+AD %0009%0009}%0020catch%0020(IOException%0020ex)%0020{
+AD %0009%0009%0009this.loadError%0020=%0020ex.getMessage();
+AD %0009%0009%0009ctx.log("Asset%0020load%0020error:%0020"%0020+%0020loadError);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020step(double%0020dt)%0020{
+AD %0009%0009ticks++;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020width,%0020int%0020height)%0020{
+AD %0009%0009if%0020(exe%0020==%0020null%0020||%0020sprites%0020==%0020null)%0020{
+AD %0009%0009%0009g.setColor(Color.BLACK);
+AD %0009%0009%0009g.fillRect(0,%00200,%0020width,%0020height);
+AD %0009%0009%0009g.setColor(Color.RED);
+AD %0009%0009%0009g.drawString("LIERO%00201%2153%0020load%0020error:%0020"%0020+%0020loadError,%002012,%002024);
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009java.util.Arrays.fill(fb,%0020(byte)%00200);
+AD %0009%0009drawText("LIERO%00201.33%0020BINARY%0020LOADER%0020OK",%00208,%00208,%00207);
+AD %0009%0009drawText("WEAPONS:%0020"%0020+%0020exe.weapons.length%0020+%0020"%0020%0020SFX:%0020"%0020+%0020sounds.count(),%00208,%002020,%002014);
+AD %0009%0009int%0020anim%0020=%0020(int)%0020((ticks%0020/%00206)%0020%0025%00207);
+AD %0009%0009blit16(sprites.worm[0][1][anim],%002040,%002044);
+AD %0009%0009blit16(sprites.worm[1][0][anim],%002080,%002044);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002012;%0020i++)%0020{
+AD %0009%0009%0009drawText(exe.weapons[i].name,%00208,%002072%0020+%0020i%0020*%00209,%00207);
+AD %0009%0009}
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020fb.length;%0020i++)%0020{
+AD %0009%0009%0009rgbRow[i]%0020=%0020exe.paletteRgb[fb[i]%0020&%00200xFF];
+AD %0009%0009}
+AD %0009%0009vgaFrame.setRGB(0,%00200,%0020320,%0020200,%0020rgbRow,%00200,%0020320);
+AD %0009%0009g.setColor(Color.BLACK);
+AD %0009%0009g.fillRect(0,%00200,%0020width,%0020height);
+AD %0009%0009g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,%0020RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+AD %0009%0009g.drawImage(vgaFrame,%00200,%00200,%0020width,%0020height,%0020null);
+AD %0009}
+AD ~
+AD %0009private%0020void%0020blit16(byte[]%0020spr,%0020int%0020dx,%0020int%0020dy)%0020{
+AD %0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%002016;%0020y++)%0020{
+AD %0009%0009%0009int%0020py%0020=%0020dy%0020+%0020y;
+AD %0009%0009%0009if%0020(py%0020<%00200%0020||%0020py%0020>=%0020200)%0020continue;
+AD %0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%002016;%0020x++)%0020{
+AD %0009%0009%0009%0009int%0020px%0020=%0020dx%0020+%0020x;
+AD %0009%0009%0009%0009if%0020(px%0020<%00200%0020||%0020px%0020>=%0020320)%0020continue;
+AD %0009%0009%0009%0009byte%0020c%0020=%0020spr[y%0020*%002016%0020+%0020x];
+AD %0009%0009%0009%0009if%0020(c%0020!=%00200)%0020fb[py%0020*%0020320%0020+%0020px]%0020=%0020c;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020void%0020drawText(String%0020text,%0020int%0020x,%0020int%0020y,%0020int%0020col)%0020{
+AD %0009%0009int%0020cx%0020=%0020x;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020text.length();%0020i++)%0020{
+AD %0009%0009%0009int%0020ch%0020=%0020text.charAt(i)%0020&%00200xFF;
+AD %0009%0009%0009if%0020(ch%0020<%00202%0020||%0020ch%0020>=%0020252)%0020continue;
+AD %0009%0009%0009LieroExeData.FontGlyph%0020g%0020=%0020exe.font[ch%0020-%00202];
+AD %0009%0009%0009for%0020(int%0020py%0020=%00200;%0020py%0020<%00208;%0020py++)%0020{
+AD %0009%0009%0009%0009int%0020sy%0020=%0020y%0020+%0020py;
+AD %0009%0009%0009%0009if%0020(sy%0020<%00200%0020||%0020sy%0020>=%0020200)%0020continue;
+AD %0009%0009%0009%0009for%0020(int%0020px%0020=%00200;%0020px%0020<%00207;%0020px++)%0020{
+AD %0009%0009%0009%0009%0009int%0020sx%0020=%0020cx%0020+%0020px;
+AD %0009%0009%0009%0009%0009if%0020(sx%0020<%00200%0020||%0020sx%0020>=%0020320)%0020continue;
+AD %0009%0009%0009%0009%0009if%0020(g.pixels[py%0020*%00207%0020+%0020px]%0020!=%00200)%0020fb[sy%0020*%0020320%0020+%0020sx]%0020=%0020(byte)%0020col;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009cx%0020+=%0020g.width;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020double%0020metric(String%0020key)%0020{
+AD %0009%0009if%0020("ticks".equals(key))%0020return%0020ticks;
+AD %0009%0009if%0020("weapons".equals(key))%0020return%0020exe%0020==%0020null%0020?%00200%0020:%0020exe.weapons.length;
+AD %0009%0009return%0020Double.NaN;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020String%0020statusLine()%0020{
+AD %0009%0009return%0020"LIERO%00201%2153%0020|%0020BINARY%0020LOADER";
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroSoundBank.java
+HUNK_BEGIN 0 0 0 53
+AD package%0020project;
+AD ~
+AD import%0020java.io.IOException;
+AD import%0020java.nio.charset.StandardCharsets;
+AD import%0020java.nio.file.Files;
+AD import%0020java.nio.file.Path;
+AD ~
+AD /**
+AD %0020*%0020Loads%0020the%002030%0020authentic%002022,050%0020Hz%0020signed%00208-bit%0020PCM%0020sound%0020effects%0020from%0020LIERO.SND%0020(471,754%0020bytes).
+AD %0020*/
+AD public%0020final%0020class%0020LieroSoundBank%0020{
+AD ~
+AD %0009public%0020final%0020String[]%0020names;
+AD %0009public%0020final%0020byte[][]%0020samples;
+AD ~
+AD %0009private%0020LieroSoundBank(byte[]%0020snd)%0020{
+AD %0009%0009int%0020count%0020=%0020(snd[0]%0020&%00200xFF)%0020|%0020((snd[1]%0020&%00200xFF)%0020<<%00208);
+AD %0009%0009this.names%0020=%0020new%0020String[count];
+AD %0009%0009this.samples%0020=%0020new%0020byte[count][];
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020count;%0020i++)%0020{
+AD %0009%0009%0009int%0020entry%0020=%00202%0020+%0020i%0020*%002016;
+AD %0009%0009%0009int%0020nameLen%0020=%00208;
+AD %0009%0009%0009while%0020(nameLen%0020>%00200%0020&&%0020snd[entry%0020+%0020nameLen%0020-%00201]%0020==%00200)%0020{
+AD %0009%0009%0009%0009nameLen--;
+AD %0009%0009%0009}
+AD %0009%0009%0009names[i]%0020=%0020new%0020String(snd,%0020entry,%0020nameLen,%0020StandardCharsets.US_ASCII);
+AD %0009%0009%0009int%0020off%0020=%0020(snd[entry%0020+%00208]%0020&%00200xFF)
+AD %0009%0009%0009%0009%0009|%0020((snd[entry%0020+%00209]%0020&%00200xFF)%0020<<%00208)
+AD %0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002010]%0020&%00200xFF)%0020<<%002016)
+AD %0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002011]%0020&%00200xFF)%0020<<%002024);
+AD %0009%0009%0009int%0020len%0020=%0020(snd[entry%0020+%002012]%0020&%00200xFF)
+AD %0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002013]%0020&%00200xFF)%0020<<%00208)
+AD %0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002014]%0020&%00200xFF)%0020<<%002016)
+AD %0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002015]%0020&%00200xFF)%0020<<%002024);
+AD %0009%0009%0009if%0020(off%0020>=%00200%0020&&%0020len%0020>=%00200%0020&&%0020off%0020+%0020len%0020<=%0020snd.length)%0020{
+AD %0009%0009%0009%0009byte[]%0020pcm%0020=%0020new%0020byte[len];
+AD %0009%0009%0009%0009System.arraycopy(snd,%0020off,%0020pcm,%00200,%0020len);
+AD %0009%0009%0009%0009samples[i]%0020=%0020pcm;
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009samples[i]%0020=%0020new%0020byte[0];
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020static%0020LieroSoundBank%0020load(Path%0020sndPath)%0020throws%0020IOException%0020{
+AD %0009%0009return%0020new%0020LieroSoundBank(Files.readAllBytes(sndPath));
+AD %0009}
+AD ~
+AD %0009public%0020int%0020count()%0020{
+AD %0009%0009return%0020samples.length;
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroSprites.java
+HUNK_BEGIN 0 0 0 102
+AD package%0020project;
+AD ~
+AD import%0020java.io.IOException;
+AD import%0020java.nio.file.Files;
+AD import%0020java.nio.file.Path;
+AD import%0020java.util.Random;
+AD ~
+AD /**
+AD %0020*%0020Loads%0020Liero%00201.33%0020sprite%0020sheets%0020from%0020LIERO.CHR%0020(35,028%0020bytes).
+AD %0020*%0020Sprites%0020in%0020LIERO.CHR%0020are%0020stored%0020column-major%0020(x%0020outer,%0020y%0020inner),%0020so%0020this%0020loader
+AD %0020*%0020transposes%0020them%0020into%0020row-major%0020buffers%0020so%0020worms,%0020crosshairs,%0020stones,%0020and%0020explosions
+AD %0020*%0020render%0020completely%0020upright.
+AD %0020*/
+AD public%0020final%0020class%0020LieroSprites%0020{
+AD ~
+AD %0009public%0020final%0020byte[][]%0020large%0020=%0020new%0020byte[110][16%0020*%002016];
+AD %0009public%0020final%0020byte[][]%0020small%0020=%0020new%0020byte[130][7%0020*%00207];
+AD %0009public%0020final%0020byte[][]%0020text%0020=%0020new%0020byte[30][4%0020*%00204];
+AD %0009//%0020wormSprites[wormIdx%00200..1][dir%00200=left,1=right][frame%00200..20]%0020->%002016x16%0020upright%0020pixels
+AD %0009public%0020final%0020byte[][][][]%0020worm%0020=%0020new%0020byte[2][2][21][16%0020*%002016];
+AD %0009//%0020fireCone[dir%00200=left,1=right][ang%00200..6]%0020->%002016x16
+AD %0009public%0020final%0020byte[][][]%0020fireCone%0020=%0020new%0020byte[2][7][16%0020*%002016];
+AD ~
+AD %0009private%0020LieroSprites(byte[]%0020chr,%0020long%0020seed)%0020{
+AD %0009%0009if%0020(chr.length%0020<%002035028)%0020{
+AD %0009%0009%0009throw%0020new%0020IllegalArgumentException("LIERO.CHR%0020truncated:%0020"%0020+%0020chr.length);
+AD %0009%0009}
+AD %0009%0009int%0020pos%0020=%002010;%0020//%002010-byte%0020header%0020("Liero\0\2\x10\x10\x6e")
+AD %0009%0009pos%0020=%0020readSheetColumnMajor(chr,%0020pos,%0020large,%002016,%002016);
+AD %0009%0009pos%0020+=%00204;
+AD %0009%0009pos%0020=%0020readSheetColumnMajor(chr,%0020pos,%0020small,%00207,%00207);
+AD %0009%0009pos%0020+=%00204;
+AD %0009%0009readSheetColumnMajor(chr,%0020pos,%0020text,%00204,%00204);
+AD ~
+AD %0009%0009//%0020Populate%0020procedural%0020dirt/background%0020texture%0020sprites%0020(73,%002074,%002082,%002083,%002087,%002088)%0020as%0020LIERO.EXE%0020does
+AD %0009%0009Random%0020rng%0020=%0020new%0020Random(seed);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020256;%0020i++)%0020{
+AD %0009%0009%0009large[73][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+%0020160);
+AD %0009%0009%0009large[74][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+%0020160);
+AD %0009%0009%0009large[87][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+%002012);
+AD %0009%0009%0009large[88][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+%002012);
+AD %0009%0009%0009large[82][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+%002094);
+AD %0009%0009%0009large[83][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+%002094);
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020Build%0020upright%0020worm%0020sprites%0020for%0020both%0020directions%0020and%0020both%0020worm%0020color%0020ranges%0020(30..34%0020vs%002039..43)
+AD %0009%0009for%0020(int%0020f%0020=%00200;%0020f%0020<%002021;%0020f++)%0020{
+AD %0009%0009%0009byte[]%0020src%0020=%0020large[16%0020+%0020f];
+AD %0009%0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%002016;%0020y++)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%002016;%0020x++)%0020{
+AD %0009%0009%0009%0009%0009int%0020pix%0020=%0020src[y%0020*%002016%0020+%0020x]%0020&%00200xFF;
+AD %0009%0009%0009%0009%0009worm[0][1][f][y%0020*%002016%0020+%0020x]%0020=%0020(byte)%0020pix;
+AD %0009%0009%0009%0009%0009if%0020(x%0020==%002015)%0020{
+AD %0009%0009%0009%0009%0009%0009worm[0][0][f][y%0020*%002016%0020+%002015]%0020=%00200;
+AD %0009%0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009%0009worm[0][0][f][y%0020*%002016%0020+%0020(14%0020-%0020x)]%0020=%0020(byte)%0020pix;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009int%0020p2%0020=%0020(pix%0020>=%002030%0020&&%0020pix%0020<=%002034)%0020?%0020(pix%0020+%00209)%0020:%0020pix;
+AD %0009%0009%0009%0009%0009worm[1][1][f][y%0020*%002016%0020+%0020x]%0020=%0020(byte)%0020p2;
+AD %0009%0009%0009%0009%0009if%0020(x%0020==%002015)%0020{
+AD %0009%0009%0009%0009%0009%0009worm[1][0][f][y%0020*%002016%0020+%002015]%0020=%00200;
+AD %0009%0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009%0009worm[1][0][f][y%0020*%002016%0020+%0020(14%0020-%0020x)]%0020=%0020(byte)%0020p2;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020Build%0020left/right%0020fire%0020cone%0020muzzle%0020flash%0020sprites%0020from%0020large[9..15]
+AD %0009%0009for%0020(int%0020a%0020=%00200;%0020a%0020<%00207;%0020a++)%0020{
+AD %0009%0009%0009byte[]%0020src%0020=%0020large[9%0020+%0020a];
+AD %0009%0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%002016;%0020y++)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%002016;%0020x++)%0020{
+AD %0009%0009%0009%0009%0009byte%0020pix%0020=%0020src[y%0020*%002016%0020+%0020x];
+AD %0009%0009%0009%0009%0009fireCone[1][a][y%0020*%002016%0020+%0020x]%0020=%0020pix;
+AD %0009%0009%0009%0009%0009if%0020(x%0020==%002015)%0020{
+AD %0009%0009%0009%0009%0009%0009fireCone[0][a][y%0020*%002016%0020+%002015]%0020=%00200;
+AD %0009%0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009%0009fireCone[0][a][y%0020*%002016%0020+%0020(14%0020-%0020x)]%0020=%0020pix;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020static%0020int%0020readSheetColumnMajor(byte[]%0020chr,%0020int%0020pos,%0020byte[][]%0020out,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020out.length;%0020i++)%0020{
+AD %0009%0009%0009byte[]%0020dst%0020=%0020out[i];
+AD %0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%0020w;%0020x++)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020h;%0020y++)%0020{
+AD %0009%0009%0009%0009%0009dst[y%0020*%0020w%0020+%0020x]%0020=%0020chr[pos++];
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020pos;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020LieroSprites%0020load(Path%0020chrPath,%0020long%0020seed)%0020throws%0020IOException%0020{
+AD %0009%0009return%0020new%0020LieroSprites(Files.readAllBytes(chrPath),%0020seed);
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN UiLayout.java
+HUNK_BEGIN 0 0 0 21
+AD package%0020project;
+AD ~
+AD import%0020compactui.CompactUi;
+AD import%0020java.util.function.BiConsumer;
+AD ~
+AD /**
+AD %0020*%0020Declarative%0020CompactUi%0020layout%0020for%0020Liero%00201%2153%0020(decompiled%0020from%0020Liero%00201.33).
+AD %0020*/
+AD public%0020final%0020class%0020UiLayout%0020{
+AD %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"LIERO%00201%2153";
+AD %0009public%0020static%0020final%0020int%0020WINDOW_WIDTH%0020=%0020320;
+AD %0009public%0020static%0020final%0020int%0020WINDOW_HEIGHT%0020=%0020200;
+AD %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00200;
+AD ~
+AD %0009private%0020UiLayout()%0020{}
+AD ~
+AD %0009public%0020static%0020CompactUi.Window%0020build(BiConsumer<String,%0020Object>%0020onControl)%0020{
+AD %0009%0009return%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_WIDTH,%0020WINDOW_HEIGHT);
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 LieroExeData.java package%0020project;%000A%000Aimport%0020java.io.IOE
+KEY 40 INSERT 36 LieroExeData.java xception;%000Aimport%0020java.nio.charset.St
+KEY 60 INSERT 72 LieroExeData.java andardCharsets;%000Aimport%0020java.nio.file
+KEY 80 INSERT 108 LieroExeData.java .Files;%000Aimport%0020java.nio.file.Path;%000A%000A
+KEY 100 INSERT 144 LieroExeData.java /**%000A%0020*%0020Authentic%0020binary%0020loader%0020for%0020L
+KEY 120 INSERT 180 LieroExeData.java iero%00201.33%0020(LIERO.EXE,%0020135,856%0020bytes,
+KEY 140 INSERT 216 LieroExeData.java %0020Borland%0020Turbo%0020Pascal%00207.0%0020MZ).%000A%0020*%0020Re
+KEY 160 INSERT 252 LieroExeData.java ads%0020all%002040%0020weapons,%002014%0020sObject%0020types
+KEY 180 INSERT 288 LieroExeData.java ,%002024%0020nObject%0020types,%00209%0020textures,%0020256%0020
+KEY 200 INSERT 324 LieroExeData.java material%0020bitmasks,%000A%0020*%0020256-entry%002016.1
+KEY 220 INSERT 360 LieroExeData.java 6%0020fixed-point%0020sintab,%0020250-glyph%00208x8%0020
+KEY 240 INSERT 396 LieroExeData.java bitmap%0020font,%0020256-color%0020VGA%0020palette,%000A
+KEY 260 INSERT 432 LieroExeData.java %0020*%002030%0020sound%0020names,%0020AI%0020parameters,%0020an
+KEY 280 INSERT 468 LieroExeData.java d%002041%0020physics%0020constants%0020straight%0020out%0020
+KEY 300 INSERT 504 LieroExeData.java of%0020LIERO.EXE.%000A%0020*/%000Apublic%0020final%0020class
+KEY 320 INSERT 540 LieroExeData.java %0020LieroExeData%0020{%000A%000A%0009public%0020static%0020fina
+KEY 340 INSERT 576 LieroExeData.java l%0020int%0020MAT_DIRT%0020=%00201%0020<<%00200;%000A%0009public%0020sta
+KEY 360 INSERT 612 LieroExeData.java tic%0020final%0020int%0020MAT_DIRT2%0020=%00201%0020<<%00201;%000A%0009p
+KEY 380 INSERT 648 LieroExeData.java ublic%0020static%0020final%0020int%0020MAT_ROCK%0020=%00201%0020
+KEY 400 INSERT 684 LieroExeData.java <<%00202;%000A%0009public%0020static%0020final%0020int%0020MAT_B
+KEY 420 INSERT 720 LieroExeData.java ACKGROUND%0020=%00201%0020<<%00203;%000A%0009public%0020static%0020f
+KEY 440 INSERT 756 LieroExeData.java inal%0020int%0020MAT_SEE_SHADOW%0020=%00201%0020<<%00204;%000A%0009p
+KEY 460 INSERT 792 LieroExeData.java ublic%0020static%0020final%0020int%0020MAT_WORM%0020=%00201%0020
+KEY 480 INSERT 828 LieroExeData.java <<%00205;%000A%000A%0009public%0020static%0020final%0020int%0020ST_N
+KEY 500 INSERT 864 LieroExeData.java ORMAL%0020=%00200;%000A%0009public%0020static%0020final%0020int%0020
+KEY 520 INSERT 900 LieroExeData.java ST_DTYPE1%0020=%00201;%000A%0009public%0020static%0020final%0020
+KEY 540 INSERT 936 LieroExeData.java int%0020ST_STEERABLE%0020=%00202;%000A%0009public%0020static
+KEY 560 INSERT 972 LieroExeData.java %0020final%0020int%0020ST_DTYPE2%0020=%00203;%000A%0009public%0020st
+KEY 580 INSERT 1008 LieroExeData.java atic%0020final%0020int%0020ST_LASER%0020=%00204;%000A%000A%0009publi
+KEY 600 INSERT 1044 LieroExeData.java c%0020static%0020final%0020class%0020Weapon%0020{%000A%0009%0009publ
+KEY 620 INSERT 1080 LieroExeData.java ic%0020int%0020id;%000A%0009%0009public%0020String%0020name;%000A%0009%0009p
+KEY 640 INSERT 1116 LieroExeData.java ublic%0020int%0020detectDistance;%000A%0009%0009public%0020b
+KEY 660 INSERT 1152 LieroExeData.java oolean%0020affectByWorm;%000A%0009%0009public%0020int%0020bl
+KEY 680 INSERT 1188 LieroExeData.java owAway;%000A%0009%0009public%0020int%0020gravity;%000A%0009%0009publ
+KEY 700 INSERT 1224 LieroExeData.java ic%0020boolean%0020shadow;%000A%0009%0009public%0020boolean%0020
+KEY 720 INSERT 1260 LieroExeData.java laserSight;%000A%0009%0009public%0020int%0020launchSound
+KEY 740 INSERT 1296 LieroExeData.java ;%000A%0009%0009public%0020boolean%0020loopSound;%000A%0009%0009publ
+KEY 760 INSERT 1332 LieroExeData.java ic%0020int%0020exploSound;%000A%0009%0009public%0020int%0020spee
+KEY 780 INSERT 1368 LieroExeData.java d;%000A%0009%0009public%0020int%0020addSpeed;%000A%0009%0009public%0020i
+KEY 800 INSERT 1404 LieroExeData.java nt%0020distribution;%000A%0009%0009public%0020int%0020parts;
+KEY 820 INSERT 1440 LieroExeData.java %000A%0009%0009public%0020int%0020recoil;%000A%0009%0009public%0020int%0020m
+KEY 840 INSERT 1476 LieroExeData.java ultSpeed;%000A%0009%0009public%0020int%0020delay;%000A%0009%0009publ
+KEY 860 INSERT 1512 LieroExeData.java ic%0020int%0020loadingTime;%000A%0009%0009public%0020int%0020amm
+KEY 880 INSERT 1548 LieroExeData.java o;%000A%0009%0009public%0020int%0020createOnExp;%000A%0009%0009publi
+KEY 900 INSERT 1584 LieroExeData.java c%0020int%0020dirtEffect;%000A%0009%0009public%0020int%0020leave
+KEY 920 INSERT 1620 LieroExeData.java Shells;%000A%0009%0009public%0020int%0020leaveShellDelay
+KEY 940 INSERT 1656 LieroExeData.java ;%000A%0009%0009public%0020boolean%0020playReloadSound;%000A
+KEY 960 INSERT 1692 LieroExeData.java %0009%0009public%0020boolean%0020wormExplode;%000A%0009%0009publ
+KEY 980 INSERT 1728 LieroExeData.java ic%0020boolean%0020explGround;%000A%0009%0009public%0020bool
+KEY 1000 INSERT 1764 LieroExeData.java ean%0020wormCollide;%000A%0009%0009public%0020int%0020fireCo
+KEY 1020 INSERT 1800 LieroExeData.java ne;%000A%0009%0009public%0020boolean%0020collideWithObje
+KEY 1040 INSERT 1836 LieroExeData.java cts;%000A%0009%0009public%0020boolean%0020affectByExplos
+KEY 1060 INSERT 1872 LieroExeData.java ions;%000A%0009%0009public%0020int%0020bounce;%000A%0009%0009public%0020
+KEY 1080 INSERT 1908 LieroExeData.java int%0020timeToExplo;%000A%0009%0009public%0020int%0020timeTo
+KEY 1100 INSERT 1944 LieroExeData.java ExploV;%000A%0009%0009public%0020int%0020hitDamage;%000A%0009%0009pu
+KEY 1120 INSERT 1980 LieroExeData.java blic%0020int%0020bloodOnHit;%000A%0009%0009public%0020int%0020st
+KEY 1140 INSERT 2016 LieroExeData.java artFrame;%000A%0009%0009public%0020int%0020numFrames;%000A%0009%0009
+KEY 1160 INSERT 2052 LieroExeData.java public%0020boolean%0020loopAnim;%000A%0009%0009public%0020in
+KEY 1180 INSERT 2088 LieroExeData.java t%0020shotType;%000A%0009%0009public%0020int%0020colourBulle
+KEY 1200 INSERT 2124 LieroExeData.java ts;%000A%0009%0009public%0020int%0020splinterAmount;%000A%0009%0009p
+KEY 1220 INSERT 2160 LieroExeData.java ublic%0020int%0020splinterColour;%000A%0009%0009public%0020i
+KEY 1240 INSERT 2196 LieroExeData.java nt%0020splinterType;%000A%0009%0009public%0020int%0020splint
+KEY 1260 INSERT 2232 LieroExeData.java erScatter;%000A%0009%0009public%0020int%0020objTrailType
+KEY 1280 INSERT 2268 LieroExeData.java ;%000A%0009%0009public%0020int%0020objTrailDelay;%000A%0009%0009publ
+KEY 1300 INSERT 2304 LieroExeData.java ic%0020int%0020partTrailType;%000A%0009%0009public%0020int%0020p
+KEY 1320 INSERT 2340 LieroExeData.java artTrailObj;%000A%0009%0009public%0020int%0020partTrailD
+KEY 1340 INSERT 2376 LieroExeData.java elay;%000A%0009}%000A%000A%0009public%0020static%0020final%0020class
+KEY 1360 INSERT 2412 LieroExeData.java %0020SObjectType%0020{%000A%0009%0009public%0020int%0020id;%000A%0009%0009pu
+KEY 1380 INSERT 2448 LieroExeData.java blic%0020int%0020startSound;%000A%0009%0009public%0020int%0020nu
+KEY 1400 INSERT 2484 LieroExeData.java mSounds;%000A%0009%0009public%0020int%0020animDelay;%000A%0009%0009p
+KEY 1420 INSERT 2520 LieroExeData.java ublic%0020int%0020startFrame;%000A%0009%0009public%0020int%0020n
+KEY 1440 INSERT 2556 LieroExeData.java umFrames;%000A%0009%0009public%0020int%0020detectRange;%000A
+KEY 1460 INSERT 2592 LieroExeData.java %0009%0009public%0020int%0020damage;%000A%0009%0009public%0020int%0020bl
+KEY 1480 INSERT 2628 LieroExeData.java owAway;%000A%0009%0009public%0020boolean%0020shadow;%000A%0009%0009p
+KEY 1500 INSERT 2664 LieroExeData.java ublic%0020int%0020shake;%000A%0009%0009public%0020int%0020flash;
+KEY 1520 INSERT 2700 LieroExeData.java %000A%0009%0009public%0020int%0020dirtEffect;%000A%0009}%000A%000A%0009publi
+KEY 1540 INSERT 2736 LieroExeData.java c%0020static%0020final%0020class%0020NObjectType%0020{%000A%0009
+KEY 1560 INSERT 2772 LieroExeData.java %0009public%0020int%0020id;%000A%0009%0009public%0020int%0020detectD
+KEY 1580 INSERT 2808 LieroExeData.java istance;%000A%0009%0009public%0020int%0020gravity;%000A%0009%0009pub
+KEY 1600 INSERT 2844 LieroExeData.java lic%0020int%0020speed;%000A%0009%0009public%0020int%0020speedV;%000A
+KEY 1620 INSERT 2880 LieroExeData.java %0009%0009public%0020int%0020distribution;%000A%0009%0009public%0020
+KEY 1640 INSERT 2916 LieroExeData.java int%0020blowAway;%000A%0009%0009public%0020int%0020bounce;%000A%0009
+KEY 1660 INSERT 2952 LieroExeData.java %0009public%0020int%0020hitDamage;%000A%0009%0009public%0020bool
+KEY 1680 INSERT 2988 LieroExeData.java ean%0020wormExplode;%000A%0009%0009public%0020boolean%0020ex
+KEY 1700 INSERT 3024 LieroExeData.java plGround;%000A%0009%0009public%0020boolean%0020wormDestr
+KEY 1720 INSERT 3060 LieroExeData.java oy;%000A%0009%0009public%0020int%0020bloodOnHit;%000A%0009%0009publi
+KEY 1740 INSERT 3096 LieroExeData.java c%0020int%0020startFrame;%000A%0009%0009public%0020int%0020numFr
+KEY 1760 INSERT 3132 LieroExeData.java ames;%000A%0009%0009public%0020boolean%0020drawOnMap;%000A%0009%0009
+KEY 1780 INSERT 3168 LieroExeData.java public%0020int%0020colourBullets;%000A%0009%0009public%0020i
+KEY 1800 INSERT 3204 LieroExeData.java nt%0020createOnExp;%000A%0009%0009public%0020boolean%0020aff
+KEY 1820 INSERT 3240 LieroExeData.java ectByExplosions;%000A%0009%0009public%0020int%0020dirtEf
+KEY 1840 INSERT 3276 LieroExeData.java fect;%000A%0009%0009public%0020int%0020splinterAmount;%000A%0009
+KEY 1860 INSERT 3312 LieroExeData.java %0009public%0020int%0020splinterColour;%000A%0009%0009public
+KEY 1880 INSERT 3348 LieroExeData.java %0020int%0020splinterType;%000A%0009%0009public%0020boolean%0020
+KEY 1900 INSERT 3384 LieroExeData.java bloodTrail;%000A%0009%0009public%0020int%0020bloodTrailD
+KEY 1920 INSERT 3420 LieroExeData.java elay;%000A%0009%0009public%0020int%0020leaveObj;%000A%0009%0009publi
+KEY 1940 INSERT 3456 LieroExeData.java c%0020int%0020leaveObjDelay;%000A%0009%0009public%0020int%0020ti
+KEY 1960 INSERT 3492 LieroExeData.java meToExplo;%000A%0009%0009public%0020int%0020timeToExploV
+KEY 1980 INSERT 3528 LieroExeData.java ;%000A%0009}%000A%000A%0009public%0020static%0020final%0020class%0020Tex
+KEY 2000 INSERT 3564 LieroExeData.java ture%0020{%000A%0009%0009public%0020boolean%0020nDrawBack;%000A%0009
+KEY 2020 INSERT 3600 LieroExeData.java %0009public%0020int%0020mFrame;%000A%0009%0009public%0020int%0020sFr
+KEY 2040 INSERT 3636 LieroExeData.java ame;%000A%0009%0009public%0020int%0020rFrame;%000A%0009}%000A%000A%0009publi
+KEY 2060 INSERT 3672 LieroExeData.java c%0020static%0020final%0020class%0020FontGlyph%0020{%000A%0009%0009p
+KEY 2080 INSERT 3708 LieroExeData.java ublic%0020final%0020byte[]%0020pixels%0020=%0020new%0020byte
+KEY 2100 INSERT 3744 LieroExeData.java [56];%0020//%00207x8%000A%0009%0009public%0020int%0020width;%000A%0009}%000A
+KEY 2120 INSERT 3780 LieroExeData.java %000A%0009//%0020Tables%0020read%0020directly%0020from%0020LIERO
+KEY 2140 INSERT 3816 LieroExeData.java .EXE%000A%0009public%0020final%0020String[]%0020soundNam
+KEY 2160 INSERT 3852 LieroExeData.java es%0020=%0020new%0020String[30];%000A%0009public%0020final%0020W
+KEY 2180 INSERT 3888 LieroExeData.java eapon[]%0020weapons%0020=%0020new%0020Weapon[40];%000A%0009p
+KEY 2200 INSERT 3924 LieroExeData.java ublic%0020final%0020int[]%0020weapOrder%0020=%0020new%0020in
+KEY 2220 INSERT 3960 LieroExeData.java t[40];%000A%0009public%0020final%0020SObjectType[]%0020s
+KEY 2240 INSERT 3996 LieroExeData.java Objects%0020=%0020new%0020SObjectType[14];%000A%0009publ
+KEY 2260 INSERT 4032 LieroExeData.java ic%0020final%0020NObjectType[]%0020nObjects%0020=%0020ne
+KEY 2280 INSERT 4068 LieroExeData.java w%0020NObjectType[24];%000A%0009public%0020final%0020Tex
+KEY 2300 INSERT 4104 LieroExeData.java ture[]%0020textures%0020=%0020new%0020Texture[9];%000A%0009p
+KEY 2320 INSERT 4140 LieroExeData.java ublic%0020final%0020int[]%0020materials%0020=%0020new%0020in
+KEY 2340 INSERT 4176 LieroExeData.java t[256];%000A%0009public%0020final%0020int[]%0020sintab%0020=
+KEY 2360 INSERT 4212 LieroExeData.java %0020new%0020int[256];%000A%0009public%0020final%0020FontGly
+KEY 2380 INSERT 4248 LieroExeData.java ph[]%0020font%0020=%0020new%0020FontGlyph[250];%000A%0009pub
+KEY 2400 INSERT 4284 LieroExeData.java lic%0020final%0020int[]%0020paletteRgb%0020=%0020new%0020int
+KEY 2420 INSERT 4320 LieroExeData.java [256];%000A%0009public%0020final%0020int[][]%0020bonusRa
+KEY 2440 INSERT 4356 LieroExeData.java ndTimer%0020=%0020new%0020int[2][2];%000A%0009public%0020fin
+KEY 2460 INSERT 4392 LieroExeData.java al%0020int[][]%0020aiParams%0020=%0020new%0020int[2][7];
+KEY 2480 INSERT 4428 LieroExeData.java %000A%0009public%0020final%0020int[]%0020bonusSObjects%0020=
+KEY 2500 INSERT 4464 LieroExeData.java %0020new%0020int[2];%000A%000A%0009//%0020Physics%0020constants%0020
+KEY 2520 INSERT 4500 LieroExeData.java extracted%0020from%002016-bit%0020x86%0020immediate%0020
+KEY 2540 INSERT 4536 LieroExeData.java operands%0020in%0020LIERO.EXE%000A%0009public%0020final%0020
+KEY 2560 INSERT 4572 LieroExeData.java int%0020nrInitialLength;%000A%0009public%0020final%0020i
+KEY 2580 INSERT 4608 LieroExeData.java nt%0020nrAttachLength;%000A%0009public%0020final%0020int
+KEY 2600 INSERT 4644 LieroExeData.java %0020wormGravity;%000A%0009public%0020final%0020int%0020walk
+KEY 2620 INSERT 4680 LieroExeData.java VelLeft;%000A%0009public%0020final%0020int%0020maxVelLef
+KEY 2640 INSERT 4716 LieroExeData.java t;%000A%0009public%0020final%0020int%0020walkVelRight;%000A%0009
+KEY 2660 INSERT 4752 LieroExeData.java public%0020final%0020int%0020maxVelRight;%000A%0009publi
+KEY 2680 INSERT 4788 LieroExeData.java c%0020final%0020int%0020jumpForce;%000A%0009public%0020final
+KEY 2700 INSERT 4824 LieroExeData.java %0020int%0020minBounceUp;%000A%0009public%0020final%0020int%0020
+KEY 2720 INSERT 4860 LieroExeData.java minBounceDown;%000A%0009public%0020final%0020int%0020min
+KEY 2740 INSERT 4896 LieroExeData.java BounceLeft;%000A%0009public%0020final%0020int%0020minBou
+KEY 2760 INSERT 4932 LieroExeData.java nceRight;%000A%0009public%0020final%0020int%0020maxAimVe
+KEY 2780 INSERT 4968 LieroExeData.java lLeft;%000A%0009public%0020final%0020int%0020aimAccLeft;
+KEY 2800 INSERT 5004 LieroExeData.java %000A%0009public%0020final%0020int%0020maxAimVelRight;%000A%0009
+KEY 2820 INSERT 5040 LieroExeData.java public%0020final%0020int%0020aimAccRight;%000A%0009publi
+KEY 2840 INSERT 5076 LieroExeData.java c%0020final%0020int%0020ninjaropeGravity;%000A%0009publi
+KEY 2860 INSERT 5112 LieroExeData.java c%0020final%0020int%0020nrMinLength;%000A%0009public%0020fin
+KEY 2880 INSERT 5148 LieroExeData.java al%0020int%0020nrMaxLength;%000A%0009public%0020final%0020in
+KEY 2900 INSERT 5184 LieroExeData.java t%0020bonusGravity;%000A%0009public%0020final%0020int%0020bO
+KEY 2920 INSERT 5220 LieroExeData.java bjGravity;%000A%0009public%0020final%0020int%0020wormFri
+KEY 2940 INSERT 5256 LieroExeData.java cMult;%000A%0009public%0020final%0020int%0020wormFricDiv
+KEY 2960 INSERT 5292 LieroExeData.java ;%000A%0009public%0020final%0020int%0020aimFricMult;%000A%0009pu
+KEY 2980 INSERT 5328 LieroExeData.java blic%0020final%0020int%0020aimFricDiv;%000A%0009public%0020f
+KEY 3000 INSERT 5364 LieroExeData.java inal%0020int%0020nrThrowVelX;%000A%0009public%0020final%0020
+KEY 3020 INSERT 5400 LieroExeData.java int%0020nrThrowVelY;%000A%0009public%0020final%0020int%0020n
+KEY 3040 INSERT 5436 LieroExeData.java rForceShlX;%000A%0009public%0020final%0020int%0020nrForc
+KEY 3060 INSERT 5472 LieroExeData.java eDivX;%000A%0009public%0020final%0020int%0020nrForceShlY
+KEY 3080 INSERT 5508 LieroExeData.java ;%000A%0009public%0020final%0020int%0020nrForceDivY;%000A%0009pu
+KEY 3100 INSERT 5544 LieroExeData.java blic%0020final%0020int%0020nrForceLenShl;%000A%0009publi
+KEY 3120 INSERT 5580 LieroExeData.java c%0020final%0020int%0020nrPullVel;%000A%0009public%0020final
+KEY 3140 INSERT 5616 LieroExeData.java %0020int%0020nrReleaseVel;%000A%0009public%0020final%0020int
+KEY 3160 INSERT 5652 LieroExeData.java %0020aimMaxRight;%000A%0009public%0020final%0020int%0020aimM
+KEY 3180 INSERT 5688 LieroExeData.java inRight;%000A%0009public%0020final%0020int%0020aimMaxLef
+KEY 3200 INSERT 5724 LieroExeData.java t;%000A%0009public%0020final%0020int%0020aimMinLeft;%000A%0009pu
+KEY 3220 INSERT 5760 LieroExeData.java blic%0020final%0020int%0020nrColourBegin;%000A%0009publi
+KEY 3240 INSERT 5796 LieroExeData.java c%0020final%0020int%0020nrColourEnd;%000A%0009public%0020fin
+KEY 3260 INSERT 5832 LieroExeData.java al%0020int%0020firstBloodColour;%000A%0009public%0020fin
+KEY 3280 INSERT 5868 LieroExeData.java al%0020int%0020numBloodColours;%000A%0009public%0020fina
+KEY 3300 INSERT 5904 LieroExeData.java l%0020int%0020laserWeapon;%000A%0009public%0020final%0020int
+KEY 3320 INSERT 5940 LieroExeData.java %0020exeSize;%000A%000A%0009private%0020LieroExeData(byt
+KEY 3340 INSERT 5976 LieroExeData.java e[]%0020exe)%0020{%000A%0009%0009this.exeSize%0020=%0020exe.leng
+KEY 3360 INSERT 6012 LieroExeData.java th;%000A%0009%0009if%0020(exe.length%0020<%00200x209a6%0020||%0020ex
+KEY 3380 INSERT 6048 LieroExeData.java e[0]%0020!=%0020'M'%0020||%0020exe[1]%0020!=%0020'Z')%0020{%000A%0009%0009%0009t
+KEY 3400 INSERT 6084 LieroExeData.java hrow%0020new%0020IllegalArgumentException("I
+KEY 3420 INSERT 6120 LieroExeData.java nvalid%0020LIERO.EXE%0020binary%0020(expected%002013
+KEY 3440 INSERT 6156 LieroExeData.java 5,856-byte%0020DOS%0020MZ%0020executable)");%000A%0009%0009}
+KEY 3460 INSERT 6192 LieroExeData.java %000A%000A%0009%0009//%00201.%0020Physics%0020constants%0020from%0020x86
+KEY 3480 INSERT 6228 LieroExeData.java %0020immediate%0020operands%0020in%0020seg%00200x0000%0020an
+KEY 3500 INSERT 6264 LieroExeData.java d%0020seg%00200x0ec2%000A%0009%0009this.nrInitialLength%0020
+KEY 3520 INSERT 6300 LieroExeData.java =%0020s32Split(exe,%00200x32D7,%00200x32DD);%000A%0009%0009t
+KEY 3540 INSERT 6336 LieroExeData.java his.nrAttachLength%0020=%0020s32Split(exe,%00200
+KEY 3560 INSERT 6372 LieroExeData.java xA679,%00200xA67F);%000A%0009%0009this.wormGravity%0020=
+KEY 3580 INSERT 6408 LieroExeData.java %0020s24(exe,%00200x3BDE,%00200x3BD7);%000A%0009%0009this.wa
+KEY 3600 INSERT 6444 LieroExeData.java lkVelLeft%0020=%0020s24(exe,%00200x3F97,%00200x3F9D)
+KEY 3620 INSERT 6480 LieroExeData.java ;%000A%0009%0009this.maxVelLeft%0020=%0020s24(exe,%00200x3F8
+KEY 3640 INSERT 6516 LieroExeData.java C,%00200x3F83);%000A%0009%0009this.walkVelRight%0020=%0020s2
+KEY 3660 INSERT 6552 LieroExeData.java 4(exe,%00200x4018,%00200x401E);%000A%0009%0009this.maxVe
+KEY 3680 INSERT 6588 LieroExeData.java lRight%0020=%0020s24(exe,%00200x400D,%00200x4004);%000A%0009
+KEY 3700 INSERT 6624 LieroExeData.java %0009this.jumpForce%0020=%0020s24(exe,%00200x3327,%00200
+KEY 3720 INSERT 6660 LieroExeData.java x332D);%000A%0009%0009this.minBounceUp%0020=%0020s24(exe
+KEY 3740 INSERT 6696 LieroExeData.java ,%00200x3B7D,%00200x3B74);%000A%0009%0009this.minBounceD
+KEY 3760 INSERT 6732 LieroExeData.java own%0020=%0020s24(exe,%00200x3B00,%00200x3AF7);%000A%0009%0009th
+KEY 3780 INSERT 6768 LieroExeData.java is.minBounceLeft%0020=%0020s24(exe,%00200x3A83,%0020
+KEY 3800 INSERT 6804 LieroExeData.java 0x3A7A);%000A%0009%0009this.minBounceRight%0020=%0020s24
+KEY 3820 INSERT 6840 LieroExeData.java (exe,%00200x3A06,%00200x39FD);%000A%0009%0009this.maxAim
+KEY 3840 INSERT 6876 LieroExeData.java VelLeft%0020=%0020s24(exe,%00200x30F2,%00200x30E9);%000A
+KEY 3860 INSERT 6912 LieroExeData.java %0009%0009this.aimAccLeft%0020=%0020s24(exe,%00200x30FD,
+KEY 3880 INSERT 6948 LieroExeData.java %00200x3103);%000A%0009%0009this.maxAimVelRight%0020=%0020s2
+KEY 3900 INSERT 6984 LieroExeData.java 4(exe,%00200x311A,%00200x3111);%000A%0009%0009this.aimAc
+KEY 3920 INSERT 7020 LieroExeData.java cRight%0020=%0020s24(exe,%00200x3125,%00200x312B);%000A%0009
+KEY 3940 INSERT 7056 LieroExeData.java %0009this.ninjaropeGravity%0020=%0020s24(exe,%00200x
+KEY 3960 INSERT 7092 LieroExeData.java A895,%00200xA89B);%000A%0009%0009this.nrMinLength%0020=%0020
+KEY 3980 INSERT 7128 LieroExeData.java s24(exe,%00200x3206,%00200x31FD);%000A%0009%0009this.nrM
+KEY 4000 INSERT 7164 LieroExeData.java axLength%0020=%0020s24(exe,%00200x3229,%00200x3220);
+KEY 4020 INSERT 7200 LieroExeData.java %000A%0009%0009this.bonusGravity%0020=%0020s24(exe,%00200x72
+KEY 4040 INSERT 7236 LieroExeData.java C3,%00200x72C9);%000A%0009%0009this.bObjGravity%0020=%0020s2
+KEY 4060 INSERT 7272 LieroExeData.java 4(exe,%00200x744A,%00200x7450);%000A%0009%0009this.wormF
+KEY 4080 INSERT 7308 LieroExeData.java ricMult%0020=%0020s16(exe,%00200x39BD);%000A%0009%0009this.w
+KEY 4100 INSERT 7344 LieroExeData.java ormFricDiv%0020=%0020s16(exe,%00200x39C7);%000A%0009%0009thi
+KEY 4120 INSERT 7380 LieroExeData.java s.aimFricMult%0020=%0020s16(exe,%00200x3003);%000A%0009%0009
+KEY 4140 INSERT 7416 LieroExeData.java this.aimFricDiv%0020=%0020s16(exe,%00200x300D);%000A
+KEY 4160 INSERT 7452 LieroExeData.java %0009%0009this.nrThrowVelX%0020=%0020s16(exe,%00200x329B
+KEY 4180 INSERT 7488 LieroExeData.java );%000A%0009%0009this.nrThrowVelY%0020=%0020s16(exe,%00200x3
+KEY 4200 INSERT 7524 LieroExeData.java 2BF);%000A%0009%0009this.nrForceShlX%0020=%0020s16(exe,%0020
+KEY 4220 INSERT 7560 LieroExeData.java 0xA8AD);%000A%0009%0009this.nrForceDivX%0020=%0020s16(ex
+KEY 4240 INSERT 7596 LieroExeData.java e,%00200xA8B7);%000A%0009%0009this.nrForceShlY%0020=%0020s16
+KEY 4260 INSERT 7632 LieroExeData.java (exe,%00200xA8DA);%000A%0009%0009this.nrForceDivY%0020=%0020
+KEY 4280 INSERT 7668 LieroExeData.java s16(exe,%00200xA8E4);%000A%0009%0009this.nrForceLenS
+KEY 4300 INSERT 7704 LieroExeData.java hl%0020=%0020s16(exe,%00200xA91E);%000A%0009%0009this.nrPull
+KEY 4320 INSERT 7740 LieroExeData.java Vel%0020=%0020exe[0x31D0];%000A%0009%0009this.nrReleaseV
+KEY 4340 INSERT 7776 LieroExeData.java el%0020=%0020exe[0x31F0];%000A%0009%0009this.aimMaxRight
+KEY 4360 INSERT 7812 LieroExeData.java %0020=%0020u8(exe,%00200x3030);%000A%0009%0009this.aimMinRig
+KEY 4380 INSERT 7848 LieroExeData.java ht%0020=%0020u8(exe,%00200x304A);%000A%0009%0009this.aimMaxL
+KEY 4400 INSERT 7884 LieroExeData.java eft%0020=%0020u8(exe,%00200x3066);%000A%0009%0009this.aimMin
+KEY 4420 INSERT 7920 LieroExeData.java Left%0020=%0020u8(exe,%00200x3080);%000A%0009%0009this.nrCol
+KEY 4440 INSERT 7956 LieroExeData.java ourBegin%0020=%0020u8(exe,%00200x10FD2);%000A%0009%0009this.
+KEY 4460 INSERT 7992 LieroExeData.java nrColourEnd%0020=%0020u8(exe,%00200x11069);%000A%0009%0009th
+KEY 4480 INSERT 8028 LieroExeData.java is.firstBloodColour%0020=%0020u8(exe,%00200x2388
+KEY 4500 INSERT 8064 LieroExeData.java );%000A%0009%0009this.numBloodColours%0020=%0020u8(exe,%0020
+KEY 4520 INSERT 8100 LieroExeData.java 0x2381);%000A%0009%0009this.laserWeapon%0020=%0020u8(exe
+KEY 4540 INSERT 8136 LieroExeData.java ,%00200x7255);%000A%000A%0009%0009//%00202.%002030%0020sound%0020names%0020(
+KEY 4560 INSERT 8172 LieroExeData.java String[8]%0020at%00200x1af14)%000A%0009%0009for%0020(int%0020i%0020=
+KEY 4580 INSERT 8208 LieroExeData.java %00200;%0020i%0020<%002030;%0020i++)%0020{%000A%0009%0009%0009soundNames[i]%0020
+KEY 4600 INSERT 8244 LieroExeData.java =%0020readPascalString(exe,%00200x1AF14%0020+%0020i%0020
+KEY 4620 INSERT 8280 LieroExeData.java *%00209);%000A%0009%0009}%000A%000A%0009%0009//%00203.%002040%0020weapon%0020names%0020(
+KEY 4640 INSERT 8316 LieroExeData.java String[13]%0020at%00200x1b676)%0020&%002040%0020weapon%0020s
+KEY 4660 INSERT 8352 LieroExeData.java tructs%0020(0x1b8a6..0x1c1de)%000A%0009%0009for%0020(int
+KEY 4680 INSERT 8388 LieroExeData.java %0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%000A%0009%0009%0009weapons[i]
+KEY 4700 INSERT 8424 LieroExeData.java %0020=%0020new%0020Weapon();%000A%0009%0009%0009weapons[i].id%0020=%0020
+KEY 4720 INSERT 8460 LieroExeData.java i;%000A%0009%0009%0009weapons[i].name%0020=%0020readPascalSt
+KEY 4740 INSERT 8496 LieroExeData.java ring(exe,%00200x1B676%0020+%0020i%0020*%002014);%000A%0009%0009}%000A%0009%0009i
+KEY 4760 INSERT 8532 LieroExeData.java nt%0020p%0020=%00200x1B8A6;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020
+KEY 4780 INSERT 8568 LieroExeData.java <%002040;%0020i++)%0020weapons[i].detectDistance
+KEY 4800 INSERT 8604 LieroExeData.java %0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i
+KEY 4820 INSERT 8640 LieroExeData.java %0020<%002040;%0020i++)%0020weapons[i].affectByWorm%0020
+KEY 4840 INSERT 8676 LieroExeData.java =%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i
+KEY 4860 INSERT 8712 LieroExeData.java %0020<%002040;%0020i++)%0020weapons[i].blowAway%0020=%0020u8
+KEY 4880 INSERT 8748 LieroExeData.java (exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040
+KEY 4900 INSERT 8784 LieroExeData.java ;%0020i++)%0020weapOrder[i]%0020=%0020u8(exe,%0020p++)%0020-
+KEY 4920 INSERT 8820 LieroExeData.java %00201;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{
+KEY 4940 INSERT 8856 LieroExeData.java %0020weapons[i].gravity%0020=%0020s16(exe,%0020p);%0020p
+KEY 4960 INSERT 8892 LieroExeData.java %0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i
+KEY 4980 INSERT 8928 LieroExeData.java ++)%0020weapons[i].shadow%0020=%0020exe[p++]%0020!=%0020
+KEY 5000 INSERT 8964 LieroExeData.java 0;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020we
+KEY 5020 INSERT 9000 LieroExeData.java apons[i].laserSight%0020=%0020exe[p++]%0020!=%00200;
+KEY 5040 INSERT 9036 LieroExeData.java %000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weap
+KEY 5060 INSERT 9072 LieroExeData.java ons[i].launchSound%0020=%0020u8(exe,%0020p++)%0020-%0020
+KEY 5080 INSERT 9108 LieroExeData.java 1;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020we
+KEY 5100 INSERT 9144 LieroExeData.java apons[i].loopSound%0020=%0020exe[p++]%0020!=%00200;%000A
+KEY 5120 INSERT 9180 LieroExeData.java %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapo
+KEY 5140 INSERT 9216 LieroExeData.java ns[i].exploSound%0020=%0020u8(exe,%0020p++)%0020-%00201;
+KEY 5160 INSERT 9252 LieroExeData.java %000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020we
+KEY 5180 INSERT 9288 LieroExeData.java apons[i].speed%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202
+KEY 5200 INSERT 9324 LieroExeData.java ;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{
+KEY 5220 INSERT 9360 LieroExeData.java %0020weapons[i].addSpeed%0020=%0020s16(exe,%0020p);%0020
+KEY 5240 INSERT 9396 LieroExeData.java p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020
+KEY 5260 INSERT 9432 LieroExeData.java i++)%0020{%0020weapons[i].distribution%0020=%0020s16
+KEY 5280 INSERT 9468 LieroExeData.java (exe,%0020p);%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200
+KEY 5300 INSERT 9504 LieroExeData.java ;%0020i%0020<%002040;%0020i++)%0020weapons[i].parts%0020=%0020u8
+KEY 5320 INSERT 9540 LieroExeData.java (exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040
+KEY 5340 INSERT 9576 LieroExeData.java ;%0020i++)%0020weapons[i].recoil%0020=%0020u8(exe,%0020p
+KEY 5360 INSERT 9612 LieroExeData.java ++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020
+KEY 5380 INSERT 9648 LieroExeData.java {%0020weapons[i].multSpeed%0020=%0020s16(exe,%0020p)
+KEY 5400 INSERT 9684 LieroExeData.java ;%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040
+KEY 5420 INSERT 9720 LieroExeData.java ;%0020i++)%0020{%0020weapons[i].delay%0020=%0020s16(exe,
+KEY 5440 INSERT 9756 LieroExeData.java %0020p);%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<
+KEY 5460 INSERT 9792 LieroExeData.java %002040;%0020i++)%0020{%0020weapons[i].loadingTime%0020=
+KEY 5480 INSERT 9828 LieroExeData.java %0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i
+KEY 5500 INSERT 9864 LieroExeData.java %0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].ammo%0020=
+KEY 5520 INSERT 9900 LieroExeData.java %0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<
+KEY 5540 INSERT 9936 LieroExeData.java %002040;%0020i++)%0020weapons[i].createOnExp%0020=%0020u
+KEY 5560 INSERT 9972 LieroExeData.java 8(exe,%0020p++)%0020-%00201;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i
+KEY 5580 INSERT 10008 LieroExeData.java %0020<%002040;%0020i++)%0020weapons[i].dirtEffect%0020=%0020
+KEY 5600 INSERT 10044 LieroExeData.java u8(exe,%0020p++)%0020-%00201;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 5620 INSERT 10080 LieroExeData.java i%0020<%002040;%0020i++)%0020weapons[i].leaveShells%0020
+KEY 5640 INSERT 10116 LieroExeData.java =%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020
+KEY 5660 INSERT 10152 LieroExeData.java <%002040;%0020i++)%0020weapons[i].leaveShellDela
+KEY 5680 INSERT 10188 LieroExeData.java y%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 5700 INSERT 10224 LieroExeData.java i%0020<%002040;%0020i++)%0020weapons[i].playReloadSo
+KEY 5720 INSERT 10260 LieroExeData.java und%0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%0020
+KEY 5740 INSERT 10296 LieroExeData.java 0;%0020i%0020<%002040;%0020i++)%0020weapons[i].wormExplo
+KEY 5760 INSERT 10332 LieroExeData.java de%0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200
+KEY 5780 INSERT 10368 LieroExeData.java ;%0020i%0020<%002040;%0020i++)%0020weapons[i].explGround
+KEY 5800 INSERT 10404 LieroExeData.java %0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 5820 INSERT 10440 LieroExeData.java i%0020<%002040;%0020i++)%0020weapons[i].wormCollide%0020
+KEY 5840 INSERT 10476 LieroExeData.java =%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i
+KEY 5860 INSERT 10512 LieroExeData.java %0020<%002040;%0020i++)%0020weapons[i].fireCone%0020=%0020u8
+KEY 5880 INSERT 10548 LieroExeData.java (exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040
+KEY 5900 INSERT 10584 LieroExeData.java ;%0020i++)%0020weapons[i].collideWithObjects
+KEY 5920 INSERT 10620 LieroExeData.java %0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 5940 INSERT 10656 LieroExeData.java i%0020<%002040;%0020i++)%0020weapons[i].affectByExpl
+KEY 5960 INSERT 10692 LieroExeData.java osions%0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i
+KEY 5980 INSERT 10728 LieroExeData.java %0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].bounce
+KEY 6000 INSERT 10764 LieroExeData.java %0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i
+KEY 6020 INSERT 10800 LieroExeData.java %0020<%002040;%0020i++)%0020{%0020weapons[i].timeToExplo
+KEY 6040 INSERT 10836 LieroExeData.java %0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int
+KEY 6060 INSERT 10872 LieroExeData.java %0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i].ti
+KEY 6080 INSERT 10908 LieroExeData.java meToExploV%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}%000A
+KEY 6100 INSERT 10944 LieroExeData.java %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapo
+KEY 6120 INSERT 10980 LieroExeData.java ns[i].hitDamage%0020=%0020u8(exe,%0020p++);%000A%0009%0009fo
+KEY 6140 INSERT 11016 LieroExeData.java r%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i
+KEY 6160 INSERT 11052 LieroExeData.java ].bloodOnHit%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(
+KEY 6180 INSERT 11088 LieroExeData.java int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020{%0020weapons[i]
+KEY 6200 INSERT 11124 LieroExeData.java .startFrame%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}
+KEY 6220 INSERT 11160 LieroExeData.java %000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weap
+KEY 6240 INSERT 11196 LieroExeData.java ons[i].numFrames%0020=%0020u8(exe,%0020p++);%000A%0009%0009f
+KEY 6260 INSERT 11232 LieroExeData.java or%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[
+KEY 6280 INSERT 11268 LieroExeData.java i].loopAnim%0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(
+KEY 6300 INSERT 11304 LieroExeData.java int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].s
+KEY 6320 INSERT 11340 LieroExeData.java hotType%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i
+KEY 6340 INSERT 11376 LieroExeData.java %0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].colour
+KEY 6360 INSERT 11412 LieroExeData.java Bullets%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i
+KEY 6380 INSERT 11448 LieroExeData.java %0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].splint
+KEY 6400 INSERT 11484 LieroExeData.java erAmount%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020
+KEY 6420 INSERT 11520 LieroExeData.java i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].splin
+KEY 6440 INSERT 11556 LieroExeData.java terColour%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int
+KEY 6460 INSERT 11592 LieroExeData.java %0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].spli
+KEY 6480 INSERT 11628 LieroExeData.java nterType%0020=%0020u8(exe,%0020p++)%0020-%00201;%000A%0009%0009for%0020(
+KEY 6500 INSERT 11664 LieroExeData.java int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i].s
+KEY 6520 INSERT 11700 LieroExeData.java plinterScatter%0020=%0020u8(exe,%0020p++);%000A%0009%0009for
+KEY 6540 INSERT 11736 LieroExeData.java %0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons[i]
+KEY 6560 INSERT 11772 LieroExeData.java .objTrailType%0020=%0020u8(exe,%0020p++)%0020-%00201;%000A%0009%0009
+KEY 6580 INSERT 11808 LieroExeData.java for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons
+KEY 6600 INSERT 11844 LieroExeData.java [i].objTrailDelay%0020=%0020u8(exe,%0020p++);%000A%0009%0009
+KEY 6620 INSERT 11880 LieroExeData.java for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons
+KEY 6640 INSERT 11916 LieroExeData.java [i].partTrailType%0020=%0020u8(exe,%0020p++);%000A%0009%0009
+KEY 6660 INSERT 11952 LieroExeData.java for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weapons
+KEY 6680 INSERT 11988 LieroExeData.java [i].partTrailObj%0020=%0020u8(exe,%0020p++)%0020-%00201;
+KEY 6700 INSERT 12024 LieroExeData.java %000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002040;%0020i++)%0020weap
+KEY 6720 INSERT 12060 LieroExeData.java ons[i].partTrailDelay%0020=%0020u8(exe,%0020p++)
+KEY 6740 INSERT 12096 LieroExeData.java ;%000A%000A%0009%0009//%00204.%002014%0020sObject%0020types%0020(0x1c212
+KEY 6760 INSERT 12132 LieroExeData.java ..0x1c2e0)%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;
+KEY 6780 INSERT 12168 LieroExeData.java %0020i++)%0020{%000A%0009%0009%0009sObjects[i]%0020=%0020new%0020SObject
+KEY 6800 INSERT 12204 LieroExeData.java Type();%000A%0009%0009%0009sObjects[i].id%0020=%0020i;%000A%0009%0009}%000A%0009
+KEY 6820 INSERT 12240 LieroExeData.java %0009p%0020=%00200x1C212;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020
+KEY 6840 INSERT 12276 LieroExeData.java 14;%0020i++)%0020sObjects[i].startSound%0020=%0020u8
+KEY 6860 INSERT 12312 LieroExeData.java (exe,%0020p++)%0020-%00201;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020
+KEY 6880 INSERT 12348 LieroExeData.java <%002014;%0020i++)%0020sObjects[i].numSounds%0020=%0020u
+KEY 6900 INSERT 12384 LieroExeData.java 8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00201
+KEY 6920 INSERT 12420 LieroExeData.java 4;%0020i++)%0020sObjects[i].animDelay%0020=%0020u8(e
+KEY 6940 INSERT 12456 LieroExeData.java xe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020
+KEY 6960 INSERT 12492 LieroExeData.java i++)%0020sObjects[i].startFrame%0020=%0020u8(exe
+KEY 6980 INSERT 12528 LieroExeData.java ,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i+
+KEY 7000 INSERT 12564 LieroExeData.java +)%0020sObjects[i].numFrames%0020=%0020u8(exe,%0020p
+KEY 7020 INSERT 12600 LieroExeData.java ++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020
+KEY 7040 INSERT 12636 LieroExeData.java sObjects[i].detectRange%0020=%0020u8(exe,%0020p+
+KEY 7060 INSERT 12672 LieroExeData.java +);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020s
+KEY 7080 INSERT 12708 LieroExeData.java Objects[i].damage%0020=%0020u8(exe,%0020p++);%000A%0009%0009
+KEY 7100 INSERT 12744 LieroExeData.java for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020{%0020sObje
+KEY 7120 INSERT 12780 LieroExeData.java cts[i].blowAway%0020=%0020s32(exe,%0020p);%0020p%0020+=%0020
+KEY 7140 INSERT 12816 LieroExeData.java 4;%0020}%000A%0009%0009p%0020=%00200x1C2A8;%0020//%002014th%0020blowAway
+KEY 7160 INSERT 12852 LieroExeData.java %0020overlaps%0020shadow[0..3]%0020in%0020original%0020L
+KEY 7180 INSERT 12888 LieroExeData.java IERO.EXE%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i
+KEY 7200 INSERT 12924 LieroExeData.java ++)%0020sObjects[i].shadow%0020=%0020exe[p++]%0020!=
+KEY 7220 INSERT 12960 LieroExeData.java %00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020s
+KEY 7240 INSERT 12996 LieroExeData.java Objects[i].shake%0020=%0020u8(exe,%0020p++);%000A%0009%0009f
+KEY 7260 INSERT 13032 LieroExeData.java or%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects
+KEY 7280 INSERT 13068 LieroExeData.java [i].flash%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int
+KEY 7300 INSERT 13104 LieroExeData.java %0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020sObjects[i].dir
+KEY 7320 INSERT 13140 LieroExeData.java tEffect%0020=%0020u8(exe,%0020p++)%0020-%00201;%000A%000A%0009%0009//%00205.
+KEY 7340 INSERT 13176 LieroExeData.java %002024%0020nObject%0020types%0020(0x1b346..0x1b676)
+KEY 7360 INSERT 13212 LieroExeData.java %000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%000A%0009%0009
+KEY 7380 INSERT 13248 LieroExeData.java %0009nObjects[i]%0020=%0020new%0020NObjectType();%000A%0009%0009
+KEY 7400 INSERT 13284 LieroExeData.java %0009nObjects[i].id%0020=%0020i;%000A%0009%0009}%000A%0009%0009p%0020=%00200x1B3
+KEY 7420 INSERT 13320 LieroExeData.java 46;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020n
+KEY 7440 INSERT 13356 LieroExeData.java Objects[i].detectDistance%0020=%0020u8(exe,%0020
+KEY 7460 INSERT 13392 LieroExeData.java p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)
+KEY 7480 INSERT 13428 LieroExeData.java %0020{%0020nObjects[i].gravity%0020=%0020s16(exe,%0020p)
+KEY 7500 INSERT 13464 LieroExeData.java ;%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024
+KEY 7520 INSERT 13500 LieroExeData.java ;%0020i++)%0020{%0020nObjects[i].speed%0020=%0020s16(exe
+KEY 7540 INSERT 13536 LieroExeData.java ,%0020p);%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020
+KEY 7560 INSERT 13572 LieroExeData.java <%002024;%0020i++)%0020{%0020nObjects[i].speedV%0020=%0020s1
+KEY 7580 INSERT 13608 LieroExeData.java 6(exe,%0020p);%0020p%0020+=%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%0020
+KEY 7600 INSERT 13644 LieroExeData.java 0;%0020i%0020<%002024;%0020i++)%0020{%0020nObjects[i].distri
+KEY 7620 INSERT 13680 LieroExeData.java bution%0020=%0020s16(exe,%0020p);%0020p%0020+=%00202;%0020}%000A%0009%0009fo
+KEY 7640 INSERT 13716 LieroExeData.java r%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[
+KEY 7660 INSERT 13752 LieroExeData.java i].blowAway%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(i
+KEY 7680 INSERT 13788 LieroExeData.java nt%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].b
+KEY 7700 INSERT 13824 LieroExeData.java ounce%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=
+KEY 7720 INSERT 13860 LieroExeData.java %00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].hitDama
+KEY 7740 INSERT 13896 LieroExeData.java ge%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;
+KEY 7760 INSERT 13932 LieroExeData.java %0020i%0020<%002024;%0020i++)%0020nObjects[i].wormExplod
+KEY 7780 INSERT 13968 LieroExeData.java e%0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;
+KEY 7800 INSERT 14004 LieroExeData.java %0020i%0020<%002024;%0020i++)%0020nObjects[i].explGround
+KEY 7820 INSERT 14040 LieroExeData.java %0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 7840 INSERT 14076 LieroExeData.java i%0020<%002024;%0020i++)%0020nObjects[i].wormDestroy
+KEY 7860 INSERT 14112 LieroExeData.java %0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 7880 INSERT 14148 LieroExeData.java i%0020<%002024;%0020i++)%0020nObjects[i].bloodOnHit%0020
+KEY 7900 INSERT 14184 LieroExeData.java =%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020
+KEY 7920 INSERT 14220 LieroExeData.java <%002024;%0020i++)%0020nObjects[i].startFrame%0020=%0020
+KEY 7940 INSERT 14256 LieroExeData.java u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020
+KEY 7960 INSERT 14292 LieroExeData.java 24;%0020i++)%0020nObjects[i].numFrames%0020=%0020u8(
+KEY 7980 INSERT 14328 LieroExeData.java exe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;
+KEY 8000 INSERT 14364 LieroExeData.java %0020i++)%0020nObjects[i].drawOnMap%0020=%0020exe[p+
+KEY 8020 INSERT 14400 LieroExeData.java +]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i
+KEY 8040 INSERT 14436 LieroExeData.java ++)%0020nObjects[i].colourBullets%0020=%0020u8(e
+KEY 8060 INSERT 14472 LieroExeData.java xe,%0020p++);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020
+KEY 8080 INSERT 14508 LieroExeData.java i++)%0020nObjects[i].createOnExp%0020=%0020u8(ex
+KEY 8100 INSERT 14544 LieroExeData.java e,%0020p++)%0020-%00201;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202
+KEY 8120 INSERT 14580 LieroExeData.java 4;%0020i++)%0020nObjects[i].affectByExplosio
+KEY 8140 INSERT 14616 LieroExeData.java ns%0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(int%0020i%0020=%00200
+KEY 8160 INSERT 14652 LieroExeData.java ;%0020i%0020<%002024;%0020i++)%0020nObjects[i].dirtEffec
+KEY 8180 INSERT 14688 LieroExeData.java t%0020=%0020u8(exe,%0020p++)%0020-%00201;%000A%0009%0009for%0020(int%0020i%0020=
+KEY 8200 INSERT 14724 LieroExeData.java %00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].splinte
+KEY 8220 INSERT 14760 LieroExeData.java rAmount%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int%0020i
+KEY 8240 INSERT 14796 LieroExeData.java %0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].splin
+KEY 8260 INSERT 14832 LieroExeData.java terColour%0020=%0020u8(exe,%0020p++);%000A%0009%0009for%0020(int
+KEY 8280 INSERT 14868 LieroExeData.java %0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].spl
+KEY 8300 INSERT 14904 LieroExeData.java interType%0020=%0020u8(exe,%0020p++)%0020-%00201;%000A%0009%0009for%0020
+KEY 8320 INSERT 14940 LieroExeData.java (int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i]
+KEY 8340 INSERT 14976 LieroExeData.java .bloodTrail%0020=%0020exe[p++]%0020!=%00200;%000A%0009%0009for%0020(
+KEY 8360 INSERT 15012 LieroExeData.java int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[i].
+KEY 8380 INSERT 15048 LieroExeData.java bloodTrailDelay%0020=%0020u8(exe,%0020p++);%000A%0009%0009fo
+KEY 8400 INSERT 15084 LieroExeData.java r%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[
+KEY 8420 INSERT 15120 LieroExeData.java i].leaveObj%0020=%0020u8(exe,%0020p++)%0020-%00201;%000A%0009%0009fo
+KEY 8440 INSERT 15156 LieroExeData.java r%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020nObjects[
+KEY 8460 INSERT 15192 LieroExeData.java i].leaveObjDelay%0020=%0020u8(exe,%0020p++);%000A%0009%0009f
+KEY 8480 INSERT 15228 LieroExeData.java or%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++)%0020{%0020nObjec
+KEY 8500 INSERT 15264 LieroExeData.java ts[i].timeToExplo%0020=%0020s16(exe,%0020p);%0020p%0020+
+KEY 8520 INSERT 15300 LieroExeData.java =%00202;%0020}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002024;%0020i++
+KEY 8540 INSERT 15336 LieroExeData.java )%0020{%0020nObjects[i].timeToExploV%0020=%0020s16(e
+KEY 8560 INSERT 15372 LieroExeData.java xe,%0020p);%0020p%0020+=%00202;%0020}%000A%000A%0009%0009//%00206.%00209%0020texture
+KEY 8580 INSERT 15408 LieroExeData.java s%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00209;%0020i++)%0020{%000A%0009%0009
+KEY 8600 INSERT 15444 LieroExeData.java %0009textures[i]%0020=%0020new%0020Texture();%000A%0009%0009%0009tex
+KEY 8620 INSERT 15480 LieroExeData.java tures[i].nDrawBack%0020=%0020exe[0x1BDD4%0020+%0020i
+KEY 8640 INSERT 15516 LieroExeData.java ]%0020!=%00200;%000A%0009%0009%0009textures[i].mFrame%0020=%0020u8(e
+KEY 8660 INSERT 15552 LieroExeData.java xe,%00200x1C1EA%0020+%0020i);%000A%0009%0009%0009textures[i].sFr
+KEY 8680 INSERT 15588 LieroExeData.java ame%0020=%0020u8(exe,%00200x1C1F4%0020+%0020i);%000A%0009%0009%0009textu
+KEY 8700 INSERT 15624 LieroExeData.java res[i].rFrame%0020=%0020u8(exe,%00200x1C1FE%0020+%0020i)
+KEY 8720 INSERT 15660 LieroExeData.java ;%000A%0009%0009}%000A%000A%0009%0009//%00207.%0020256%0020materials%0020(5%0020bits
+KEY 8740 INSERT 15696 LieroExeData.java ets%0020at%00200x1c2e0%0020+%00206th%0020bitset%0020at%00200x1ae
+KEY 8760 INSERT 15732 LieroExeData.java a8)%000A%0009%0009for%0020(int%0020bit%0020=%00200;%0020bit%0020<%00205;%0020bit
+KEY 8780 INSERT 15768 LieroExeData.java ++)%0020{%000A%0009%0009%0009int%0020baseOff%0020=%00200x1C2E0%0020+%0020bit
+KEY 8800 INSERT 15804 LieroExeData.java %0020*%002032;%000A%0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020256;%0020j
+KEY 8820 INSERT 15840 LieroExeData.java ++)%0020{%000A%0009%0009%0009%0009if%0020(((u8(exe,%0020baseOff%0020+%0020(j
+KEY 8840 INSERT 15876 LieroExeData.java %0020>>%00203))%0020>>%0020(j%0020&%00207))%0020&%00201)%0020!=%00200)%0020{%000A%0009%0009%0009
+KEY 8860 INSERT 15912 LieroExeData.java %0009%0009materials[j]%0020|=%0020(1%0020<<%0020bit);%000A%0009%0009%0009%0009}%000A
+KEY 8880 INSERT 15948 LieroExeData.java %0009%0009%0009}%000A%0009%0009}%000A%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%0020256;%0020
+KEY 8900 INSERT 15984 LieroExeData.java j++)%0020{%000A%0009%0009%0009if%0020(((u8(exe,%00200x1AEA8%0020+%0020(j
+KEY 8920 INSERT 16020 LieroExeData.java %0020>>%00203))%0020>>%0020(j%0020&%00207))%0020&%00201)%0020!=%00200)%0020{%000A%0009%0009%0009
+KEY 8940 INSERT 16056 LieroExeData.java %0009materials[j]%0020|=%0020MAT_WORM;%000A%0009%0009%0009}%000A%0009%0009}%000A
+KEY 8960 INSERT 16092 LieroExeData.java %000A%0009%0009//%00208.%0020256-entry%0020fixed-point%0020sinta
+KEY 8980 INSERT 16128 LieroExeData.java b%0020(0x1c41e)%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002025
+KEY 9000 INSERT 16164 LieroExeData.java 6;%0020i++)%0020{%000A%0009%0009%0009sintab[i]%0020=%0020s32(exe,%00200x
+KEY 9020 INSERT 16200 LieroExeData.java 1C41E%0020+%0020i%0020*%00204);%000A%0009%0009}%000A%000A%0009%0009//%00209.%0020250-gly
+KEY 9040 INSERT 16236 LieroExeData.java ph%00208x8%0020bitmap%0020font%0020(0x1c825)%000A%0009%0009for%0020(
+KEY 9060 INSERT 16272 LieroExeData.java int%0020i%0020=%00200;%0020i%0020<%0020250;%0020i++)%0020{%000A%0009%0009%0009FontGl
+KEY 9080 INSERT 16308 LieroExeData.java yph%0020g%0020=%0020new%0020FontGlyph();%000A%0009%0009%0009int%0020gOff
+KEY 9100 INSERT 16344 LieroExeData.java %0020=%00200x1C825%0020+%0020i%0020*%002064%0020+%00201;%000A%0009%0009%0009for%0020(int
+KEY 9120 INSERT 16380 LieroExeData.java %0020y%0020=%00200;%0020y%0020<%00208;%0020y++)%0020{%000A%0009%0009%0009%0009for%0020(int%0020x
+KEY 9140 INSERT 16416 LieroExeData.java %0020=%00200;%0020x%0020<%00207;%0020x++)%0020{%000A%0009%0009%0009%0009%0009g.pixels[y%0020
+KEY 9160 INSERT 16452 LieroExeData.java *%00207%0020+%0020x]%0020=%0020exe[gOff%0020+%0020y%0020*%00208%0020+%0020x];%000A%0009%0009
+KEY 9180 INSERT 16488 LieroExeData.java %0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009g.width%0020=%0020u8(exe,%0020gOff%0020+
+KEY 9200 INSERT 16524 LieroExeData.java %002063);%000A%0009%0009%0009font[i]%0020=%0020g;%000A%0009%0009}%000A%000A%0009%0009//%002010.%0020
+KEY 9220 INSERT 16560 LieroExeData.java 256-color%00206-bit%0020VGA%0020palette%0020(0x206a6
+KEY 9240 INSERT 16596 LieroExeData.java )%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020256;%0020i++)%0020{%000A
+KEY 9260 INSERT 16632 LieroExeData.java %0009%0009%0009int%0020r%0020=%0020(u8(exe,%00200x206A6%0020+%0020i%0020*%00203)
+KEY 9280 INSERT 16668 LieroExeData.java %0020&%002063)%0020*%0020255%0020/%002063;%000A%0009%0009%0009int%0020g%0020=%0020(u8(ex
+KEY 9300 INSERT 16704 LieroExeData.java e,%00200x206A6%0020+%0020i%0020*%00203%0020+%00201)%0020&%002063)%0020*%0020255%0020
+KEY 9320 INSERT 16740 LieroExeData.java /%002063;%000A%0009%0009%0009int%0020b%0020=%0020(u8(exe,%00200x206A6%0020+%0020
+KEY 9340 INSERT 16776 LieroExeData.java i%0020*%00203%0020+%00202)%0020&%002063)%0020*%0020255%0020/%002063;%000A%0009%0009%0009pale
+KEY 9360 INSERT 16812 LieroExeData.java tteRgb[i]%0020=%0020(r%0020<<%002016)%0020|%0020(g%0020<<%00208)%0020|%0020b
+KEY 9380 INSERT 16848 LieroExeData.java ;%000A%0009%0009}%000A%000A%0009%0009//%002011.%0020Bonus%0020&%0020AI%0020tables%000A%0009%0009
+KEY 9400 INSERT 16884 LieroExeData.java p%0020=%00200x1C1E2;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202
+KEY 9420 INSERT 16920 LieroExeData.java ;%0020i++)%0020{%000A%0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%00202;%0020j
+KEY 9440 INSERT 16956 LieroExeData.java ++)%0020{%000A%0009%0009%0009%0009bonusRandTimer[j][i]%0020=%0020u16
+KEY 9460 INSERT 16992 LieroExeData.java (exe,%0020p);%000A%0009%0009%0009%0009p%0020+=%00202;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009p%0020=
+KEY 9480 INSERT 17028 LieroExeData.java %00200x1AEF0;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00202;%0020i
+KEY 9500 INSERT 17064 LieroExeData.java ++)%0020{%000A%0009%0009%0009for%0020(int%0020j%0020=%00200;%0020j%0020<%00207;%0020j++)
+KEY 9520 INSERT 17100 LieroExeData.java %0020{%000A%0009%0009%0009%0009aiParams[i][j]%0020=%0020u16(exe,%0020p);
+KEY 9540 INSERT 17136 LieroExeData.java %000A%0009%0009%0009%0009p%0020+=%00202;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009bonusSObject
+KEY 9560 INSERT 17172 LieroExeData.java s[0]%0020=%0020u8(exe,%00200x1BB74)%0020-%00201;%000A%0009%0009bonus
+KEY 9580 INSERT 17208 LieroExeData.java SObjects[1]%0020=%0020u8(exe,%00200x1BB75)%0020-%00201;%000A
+KEY 9600 INSERT 17244 LieroExeData.java %0009}%000A%000A%0009public%0020static%0020LieroExeData%0020load
+KEY 9620 INSERT 17280 LieroExeData.java (Path%0020exePath)%0020throws%0020IOException%0020{%000A
+KEY 9640 INSERT 17316 LieroExeData.java %0009%0009return%0020new%0020LieroExeData(Files.read
+KEY 9660 INSERT 17352 LieroExeData.java AllBytes(exePath));%000A%0009}%000A%000A%0009public%0020int%0020
+KEY 9680 INSERT 17388 LieroExeData.java cosTable(int%0020angle128)%0020{%000A%0009%0009return%0020si
+KEY 9700 INSERT 17424 LieroExeData.java ntab[(angle128%0020&%0020127)%0020+%002032];%000A%0009}%000A%000A%0009pu
+KEY 9720 INSERT 17460 LieroExeData.java blic%0020int%0020sinTable(int%0020angle128)%0020{%000A%0009%0009
+KEY 9740 INSERT 17496 LieroExeData.java return%0020sintab[angle128%0020&%0020127];%000A%0009}%000A%000A%0009
+KEY 9760 INSERT 17532 LieroExeData.java public%0020boolean%0020isDirtRock(int%0020palIdx
+KEY 9780 INSERT 17568 LieroExeData.java )%0020{%000A%0009%0009return%0020(materials[palIdx%0020&%00200xF
+KEY 9800 INSERT 17604 LieroExeData.java F]%0020&%0020(MAT_DIRT%0020|%0020MAT_DIRT2%0020|%0020MAT_ROC
+KEY 9820 INSERT 17640 LieroExeData.java K))%0020!=%00200;%000A%0009}%000A%000A%0009public%0020boolean%0020isDirt
+KEY 9840 INSERT 17676 LieroExeData.java (int%0020palIdx)%0020{%000A%0009%0009return%0020(materials[p
+KEY 9860 INSERT 17712 LieroExeData.java alIdx%0020&%00200xFF]%0020&%0020(MAT_DIRT%0020|%0020MAT_DIRT
+KEY 9880 INSERT 17748 LieroExeData.java 2))%0020!=%00200;%000A%0009}%000A%000A%0009public%0020boolean%0020isRock
+KEY 9900 INSERT 17784 LieroExeData.java (int%0020palIdx)%0020{%000A%0009%0009return%0020(materials[p
+KEY 9920 INSERT 17820 LieroExeData.java alIdx%0020&%00200xFF]%0020&%0020MAT_ROCK)%0020!=%00200;%000A%0009}%000A%000A
+KEY 9940 INSERT 17856 LieroExeData.java %0009public%0020boolean%0020isBackground(int%0020pal
+KEY 9960 INSERT 17892 LieroExeData.java Idx)%0020{%000A%0009%0009return%0020(materials[palIdx%0020&%0020
+KEY 9980 INSERT 17928 LieroExeData.java 0xFF]%0020&%0020MAT_BACKGROUND)%0020!=%00200;%000A%0009}%000A%000A%0009p
+KEY 10000 INSERT 17964 LieroExeData.java ublic%0020boolean%0020isSeeShadow(int%0020palIdx
+KEY 10020 INSERT 18000 LieroExeData.java )%0020{%000A%0009%0009return%0020(materials[palIdx%0020&%00200xF
+KEY 10040 INSERT 18036 LieroExeData.java F]%0020&%0020MAT_SEE_SHADOW)%0020!=%00200;%000A%0009}%000A%000A%0009priv
+KEY 10060 INSERT 18072 LieroExeData.java ate%0020static%0020int%0020u8(byte[]%0020b,%0020int%0020off)
+KEY 10080 INSERT 18108 LieroExeData.java %0020{%000A%0009%0009return%0020b[off]%0020&%00200xFF;%000A%0009}%000A%000A%0009priv
+KEY 10100 INSERT 18144 LieroExeData.java ate%0020static%0020int%0020u16(byte[]%0020b,%0020int%0020off
+KEY 10120 INSERT 18180 LieroExeData.java )%0020{%000A%0009%0009return%0020(b[off]%0020&%00200xFF)%0020|%0020((b[o
+KEY 10140 INSERT 18216 LieroExeData.java ff%0020+%00201]%0020&%00200xFF)%0020<<%00208);%000A%0009}%000A%000A%0009private%0020
+KEY 10160 INSERT 18252 LieroExeData.java static%0020int%0020s16(byte[]%0020b,%0020int%0020off)%0020{%000A
+KEY 10180 INSERT 18288 LieroExeData.java %0009%0009return%0020(short)%0020u16(b,%0020off);%000A%0009}%000A%000A%0009p
+KEY 10200 INSERT 18324 LieroExeData.java rivate%0020static%0020int%0020s32(byte[]%0020b,%0020int%0020
+KEY 10220 INSERT 18360 LieroExeData.java off)%0020{%000A%0009%0009return%0020(b[off]%0020&%00200xFF)%000A%0009%0009%0009%0009
+KEY 10240 INSERT 18396 LieroExeData.java |%0020((b[off%0020+%00201]%0020&%00200xFF)%0020<<%00208)%000A%0009%0009%0009%0009|%0020(
+KEY 10260 INSERT 18432 LieroExeData.java (b[off%0020+%00202]%0020&%00200xFF)%0020<<%002016)%000A%0009%0009%0009%0009|%0020((b
+KEY 10280 INSERT 18468 LieroExeData.java [off%0020+%00203]%0020&%00200xFF)%0020<<%002024);%000A%0009}%000A%000A%0009priva
+KEY 10300 INSERT 18504 LieroExeData.java te%0020static%0020int%0020s24(byte[]%0020b,%0020int%0020loOf
+KEY 10320 INSERT 18540 LieroExeData.java f,%0020int%0020hiOff)%0020{%000A%0009%0009return%0020(b[hiOff]%0020<
+KEY 10340 INSERT 18576 LieroExeData.java <%002016)%0020|%0020u16(b,%0020loOff);%000A%0009}%000A%000A%0009private%0020
+KEY 10360 INSERT 18612 LieroExeData.java static%0020int%0020s32Split(byte[]%0020b,%0020int%0020lo
+KEY 10380 INSERT 18648 LieroExeData.java Off,%0020int%0020hiOff)%0020{%000A%0009%0009return%0020(s16(b,%0020h
+KEY 10400 INSERT 18684 LieroExeData.java iOff)%0020<<%002016)%0020|%0020u16(b,%0020loOff);%000A%0009}%000A%000A%0009p
+KEY 10420 INSERT 18720 LieroExeData.java rivate%0020static%0020String%0020readPascalStrin
+KEY 10440 INSERT 18756 LieroExeData.java g(byte[]%0020b,%0020int%0020off)%0020{%000A%0009%0009int%0020len%0020=%0020b
+KEY 10460 INSERT 18792 LieroExeData.java [off]%0020&%00200xFF;%000A%0009%0009return%0020new%0020String(b,
+KEY 10480 INSERT 18828 LieroExeData.java %0020off%0020+%00201,%0020len,%0020StandardCharsets.ISO_
+KEY 10500 INSERT 18864 LieroExeData.java 8859_1);%000A%0009}%000A}%000A
+KEY 10520 INSERT 0 LieroOneThirdApp.java package%0020project;%000A%000Aimport%0020studio.Stud
+KEY 10540 INSERT 36 LieroOneThirdApp.java ioApp;%000Aimport%0020studio.StudioContext;%000A
+KEY 10560 INSERT 72 LieroOneThirdApp.java %000Aimport%0020java.awt.Color;%000Aimport%0020java.
+KEY 10580 INSERT 108 LieroOneThirdApp.java awt.Graphics2D;%000Aimport%0020java.awt.Rend
+KEY 10600 INSERT 144 LieroOneThirdApp.java eringHints;%000Aimport%0020java.awt.image.Bu
+KEY 10620 INSERT 180 LieroOneThirdApp.java fferedImage;%000Aimport%0020java.io.IOExcept
+KEY 10640 INSERT 216 LieroOneThirdApp.java ion;%000A%000A/**%000A%0020*%0020Liero%00201%2153%0020%2014%0020Decompiled%0020L
+KEY 10660 INSERT 252 LieroOneThirdApp.java iero%00201.33%0020binary%0020engine%0020(Stage%0020n0:%0020L
+KEY 10680 INSERT 288 LieroOneThirdApp.java IERO.EXE%0020/%0020LIERO.CHR%0020/%0020LIERO.SND%0020loa
+KEY 10700 INSERT 324 LieroOneThirdApp.java der).%000A%0020*/%000Apublic%0020final%0020class%0020LieroOn
+KEY 10720 INSERT 360 LieroOneThirdApp.java eThirdApp%0020implements%0020StudioApp%0020{%000A%000A%0009p
+KEY 10740 INSERT 396 LieroOneThirdApp.java rivate%0020StudioContext%0020ctx;%000A%0009private%0020L
+KEY 10760 INSERT 432 LieroOneThirdApp.java ieroExeData%0020exe;%000A%0009private%0020LieroSprit
+KEY 10780 INSERT 468 LieroOneThirdApp.java es%0020sprites;%000A%0009private%0020LieroSoundBank%0020
+KEY 10800 INSERT 504 LieroOneThirdApp.java sounds;%000A%0009private%0020BufferedImage%0020vgaFr
+KEY 10820 INSERT 540 LieroOneThirdApp.java ame;%000A%0009private%0020final%0020byte[]%0020fb%0020=%0020new%0020
+KEY 10840 INSERT 576 LieroOneThirdApp.java byte[320%0020*%0020200];%000A%0009private%0020final%0020int[
+KEY 10860 INSERT 612 LieroOneThirdApp.java ]%0020rgbRow%0020=%0020new%0020int[320%0020*%0020200];%000A%0009priv
+KEY 10880 INSERT 648 LieroOneThirdApp.java ate%0020long%0020ticks;%000A%0009private%0020String%0020load
+KEY 10900 INSERT 684 LieroOneThirdApp.java Error;%000A%000A%0009@Override%000A%0009public%0020void%0020init
+KEY 10920 INSERT 720 LieroOneThirdApp.java (StudioContext%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020c
+KEY 10940 INSERT 756 LieroOneThirdApp.java tx;%000A%0009%0009this.vgaFrame%0020=%0020new%0020BufferedIm
+KEY 10960 INSERT 792 LieroOneThirdApp.java age(320,%0020200,%0020BufferedImage.TYPE_INT
+KEY 10980 INSERT 828 LieroOneThirdApp.java _RGB);%000A%0009%0009try%0020{%000A%0009%0009%0009this.exe%0020=%0020LieroEx
+KEY 11000 INSERT 864 LieroOneThirdApp.java eData.load(ctx.assetPath("LIERO.EXE"
+KEY 11020 INSERT 900 LieroOneThirdApp.java ));%000A%0009%0009%0009this.sprites%0020=%0020LieroSprites.l
+KEY 11040 INSERT 936 LieroOneThirdApp.java oad(ctx.assetPath("LIERO.CHR"),%0020ctx.
+KEY 11060 INSERT 972 LieroOneThirdApp.java seed());%000A%0009%0009%0009this.sounds%0020=%0020LieroSound
+KEY 11080 INSERT 1008 LieroOneThirdApp.java Bank.load(ctx.assetPath("LIERO.SND")
+KEY 11100 INSERT 1044 LieroOneThirdApp.java );%000A%0009%0009%0009ctx.log("Loaded%0020LIERO.EXE%0020("%0020+
+KEY 11120 INSERT 1080 LieroOneThirdApp.java %0020exe.exeSize%0020+%0020"%0020B):%0020"%0020+%0020exe.weapons
+KEY 11140 INSERT 1116 LieroOneThirdApp.java .length%0020+%0020"%0020weapons,%0020"%000A%0009%0009%0009%0009%0009+%0020exe.nO
+KEY 11160 INSERT 1152 LieroOneThirdApp.java bjects.length%0020+%0020"%0020nObjects,%0020"%0020+%0020exe.
+KEY 11180 INSERT 1188 LieroOneThirdApp.java sObjects.length%0020+%0020"%0020sObjects,%0020"%000A%0009%0009%0009%0009
+KEY 11200 INSERT 1224 LieroOneThirdApp.java %0009+%0020sounds.count()%0020+%0020"%0020SFX");%000A%0009%0009}%0020cat
+KEY 11220 INSERT 1260 LieroOneThirdApp.java ch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009this.loadEr
+KEY 11240 INSERT 1296 LieroOneThirdApp.java ror%0020=%0020ex.getMessage();%000A%0009%0009%0009ctx.log("A
+KEY 11260 INSERT 1332 LieroOneThirdApp.java sset%0020load%0020error:%0020"%0020+%0020loadError);%000A%0009%0009}
+KEY 11280 INSERT 1368 LieroOneThirdApp.java %000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020step(do
+KEY 11300 INSERT 1404 LieroOneThirdApp.java uble%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009}%000A%000A%0009@Override
+KEY 11320 INSERT 1440 LieroOneThirdApp.java %000A%0009public%0020void%0020render(Graphics2D%0020g,%0020i
+KEY 11340 INSERT 1476 LieroOneThirdApp.java nt%0020width,%0020int%0020height)%0020{%000A%0009%0009if%0020(exe%0020==
+KEY 11360 INSERT 1512 LieroOneThirdApp.java %0020null%0020||%0020sprites%0020==%0020null)%0020{%000A%0009%0009%0009g.set
+KEY 11380 INSERT 1548 LieroOneThirdApp.java Color(Color.BLACK);%000A%0009%0009%0009g.fillRect(0,
+KEY 11400 INSERT 1584 LieroOneThirdApp.java %00200,%0020width,%0020height);%000A%0009%0009%0009g.setColor(Co
+KEY 11420 INSERT 1620 LieroOneThirdApp.java lor.RED);%000A%0009%0009%0009g.drawString("LIERO%00201%2153%0020
+KEY 11440 INSERT 1656 LieroOneThirdApp.java load%0020error:%0020"%0020+%0020loadError,%002012,%002024);%000A
+KEY 11460 INSERT 1692 LieroOneThirdApp.java %0009%0009%0009return;%000A%0009%0009}%000A%0009%0009java.util.Arrays.fi
+KEY 11480 INSERT 1728 LieroOneThirdApp.java ll(fb,%0020(byte)%00200);%000A%0009%0009drawText("LIERO%0020
+KEY 11500 INSERT 1764 LieroOneThirdApp.java 1.33%0020BINARY%0020LOADER%0020OK",%00208,%00208,%00207);%000A%0009%0009
+KEY 11520 INSERT 1800 LieroOneThirdApp.java drawText("WEAPONS:%0020"%0020+%0020exe.weapons.l
+KEY 11540 INSERT 1836 LieroOneThirdApp.java ength%0020+%0020"%0020%0020SFX:%0020"%0020+%0020sounds.count(),%0020
+KEY 11560 INSERT 1872 LieroOneThirdApp.java 8,%002020,%002014);%000A%0009%0009int%0020anim%0020=%0020(int)%0020((tic
+KEY 11580 INSERT 1908 LieroOneThirdApp.java ks%0020/%00206)%0020%0025%00207);%000A%0009%0009blit16(sprites.worm[
+KEY 11600 INSERT 1944 LieroOneThirdApp.java 0][1][anim],%002040,%002044);%000A%0009%0009blit16(sprit
+KEY 11620 INSERT 1980 LieroOneThirdApp.java es.worm[1][0][anim],%002080,%002044);%000A%0009%0009for%0020
+KEY 11640 INSERT 2016 LieroOneThirdApp.java (int%0020i%0020=%00200;%0020i%0020<%002012;%0020i++)%0020{%000A%0009%0009%0009drawTe
+KEY 11660 INSERT 2052 LieroOneThirdApp.java xt(exe.weapons[i].name,%00208,%002072%0020+%0020i%0020*%0020
+KEY 11680 INSERT 2088 LieroOneThirdApp.java 9,%00207);%000A%0009%0009}%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020fb.
+KEY 11700 INSERT 2124 LieroOneThirdApp.java length;%0020i++)%0020{%000A%0009%0009%0009rgbRow[i]%0020=%0020exe.pa
+KEY 11720 INSERT 2160 LieroOneThirdApp.java letteRgb[fb[i]%0020&%00200xFF];%000A%0009%0009}%000A%0009%0009vgaFra
+KEY 11740 INSERT 2196 LieroOneThirdApp.java me.setRGB(0,%00200,%0020320,%0020200,%0020rgbRow,%00200,
+KEY 11760 INSERT 2232 LieroOneThirdApp.java %0020320);%000A%0009%0009g.setColor(Color.BLACK);%000A%0009%0009
+KEY 11780 INSERT 2268 LieroOneThirdApp.java g.fillRect(0,%00200,%0020width,%0020height);%000A%0009%0009g
+KEY 11800 INSERT 2304 LieroOneThirdApp.java .setRenderingHint(RenderingHints.KEY
+KEY 11820 INSERT 2340 LieroOneThirdApp.java _INTERPOLATION,%0020RenderingHints.VALUE
+KEY 11840 INSERT 2376 LieroOneThirdApp.java _INTERPOLATION_NEAREST_NEIGHBOR);%000A%0009%0009
+KEY 11860 INSERT 2412 LieroOneThirdApp.java g.drawImage(vgaFrame,%00200,%00200,%0020width,%0020h
+KEY 11880 INSERT 2448 LieroOneThirdApp.java eight,%0020null);%000A%0009}%000A%000A%0009private%0020void%0020blit
+KEY 11900 INSERT 2484 LieroOneThirdApp.java 16(byte[]%0020spr,%0020int%0020dx,%0020int%0020dy)%0020{%000A%0009%0009f
+KEY 11920 INSERT 2520 LieroOneThirdApp.java or%0020(int%0020y%0020=%00200;%0020y%0020<%002016;%0020y++)%0020{%000A%0009%0009%0009int
+KEY 11940 INSERT 2556 LieroOneThirdApp.java %0020py%0020=%0020dy%0020+%0020y;%000A%0009%0009%0009if%0020(py%0020<%00200%0020||%0020py%0020>=
+KEY 11960 INSERT 2592 LieroOneThirdApp.java %0020200)%0020continue;%000A%0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x
+KEY 11980 INSERT 2628 LieroOneThirdApp.java %0020<%002016;%0020x++)%0020{%000A%0009%0009%0009%0009int%0020px%0020=%0020dx%0020+%0020x;%000A%0009
+KEY 12000 INSERT 2664 LieroOneThirdApp.java %0009%0009%0009if%0020(px%0020<%00200%0020||%0020px%0020>=%0020320)%0020continue
+KEY 12020 INSERT 2700 LieroOneThirdApp.java ;%000A%0009%0009%0009%0009byte%0020c%0020=%0020spr[y%0020*%002016%0020+%0020x];%000A%0009%0009%0009%0009
+KEY 12040 INSERT 2736 LieroOneThirdApp.java if%0020(c%0020!=%00200)%0020fb[py%0020*%0020320%0020+%0020px]%0020=%0020c;%000A%0009
+KEY 12060 INSERT 2772 LieroOneThirdApp.java %0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020drawText(S
+KEY 12080 INSERT 2808 LieroOneThirdApp.java tring%0020text,%0020int%0020x,%0020int%0020y,%0020int%0020col)%0020{
+KEY 12100 INSERT 2844 LieroOneThirdApp.java %000A%0009%0009int%0020cx%0020=%0020x;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<
+KEY 12120 INSERT 2880 LieroOneThirdApp.java %0020text.length();%0020i++)%0020{%000A%0009%0009%0009int%0020ch%0020=%0020t
+KEY 12140 INSERT 2916 LieroOneThirdApp.java ext.charAt(i)%0020&%00200xFF;%000A%0009%0009%0009if%0020(ch%0020<%00202%0020
+KEY 12160 INSERT 2952 LieroOneThirdApp.java ||%0020ch%0020>=%0020252)%0020continue;%000A%0009%0009%0009LieroExeD
+KEY 12180 INSERT 2988 LieroOneThirdApp.java ata.FontGlyph%0020g%0020=%0020exe.font[ch%0020-%00202];%000A
+KEY 12200 INSERT 3024 LieroOneThirdApp.java %0009%0009%0009for%0020(int%0020py%0020=%00200;%0020py%0020<%00208;%0020py++)%0020{%000A
+KEY 12220 INSERT 3060 LieroOneThirdApp.java %0009%0009%0009%0009int%0020sy%0020=%0020y%0020+%0020py;%000A%0009%0009%0009%0009if%0020(sy%0020<%00200%0020
+KEY 12240 INSERT 3096 LieroOneThirdApp.java ||%0020sy%0020>=%0020200)%0020continue;%000A%0009%0009%0009%0009for%0020(int
+KEY 12260 INSERT 3132 LieroOneThirdApp.java %0020px%0020=%00200;%0020px%0020<%00207;%0020px++)%0020{%000A%0009%0009%0009%0009%0009int%0020sx
+KEY 12280 INSERT 3168 LieroOneThirdApp.java %0020=%0020cx%0020+%0020px;%000A%0009%0009%0009%0009%0009if%0020(sx%0020<%00200%0020||%0020sx%0020>=
+KEY 12300 INSERT 3204 LieroOneThirdApp.java %0020320)%0020continue;%000A%0009%0009%0009%0009%0009if%0020(g.pixels[py
+KEY 12320 INSERT 3240 LieroOneThirdApp.java %0020*%00207%0020+%0020px]%0020!=%00200)%0020fb[sy%0020*%0020320%0020+%0020sx]%0020=
+KEY 12340 INSERT 3276 LieroOneThirdApp.java %0020(byte)%0020col;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009cx%0020+=%0020g.w
+KEY 12360 INSERT 3312 LieroOneThirdApp.java idth;%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020dou
+KEY 12380 INSERT 3348 LieroOneThirdApp.java ble%0020metric(String%0020key)%0020{%000A%0009%0009if%0020("tick
+KEY 12400 INSERT 3384 LieroOneThirdApp.java s".equals(key))%0020return%0020ticks;%000A%0009%0009if%0020(
+KEY 12420 INSERT 3420 LieroOneThirdApp.java "weapons".equals(key))%0020return%0020exe%0020==
+KEY 12440 INSERT 3456 LieroOneThirdApp.java %0020null%0020?%00200%0020:%0020exe.weapons.length;%000A%0009%0009re
+KEY 12460 INSERT 3492 LieroOneThirdApp.java turn%0020Double.NaN;%000A%0009}%000A%000A%0009@Override%000A%0009pub
+KEY 12480 INSERT 3528 LieroOneThirdApp.java lic%0020String%0020statusLine()%0020{%000A%0009%0009return%0020"
+KEY 12500 INSERT 3564 LieroOneThirdApp.java LIERO%00201%2153%0020|%0020BINARY%0020LOADER";%000A%0009}%000A}%000A
+KEY 12520 INSERT 0 LieroSoundBank.java package%0020project;%000A%000Aimport%0020java.io.IOE
+KEY 12540 INSERT 36 LieroSoundBank.java xception;%000Aimport%0020java.nio.charset.St
+KEY 12560 INSERT 72 LieroSoundBank.java andardCharsets;%000Aimport%0020java.nio.file
+KEY 12580 INSERT 108 LieroSoundBank.java .Files;%000Aimport%0020java.nio.file.Path;%000A%000A
+KEY 12600 INSERT 144 LieroSoundBank.java /**%000A%0020*%0020Loads%0020the%002030%0020authentic%002022,050
+KEY 12620 INSERT 180 LieroSoundBank.java %0020Hz%0020signed%00208-bit%0020PCM%0020sound%0020effects%0020f
+KEY 12640 INSERT 216 LieroSoundBank.java rom%0020LIERO.SND%0020(471,754%0020bytes).%000A%0020*/%000Ap
+KEY 12660 INSERT 252 LieroSoundBank.java ublic%0020final%0020class%0020LieroSoundBank%0020{%000A%000A
+KEY 12680 INSERT 288 LieroSoundBank.java %0009public%0020final%0020String[]%0020names;%000A%0009publi
+KEY 12700 INSERT 324 LieroSoundBank.java c%0020final%0020byte[][]%0020samples;%000A%000A%0009private%0020
+KEY 12720 INSERT 360 LieroSoundBank.java LieroSoundBank(byte[]%0020snd)%0020{%000A%0009%0009int%0020c
+KEY 12740 INSERT 396 LieroSoundBank.java ount%0020=%0020(snd[0]%0020&%00200xFF)%0020|%0020((snd[1]%0020&%0020
+KEY 12760 INSERT 432 LieroSoundBank.java 0xFF)%0020<<%00208);%000A%0009%0009this.names%0020=%0020new%0020Stri
+KEY 12780 INSERT 468 LieroSoundBank.java ng[count];%000A%0009%0009this.samples%0020=%0020new%0020byte
+KEY 12800 INSERT 504 LieroSoundBank.java [count][];%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020cou
+KEY 12820 INSERT 540 LieroSoundBank.java nt;%0020i++)%0020{%000A%0009%0009%0009int%0020entry%0020=%00202%0020+%0020i%0020*%002016
+KEY 12840 INSERT 576 LieroSoundBank.java ;%000A%0009%0009%0009int%0020nameLen%0020=%00208;%000A%0009%0009%0009while%0020(name
+KEY 12860 INSERT 612 LieroSoundBank.java Len%0020>%00200%0020&&%0020snd[entry%0020+%0020nameLen%0020-%00201]%0020
+KEY 12880 INSERT 648 LieroSoundBank.java ==%00200)%0020{%000A%0009%0009%0009%0009nameLen--;%000A%0009%0009%0009}%000A%0009%0009%0009names
+KEY 12900 INSERT 684 LieroSoundBank.java [i]%0020=%0020new%0020String(snd,%0020entry,%0020nameLen
+KEY 12920 INSERT 720 LieroSoundBank.java ,%0020StandardCharsets.US_ASCII);%000A%0009%0009%0009int
+KEY 12940 INSERT 756 LieroSoundBank.java %0020off%0020=%0020(snd[entry%0020+%00208]%0020&%00200xFF)%000A%0009%0009%0009%0009%0009
+KEY 12960 INSERT 792 LieroSoundBank.java |%0020((snd[entry%0020+%00209]%0020&%00200xFF)%0020<<%00208)%000A%0009%0009%0009
+KEY 12980 INSERT 828 LieroSoundBank.java %0009%0009|%0020((snd[entry%0020+%002010]%0020&%00200xFF)%0020<<%002016)
+KEY 13000 INSERT 864 LieroSoundBank.java %000A%0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002011]%0020&%00200xFF)%0020<<
+KEY 13020 INSERT 900 LieroSoundBank.java %002024);%000A%0009%0009%0009int%0020len%0020=%0020(snd[entry%0020+%002012]%0020
+KEY 13040 INSERT 936 LieroSoundBank.java &%00200xFF)%000A%0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002013]%0020&%00200
+KEY 13060 INSERT 972 LieroSoundBank.java xFF)%0020<<%00208)%000A%0009%0009%0009%0009%0009|%0020((snd[entry%0020+%002014]%0020
+KEY 13080 INSERT 1008 LieroSoundBank.java &%00200xFF)%0020<<%002016)%000A%0009%0009%0009%0009%0009|%0020((snd[entry%0020+%0020
+KEY 13100 INSERT 1044 LieroSoundBank.java 15]%0020&%00200xFF)%0020<<%002024);%000A%0009%0009%0009if%0020(off%0020>=%00200%0020
+KEY 13120 INSERT 1080 LieroSoundBank.java &&%0020len%0020>=%00200%0020&&%0020off%0020+%0020len%0020<=%0020snd.leng
+KEY 13140 INSERT 1116 LieroSoundBank.java th)%0020{%000A%0009%0009%0009%0009byte[]%0020pcm%0020=%0020new%0020byte[len]
+KEY 13160 INSERT 1152 LieroSoundBank.java ;%000A%0009%0009%0009%0009System.arraycopy(snd,%0020off,%0020pcm
+KEY 13180 INSERT 1188 LieroSoundBank.java ,%00200,%0020len);%000A%0009%0009%0009%0009samples[i]%0020=%0020pcm;%000A%0009%0009%0009
+KEY 13200 INSERT 1224 LieroSoundBank.java }%0020else%0020{%000A%0009%0009%0009%0009samples[i]%0020=%0020new%0020byte[0
+KEY 13220 INSERT 1260 LieroSoundBank.java ];%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020static%0020Liero
+KEY 13240 INSERT 1296 LieroSoundBank.java SoundBank%0020load(Path%0020sndPath)%0020throws%0020
+KEY 13260 INSERT 1332 LieroSoundBank.java IOException%0020{%000A%0009%0009return%0020new%0020LieroSoun
+KEY 13280 INSERT 1368 LieroSoundBank.java dBank(Files.readAllBytes(sndPath));%000A
+KEY 13300 INSERT 1404 LieroSoundBank.java %0009}%000A%000A%0009public%0020int%0020count()%0020{%000A%0009%0009return%0020s
+KEY 13320 INSERT 1440 LieroSoundBank.java amples.length;%000A%0009}%000A}%000A
+KEY 13340 INSERT 0 LieroSprites.java package%0020project;%000A%000Aimport%0020java.io.IOE
+KEY 13360 INSERT 36 LieroSprites.java xception;%000Aimport%0020java.nio.file.Files
+KEY 13380 INSERT 72 LieroSprites.java ;%000Aimport%0020java.nio.file.Path;%000Aimport%0020
+KEY 13400 INSERT 108 LieroSprites.java java.util.Random;%000A%000A/**%000A%0020*%0020Loads%0020Lier
+KEY 13420 INSERT 144 LieroSprites.java o%00201.33%0020sprite%0020sheets%0020from%0020LIERO.CHR%0020
+KEY 13440 INSERT 180 LieroSprites.java (35,028%0020bytes).%000A%0020*%0020Sprites%0020in%0020LIERO.
+KEY 13460 INSERT 216 LieroSprites.java CHR%0020are%0020stored%0020column-major%0020(x%0020outer
+KEY 13480 INSERT 252 LieroSprites.java ,%0020y%0020inner),%0020so%0020this%0020loader%000A%0020*%0020transp
+KEY 13500 INSERT 288 LieroSprites.java oses%0020them%0020into%0020row-major%0020buffers%0020so%0020
+KEY 13520 INSERT 324 LieroSprites.java worms,%0020crosshairs,%0020stones,%0020and%0020explo
+KEY 13540 INSERT 360 LieroSprites.java sions%000A%0020*%0020render%0020completely%0020upright.%000A
+KEY 13560 INSERT 396 LieroSprites.java %0020*/%000Apublic%0020final%0020class%0020LieroSprites%0020
+KEY 13580 INSERT 432 LieroSprites.java {%000A%000A%0009public%0020final%0020byte[][]%0020large%0020=%0020ne
+KEY 13600 INSERT 468 LieroSprites.java w%0020byte[110][16%0020*%002016];%000A%0009public%0020final%0020
+KEY 13620 INSERT 504 LieroSprites.java byte[][]%0020small%0020=%0020new%0020byte[130][7%0020*%00207
+KEY 13640 INSERT 540 LieroSprites.java ];%000A%0009public%0020final%0020byte[][]%0020text%0020=%0020new
+KEY 13660 INSERT 576 LieroSprites.java %0020byte[30][4%0020*%00204];%000A%0009//%0020wormSprites[wo
+KEY 13680 INSERT 612 LieroSprites.java rmIdx%00200..1][dir%00200=left,1=right][fram
+KEY 13700 INSERT 648 LieroSprites.java e%00200..20]%0020->%002016x16%0020upright%0020pixels%000A%0009pu
+KEY 13720 INSERT 684 LieroSprites.java blic%0020final%0020byte[][][][]%0020worm%0020=%0020new%0020b
+KEY 13740 INSERT 720 LieroSprites.java yte[2][2][21][16%0020*%002016];%000A%0009//%0020fireCone
+KEY 13760 INSERT 756 LieroSprites.java [dir%00200=left,1=right][ang%00200..6]%0020->%002016
+KEY 13780 INSERT 792 LieroSprites.java x16%000A%0009public%0020final%0020byte[][][]%0020fireCon
+KEY 13800 INSERT 828 LieroSprites.java e%0020=%0020new%0020byte[2][7][16%0020*%002016];%000A%000A%0009priva
+KEY 13820 INSERT 864 LieroSprites.java te%0020LieroSprites(byte[]%0020chr,%0020long%0020see
+KEY 13840 INSERT 900 LieroSprites.java d)%0020{%000A%0009%0009if%0020(chr.length%0020<%002035028)%0020{%000A%0009%0009%0009
+KEY 13860 INSERT 936 LieroSprites.java throw%0020new%0020IllegalArgumentException("
+KEY 13880 INSERT 972 LieroSprites.java LIERO.CHR%0020truncated:%0020"%0020+%0020chr.length)
+KEY 13900 INSERT 1008 LieroSprites.java ;%000A%0009%0009}%000A%0009%0009int%0020pos%0020=%002010;%0020//%002010-byte%0020hea
+KEY 13920 INSERT 1044 LieroSprites.java der%0020("Liero\0\2\x10\x10\x6e")%000A%0009%0009pos%0020
+KEY 13940 INSERT 1080 LieroSprites.java =%0020readSheetColumnMajor(chr,%0020pos,%0020lar
+KEY 13960 INSERT 1116 LieroSprites.java ge,%002016,%002016);%000A%0009%0009pos%0020+=%00204;%000A%0009%0009pos%0020=%0020rea
+KEY 13980 INSERT 1152 LieroSprites.java dSheetColumnMajor(chr,%0020pos,%0020small,%00207
+KEY 14000 INSERT 1188 LieroSprites.java ,%00207);%000A%0009%0009pos%0020+=%00204;%000A%0009%0009readSheetColumnM
+KEY 14020 INSERT 1224 LieroSprites.java ajor(chr,%0020pos,%0020text,%00204,%00204);%000A%000A%0009%0009//%0020Po
+KEY 14040 INSERT 1260 LieroSprites.java pulate%0020procedural%0020dirt/background%0020te
+KEY 14060 INSERT 1296 LieroSprites.java xture%0020sprites%0020(73,%002074,%002082,%002083,%002087,%00208
+KEY 14080 INSERT 1332 LieroSprites.java 8)%0020as%0020LIERO.EXE%0020does%000A%0009%0009Random%0020rng%0020=%0020
+KEY 14100 INSERT 1368 LieroSprites.java new%0020Random(seed);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 14120 INSERT 1404 LieroSprites.java i%0020<%0020256;%0020i++)%0020{%000A%0009%0009%0009large[73][i]%0020=%0020(b
+KEY 14140 INSERT 1440 LieroSprites.java yte)%0020(rng.nextInt(4)%0020+%0020160);%000A%0009%0009%0009larg
+KEY 14160 INSERT 1476 LieroSprites.java e[74][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+%0020
+KEY 14180 INSERT 1512 LieroSprites.java 160);%000A%0009%0009%0009large[87][i]%0020=%0020(byte)%0020(rng.
+KEY 14200 INSERT 1548 LieroSprites.java nextInt(4)%0020+%002012);%000A%0009%0009%0009large[88][i]%0020=%0020
+KEY 14220 INSERT 1584 LieroSprites.java (byte)%0020(rng.nextInt(4)%0020+%002012);%000A%0009%0009%0009lar
+KEY 14240 INSERT 1620 LieroSprites.java ge[82][i]%0020=%0020(byte)%0020(rng.nextInt(4)%0020+
+KEY 14260 INSERT 1656 LieroSprites.java %002094);%000A%0009%0009%0009large[83][i]%0020=%0020(byte)%0020(rng.
+KEY 14280 INSERT 1692 LieroSprites.java nextInt(4)%0020+%002094);%000A%0009%0009}%000A%000A%0009%0009//%0020Build%0020up
+KEY 14300 INSERT 1728 LieroSprites.java right%0020worm%0020sprites%0020for%0020both%0020directio
+KEY 14320 INSERT 1764 LieroSprites.java ns%0020and%0020both%0020worm%0020color%0020ranges%0020(30..3
+KEY 14340 INSERT 1800 LieroSprites.java 4%0020vs%002039..43)%000A%0009%0009for%0020(int%0020f%0020=%00200;%0020f%0020<%00202
+KEY 14360 INSERT 1836 LieroSprites.java 1;%0020f++)%0020{%000A%0009%0009%0009byte[]%0020src%0020=%0020large[16%0020+
+KEY 14380 INSERT 1872 LieroSprites.java %0020f];%000A%0009%0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%002016;%0020y++)
+KEY 14400 INSERT 1908 LieroSprites.java %0020{%000A%0009%0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%002016;%0020x++)%0020
+KEY 14420 INSERT 1944 LieroSprites.java {%000A%0009%0009%0009%0009%0009int%0020pix%0020=%0020src[y%0020*%002016%0020+%0020x]%0020&%00200
+KEY 14440 INSERT 1980 LieroSprites.java xFF;%000A%0009%0009%0009%0009%0009worm[0][1][f][y%0020*%002016%0020+%0020x]%0020
+KEY 14460 INSERT 2016 LieroSprites.java =%0020(byte)%0020pix;%000A%0009%0009%0009%0009%0009if%0020(x%0020==%002015)%0020{%000A%0009%0009
+KEY 14480 INSERT 2052 LieroSprites.java %0009%0009%0009%0009worm[0][0][f][y%0020*%002016%0020+%002015]%0020=%00200;%000A
+KEY 14500 INSERT 2088 LieroSprites.java %0009%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009%0009worm[0][0][f][y%0020
+KEY 14520 INSERT 2124 LieroSprites.java *%002016%0020+%0020(14%0020-%0020x)]%0020=%0020(byte)%0020pix;%000A%0009%0009%0009%0009%0009
+KEY 14540 INSERT 2160 LieroSprites.java }%000A%0009%0009%0009%0009%0009int%0020p2%0020=%0020(pix%0020>=%002030%0020&&%0020pix%0020<=
+KEY 14560 INSERT 2196 LieroSprites.java %002034)%0020?%0020(pix%0020+%00209)%0020:%0020pix;%000A%0009%0009%0009%0009%0009worm[1]
+KEY 14580 INSERT 2232 LieroSprites.java [1][f][y%0020*%002016%0020+%0020x]%0020=%0020(byte)%0020p2;%000A%0009%0009%0009%0009
+KEY 14600 INSERT 2268 LieroSprites.java %0009if%0020(x%0020==%002015)%0020{%000A%0009%0009%0009%0009%0009%0009worm[1][0][f][
+KEY 14620 INSERT 2304 LieroSprites.java y%0020*%002016%0020+%002015]%0020=%00200;%000A%0009%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009
+KEY 14640 INSERT 2340 LieroSprites.java %0009%0009worm[1][0][f][y%0020*%002016%0020+%0020(14%0020-%0020x)]%0020=
+KEY 14660 INSERT 2376 LieroSprites.java %0020(byte)%0020p2;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009
+KEY 14680 INSERT 2412 LieroSprites.java %0009//%0020Build%0020left/right%0020fire%0020cone%0020muzzl
+KEY 14700 INSERT 2448 LieroSprites.java e%0020flash%0020sprites%0020from%0020large[9..15]%000A%0009%0009
+KEY 14720 INSERT 2484 LieroSprites.java for%0020(int%0020a%0020=%00200;%0020a%0020<%00207;%0020a++)%0020{%000A%0009%0009%0009byt
+KEY 14740 INSERT 2520 LieroSprites.java e[]%0020src%0020=%0020large[9%0020+%0020a];%000A%0009%0009%0009for%0020(int%0020
+KEY 14760 INSERT 2556 LieroSprites.java y%0020=%00200;%0020y%0020<%002016;%0020y++)%0020{%000A%0009%0009%0009%0009for%0020(int%0020x
+KEY 14780 INSERT 2592 LieroSprites.java %0020=%00200;%0020x%0020<%002016;%0020x++)%0020{%000A%0009%0009%0009%0009%0009byte%0020pix%0020=
+KEY 14800 INSERT 2628 LieroSprites.java %0020src[y%0020*%002016%0020+%0020x];%000A%0009%0009%0009%0009%0009fireCone[1][a
+KEY 14820 INSERT 2664 LieroSprites.java ][y%0020*%002016%0020+%0020x]%0020=%0020pix;%000A%0009%0009%0009%0009%0009if%0020(x%0020==%00201
+KEY 14840 INSERT 2700 LieroSprites.java 5)%0020{%000A%0009%0009%0009%0009%0009%0009fireCone[0][a][y%0020*%002016%0020+%00201
+KEY 14860 INSERT 2736 LieroSprites.java 5]%0020=%00200;%000A%0009%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009%0009fireCone
+KEY 14880 INSERT 2772 LieroSprites.java [0][a][y%0020*%002016%0020+%0020(14%0020-%0020x)]%0020=%0020pix;%000A%0009%0009%0009
+KEY 14900 INSERT 2808 LieroSprites.java %0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020stat
+KEY 14920 INSERT 2844 LieroSprites.java ic%0020int%0020readSheetColumnMajor(byte[]%0020c
+KEY 14940 INSERT 2880 LieroSprites.java hr,%0020int%0020pos,%0020byte[][]%0020out,%0020int%0020w,%0020in
+KEY 14960 INSERT 2916 LieroSprites.java t%0020h)%0020{%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020out.len
+KEY 14980 INSERT 2952 LieroSprites.java gth;%0020i++)%0020{%000A%0009%0009%0009byte[]%0020dst%0020=%0020out[i];%000A
+KEY 15000 INSERT 2988 LieroSprites.java %0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%0020w;%0020x++)%0020{%000A%0009%0009%0009
+KEY 15020 INSERT 3024 LieroSprites.java %0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020h;%0020y++)%0020{%000A%0009%0009%0009%0009%0009
+KEY 15040 INSERT 3060 LieroSprites.java dst[y%0020*%0020w%0020+%0020x]%0020=%0020chr[pos++];%000A%0009%0009%0009%0009}%000A%0009
+KEY 15060 INSERT 3096 LieroSprites.java %0009%0009}%000A%0009%0009}%000A%0009%0009return%0020pos;%000A%0009}%000A%000A%0009public%0020st
+KEY 15080 INSERT 3132 LieroSprites.java atic%0020LieroSprites%0020load(Path%0020chrPath,
+KEY 15100 INSERT 3168 LieroSprites.java %0020long%0020seed)%0020throws%0020IOException%0020{%000A%0009%0009r
+KEY 15120 INSERT 3204 LieroSprites.java eturn%0020new%0020LieroSprites(Files.readAll
+KEY 15140 INSERT 3240 LieroSprites.java Bytes(chrPath),%0020seed);%000A%0009}%000A}%000A
+KEY 15160 INSERT 0 UiLayout.java package%0020project;%000A%000Aimport%0020compactui.C
+KEY 15180 INSERT 36 UiLayout.java ompactUi;%000Aimport%0020java.util.function.
+KEY 15200 INSERT 72 UiLayout.java BiConsumer;%000A%000A/**%000A%0020*%0020Declarative%0020Comp
+KEY 15220 INSERT 108 UiLayout.java actUi%0020layout%0020for%0020Liero%00201%2153%0020(decompile
+KEY 15240 INSERT 144 UiLayout.java d%0020from%0020Liero%00201.33).%000A%0020*/%000Apublic%0020final
+KEY 15260 INSERT 180 UiLayout.java %0020class%0020UiLayout%0020{%000A%0009public%0020static%0020fin
+KEY 15280 INSERT 216 UiLayout.java al%0020String%0020WINDOW_TITLE%0020=%0020"LIERO%00201%2153";
+KEY 15300 INSERT 252 UiLayout.java %000A%0009public%0020static%0020final%0020int%0020WINDOW_WID
+KEY 15320 INSERT 288 UiLayout.java TH%0020=%0020320;%000A%0009public%0020static%0020final%0020int%0020W
+KEY 15340 INSERT 324 UiLayout.java INDOW_HEIGHT%0020=%0020200;%000A%0009public%0020static%0020f
+KEY 15360 INSERT 360 UiLayout.java inal%0020int%0020WIDGET_COUNT%0020=%00200;%000A%000A%0009private
+KEY 15380 INSERT 396 UiLayout.java %0020UiLayout()%0020{}%000A%000A%0009public%0020static%0020Compa
+KEY 15400 INSERT 432 UiLayout.java ctUi.Window%0020build(BiConsumer<String,
+KEY 15420 INSERT 468 UiLayout.java %0020Object>%0020onControl)%0020{%000A%0009%0009return%0020Compa
+KEY 15440 INSERT 504 UiLayout.java ctUi.window(WINDOW_TITLE,%0020WINDOW_WID
+KEY 15460 INSERT 540 UiLayout.java TH,%0020WINDOW_HEIGHT);%000A%0009}%000A}%000A
+COMMIT_END

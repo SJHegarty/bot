@@ -59,7 +59,8 @@ public final class LieroSprites {
 		BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
 		for (int y = 0; y < size; y++) {
 			for (int x = 0; x < size; x++) {
-				int idx = raw[off + y * size + x] & 0xFF;
+				// LIERO.CHR stores each sprite column-major (top-to-bottom within a column), so transpose on read.
+				int idx = raw[off + x * size + y] & 0xFF;
 				if (idx == 0) continue;
 				if (shift != 0 && idx >= 30 && idx <= 34) idx += shift;
 				int dx = flipX ? (size == 16 ? (x == 15 ? 15 : 14 - x) : size - 1 - x) : x;
