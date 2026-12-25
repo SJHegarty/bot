@@ -369,6 +369,22 @@ public abstract class Actor {
 
 	/** Predator: patrols, chases prey it sees, and lunges to strike when close. */
 	public static final class Hunter extends Actor {
+		/** World heading toward the last seen prey (for pursuit bank shots after losing sight). */
+		public double lastPreyHeading;
+		public int lastPreyId = -1;
+		/** Seconds of pursuit memory left after the prey left the vision cone. */
+		public double preyMemory;
+		public int lasersFired;
+		public int laserHits;
+		/**
+		 * Pending laser request for this tick (-2 = none, -1 = probing bank shot, otherwise target id).
+		 * The compositor resolves it right after thinking, because the ExecutionDag queues the
+		 * {@code sensor:sweep} / {@code combat:resolve} events fired from inside the daemon tick until the
+		 * tick handler returns, so intents recorded on a PerspectiveView are wiped by the deferred sweep.
+		 */
+		public int pendingLaser = -2;
+		public static final int NO_LASER = -2;
+
 		public Hunter(int id, String name, double x, double y, double heading, long seed) {
 			super(id, Kind.HUNTER, name, x, y, heading, seed);
 			radius = 12;
@@ -381,8 +397,14 @@ public abstract class Actor {
 				if (c.kind() != PerspectiveView.TargetKind.SCOUT && c.kind() != PerspectiveView.TargetKind.FORAGER) continue;
 				if (prey == null || c.distance() < prey.distance()) prey = c;
 			}
+			pendingLaser = NO_LASER;
+			preyMemory = Math.max(0, preyMemory - dt);
 			if (prey != null) {
+				lastPreyHeading = PerspectiveView.wrapAngle(heading + prey.bearing());
+				lastPreyId = prey.id();
+				preyMemory = 3.0;
 				steerToward(heading + prey.bearing(), dt, 5.0);
+				boolean locked = Math.abs(prey.bearing()) < 0.10;
 				if (prey.distance() < 48) {
 					aiState = "LUNGE";
 					moveIntent = 1.35;
@@ -393,14 +415,34 @@ public abstract class Actor {
 						actionFlash = 1;
 					}
 				} else {
-					aiState = "CHASE";
+					aiState = locked ? "LASER LOCK" : "CHASE";
 					moveIntent = 1.0;
+				}
+				// Locked on a visible target: fire the bouncing laser (claws stay a close-range backup).
+				if (locked && cooldown <= 0) {
+					view.requestLaser(prey.id());
+					pendingLaser = prey.id();
+					cooldown = 0.9;
+					shots++;
+					actionFlash = 1;
+				}
+			} else if (preyMemory > 0) {
+				// Lost sight around a corner: pursue the last known heading and fire probing bank shots.
+				aiState = "BANK SHOT";
+				steerToward(lastPreyHeading, dt, 4.0);
+				moveIntent = 0.9;
+				if (cooldown <= 0 && Math.abs(PerspectiveView.wrapAngle(lastPreyHeading - heading)) < 0.3) {
+					view.requestLaser(-1);
+					pendingLaser = -1;
+					cooldown = 1.1;
+					shots++;
+					actionFlash = 1;
 				}
 			} else {
 				aiState = "PATROL";
 				wander(view, dt, 0.6);
 			}
-			if (view.wallAhead(28) && prey == null) steerToward(heading + Math.PI * 0.6 * scanDir, dt, 4);
+			if (view.wallAhead(28) && prey == null && preyMemory <= 0) steerToward(heading + Math.PI * 0.6 * scanDir, dt, 4);
 		}
 
 		@Override
@@ -415,6 +457,16 @@ public abstract class Actor {
 			for (int i = 1; i <= 6; i++) tail.lineTo(-8 - i * 2.2, Math.sin(phase * 10 - i * 0.8) * 3.0);
 			g.draw(tail);
 			glow(g, kind.color, 16, 0.12f + 0.2f * (float) l);
+			// Laser muzzle: twin emitter prongs that flare white-hot right after a shot.
+			double flash = Math.max(0, actionFlash);
+			g.setColor(kind.color.brighter());
+			g.setStroke(new BasicStroke(1.8f));
+			g.drawLine(12, 3, 19, 3);
+			g.drawLine(12, -3, 19, -3);
+			if (flash > 0.3) {
+				g.setColor(new Color(1f, 0.85f, 1f, (float) Math.min(1, flash)));
+				g.fill(new Ellipse2D.Double(17, -3.5, 7, 7));
+			}
 			AffineTransform old = g.getTransform();
 			g.scale(stretch, 1 / Math.sqrt(stretch));
 			Path2D body = poly(14, 0, 2, 8, -8, 6, -8, -6, 2, -8);

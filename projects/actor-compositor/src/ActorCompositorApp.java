@@ -251,6 +251,7 @@ public final class ActorCompositorApp implements StudioApp {
 			g.draw(new java.awt.geom.Line2D.Double(fx.x0, fx.y0, fx.x1, fx.y1));
 			g.fill(new Ellipse2D.Double(fx.x1 - 5, fx.y1 - 5, 10, 10));
 		}
+		for (LaserBeam lb : arena.lasers) drawLaser(g, lb, 1.0);
 		for (Actor a : arena.actors) a.paint(g, a == sel);
 		g.setFont(FONT_SMALL.deriveFont(11f));
 		for (Actor a : arena.actors) {
@@ -266,6 +267,56 @@ public final class ActorCompositorApp implements StudioApp {
 		g.setStroke(new BasicStroke(2f));
 		g.draw(new Rectangle2D.Double(0, 0, Arena.WIDTH, Arena.HEIGHT));
 		g.setTransform(old);
+	}
+
+	/** Draws a bouncing laser: crimson bloom, magenta mid-beam, white-hot core, spark rings at bounces / impacts. */
+	static void drawLaser(Graphics2D g, LaserBeam lb, double scaleHint) {
+		double a = lb.alpha();
+		if (a <= 0) return;
+		java.awt.Stroke oldStroke = g.getStroke();
+		float[][] layers = {
+			{11f, 1.0f, 0.10f, 0.30f, 0.22f},
+			{6f, 1.0f, 0.18f, 0.45f, 0.45f},
+			{3f, 1.0f, 0.30f, 0.85f, 0.85f},
+			{1.3f, 1.0f, 0.96f, 1.0f, 1.0f},
+		};
+		for (float[] L : layers) {
+			g.setStroke(new BasicStroke(L[0], BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+			g.setColor(new Color(L[1], L[2], L[3], (float) Math.min(1, L[4] * (0.25 + 0.75 * a))));
+			for (LaserBeam.Segment s : lb.segments()) {
+				g.draw(new java.awt.geom.Line2D.Double(s.x0(), s.y0(), s.x1(), s.y1()));
+			}
+		}
+		// Spark rings at wall bounces.
+		double grow = (1 - a) * 10;
+		for (LaserBeam.Bounce b : lb.bounces()) {
+			sparkRing(g, b.x(), b.y(), 5 + grow, a, new Color(0xFF5CE0));
+		}
+		// Impact flare on a struck actor, or a small scorch ring where the beam finally died on a wall.
+		if (lb.hitActor()) {
+			sparkRing(g, lb.hitX, lb.hitY, 8 + grow * 1.4, a, new Color(0xFFB0F0));
+			g.setColor(new Color(1f, 0.95f, 1f, (float) a));
+			g.fill(new Ellipse2D.Double(lb.hitX - 4, lb.hitY - 4, 8, 8));
+		} else if (!lb.segments().isEmpty()) {
+			sparkRing(g, lb.endX(), lb.endY(), 3 + grow * 0.6, a * 0.8, new Color(0xFF3B6C));
+		}
+		// Muzzle flash.
+		if (!lb.segments().isEmpty() && a > 0.5) {
+			LaserBeam.Segment s0 = lb.segments().get(0);
+			g.setColor(new Color(1f, 0.9f, 1f, (float) ((a - 0.5) * 2)));
+			g.fill(new Ellipse2D.Double(s0.x0() - 5, s0.y0() - 5, 10, 10));
+		}
+		g.setStroke(oldStroke);
+	}
+
+	static void sparkRing(Graphics2D g, double x, double y, double r, double a, Color c) {
+		g.setColor(new Color(c.getRed() / 255f, c.getGreen() / 255f, c.getBlue() / 255f, (float) Math.min(1, 0.25 * a)));
+		g.fill(new Ellipse2D.Double(x - r * 1.8, y - r * 1.8, r * 3.6, r * 3.6));
+		g.setStroke(new BasicStroke(2f));
+		g.setColor(new Color(c.getRed() / 255f, c.getGreen() / 255f, c.getBlue() / 255f, (float) Math.min(1, 0.9 * a)));
+		g.draw(new Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+		g.setColor(new Color(1f, 1f, 1f, (float) Math.min(1, a)));
+		g.fill(new Ellipse2D.Double(x - 2.2, y - 2.2, 4.4, 4.4));
 	}
 
 	// ---- Radiance Cascades GI rendering ------------------------------------------------------------
@@ -489,6 +540,11 @@ public final class ActorCompositorApp implements StudioApp {
 					}
 				}
 			}
+			// Laser segments the inspected actor can actually see (its own shots included).
+			for (LaserBeam lb : arena.lasers) {
+				LaserBeam local = visibleLaserInLocalFrame(lb, sel);
+				if (local != null) drawLaser(g, local, scale);
+			}
 			// Observer glyph at the origin.
 			g.setColor(sel.color());
 			g.fill(Actor.poly(12, 0, -7, 7, -3, 0, -7, -7));
@@ -523,6 +579,60 @@ public final class ActorCompositorApp implements StudioApp {
 		g.setFont(FONT_SMALL);
 		g.setColor(CompactUi.TEXT_DIM);
 		g.drawString("fog-of-war: only this actor's cone + line of sight", vx + 8, vy + 14);
+	}
+
+	/**
+	 * Projects the parts of a laser beam visible to {@code observer} (line of sight from the observer to a
+	 * sample on the segment, within extended vision range) into the observer's local frame. Returns null if
+	 * nothing of the beam is visible.
+	 */
+	LaserBeam visibleLaserInLocalFrame(LaserBeam lb, Actor observer) {
+		if (!observer.alive) return null;
+		double c = Math.cos(-observer.heading), sn = Math.sin(-observer.heading);
+		LaserBeam out = new LaserBeam(lb.shooterId, lb.shooterName, lb.maxLife);
+		out.ttl = lb.ttl;
+		boolean any = false;
+		for (LaserBeam.Segment s : lb.segments()) {
+			int n = Math.max(2, (int) Math.ceil(s.length() / 6));
+			int runStart = -1;
+			for (int k = 0; k <= n; k++) {
+				double t = (double) k / n;
+				double px = s.x0() + (s.x1() - s.x0()) * t, py = s.y0() + (s.y1() - s.y0()) * t;
+				boolean vis = laserPointVisible(observer, px, py);
+				if (vis && runStart < 0) runStart = k;
+				if (runStart >= 0 && (!vis || k == n)) {
+					int runEnd = vis ? k : k - 1;
+					double ta = (double) runStart / n, tb = (double) runEnd / n;
+					double ax = s.x0() + (s.x1() - s.x0()) * ta, ay = s.y0() + (s.y1() - s.y0()) * ta;
+					double bx = s.x0() + (s.x1() - s.x0()) * tb, by = s.y0() + (s.y1() - s.y0()) * tb;
+					double dax = ax - observer.x, day = ay - observer.y, dbx = bx - observer.x, dby = by - observer.y;
+					out.addLocalSegment(dax * c - day * sn, dax * sn + day * c, dbx * c - dby * sn, dbx * sn + dby * c,
+							s.dx() * c - s.dy() * sn, s.dx() * sn + s.dy() * c);
+					any = true;
+					runStart = -1;
+				}
+			}
+		}
+		for (LaserBeam.Bounce b : lb.bounces()) {
+			if (!laserPointVisible(observer, b.x(), b.y())) continue;
+			double dx = b.x() - observer.x, dy = b.y() - observer.y;
+			out.addBounceLocal(dx * c - dy * sn, dx * sn + dy * c);
+			any = true;
+		}
+		if (lb.hitActor() && laserPointVisible(observer, lb.hitX, lb.hitY)) {
+			double dx = lb.hitX - observer.x, dy = lb.hitY - observer.y;
+			out.hitActorId = lb.hitActorId;
+			out.hitX = dx * c - dy * sn;
+			out.hitY = dx * sn + dy * c;
+			any = true;
+		}
+		return any ? out : null;
+	}
+
+	/** A laser sample is visible if it is within extended vision range and not hidden behind an obstacle. */
+	boolean laserPointVisible(Actor observer, double px, double py) {
+		if (Math.hypot(px - observer.x, py - observer.y) > observer.kind.visionRange * 1.6) return false;
+		return !arena.occluded(observer.x, observer.y, px, py);
 	}
 
 	static Color contactColor(PerspectiveView.TargetKind k) {

@@ -20,7 +20,7 @@ public final class PerspectiveView {
 	/** An obstacle corner / wall sample visible to the actor, in actor-local coordinates. */
 	public record WallPoint(double localX, double localY, double distance) {}
 
-	public enum IntentKind { FIRE, STRIKE, COLLECT, TAG }
+	public enum IntentKind { FIRE, STRIKE, COLLECT, TAG, LASER }
 
 	public record Intent(IntentKind kind, int targetId) {}
 
@@ -124,6 +124,11 @@ public final class PerspectiveView {
 
 	public void requestTag(int targetId) {
 		intents.add(new Intent(IntentKind.TAG, targetId));
+	}
+
+	/** Hunter laser: fire a wall-bouncing beam along the actor's current heading (targetId -1 = probing bank shot). */
+	public void requestLaser(int targetId) {
+		intents.add(new Intent(IntentKind.LASER, targetId));
 	}
 
 	public static double wrapAngle(double a) {

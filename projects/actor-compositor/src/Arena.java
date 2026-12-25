@@ -94,6 +94,11 @@ public final class Arena {
 		obstacles.clear();
 		resources.clear();
 		effects.clear();
+		lasers.clear();
+		laserShots = 0;
+		laserBounces = 0;
+		laserHits = 0;
+		laserBankShots = 0;
 		perspectives.clear();
 		ticks = 0;
 		disposed = false;
@@ -220,6 +225,14 @@ public final class Arena {
 			a.moveIntent = 0;
 			a.think(view, dt);
 		}
+		// Hunter lasers are resolved immediately (see Actor.Hunter.pendingLaser).
+		for (Actor a : actors) {
+			if (a instanceof Actor.Hunter h && a.alive && h.pendingLaser != Actor.Hunter.NO_LASER) {
+				int target = h.pendingLaser;
+				h.pendingLaser = Actor.Hunter.NO_LASER;
+				fireLaser(h, target);
+			}
+		}
 		dag.fire("combat:resolve");
 		for (Actor a : actors) {
 			a.animPhase += dt;
@@ -248,6 +261,7 @@ public final class Arena {
 			}
 		}
 		effects.removeIf(fx -> (fx.life -= dt) <= 0);
+		lasers.removeIf(lb -> (lb.ttl -= dt) <= 0);
 		updateRadiance();
 	}
 
@@ -279,6 +293,16 @@ public final class Arena {
 			double fade = Math.max(0, fx.life / fx.maxLife);
 			radiance.addEmitterSegment(fx.x0, fx.y0, fx.x1, fx.y1, 16,
 					fx.color.getRed() / 255.0, fx.color.getGreen() / 255.0, fx.color.getBlue() / 255.0, 3.0 * fade);
+		}
+		for (LaserBeam lb : lasers) {
+			double fade = lb.alpha();
+			for (LaserBeam.Segment s : lb.segments()) {
+				radiance.addEmitterSegment(s.x0(), s.y0(), s.x1(), s.y1(), 18, 1.0, 0.12, 0.42, 2.4 * fade);
+			}
+			for (LaserBeam.Bounce bnc : lb.bounces()) {
+				radiance.addEmitter(bnc.x(), bnc.y(), 26, 1.0, 0.25, 0.85, 7.0 * fade);
+			}
+			if (lb.hitActor()) radiance.addEmitter(lb.hitX, lb.hitY, 28, 1.0, 0.35, 0.7, 8.0 * fade);
 		}
 		radiance.solve();
 		radianceMillis = radiance.lastSolveMillis();
@@ -437,6 +461,10 @@ public final class Arena {
 						a.score++;
 						effects.add(new Effect(a.x, a.y, target.x, target.y, new java.awt.Color(0x4FD8FF), 0.3));
 					}
+					case LASER -> {
+						// Resolved immediately after thinking via Actor.Hunter.pendingLaser (the deferred
+						// sensor:sweep would otherwise rebuild the perspectives before this listener runs).
+					}
 					case COLLECT -> {
 						for (Resource r : resources) {
 							if (r.id == in.targetId() && r.available && Math.hypot(r.x - a.x, r.y - a.y) < 26) {
@@ -457,6 +485,209 @@ public final class Arena {
 		target.alive = false;
 		target.respawnTimer = 4;
 		by.score++;
+	}
+
+
+	// ---- Hunter wall-bouncing lasers ---------------------------------------------------------------
+
+	public static final int LASER_MAX_BOUNCES = 4;
+	public static final double LASER_MAX_LENGTH = 1100;
+	public static final double LASER_LIFE = 0.4;
+	public static final int LASER_DAMAGE = 22;
+	private static final double LASER_EPS = 0.05;
+
+	/** Active (fading) Hunter laser beams. */
+	public final List<LaserBeam> lasers = new ArrayList<>();
+	public int laserShots;
+	public int laserBounces;
+	public int laserHits;
+	public int laserBankShots;
+
+	/** Result of one ray segment query: distance, outward surface normal, and actor hit (null for walls). */
+	private static final class RayHit {
+		double t = Double.POSITIVE_INFINITY;
+		double nx;
+		double ny;
+		Actor actor;
+	}
+
+	/**
+	 * Traces a specular bouncing laser from {@code shooter}'s muzzle along the unit direction (dx, dy).
+	 * Hits arena bounds, rectangular obstacles (slab test, exact face normal) and other living actors
+	 * (circle test). Walls reflect the beam (up to {@link #LASER_MAX_BOUNCES} times, total length capped
+	 * at {@link #LASER_MAX_LENGTH}); an actor terminates it. Pure geometry: no damage is applied here.
+	 */
+	public LaserBeam traceBouncingLaser(Actor shooter, double dx, double dy) {
+		double len = Math.hypot(dx, dy);
+		if (len < 1e-9) {
+			dx = Math.cos(shooter.heading);
+			dy = Math.sin(shooter.heading);
+		} else {
+			dx /= len;
+			dy /= len;
+		}
+		LaserBeam beam = new LaserBeam(shooter.id, shooter.name, LASER_LIFE);
+		double ox = shooter.x + dx * (shooter.radius + 4);
+		double oy = shooter.y + dy * (shooter.radius + 4);
+		double remaining = LASER_MAX_LENGTH;
+		int bounces = 0;
+		for (int guard = 0; guard < LASER_MAX_BOUNCES + 2 && remaining > 1e-3; guard++) {
+			RayHit hit = closestHit(shooter, ox, oy, dx, dy);
+			if (hit.t > remaining || Double.isInfinite(hit.t)) {
+				beam.addSegment(ox, oy, ox + dx * remaining, oy + dy * remaining, dx, dy);
+				break;
+			}
+			double hx = ox + dx * hit.t, hy = oy + dy * hit.t;
+			beam.addSegment(ox, oy, hx, hy, dx, dy);
+			remaining -= hit.t;
+			if (hit.actor != null) {
+				beam.hitActorId = hit.actor.id;
+				beam.hitActorName = hit.actor.name;
+				beam.hitX = hx;
+				beam.hitY = hy;
+				break;
+			}
+			if (bounces >= LASER_MAX_BOUNCES) break;
+			beam.addBounce(hx, hy, hit.nx, hit.ny);
+			bounces++;
+			// Specular reflection: d' = d - 2 (d . n) n.
+			double dot = dx * hit.nx + dy * hit.ny;
+			double rx = dx - 2 * dot * hit.nx;
+			double ry = dy - 2 * dot * hit.ny;
+			double rl = Math.hypot(rx, ry);
+			dx = rx / rl;
+			dy = ry / rl;
+			// Nudge off the surface along the outward normal (and onward along the reflected ray).
+			double side = (hit.nx * dx + hit.ny * dy) >= 0 ? 1 : -1;
+			ox = hx + hit.nx * side * LASER_EPS + dx * LASER_EPS;
+			oy = hy + hit.ny * side * LASER_EPS + dy * LASER_EPS;
+		}
+		return beam;
+	}
+
+	private RayHit closestHit(Actor shooter, double ox, double oy, double dx, double dy) {
+		RayHit best = new RayHit();
+		// Arena outer walls.
+		if (dx > 1e-12) considerWall(best, (WIDTH - ox) / dx, 1, 0);
+		if (dx < -1e-12) considerWall(best, (0 - ox) / dx, -1, 0);
+		if (dy > 1e-12) considerWall(best, (HEIGHT - oy) / dy, 0, 1);
+		if (dy < -1e-12) considerWall(best, (0 - oy) / dy, 0, -1);
+		// Rectangular obstacles.
+		for (Rectangle2D.Double o : obstacles) slabHit(best, ox, oy, dx, dy, o.x, o.y, o.x + o.width, o.y + o.height);
+		// Other living actors (never the shooter).
+		for (Actor b : actors) {
+			if (b == shooter || b.id == shooter.id || !b.alive) continue;
+			double mx = ox - b.x, my = oy - b.y;
+			double bq = mx * dx + my * dy;
+			double cq = mx * mx + my * my - b.radius * b.radius;
+			double disc = bq * bq - cq;
+			if (disc < 0) continue;
+			double sq = Math.sqrt(disc);
+			double t = -bq - sq;
+			if (t <= 1e-6) t = cq < 0 ? 0 : -bq + sq; // origin inside the circle
+			if (t < -1e-6) continue;
+			t = Math.max(0, t);
+			if (t <= best.t + 1e-4) {
+				best.t = t;
+				best.actor = b;
+				double px = ox + dx * t - b.x, py = oy + dy * t - b.y;
+				double pl = Math.max(1e-9, Math.hypot(px, py));
+				best.nx = px / pl;
+				best.ny = py / pl;
+			}
+		}
+		return best;
+	}
+
+	private static void considerWall(RayHit best, double t, double nx, double ny) {
+		if (t > 1e-6 && t < best.t) {
+			best.t = t;
+			best.nx = nx;
+			best.ny = ny;
+			best.actor = null;
+		}
+	}
+
+	/** Slab intersection of a ray with an axis-aligned box; records the entry face and its outward normal. */
+	private static void slabHit(RayHit best, double ox, double oy, double dx, double dy,
+			double x0, double y0, double x1, double y1) {
+		double tEnter = Double.NEGATIVE_INFINITY, tExit = Double.POSITIVE_INFINITY;
+		double nx = 0, ny = 0;
+		if (Math.abs(dx) < 1e-12) {
+			if (ox < x0 || ox > x1) return;
+		} else {
+			double ta = (x0 - ox) / dx, tb = (x1 - ox) / dx;
+			double na = -1; // entering through the left face: outward normal -x
+			if (ta > tb) {
+				double tmp = ta;
+				ta = tb;
+				tb = tmp;
+				na = 1; // entering through the right face
+			}
+			if (ta > tEnter) {
+				tEnter = ta;
+				nx = na;
+				ny = 0;
+			}
+			tExit = Math.min(tExit, tb);
+		}
+		if (Math.abs(dy) < 1e-12) {
+			if (oy < y0 || oy > y1) return;
+		} else {
+			double ta = (y0 - oy) / dy, tb = (y1 - oy) / dy;
+			double na = -1;
+			if (ta > tb) {
+				double tmp = ta;
+				ta = tb;
+				tb = tmp;
+				na = 1;
+			}
+			if (ta > tEnter) {
+				tEnter = ta;
+				nx = 0;
+				ny = na;
+			}
+			tExit = Math.min(tExit, tb);
+		}
+		if (tEnter > tExit || tEnter <= 1e-6) return;
+		if (tEnter < best.t) {
+			best.t = tEnter;
+			best.nx = nx;
+			best.ny = ny;
+			best.actor = null;
+		}
+	}
+
+	/** Fires a Hunter laser along the Hunter's heading, registers it and applies any actor hit. */
+	public LaserBeam fireLaser(Actor shooter, int targetId) {
+		LaserBeam beam = traceBouncingLaser(shooter, Math.cos(shooter.heading), Math.sin(shooter.heading));
+		lasers.add(beam);
+		laserShots++;
+		laserBounces += beam.bounceCount();
+		if (targetId < 0) laserBankShots++;
+		if (shooter instanceof Actor.Hunter h) h.lasersFired++;
+		shooter.actionFlash = 1;
+		if (beam.hitActor()) {
+			Actor target = actorById(beam.hitActorId);
+			if (target != null && target.alive) {
+				laserHits++;
+				if (shooter instanceof Actor.Hunter h) h.laserHits++;
+				target.health -= LASER_DAMAGE;
+				target.actionFlash = 1;
+				shooter.score++;
+				// Brief recoil: shove the struck actor along the final segment direction.
+				LaserBeam.Segment last = beam.segments().get(beam.segments().size() - 1);
+				double rx = target.x + last.dx() * 6, ry = target.y + last.dy() * 6;
+				if (free(rx, target.y, target.radius)) target.x = rx;
+				if (free(target.x, ry, target.radius)) target.y = ry;
+				if (target.health <= 0) kill(target, shooter);
+			}
+		}
+		return beam;
+	}
+
+	public int activeLasers() {
+		return lasers.size();
 	}
 
 	public long seed() {
