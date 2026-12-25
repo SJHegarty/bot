@@ -613,9 +613,11 @@ public final class LieroGame {
 			if (destX < 0) destX = 0;
 			else if (destX > game.level.width - 158) destX = 346;
 
-			int destY = ftoi(y) - 80;
+			int vpH = viewport != null ? viewport.rectH : 158;
+			int destY = ftoi(y) - (vpH >> 1);
 			if (destY < 0) destY = 0;
-			if (destY > game.level.height - 158) destY = game.level.height - 158;
+			int maxDestY = Math.max(0, game.level.height - vpH);
+			if (destY > maxDestY) destY = maxDestY;
 
 			boolean vpClose = viewport == null || (viewport.x < destX + 5 && viewport.x > destX - 5
 					&& viewport.y < destY + 5 && viewport.y > destY - 5);
@@ -1371,7 +1373,8 @@ public final class LieroGame {
 
 	public static final class Viewport {
 		public int rectX1, rectY1;
-		public final int rectW, rectH;
+		public final int rectW;
+		public int rectH;
 		public int inGameX;
 		public final int maxX, maxY;
 		public final Worm worm;
@@ -1452,59 +1455,20 @@ public final class LieroGame {
 		}
 
 		public void draw(LieroGame game, LieroVga vga) {
-			// 1. Health bar
-			if (worm.visible) {
-				int lifebarW = Math.max(0, Math.min(100, worm.health * 100 / Math.max(1, worm.settings.health)));
-				if (lifebarW > 0) {
-					vga.drawBar(inGameX, rectY1 + 161, lifebarW, 4, lifebarW / 10 + 234);
-				}
-			} else {
-				int lifebarW = 100 - (worm.killedTimer * 25) / 37;
-				if (lifebarW > 0) {
-					if (lifebarW > 100) lifebarW = 100;
-					vga.drawBar(inGameX, rectY1 + 161, lifebarW, 4, lifebarW / 10 + 234);
-				}
+			draw(game, vga, true);
+		}
+
+		/**
+		 * Draws this viewport. In game ({@code overlayHud}) the world fills the full cell height and the
+		 * health/ammo/kills/lives readout is a compact overlay on top of the playfield; the menu / weapon
+		 * select backdrop passes {@code false} to keep the classic 158px view with the bottom HUD bar.
+		 */
+		public void draw(LieroGame game, LieroVga vga, boolean overlayHud) {
+			if (!overlayHud) {
+				drawClassicHud(game, vga);
 			}
 
-			// 2. Ammo / reload bar
-			WormWeapon ww = worm.weapons[worm.currentWeapon];
-			LieroExeData.Weapon cw = game.exe.weapons[ww.id];
-			if (ww.available) {
-				if (ww.ammo > 0) {
-					int ammoW = Math.max(1, Math.min(100, ww.ammo * 100 / Math.max(1, cw.ammo)));
-					vga.drawBar(inGameX, rectY1 + 166, ammoW, 4, ammoW / 10 + 245);
-				}
-			} else {
-				int compLoad = game.computedLoadingTime(cw.loadingTime);
-				int ammoW = 100 - ww.loadingLeft * 100 / Math.max(1, compLoad);
-				if (ammoW > 0) {
-					vga.drawBar(inGameX, rectY1 + 166, Math.min(100, ammoW), 4, Math.min(100, ammoW) / 10 + 245);
-				}
-				if ((game.cycles % 20) > 10 && worm.visible) {
-					vga.drawText(game.exe, "Reloading...", inGameX, rectY1 + 164, 50);
-				}
-			}
-
-			// 3. Kills / Lives / GOT Timer / CTF Flags
-			vga.drawText(game.exe, "Kills: " + worm.kills, inGameX, rectY1 + 171, 10);
-			switch (game.settings.gameMode) {
-				case LieroSettings.GM_KILL_EM_ALL ->
-					vga.drawText(game.exe, "Lives: " + Math.max(0, worm.lives), inGameX, rectY1 + 178, 6);
-				case LieroSettings.GM_GAME_OF_TAG -> {
-					int[] stateCols = {6, 10, 79, 4};
-					int state = 0;
-					for (Worm other : game.worms) {
-						if (other != worm && other.timer >= worm.timer) state = 1;
-					}
-					int col = (game.lastKilled == worm) ? stateCols[state] : stateCols[state + 2];
-					vga.drawText(game.exe, timeToString(worm.timer), game.isClassicSplit() ? 106 + 84 * worm.index : rectX1 + 106, rectY1 + 161, col);
-				}
-				case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF ->
-					vga.drawText(game.exe, "Flags: " + worm.flags, inGameX, rectY1 + 178, 10);
-				default -> {}
-			}
-
-			// 4. Viewport clipped world rendering
+			// Viewport clipped world rendering
 			vga.setClip(rectX1, rectY1, rectW, rectH);
 			int offsX = rectX1 - x;
 			int offsY = rectY1 - y;
@@ -1529,18 +1493,20 @@ public final class LieroGame {
 				vga.drawLine(rx, ry - 3, rx, ry + 3, 50);
 			}
 
-			// Banners (You're 'IT' now!, Killed X, X committed suicide)
+			// Banners (You're 'IT' now!, Killed X, X committed suicide). Positioned relative to this
+			// viewport's top, and below the compact HUD overlay strip when the overlay is shown.
+			int bannerOffsY = rectY1 + (overlayHud ? 17 : 0);
 			if (bannerY > -8 && worm.health <= 0 && game.settings.gameMode == LieroSettings.GM_GAME_OF_TAG && game.gotChanged) {
-				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 3, bannerY + 1, 0);
-				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 2, bannerY, 50);
+				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 3, bannerOffsY + bannerY + 1, 0);
+				vga.drawText(game.exe, game.exe.strYoureIt, rectX1 + 2, bannerOffsY + bannerY, 50);
 			}
 			for (Viewport v : game.viewports) {
 				if (v != this && v.worm.health <= 0 && v.bannerY > -8) {
 					String msg = (v.worm.lastKilledBy == worm)
 							? (game.exe.strKilled + v.worm.settings.name)
 							: (v.worm.settings.name + game.exe.strCommittedSuicide);
-					vga.drawText(game.exe, msg, rectX1 + 3, v.bannerY + 1, 0);
-					vga.drawText(game.exe, msg, rectX1 + 2, v.bannerY, 50);
+					vga.drawText(game.exe, msg, rectX1 + 3, bannerOffsY + v.bannerY + 1, 0);
+					vga.drawText(game.exe, msg, rectX1 + 2, bannerOffsY + v.bannerY, 50);
 				}
 			}
 
@@ -1727,6 +1693,158 @@ public final class LieroGame {
 			}
 
 			vga.resetClip();
+
+			if (overlayHud) {
+				drawOverlayHud(game, vga);
+			}
+		}
+
+		/** Classic Liero HUD in the 42px black bar under a 158px viewport (menu / weapon select backdrop). */
+		private void drawClassicHud(LieroGame game, LieroVga vga) {
+			// 1. Health bar
+			if (worm.visible) {
+				int lifebarW = Math.max(0, Math.min(100, worm.health * 100 / Math.max(1, worm.settings.health)));
+				if (lifebarW > 0) {
+					vga.drawBar(inGameX, rectY1 + 161, lifebarW, 4, lifebarW / 10 + 234);
+				}
+			} else {
+				int lifebarW = 100 - (worm.killedTimer * 25) / 37;
+				if (lifebarW > 0) {
+					if (lifebarW > 100) lifebarW = 100;
+					vga.drawBar(inGameX, rectY1 + 161, lifebarW, 4, lifebarW / 10 + 234);
+				}
+			}
+
+			// 2. Ammo / reload bar
+			WormWeapon ww = worm.weapons[worm.currentWeapon];
+			LieroExeData.Weapon cw = game.exe.weapons[ww.id];
+			if (ww.available) {
+				if (ww.ammo > 0) {
+					int ammoW = Math.max(1, Math.min(100, ww.ammo * 100 / Math.max(1, cw.ammo)));
+					vga.drawBar(inGameX, rectY1 + 166, ammoW, 4, ammoW / 10 + 245);
+				}
+			} else {
+				int compLoad = game.computedLoadingTime(cw.loadingTime);
+				int ammoW = 100 - ww.loadingLeft * 100 / Math.max(1, compLoad);
+				if (ammoW > 0) {
+					vga.drawBar(inGameX, rectY1 + 166, Math.min(100, ammoW), 4, Math.min(100, ammoW) / 10 + 245);
+				}
+				if ((game.cycles % 20) > 10 && worm.visible) {
+					vga.drawText(game.exe, "Reloading...", inGameX, rectY1 + 164, 50);
+				}
+			}
+
+			// 3. Kills / Lives / GOT Timer / CTF Flags
+			vga.drawText(game.exe, "Kills: " + worm.kills, inGameX, rectY1 + 171, 10);
+			switch (game.settings.gameMode) {
+				case LieroSettings.GM_KILL_EM_ALL ->
+					vga.drawText(game.exe, "Lives: " + Math.max(0, worm.lives), inGameX, rectY1 + 178, 6);
+				case LieroSettings.GM_GAME_OF_TAG -> {
+					int[] stateCols = {6, 10, 79, 4};
+					int state = 0;
+					for (Worm other : game.worms) {
+						if (other != worm && other.timer >= worm.timer) state = 1;
+					}
+					int col = (game.lastKilled == worm) ? stateCols[state] : stateCols[state + 2];
+					vga.drawText(game.exe, timeToString(worm.timer), game.isClassicSplit() ? 106 + 84 * worm.index : rectX1 + 106, rectY1 + 161, col);
+				}
+				case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF ->
+					vga.drawText(game.exe, "Flags: " + worm.flags, inGameX, rectY1 + 178, 10);
+				default -> {}
+			}
+		}
+
+		/**
+		 * Compact HUD overlay in the top-left corner of the viewport: a ~14px tall dark strip holding the
+		 * health bar, the ammo / reload bar and a short "K:n L:n" readout, plus the weapon name in the
+		 * top-right corner while the worm holds CHANGE. Drawn after the world so it sits on the playfield.
+		 */
+		private void drawOverlayHud(LieroGame game, LieroVga vga) {
+			final int barW = 52;
+			final int stripW = 104;
+			final int stripH = 14;
+			int ox = rectX1 + 2;
+			int oy = rectY1 + 2;
+			vga.setClip(rectX1, rectY1, rectW, rectH);
+			try {
+				// Dark backdrop: black on a checkerboard of pixels keeps a hint of the terrain underneath.
+				for (int py = oy; py < oy + stripH; py++) {
+					for (int px = ox; px < ox + stripW; px++) {
+						if (((px + py) & 1) == 0 || px == ox || py == oy || px == ox + stripW - 1 || py == oy + stripH - 1) {
+							vga.putPixel(px, py, 0);
+						}
+					}
+				}
+
+				// Health bar (red -> green as it fills)
+				int lifebarW = 0;
+				if (worm.visible) {
+					lifebarW = Math.max(0, Math.min(100, worm.health * 100 / Math.max(1, worm.settings.health)));
+				} else {
+					lifebarW = 100 - (worm.killedTimer * 25) / 37;
+					if (lifebarW > 100) lifebarW = 100;
+					if (lifebarW < 0) lifebarW = 0;
+				}
+				int hw = lifebarW * barW / 100;
+				if (hw > 0) {
+					vga.drawBar(ox + 2, oy + 2, hw, 4, lifebarW / 10 + 234);
+				}
+
+				// Ammo / reload bar (blue -> yellow as it fills)
+				WormWeapon ww = worm.weapons[worm.currentWeapon];
+				LieroExeData.Weapon cw = game.exe.weapons[ww.id];
+				int ammoW = 0;
+				boolean reloading = false;
+				if (ww.available) {
+					if (ww.ammo > 0) {
+						ammoW = Math.max(1, Math.min(100, ww.ammo * 100 / Math.max(1, cw.ammo)));
+					}
+				} else {
+					reloading = true;
+					int compLoad = game.computedLoadingTime(cw.loadingTime);
+					ammoW = 100 - ww.loadingLeft * 100 / Math.max(1, compLoad);
+					ammoW = Math.max(0, Math.min(100, ammoW));
+				}
+				int aw = ammoW * barW / 100;
+				if (aw > 0) {
+					vga.drawBar(ox + 2, oy + 8, aw, 4, ammoW / 10 + 245);
+				}
+
+				// Kills and lives / flags / tag timer
+				int tx = ox + barW + 6;
+				vga.drawText(game.exe, "K:" + worm.kills, tx, oy + 3, 10);
+				switch (game.settings.gameMode) {
+					case LieroSettings.GM_KILL_EM_ALL ->
+						vga.drawText(game.exe, "L:" + Math.max(0, worm.lives), tx + 22, oy + 3, 6);
+					case LieroSettings.GM_GAME_OF_TAG -> {
+						int[] stateCols = {6, 10, 79, 4};
+						int state = 0;
+						for (Worm other : game.worms) {
+							if (other != worm && other.timer >= worm.timer) state = 1;
+						}
+						int col = (game.lastKilled == worm) ? stateCols[state] : stateCols[state + 2];
+						vga.drawText(game.exe, timeToString(worm.timer), tx + 22, oy + 3, col);
+					}
+					case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF ->
+						vga.drawText(game.exe, "F:" + worm.flags, tx + 22, oy + 3, 10);
+					default -> {}
+				}
+				if (reloading && (game.cycles % 20) > 10 && worm.visible) {
+					vga.drawText(game.exe, "RELOAD", ox + 4, oy + 3, 50);
+				}
+
+				// Weapon name in the top-right corner while changing weapons
+				if (worm.visible && worm.testCtrl(game, LieroSettings.CTRL_CHANGE)) {
+					String name = cw.name.toUpperCase();
+					int nw = name.length() * 4;
+					int nx = rectX1 + rectW - nw - 4;
+					int ny = rectY1 + 3;
+					vga.fillRect(nx - 2, ny - 2, nw + 3, 8, 0);
+					vga.drawTextSmall(game.sprites, name, nx, ny);
+				}
+			} finally {
+				vga.resetClip();
+			}
 		}
 	}
 
@@ -1798,9 +1916,10 @@ public final class LieroGame {
 			int col = i % cols;
 			int row = i / cols;
 			int vx = col * 160 + (col == 0 ? 0 : 2);
-			int vy = row * 200;
+				// Full-height cell: 1px top border, 198px of playfield, 1px bottom border (2px between rows).
+			int vy = row * 200 + 1;
 			int hudX = vx + (col == 0 ? 3 : 55);
-			Viewport vp = new Viewport(vx, vy, 158, 158, hudX, w, level.width, level.height);
+			Viewport vp = new Viewport(vx, vy, 158, 198, hudX, w, level.width, level.height);
 			w.viewport = vp;
 			viewports.add(vp);
 		}
@@ -2010,21 +2129,20 @@ public final class LieroGame {
 	public void renderInGame() {
 		resizeForGame();
 		vga.clear();
-		// Dividers between split-screen viewports and the HUD strips under each viewport row
+		// Thin black dividers between split-screen cells (the screen is cleared to black, so these
+		// only matter if something drew there); each cell's viewport spans the full 198px cell height.
 		for (int col = 1; col < builtCols; col++) {
-			for (int row = 0; row < builtRows; row++) {
-				vga.fillRect(col * 160 - 2, row * 200, 4, 158, 0);
-			}
+			vga.fillRect(col * 160 - 2, 0, 4, vga.height, 0);
 		}
-		for (int row = 0; row < builtRows; row++) {
-			vga.fillRect(0, row * 200 + 158, vga.width, 42, 0);
+		for (int row = 1; row < builtRows; row++) {
+			vga.fillRect(0, row * 200 - 1, vga.width, 2, 0);
 		}
 
 		for (Viewport v : viewports) {
-			v.draw(this, vga);
+			v.draw(this, vga, true);
 		}
 
-		// Center minimap (106..214, y=160..199) for classic 2x1; larger grids use the bottom-right HUD strip
+		// Minimap overlay: bottom-centre for classic 2x1, bottom-right corner for larger grids
 		if (settings.map) {
 			drawMinimap();
 		}
@@ -2075,10 +2193,6 @@ public final class LieroGame {
 	 */
 	public void renderMenuBackdrop() {
 		syncSplitGrid();
-		if (isClassicSplit() && vga.width == LieroVga.WIDTH && vga.height == LieroVga.HEIGHT) {
-			renderInGame();
-			return;
-		}
 		resizeForMenus();
 		vga.clear();
 		vga.fillRect(158, 0, 4, 158, 0);
@@ -2089,14 +2203,16 @@ public final class LieroGame {
 			saved[i * 4] = v.rectX1;
 			saved[i * 4 + 1] = v.rectY1;
 			saved[i * 4 + 2] = v.inGameX;
+			saved[i * 4 + 3] = v.rectH;
 		}
 		try {
 			for (int i = 0; i < Math.min(2, viewports.size()); i++) {
 				Viewport v = viewports.get(i);
 				v.rectX1 = i == 0 ? 0 : 162;
 				v.rectY1 = 0;
+				v.rectH = 158;
 				v.inGameX = i == 0 ? 3 : 217;
-				v.draw(this, vga);
+				v.draw(this, vga, false);
 			}
 		} finally {
 			for (int i = 0; i < viewports.size(); i++) {
@@ -2104,6 +2220,7 @@ public final class LieroGame {
 				v.rectX1 = saved[i * 4];
 				v.rectY1 = saved[i * 4 + 1];
 				v.inGameX = saved[i * 4 + 2];
+				v.rectH = saved[i * 4 + 3];
 			}
 		}
 		if (settings.map) {
@@ -2115,17 +2232,30 @@ public final class LieroGame {
 
 	private void drawMinimap() {
 		if (!isClassicSplit()) {
-			// Larger grids: compact minimap at the right end of the bottom-right cell's HUD strip.
+			// Larger grids: compact minimap overlay in the bottom-right corner of the screen.
 			int mapW = 64;
 			int mapH = 36;
 			int mapX = vga.width - mapW - 4;
-			int mapY = (builtRows - 1) * 200 + 161;
+			int mapY = vga.height - mapH - 4;
+			drawMinimapFrame(mapX, mapY, mapW, mapH);
 			drawMinimapAt(mapX, mapY, mapW, mapH);
 			return;
 		}
-		int mapX = 109;
-		int mapY = 160;
-		drawMinimapAt(mapX, mapY, 102, 38);
+		// Classic 2x1: minimap overlay at the bottom centre, straddling the two cells.
+		int mapW = 102;
+		int mapH = 38;
+		int mapX = (vga.width - mapW) / 2;
+		int mapY = vga.height - mapH - 3;
+		drawMinimapFrame(mapX, mapY, mapW, mapH);
+		drawMinimapAt(mapX, mapY, mapW, mapH);
+	}
+
+	/** 1px dark frame so the minimap overlay reads clearly on top of the terrain. */
+	private void drawMinimapFrame(int mapX, int mapY, int mapW, int mapH) {
+		vga.fillRect(mapX - 1, mapY - 1, mapW + 2, 1, 0);
+		vga.fillRect(mapX - 1, mapY + mapH, mapW + 2, 1, 0);
+		vga.fillRect(mapX - 1, mapY - 1, 1, mapH + 2, 0);
+		vga.fillRect(mapX + mapW, mapY - 1, 1, mapH + 2, 0);
 	}
 
 	private void drawMinimapAt(int mapX, int mapY, int mapW, int mapH) {

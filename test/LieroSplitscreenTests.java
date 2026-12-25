@@ -112,6 +112,17 @@ final class LieroSplitscreenTests {
 		return n;
 	}
 
+	static int countRange(byte[] screen, int stride, int x0, int y0, int w, int h, int lo, int hi) {
+		int n = 0;
+		for (int y = y0; y < y0 + h; y++) {
+			for (int x = x0; x < x0 + w; x++) {
+				int c = screen[y * stride + x] & 0xFF;
+				if (c >= lo && c <= hi) n++;
+			}
+		}
+		return n;
+	}
+
 	static int nonZero(byte[] screen, int stride, int x0, int y0, int w, int h) {
 		int n = 0;
 		for (int y = y0; y < y0 + h; y++) {
@@ -160,12 +171,24 @@ final class LieroSplitscreenTests {
 			int vy = (Integer) get(vp, "rectY1");
 			int col = i % cols;
 			int row = i / cols;
-			TestSupport.check(vx == col * 160 + (col == 0 ? 0 : 2) && vy == row * 200,
+			TestSupport.check(vx == col * 160 + (col == 0 ? 0 : 2) && vy == row * 200 + 1,
 					tag + " viewport " + i + " placed at cell (" + col + "," + row + ") got (" + vx + "," + vy + ")");
-			int colours = distinctColours(screen, w, vx, vy, 158, 158);
+			int vh = (Integer) get(vp, "rectH");
+			TestSupport.check(vh == 198 && (Integer) get(vp, "rectW") == 158,
+					tag + " viewport " + i + " is full-height 158x198 (got " + get(vp, "rectW") + "x" + vh + ")");
+			int colours = distinctColours(screen, w, vx, vy, 158, 198);
 			TestSupport.check(colours >= 4, tag + " viewport " + i + " renders terrain (" + colours + " colours)");
-			int hud = nonZero(screen, w, col * 160, vy + 160, 158, 40);
-			TestSupport.check(hud >= 20, tag + " HUD " + i + " has health/ammo/lives pixels (" + hud + ")");
+			// Reclaimed bottom region (formerly the 42px black HUD bar) now shows the arena.
+			int bottom = nonZero(screen, w, vx, row * 200 + 165, 158, 31);
+			int bottomColours = distinctColours(screen, w, vx, row * 200 + 165, 158, 31);
+			TestSupport.check(bottom >= 158 * 31 / 4 && bottomColours >= 2,
+					tag + " viewport " + i + " draws terrain into the reclaimed bottom region (" + bottom + " px, "
+							+ bottomColours + " colours)");
+			// Compact overlay in the top-left corner: health bar colours 234..244 and ammo bar colours 245..255.
+			int health = countRange(screen, w, vx + 2, vy + 2, 60, 14, 234, 244);
+			int ammo = countRange(screen, w, vx + 2, vy + 2, 60, 14, 245, 255);
+			TestSupport.check(health + ammo >= 10, tag + " viewport " + i + " overlay has health/ammo bar pixels (health "
+					+ health + ", ammo " + ammo + ")");
 			Object worm = get(vp, "worm");
 			TestSupport.check(get(worm, "viewport") == vp, tag + " worm " + i + " owns its viewport");
 		}
@@ -302,7 +325,7 @@ final class LieroSplitscreenTests {
 		verifyGrid(assets, 2, 1, null);
 		verifyGrid(assets, 2, 2, null);
 		verifyGrid(assets, 3, 3, null);
-		verifyGrid(assets, 4, 4, workspaceRoot.resolve("preview-liero-4x4.png"));
+		verifyGrid(assets, 4, 4, workspaceRoot.resolve("preview-liero-4x4-overlay.png"));
 		verifyMenuConfiguresSplitscreen(assets);
 	}
 }
