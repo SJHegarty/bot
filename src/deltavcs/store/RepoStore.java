@@ -21,6 +21,8 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
@@ -40,6 +42,8 @@ public final class RepoStore {
 	private static final String FEATURES_DIR = "features";
 	private static final String LEGACY_FIXES_DIR = "fixes";
 	private static final String FEATURE_DAG_FILE = "FEATURE_DAG.dvcs";
+	/** Explicitly disabled node / planned-feature IDs, one per line (sorted, UTF-8). Absent or empty when none. */
+	public static final String DISABLED_FILE = "DISABLED";
 
 	private RepoStore() {}
 
@@ -113,6 +117,54 @@ public final class RepoStore {
 		}
 
 		return new RepoState(features, head, featureDag);
+	}
+
+	/** Path of {@code <repoRoot>/.deltavcs/DISABLED}. */
+	public static Path disabledFile(Path repoRoot) {
+		return repoRoot.resolve(META_DIR).resolve(DISABLED_FILE);
+	}
+
+	/**
+	 * Reads the explicitly disabled node / planned-feature IDs from {@code .deltavcs/DISABLED}
+	 * (one ID per line; blank lines ignored). Returns an empty sorted set when the file is absent.
+	 */
+	public static Set<String> loadDisabled(Path repoRoot) throws IOException {
+		Set<String> ids = new TreeSet<>();
+		Path file = disabledFile(repoRoot);
+		if (!Files.isRegularFile(file)) {
+			return ids;
+		}
+		for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
+			String trimmed = line.trim();
+			if (!trimmed.isEmpty()) {
+				ids.add(trimmed);
+			}
+		}
+		return ids;
+	}
+
+	/**
+	 * Writes the explicitly disabled IDs to {@code .deltavcs/DISABLED}, one per line, sorted, UTF-8.
+	 * When {@code ids} is empty the file is removed so repositories without disabled features stay unchanged.
+	 */
+	public static void saveDisabled(Path repoRoot, java.util.Collection<String> ids) throws IOException {
+		Set<String> sorted = new TreeSet<>();
+		for (String id : ids) {
+			if (id != null && !id.trim().isEmpty()) {
+				sorted.add(id.trim());
+			}
+		}
+		Path file = disabledFile(repoRoot);
+		if (sorted.isEmpty()) {
+			Files.deleteIfExists(file);
+			return;
+		}
+		Files.createDirectories(file.getParent());
+		StringBuilder sb = new StringBuilder();
+		for (String id : sorted) {
+			sb.append(id).append('\n');
+		}
+		Files.writeString(file, sb.toString(), StandardCharsets.UTF_8);
 	}
 
 	public static void exportWorkspace(Path targetDir, Map<String, String> files) throws IOException {

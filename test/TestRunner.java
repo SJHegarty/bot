@@ -79,6 +79,7 @@ public final class TestRunner {
 		HunterLaserTests.verifyHunterLasers(workspaceRoot);
 		RadianceAiTests.verifyRadianceAi(workspaceRoot);
 		OkLabTests.verifyOkLab();
+		DeltaVcsDisableFeatureTests.verifyDisableFeature(workspaceRoot);
 		ExecutionDagExperimentTests.verifyExecutionDagExperiments(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();

@@ -750,58 +750,34 @@ final class LieroSplitscreenTests {
 				tag + " sine wheel rgb " + r + "," + g + "," + b + " (got " + got[0] + "," + got[1] + "," + got[2] + ")");
 	}
 
-	/** OKLCH colour wheel: uniform perceived lightness and chroma around the wheel, 6-bit scaling, distinct worm colours. */
+	/** Original RGB cosine colour wheel (OKLCH wheel features n33/n34 disabled): formula, full gamut, 6-bit scaling, distinct worm colours. */
 	static void verifySineWheelColours() throws Exception {
 		double pi = Math.PI;
-		double wheelL = (Double) cls("LieroSettings").getField("WHEEL_LIGHTNESS").get(null);
-		double wheelC = (Double) cls("LieroSettings").getField("WHEEL_CHROMA").get(null);
-		compactui.OkLab.WheelPeak peak = compactui.OkLab.peakUniformWheel();
-		TestSupport.check(Math.abs(wheelL - peak.L()) < 1e-9 && Math.abs(wheelC - peak.C()) < 1e-9,
-				"colour wheel uses the peak uniform-chroma OKLCH wheel L=" + peak.L() + ", C=" + peak.C() + " (got " + wheelL + ", " + wheelC + ")");
+		// Active Liero 1⅓ tree (n33 OKLCH wheel disabled, so n34 is disabled transitively): the original
+		// three-sine-wave RGB wheel, R = sin(t), G = sin(t + 120deg), B = sin(t + 240deg), mapped -1..1 -> 0..255.
 		int maxChannel = 0;
-		double minL = 9, maxL = -9, minC = 9, maxC = -9;
+		double minL = 9, maxL = -9;
+		java.util.Set<Integer> hueRgbs = new java.util.HashSet<>();
 		for (int k = 0; k < 360; k++) {
 			double th = k * 2 * pi / 360;
 			int[] c = sineRgb(th);
-			int rgb = (c[0] << 16) | (c[1] << 8) | c[2];
+			int wr = (int) Math.round((Math.sin(th) + 1) * 0.5 * 255);
+			int wg = (int) Math.round((Math.sin(th + 2 * pi / 3) + 1) * 0.5 * 255);
+			int wb = (int) Math.round((Math.sin(th + 4 * pi / 3) + 1) * 0.5 * 255);
+			TestSupport.check(c[0] == wr && c[1] == wg && c[2] == wb,
+					"colour wheel at " + k + " deg is the original RGB cosine wheel (got " + c[0] + "," + c[1] + "," + c[2] + ")");
 			int mx = Math.max(c[0], Math.max(c[1], c[2]));
 			maxChannel = Math.max(maxChannel, mx);
-			TestSupport.check(mx <= 254, "colour wheel hue " + k + " deg has no channel maxed out at 255 (max " + mx + ")");
-			compactui.OkLab.Lab lab = compactui.OkLab.srgbToOkLab(rgb);
-			compactui.OkLab.Lch lch = compactui.OkLab.okLabToOkLch(lab);
-			minL = Math.min(minL, lab.L());
-			maxL = Math.max(maxL, lab.L());
-			minC = Math.min(minC, lch.C());
-			maxC = Math.max(maxC, lch.C());
-			TestSupport.check(Math.abs(lab.L() - wheelL) <= 0.015,
-					"colour wheel hue " + k + " deg has OKLab L within 0.015 of " + wheelL + " (got " + lab.L() + ")");
-			TestSupport.check(Math.abs(lch.C() - wheelC) <= 0.01,
-					"colour wheel hue " + k + " deg keeps OKLCH chroma " + wheelC + " (got " + lch.C() + ")");
-			double h = lch.hRadians();
-			if (h < 0) h += 2 * pi;
-			double dh = Math.abs(h - th);
-			dh = Math.min(dh, 2 * pi - dh);
-			TestSupport.check(dh < 0.05, "colour wheel angle " + k + " deg is the OKLCH hue (got " + Math.toDegrees(h) + ")");
-			int want = compactui.OkLab.okLchToSrgbGamutSafe(wheelL, wheelC, th);
-			TestSupport.check(rgb == want, "colour wheel at " + k + " deg equals OkLab.okLchToSrgbGamutSafe");
+			hueRgbs.add((c[0] << 16) | (c[1] << 8) | c[2]);
+			double L = compactui.OkLab.srgbToOkLab((c[0] << 16) | (c[1] << 8) | c[2]).L();
+			minL = Math.min(minL, L);
+			maxL = Math.max(maxL, L);
 		}
-		TestSupport.check(maxL - minL <= 0.015, "colour wheel perceived lightness spread <= 0.015 (got " + (maxL - minL) + ")");
-		// The old three-sine wheel varied widely in perceived lightness; confirm the new wheel is far flatter.
-		double sMin = 9, sMax = -9;
-		for (int k = 0; k < 360; k++) {
-			double th = k * 2 * pi / 360;
-			int sr = (int) Math.round((Math.sin(th) + 1) * 0.5 * 255), sg = (int) Math.round((Math.sin(th + 2 * pi / 3) + 1) * 0.5 * 255);
-			int sb = (int) Math.round((Math.sin(th + 4 * pi / 3) + 1) * 0.5 * 255);
-			double L = compactui.OkLab.srgbToOkLab((sr << 16) | (sg << 8) | sb).L();
-			sMin = Math.min(sMin, L);
-			sMax = Math.max(sMax, L);
-		}
-		TestSupport.check(sMax - sMin > 0.3, "old sine wheel lightness spread is large (" + (sMax - sMin) + ")");
-		TestSupport.check(maxC - minC <= 0.005, "colour wheel chroma is uniform around the wheel (spread " + (maxC - minC) + ")");
-		TestSupport.check(minC >= 0.12, "colour wheel is vibrant: minimum chroma >= 0.12 (got " + minC + ")");
-		System.out.println("  colour wheel max channel " + maxChannel);
-		System.out.println("  colour wheel OKLab L " + minL + " .. " + maxL + ", chroma " + minC + " .. " + maxC
-				+ " (old sine wheel L " + sMin + " .. " + sMax + ")");
+		TestSupport.check(maxChannel == 255, "original RGB wheel is full-gamut: a channel reaches 255 (max " + maxChannel + ")");
+		TestSupport.check(hueRgbs.size() == 360, "original RGB wheel gives 360 distinct hues (" + hueRgbs.size() + ")");
+		TestSupport.check(maxL - minL > 0.3, "original RGB wheel keeps its wide lightness spread for contrast (" + (maxL - minL) + ")");
+		System.out.println("  colour wheel (original RGB cosine): max channel " + maxChannel
+				+ ", OKLab L " + minL + " .. " + maxL);
 
 		int[] c90 = sineRgb(pi / 2);
 		int[] v6 = (int[]) cls("LieroSettings").getMethod("sineWheelVga6", double.class).invoke(null, pi / 2);

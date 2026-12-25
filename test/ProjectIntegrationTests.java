@@ -114,6 +114,28 @@ final class ProjectIntegrationTests {
 				totalEvents += replayer.totalEvents();
 			}
 
+			// 2b. Persistent feature disabling: the full DAG (n0..tip) must still replay without conflicts,
+			// and the working tree on disk must match the active (non-disabled) subset.
+			java.util.Set<String> disabledIds = deltavcs.store.RepoStore.loadDisabled(projDir);
+			if (!disabledIds.isEmpty()) {
+				DagEngine.MaterializedState fullTip = DagEngine.materialize(repo, repo.headFeatureId());
+				TestSupport.check(fullTip.conflicts().isEmpty(),
+						proj.name() + " full DAG replays without conflicts while features are disabled: " + fullTip.conflicts());
+				for (FeatureNode fn : repo.features().values()) {
+					DagEngine.MaterializedState m = DagEngine.materialize(repo, fn.id());
+					TestSupport.check(m.conflicts().isEmpty(),
+							proj.name() + " select " + fn.id().value() + " replays without conflicts while features are disabled");
+				}
+				DagEngine.MaterializedState active = DagEngine.materializeActive(repo, repo.headFeatureId(), disabledIds);
+				TestSupport.check(active.conflicts().isEmpty(),
+						proj.name() + " active subset replays without conflicts: " + active.conflicts());
+				Map<String, String> disk = ProjectLoader.readWorkingTree(projDir);
+				TestSupport.check(disk.equals(active.files()),
+						proj.name() + " working tree on disk matches the active (non-disabled) replay for DISABLED=" + disabledIds);
+				System.out.println("[PASS] Project '" + proj.name() + "' disabled " + disabledIds + " -> effectively disabled "
+						+ DagEngine.effectivelyDisabledNodeIds(repo, disabledIds) + "; disk matches active replay, full DAG clean");
+			}
+
 			// 3. Verify generic control dispatch + live Java hot-reload + bisect on standalone projects
 			String extra = "";
 			if (!isSelfHosted) {

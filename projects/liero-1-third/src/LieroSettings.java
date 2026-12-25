@@ -90,32 +90,15 @@ public final class LieroSettings {
 	}
 
 	/**
-	 * Perceived lightness (OKLab L) of the worm colour wheel: the lightness at which the largest uniform
-	 * chroma fits around the whole wheel without any 8-bit channel reaching 255
-	 * ({@link compactui.OkLab#peakUniformWheel}, peak near L = 0.749).
-	 */
-	public static final double WHEEL_LIGHTNESS = 0.749038019101693;
-
-	/**
-	 * Uniform OKLCH chroma of the worm colour wheel: the largest single chroma that keeps every hue at
-	 * {@link #WHEEL_LIGHTNESS} inside sRGB with all channels &le; 254 (about 0.1273), so the wheel is as
-	 * vibrant as possible while every hue keeps the same chroma and perceived lightness.
-	 */
-	public static final double WHEEL_CHROMA = 0.12733858180579063;
-
-	/**
-	 * Perceptually consistent colour wheel for {@code 0 <= theta < 2*pi}: the angle {@code theta} is the
-	 * OKLCH hue, and every hue is produced at the same OKLab perceived lightness {@link #WHEEL_LIGHTNESS}
-	 * and the same chroma {@link #WHEEL_CHROMA} through {@link compactui.OkLab#okLchToSrgbGamutSafe}, so yellow,
-	 * cyan, green and blue worms look equally bright (unlike the earlier three-sine-wave wheel, whose
-	 * OKLab lightness swung between about 0.51 and 0.88). The (L, C) pair is the peak uniform-chroma wheel:
-	 * the most vibrant constant-lightness, constant-chroma wheel whose channels never max out at 255.
-	 *
-	 * <p>The method keeps its historical {@code sineWheel*} name so existing callers stay source-compatible.
+	 * Three-sine-wave colour wheel for {@code 0 <= theta < 2*pi}: R = sin(theta), G = sin(theta + 120deg),
+	 * B = sin(theta + 240deg), mapping -1 to 0 and +1 to 255.
 	 */
 	public static int[] sineWheelRgb255(double theta) {
-		int rgb = compactui.OkLab.okLchToSrgbGamutSafe(WHEEL_LIGHTNESS, WHEEL_CHROMA, theta);
-		return new int[] {(rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF};
+		return new int[] {
+			wheelComponent(Math.sin(theta)),
+			wheelComponent(Math.sin(theta + 2.0 * Math.PI / 3.0)),
+			wheelComponent(Math.sin(theta + 4.0 * Math.PI / 3.0))
+		};
 	}
 
 	/** {@link #sineWheelRgb255} scaled to Liero's 6-bit VGA components (0..63). */
@@ -128,6 +111,9 @@ public final class LieroSettings {
 		};
 	}
 
+	private static int wheelComponent(double v) {
+		return (int) Math.round((v + 1.0) * 0.5 * 255.0);
+	}
 
 	/** Golden angle (radians): successive multiples spread hues so consecutive worm indices contrast strongly. */
 	private static final double GOLDEN_ANGLE = Math.PI * (3.0 - Math.sqrt(5.0));
@@ -155,7 +141,7 @@ public final class LieroSettings {
 	/**
 	 * Unfaded 5-shade 32-bit RGB ramp ({@code 0xFFRRGGBB}, shade 0 = base-2 .. shade 4 = base+2) of worm
 	 * {@code index}. Worms 1 and 2 use their player-settings 6-bit colours with Liero 1.33's exact
-	 * {@code setWormColours} arithmetic; worms 3..64 use their exact 8-bit perceptually uniform OKLCH colour-wheel colour.
+	 * {@code setWormColours} arithmetic; worms 3..64 use their exact 8-bit three-sine-wave colour.
 	 */
 	public int[] wormRampRgb(int index) {
 		if (index < 2) {
@@ -198,7 +184,7 @@ public final class LieroSettings {
 		wormSettings[0].name = "PLAYER 1";
 		wormSettings[1].name = "PLAYER 2";
 
-		// Worms 3..64: CPU by default, OKLCH colour-wheel colours, P1-style controls if switched to Human.
+		// Worms 3..64: CPU by default, sine-wheel colours, P1-style controls if switched to Human.
 		for (int i = 2; i < MAX_WORMS; i++) {
 			WormSettings ws = wormSettings[i];
 			ws.controller = 1;

@@ -8,6 +8,8 @@ import deltavcs.model.FeatureDag;
 import deltavcs.model.FeatureType;
 import deltavcs.model.PlannedFeature;
 import deltavcs.model.RepoState;
+import java.io.IOException;
+import deltavcs.store.RepoStore;
 
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
@@ -30,6 +32,7 @@ import java.awt.LayoutManager;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -54,6 +57,10 @@ public final class FeaturesPanel extends JPanel {
 		void onAddPlannedFeature(PlannedFeature feature);
 		default void onAddFeatureComment(String featureId, FeatureComment comment) {}
 		void onStatusMessage(String msg);
+		/** Project directory whose {@code .deltavcs/DISABLED} the Disable / Enable toggle edits, or null if unavailable. */
+		default Path projectDir() { return null; }
+		/** Called after the Disable / Enable toggle re-materialized the project's active working tree. */
+		default void onActiveWorkingTreeChanged() {}
 	}
 
 	public record GeneratedVersionReport(
@@ -68,6 +75,7 @@ public final class FeaturesPanel extends JPanel {
 	private final CompactUi.Label headerLabel = CompactUi.label("PROJECT FEATURES DAG");
 	private final CompactUi.Label versionStatusLabel = CompactUi.label("Select features with [x] and click GENERATE VERSION.");
 	private final CompactUi.Button newFeatureToggleBtn;
+	private final CompactUi.Button disableToggleBtn;
 
 	private final FeatureListCanvas featureList = new FeatureListCanvas();
 	private final Set<String> checkedFeatureIds = new LinkedHashSet<>();
@@ -162,10 +170,13 @@ public final class FeaturesPanel extends JPanel {
 		CompactUi.Button btnSelectAll = compactBtn("SELECT ALL", 84, this::selectAllFeatures);
 		CompactUi.Button btnClear = compactBtn("CLEAR SEL", 78, this::clearSelection);
 		CompactUi.Button btnGenerate = compactBtn("GENERATE VERSION", 132, () -> generateSelectedVersion());
+		disableToggleBtn = compactBtn("DISABLE", 76, this::toggleSelectedFeatureDisabled);
+		disableToggleBtn.setToolTipText("Disable or re-enable the selected feature persistently (.deltavcs/DISABLED) and re-materialize the active working tree");
 		btnRow.add(newFeatureToggleBtn);
 		btnRow.add(btnSelectAll);
 		btnRow.add(btnClear);
 		btnRow.add(btnGenerate);
+		btnRow.add(disableToggleBtn);
 		topBar.add(btnRow, BorderLayout.EAST);
 
 		versionStatusLabel.setFont(CompactUi.font(9, false));
@@ -535,6 +546,70 @@ public final class FeaturesPanel extends JPanel {
 		refresh();
 	}
 
+	private Set<String> explicitDisabledIds() {
+		Path dir = actions.projectDir();
+		if (dir == null) {
+			return Set.of();
+		}
+		try {
+			return RepoStore.loadDisabled(dir);
+		} catch (IOException ex) {
+			return Set.of();
+		}
+	}
+
+	/** True when every DAG node linked to the planned feature is disabled (explicitly or transitively). */
+	public boolean isPlannedFeatureDisabled(String plannedFeatureId) {
+		RepoState r = actions.repo();
+		Path dir = actions.projectDir();
+		if (r == null || dir == null || plannedFeatureId == null) {
+			return false;
+		}
+		Set<String> explicit = explicitDisabledIds();
+		if (explicit.isEmpty()) {
+			return false;
+		}
+		if (explicit.contains(plannedFeatureId)) {
+			return true;
+		}
+		return DagEngine.isNodeDisabled(r, explicit, plannedFeatureId);
+	}
+
+	/** Disables / re-enables the selected feature in {@code .deltavcs/DISABLED} and re-materializes the active tree. */
+	public void toggleSelectedFeatureDisabled() {
+		Path dir = actions.projectDir();
+		if (dir == null || selectedFeatureId == null) {
+			actions.onStatusMessage("No project or feature selected to disable.");
+			return;
+		}
+		try {
+			boolean wasDisabled = isPlannedFeatureDisabled(selectedFeatureId);
+			if (wasDisabled) {
+				DagEngine.enableFeature(dir, selectedFeatureId);
+				// The feature may have been disabled through its node ID (e.g. n33) rather than its planned ID.
+				RepoState r = actions.repo();
+				if (r != null) {
+					for (RepoState.LinkedCommit lc : r.commitsForPlannedFeature(selectedFeatureId)) {
+						DagEngine.enableNode(dir, lc.nodeId().value());
+					}
+				}
+			} else {
+				DagEngine.disableFeature(dir, selectedFeatureId);
+			}
+			DagEngine.materializeActive(dir);
+			actions.onActiveWorkingTreeChanged();
+			boolean nowDisabled = isPlannedFeatureDisabled(selectedFeatureId);
+			actions.onStatusMessage((wasDisabled ? "Re-enabled " : "Disabled ") + selectedFeatureId
+					+ (wasDisabled && nowDisabled ? " (still disabled by a disabled dependency)" : "")
+					+ "; active working tree re-materialized.");
+			refresh();
+		} catch (IOException | RuntimeException ex) {
+			actions.onStatusMessage("Disable/Enable failed: " + ex.getMessage());
+		}
+	}
+
+	public CompactUi.Button disableToggleButton() { return disableToggleBtn; }
+
 	public void refresh() {
 		RepoState repo = actions.repo();
 		if (repo == null) return;
@@ -702,7 +777,11 @@ public final class FeaturesPanel extends JPanel {
 				? "PLANNED (0 commits)"
 				: "IMPLEMENTED (" + currentLinkedCommits.size() + " commit" + (currentLinkedCommits.size() == 1 ? "" : "s") + ")")
 				+ "   |   PRIORITY: " + pf.priority()
-				+ "   |   CREATED: " + createdText(FeatureDag.effectiveCreatedAt(pf, repo)));
+				+ "   |   CREATED: " + createdText(FeatureDag.effectiveCreatedAt(pf, repo))
+				+ (isPlannedFeatureDisabled(pf.id()) ? "   |   [DISABLED]" : ""));
+		if (disableToggleBtn != null) {
+			disableToggleBtn.text(isPlannedFeatureDisabled(pf.id()) ? "ENABLE" : "DISABLE");
+		}
 
 		StringBuilder sb = new StringBuilder();
 		sb.append("DESCRIPTION:\n").append(pf.description().isEmpty() ? "(none)" : pf.description()).append("\n\n");
@@ -1166,7 +1245,11 @@ public final class FeaturesPanel extends JPanel {
 				String createdText = createdAt > 0L ? "  " + createdText(createdAt) : "";
 				String cmText = pf.comments().isEmpty() ? "" : "  [" + pf.comments().size() + "c]";
 				String depText = pf.dependsOn().isEmpty() ? "" : "  <- " + String.join(", ", pf.dependsOn());
-				g.drawString(pf.id() + "  [" + status + "]" + prText + createdText + cmText + depText, 28, y + 34);
+				String disText = isPlannedFeatureDisabled(pf.id()) ? "  [DISABLED]" : "";
+				if (!disText.isEmpty()) {
+					g.setColor(new Color(0xFF9B6B));
+				}
+				g.drawString(pf.id() + "  [" + status + "]" + prText + createdText + cmText + depText + disText, 28, y + 34);
 
 				g.setColor(CompactUi.EDGE_LO);
 				g.drawLine(0, y + ROW_H - 1, w, y + ROW_H - 1);

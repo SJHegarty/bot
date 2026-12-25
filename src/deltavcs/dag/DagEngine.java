@@ -8,6 +8,12 @@ import deltavcs.model.LinePatch;
 import deltavcs.model.NodeId;
 import deltavcs.model.PlannedFeature;
 import deltavcs.model.RepoState;
+import deltavcs.store.RepoStore;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -101,6 +107,245 @@ public final class DagEngine {
 	}
 
 	private DagEngine() {}
+
+	// ------------------------------------------------------------------------------------------
+	// Persistent feature disabling (.deltavcs/DISABLED)
+	// ------------------------------------------------------------------------------------------
+
+	/** Explicitly disabled node / planned-feature IDs recorded in {@code <projectDir>/.deltavcs/DISABLED}. */
+	public static Set<String> disabledNodeIds(Path projectDir) throws IOException {
+		return RepoStore.loadDisabled(projectDir);
+	}
+
+	/**
+	 * Resolves an ID to the DAG nodes it names: a node ID, a node name, or a planned-feature ID
+	 * (every node owning a commit linked to that planned feature).
+	 */
+	public static Set<NodeId> resolveDisabledId(RepoState repo, String id) {
+		Set<NodeId> out = new LinkedHashSet<>();
+		if (id == null) {
+			return out;
+		}
+		String key = id.trim();
+		for (FeatureNode fn : repo.features().values()) {
+			if (fn.id().value().equals(key) || fn.name().equals(key)) {
+				out.add(fn.id());
+			}
+		}
+		if (repo.featureDag().find(key).isPresent()) {
+			for (RepoState.LinkedCommit lc : repo.commitsForPlannedFeature(key)) {
+				out.add(lc.nodeId());
+			}
+		}
+		return out;
+	}
+
+	/** Planned-feature IDs that the commits of {@code node} are linked to. */
+	private static Set<String> plannedIdsOf(FeatureNode node) {
+		Set<String> out = new LinkedHashSet<>();
+		for (DeltaCommit c : node.commits()) {
+			if (c.hasFeatureLink()) {
+				out.add(c.featureId());
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Nodes that are disabled explicitly or transitively. A node is effectively disabled when it is named
+	 * by an explicit entry, when its parent feature (owner of a subfeature) or any base is effectively
+	 * disabled, or when a planned feature it is linked to depends (directly or transitively) on a planned
+	 * feature whose linked nodes are all effectively disabled / which is itself explicitly disabled.
+	 */
+	public static Set<NodeId> effectivelyDisabledNodeIds(RepoState repo, Collection<String> explicitIds) {
+		Set<NodeId> disabled = new LinkedHashSet<>();
+		Set<String> explicitPlanned = new HashSet<>();
+		for (String id : explicitIds) {
+			disabled.addAll(resolveDisabledId(repo, id));
+			if (id != null && repo.featureDag().find(id.trim()).isPresent()) {
+				explicitPlanned.add(id.trim());
+			}
+		}
+		FeatureDag dag = repo.featureDag();
+		boolean changed = true;
+		while (changed) {
+			changed = false;
+			// Planned features that are disabled: explicit, or every linked node disabled, or depending on a disabled one.
+			Set<String> disabledPlanned = new HashSet<>(explicitPlanned);
+			for (PlannedFeature pf : dag.features().values()) {
+				List<RepoState.LinkedCommit> linked = repo.commitsForPlannedFeature(pf.id());
+				if (!linked.isEmpty()) {
+					boolean all = true;
+					for (RepoState.LinkedCommit lc : linked) {
+						if (!disabled.contains(lc.nodeId())) {
+							all = false;
+							break;
+						}
+					}
+					if (all) {
+						disabledPlanned.add(pf.id());
+					}
+				}
+			}
+			boolean grew = true;
+			while (grew) {
+				grew = false;
+				for (PlannedFeature pf : dag.features().values()) {
+					if (disabledPlanned.contains(pf.id())) {
+						continue;
+					}
+					for (String dep : pf.dependsOn()) {
+						if (disabledPlanned.contains(dep)) {
+							disabledPlanned.add(pf.id());
+							grew = true;
+							break;
+						}
+					}
+				}
+			}
+			for (FeatureNode fn : repo.features().values()) {
+				if (disabled.contains(fn.id())) {
+					continue;
+				}
+				boolean off = fn.parentFeatureId() != null && disabled.contains(fn.parentFeatureId());
+				for (NodeId base : fn.bases()) {
+					off |= disabled.contains(base);
+				}
+				for (String pf : plannedIdsOf(fn)) {
+					off |= disabledPlanned.contains(pf);
+				}
+				if (off) {
+					disabled.add(fn.id());
+					changed = true;
+				}
+			}
+		}
+		return disabled;
+	}
+
+	/** Effectively disabled nodes (explicit + transitive) of the project stored at {@code projectDir}. */
+	public static Set<NodeId> effectivelyDisabledNodeIds(Path projectDir) throws IOException {
+		return effectivelyDisabledNodeIds(RepoStore.load(projectDir), RepoStore.loadDisabled(projectDir));
+	}
+
+	/** True when {@code id} (node ID, node name or planned-feature ID) names only effectively disabled nodes. */
+	public static boolean isNodeDisabled(RepoState repo, Collection<String> explicitIds, String id) {
+		Set<NodeId> nodes = resolveDisabledId(repo, id);
+		if (nodes.isEmpty()) {
+			return false;
+		}
+		Set<NodeId> off = effectivelyDisabledNodeIds(repo, explicitIds);
+		return off.containsAll(nodes);
+	}
+
+	public static boolean isNodeDisabled(Path projectDir, String id) throws IOException {
+		return isNodeDisabled(RepoStore.load(projectDir), RepoStore.loadDisabled(projectDir), id);
+	}
+
+	/** Records {@code id} as explicitly disabled in {@code .deltavcs/DISABLED} (without re-materializing). */
+	public static void disableNode(Path projectDir, String id) throws IOException {
+		RepoState repo = RepoStore.load(projectDir);
+		if (resolveDisabledId(repo, id).isEmpty()) {
+			throw new IllegalArgumentException("Unknown node or feature: " + id);
+		}
+		Set<String> ids = new TreeSet<>(RepoStore.loadDisabled(projectDir));
+		ids.add(id.trim());
+		RepoStore.saveDisabled(projectDir, ids);
+	}
+
+	/** Removes {@code id} from {@code .deltavcs/DISABLED} (without re-materializing). */
+	public static void enableNode(Path projectDir, String id) throws IOException {
+		Set<String> ids = new TreeSet<>(RepoStore.loadDisabled(projectDir));
+		String key = id == null ? "" : id.trim();
+		ids.remove(key);
+		// Also drop entries that name the same nodes (e.g. the planned-feature ID of node n33).
+		RepoState repo = RepoStore.load(projectDir);
+		Set<NodeId> target = resolveDisabledId(repo, key);
+		if (!target.isEmpty()) {
+			ids.removeIf(other -> resolveDisabledId(repo, other).equals(target));
+		}
+		RepoStore.saveDisabled(projectDir, ids);
+	}
+
+	public static void disableFeature(Path projectDir, String id) throws IOException {
+		disableNode(projectDir, id);
+	}
+
+	public static void enableFeature(Path projectDir, String id) throws IOException {
+		enableNode(projectDir, id);
+	}
+
+	/**
+	 * Active replay of the DAG select of {@code targetFeatureId}: the same topological order as
+	 * {@link #materialize(RepoState, NodeId)}, skipping every effectively disabled node. Disabled
+	 * {@code .dvcs} nodes stay intact in the repository; only the produced working tree changes.
+	 */
+	public static MaterializedState materializeActive(
+			RepoState repo,
+			NodeId targetFeatureId,
+			Collection<String> explicitDisabledIds
+	) {
+		Set<NodeId> off = effectivelyDisabledNodeIds(repo, explicitDisabledIds);
+		List<FeatureNode> selected = new ArrayList<>();
+		for (FeatureNode fn : resolveSelection(repo, targetFeatureId, true)) {
+			if (!off.contains(fn.id())) {
+				selected.add(fn);
+			}
+		}
+		FeatureNode target = repo.feature(targetFeatureId);
+		return applyNodes(selected, targetFeatureId, target.commits().size() - 1);
+	}
+
+	/** Active replay of the project's HEAD select, honouring {@code .deltavcs/DISABLED}. */
+	public static MaterializedState replayActive(Path projectDir) throws IOException {
+		RepoState repo = RepoStore.load(projectDir);
+		return materializeActive(repo, repo.headFeatureId(), RepoStore.loadDisabled(projectDir));
+	}
+
+	/**
+	 * Replays the active (non-disabled) subset and writes the resulting working tree to disk:
+		 * {@code resources/...} keys under {@code <projectDir>/resources/}, other keys under {@code <projectDir>/src/}.
+	 * Tracked files that exist in the full HEAD select but not in the active subset are deleted; untracked
+	 * files and {@code .deltavcs/} are never touched. Returns the active materialized state.
+	 */
+	public static MaterializedState materializeActive(Path projectDir) throws IOException {
+		RepoState repo = RepoStore.load(projectDir);
+		Set<String> explicit = RepoStore.loadDisabled(projectDir);
+		MaterializedState active = materializeActive(repo, repo.headFeatureId(), explicit);
+		if (!active.conflicts().isEmpty()) {
+			throw new IOException("Active replay of " + projectDir + " has conflicts: " + active.conflicts());
+		}
+		MaterializedState full = materialize(repo, repo.headFeatureId());
+		for (Map.Entry<String, String> e : active.files().entrySet()) {
+			Path target = workingTreePath(projectDir, e.getKey());
+			if (target == null) {
+				continue;
+			}
+			Files.createDirectories(target.getParent());
+			if (!Files.isRegularFile(target)
+					|| !Files.readString(target, StandardCharsets.UTF_8).equals(e.getValue())) {
+				Files.writeString(target, e.getValue(), StandardCharsets.UTF_8);
+			}
+		}
+		for (String key : full.files().keySet()) {
+			if (!active.files().containsKey(key)) {
+				Path target = workingTreePath(projectDir, key);
+				if (target != null) {
+					Files.deleteIfExists(target);
+				}
+			}
+		}
+		return active;
+	}
+
+	/** Same key-to-path mapping as {@code studio.ProjectLoader.workingTreePath}. */
+	private static Path workingTreePath(Path projectDir, String key) {
+		boolean resource = key.startsWith("resources/") && key.length() > "resources/".length();
+		Path base = projectDir.resolve(resource ? "resources" : "src").toAbsolutePath().normalize();
+		String rel = resource ? key.substring("resources/".length()) : key;
+		Path target = base.resolve(rel).normalize();
+		return target.startsWith(base) && !target.equals(base) ? target : null;
+	}
 
 	/**
 	 * Returns all direct base-ancestor features (including targetFeatureId) in deterministic

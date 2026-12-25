@@ -13,6 +13,7 @@ import deltavcs.model.NodeId;
 import deltavcs.model.FeatureComment;
 import deltavcs.model.PlannedFeature;
 import deltavcs.model.RepoState;
+import deltavcs.store.RepoStore;
 import deltavcs.replay.CommitReplayer;
 import deltavcs.replay.KeystrokeRecorder;
 
@@ -275,12 +276,28 @@ public final class CompactUiStudio {
 	}
 
 	/**
+	 * DAG select used for checkouts: the full select, minus every node disabled (explicitly or
+	 * transitively) through {@code .deltavcs/DISABLED}, so disabled features stay out of the working tree.
+	 */
+	private DagEngine.MaterializedState selectForCheckout(NodeId nodeId) {
+		try {
+			Set<String> disabled = RepoStore.loadDisabled(project.dir());
+			if (!disabled.isEmpty()) {
+				return DagEngine.materializeActive(repo, nodeId, disabled);
+			}
+		} catch (IOException ignored) {
+			// Unreadable DISABLED file: fall back to the full select.
+		}
+		return DagEngine.materialize(repo, nodeId);
+	}
+
+	/**
 	 * Checks out a DAG node by selecting it: the working tree gets every feature the node depends
 	 * on plus every bug fix attached to any of those included features.
 	 */
 	public void checkout(NodeId nodeId) {
 		this.checkedOutNode = nodeId;
-		DagEngine.MaterializedState state = DagEngine.materialize(repo, nodeId);
+		DagEngine.MaterializedState state = selectForCheckout(nodeId);
 		this.workingFiles = new LinkedHashMap<>(state.files());
 
 		String layoutFile = findLayoutFile();
@@ -401,7 +418,7 @@ public final class CompactUiStudio {
 		flushDeltaVcsEdits();
 		// The working tree is a DAG select (attached fixes folded in). Store the commit as a delta
 		// against the authored history, which is the lineage replay and later selects apply it on.
-		Map<String, String> builtBase = DagEngine.materialize(repo, checkedOutNode).files();
+		Map<String, String> builtBase = selectForCheckout(checkedOutNode).files();
 		Map<String, String> base = DagEngine.authoredState(repo, checkedOutNode);
 		Map<String, String> committed = builtBase.equals(base)
 				? workingFiles
@@ -455,7 +472,7 @@ public final class CompactUiStudio {
 		saveActiveEditorToMap();
 		flushDeltaVcsEdits();
 		// Subfeatures (including BUG_FIX) are authored on top of the DAG-selected state of their parent feature.
-		Map<String, String> base = DagEngine.materialize(repo, parentFeatureId).files();
+		Map<String, String> base = selectForCheckout(parentFeatureId).files();
 		List<LinePatch> patches = computePatches(base, workingFiles);
 		String prefix = type == FeatureType.BUG_FIX ? "fix-" : "sub-";
 		NodeId subId = new NodeId(prefix + (customCommitSeq++));
@@ -734,6 +751,11 @@ public final class CompactUiStudio {
 				@Override public void onAddPlannedFeature(PlannedFeature pf) { addPlannedFeature(pf); }
 				@Override public void onAddFeatureComment(String fid, FeatureComment cm) { addFeatureComment(fid, cm); }
 				@Override public void onStatusMessage(String msg) { if (statusReadout != null) statusReadout.text(msg); }
+				@Override public Path projectDir() { return project.dir(); }
+				@Override public void onActiveWorkingTreeChanged() {
+					checkout(checkedOutNode);
+					syncUiFromState();
+				}
 			});
 
 			centerDeck.add(dagPanel, "DAG");
