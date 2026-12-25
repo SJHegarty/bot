@@ -1,0 +1,204 @@
+FORMAT 1
+FEATURE n3
+NAME feature/worms-rope
+DESC Add%0020worms,%0020gravity,%0020and%0020Ninja%0020Rope
+BASE n2
+COMMIT_BEGIN c-n3 1798092180000 the-moon Add%0020worms,%0020gravity,%0020and%0020Ninja%0020Rope
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 1 0 1 1
+CB package%0020project;
+AD import%0020project.Physics.Worm;
+CA import%0020studio.*;
+CA import%0020java.awt.*;
+HUNK_END
+HUNK_BEGIN 4 4 5 18
+CB import%0020java.awt.*;
+CB public%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{
+RM %0009private%0020Arena%0020arena;%0020private%0020int%0020ticks;
+RM %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020arena%0020=%0020new%0020Arena(ctx.seed());%0020ticks%0020=%00200;%0020}
+RM %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+RM %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020arena.render(g,%0020w,%0020h);%0020}
+AD %0009private%0020Arena%0020arena;%0020private%0020LieroSprites%0020sprites;%0020private%0020Worm[]%0020worms;%0020private%0020int%0020ticks;
+AD %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{
+AD %0009%0009try%0020{%0020sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.assetPath("palette.dat"));%0020}%0020catch%0020(Exception%0020ignored)%0020{%0020}
+AD %0009%0009arena%0020=%0020new%0020Arena(ctx.seed());
+AD %0009%0009worms%0020=%0020new%0020Worm[]%0020{%0020new%0020Worm(0,%002064,%002070,%00201),%0020new%0020Worm(1,%0020256,%002070,%00200)%0020};
+AD %0009%0009ticks%0020=%00200;
+AD %0009}
+AD %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{
+AD %0009%0009ticks++;
+AD %0009%0009Physics.stepWorm(worms[0],%0020arena,%0020dt,%00200.25,%0020ticks%0020%0025%002045%0020==%00200,%00201.0);
+AD %0009%0009Physics.stepWorm(worms[1],%0020arena,%0020dt,%0020-0.25,%0020ticks%0020%0025%002055%0020==%00200,%00201.0);
+AD %0009}
+AD %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020arena.render(g,%0020w,%0020h);%0020}
+AD %0009@Override%0020public%0020String%0020selfCheck()%0020{
+AD %0009%0009Worm%0020test%0020=%0020new%0020Worm(0,%002064,%002070,%00201);%0020test.ropeActive%0020=%0020true;%0020test.ropeAttached%0020=%0020true;%0020test.ropeLength%0020=%002040;
+AD %0009%0009Physics.releaseRope(test);
+AD %0009%0009return%0020test.ropeAttached%0020?%0020"ROPE_BUG:%0020Ninja%0020Rope%0020stayed%0020attached%0020after%0020releaseRope()"%0020:%0020null;
+AD %0009}
+CA %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+CA }
+HUNK_END
+PATCH_END
+PATCH_BEGIN Physics.java
+HUNK_BEGIN 0 0 0 59
+AD package%0020project;
+AD ~
+AD public%0020final%0020class%0020Physics%0020{
+AD %0009public%0020static%0020final%0020double%0020GRAVITY%0020=%0020210.0,%0020MOVE_SPEED%0020=%002056.0,%0020JUMP_VEL%0020=%0020-112.0,%0020ROPE_SPEED%0020=%0020290.0,%0020ROPE_MAX_LEN%0020=%0020115.0;
+AD ~
+AD %0009public%0020static%0020final%0020class%0020Worm%0020{
+AD %0009%0009public%0020final%0020int%0020id;
+AD %0009%0009public%0020double%0020x,%0020y,%0020vx,%0020vy,%0020aimAngle,%0020reloadTimer,%0020ropeX,%0020ropeY,%0020ropeVx,%0020ropeVy,%0020ropeLength;
+AD %0009%0009public%0020int%0020dir,%0020hp%0020=%0020100,%0020kills%0020=%00200,%0020animTick%0020=%00200,%0020weaponIdx%0020=%00200;
+AD %0009%0009public%0020boolean%0020onGround,%0020ropeActive,%0020ropeAttached;
+AD ~
+AD %0009%0009public%0020Worm(int%0020id,%0020double%0020x,%0020double%0020y,%0020int%0020dir)%0020{
+AD %0009%0009%0009this.id%0020=%0020id;%0020this.x%0020=%0020x;%0020this.y%0020=%0020y;%0020this.dir%0020=%0020dir;
+AD %0009%0009%0009this.aimAngle%0020=%0020dir%0020==%00201%0020?%0020-0.35%0020:%0020Math.PI%0020+%00200.35;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020static%0020void%0020fireRope(Worm%0020w)%0020{
+AD %0009%0009w.ropeActive%0020=%0020true;%0020w.ropeAttached%0020=%0020false;
+AD %0009%0009w.ropeX%0020=%0020w.x;%0020w.ropeY%0020=%0020w.y%0020-%00202;
+AD %0009%0009w.ropeVx%0020=%0020Math.cos(w.aimAngle)%0020*%0020ROPE_SPEED;%0020w.ropeVy%0020=%0020Math.sin(w.aimAngle)%0020*%0020ROPE_SPEED;
+AD %0009%0009w.ropeLength%0020=%00200.0;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020void%0020releaseRope(Worm%0020w)%0020{
+AD %0009%0009//%0020BUG%0020(n3):%0020clears%0020ropeLength%0020but%0020forgets%0020ropeAttached!
+AD %0009%0009w.ropeLength%0020=%00200.0;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020void%0020stepWorm(Worm%0020w,%0020Arena%0020arena,%0020double%0020dt,%0020double%0020moveInput,%0020boolean%0020jump,%0020double%0020gravScale)%0020{
+AD %0009%0009if%0020(w.reloadTimer%0020>%00200)%0020w.reloadTimer%0020=%0020Math.max(0,%0020w.reloadTimer%0020-%0020dt);
+AD %0009%0009if%0020(moveInput%0020!=%00200)%0020{%0020w.dir%0020=%0020moveInput%0020>%00200%0020?%00201%0020:%00200;%0020w.vx%0020=%0020moveInput%0020*%0020MOVE_SPEED;%0020w.animTick++;%0020}
+AD %0009%0009else%0020w.vx%0020*=%00200.78;
+AD %0009%0009if%0020(jump%0020&&%0020w.onGround)%0020{%0020w.vy%0020=%0020JUMP_VEL;%0020w.onGround%0020=%0020false;%0020}
+AD %0009%0009w.vy%0020+=%0020GRAVITY%0020*%0020gravScale%0020*%0020dt;
+AD ~
+AD %0009%0009if%0020(w.ropeActive%0020&&%0020!w.ropeAttached)%0020{
+AD %0009%0009%0009w.ropeX%0020+=%0020w.ropeVx%0020*%0020dt;%0020w.ropeY%0020+=%0020w.ropeVy%0020*%0020dt;
+AD %0009%0009%0009double%0020dist%0020=%0020Math.hypot(w.ropeX%0020-%0020w.x,%0020w.ropeY%0020-%0020w.y);
+AD %0009%0009%0009if%0020(arena.isSolid((int)%0020w.ropeX,%0020(int)%0020w.ropeY))%0020{%0020w.ropeAttached%0020=%0020true;%0020w.ropeLength%0020=%0020Math.max(16.0,%0020dist);%0020}
+AD %0009%0009%0009else%0020if%0020(dist%0020>%0020ROPE_MAX_LEN)%0020w.ropeActive%0020=%0020false;
+AD %0009%0009}
+AD %0009%0009if%0020(w.ropeAttached)%0020{
+AD %0009%0009%0009double%0020dx%0020=%0020w.ropeX%0020-%0020w.x,%0020dy%0020=%0020w.ropeY%0020-%0020w.y,%0020d%0020=%0020Math.hypot(dx,%0020dy);
+AD %0009%0009%0009if%0020(d%0020>%00204.0)%0020{%0020w.vx%0020=%0020(w.vx%0020+%0020(dx%0020/%0020d)%0020*%0020240.0%0020*%0020dt)%0020*%00200.985;%0020w.vy%0020=%0020(w.vy%0020+%0020(dy%0020/%0020d)%0020*%0020240.0%0020*%0020dt)%0020*%00200.985;%0020}
+AD %0009%0009}
+AD %0009%0009double%0020nx%0020=%0020w.x%0020+%0020w.vx%0020*%0020dt;
+AD %0009%0009if%0020(!arena.isSolid((int)%0020nx,%0020(int)%0020w.y))%0020w.x%0020=%0020nx;
+AD %0009%0009else%0020if%0020(!arena.isSolid((int)%0020nx,%0020(int)%0020(w.y%0020-%00203)))%0020{%0020w.x%0020=%0020nx;%0020w.y%0020-=%00202;%0020}
+AD %0009%0009else%0020w.vx%0020=%00200;
+AD ~
+AD %0009%0009double%0020ny%0020=%0020w.y%0020+%0020w.vy%0020*%0020dt;
+AD %0009%0009if%0020(!arena.isSolid((int)%0020w.x,%0020(int)%0020ny%0020+%00204))%0020{%0020w.y%0020=%0020ny;%0020w.onGround%0020=%0020false;%0020}
+AD %0009%0009else%0020{%0020if%0020(w.vy%0020>%00200)%0020w.onGround%0020=%0020true;%0020w.vy%0020=%00200;%0020}
+AD %0009%0009w.x%0020=%0020Math.max(8,%0020Math.min(Arena.W%0020-%00208,%0020w.x));
+AD %0009%0009w.y%0020=%0020Math.max(8,%0020Math.min(Arena.H%0020-%00208,%0020w.y));
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 30 DELETE 24 LieroGame.java studio.*;%000Aimport%0020java.awt.*;%000Apublic%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{%000A%0009private%0020Arena%0020arena;%0020private%0020int%0020ticks;%000A%0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020arena%0020=%0020new%0020Arena(ctx.seed());%0020ticks%0020=%00200;%0020}%000A%0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}%000A%0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020arena.render(g,%0020w,%0020h);%0020
+KEY 50 INSERT 24 LieroGame.java project.Physics.Worm;%000Aimport%0020studio.
+KEY 70 INSERT 60 LieroGame.java *;%000Aimport%0020java.awt.*;%000Apublic%0020final%0020c
+KEY 90 INSERT 96 LieroGame.java lass%0020LieroGame%0020implements%0020StudioApp%0020
+KEY 110 INSERT 132 LieroGame.java {%000A%0009private%0020Arena%0020arena;%0020private%0020Lier
+KEY 130 INSERT 168 LieroGame.java oSprites%0020sprites;%0020private%0020Worm[]%0020wor
+KEY 150 INSERT 204 LieroGame.java ms;%0020private%0020int%0020ticks;%000A%0009@Override%0020pu
+KEY 170 INSERT 240 LieroGame.java blic%0020void%0020init(StudioContext%0020ctx)%0020{%000A
+KEY 190 INSERT 276 LieroGame.java %0009%0009try%0020{%0020sprites%0020=%0020LieroSprites.load(
+KEY 210 INSERT 312 LieroGame.java ctx.assetPath("LIERO.CHR"),%0020ctx.asse
+KEY 230 INSERT 348 LieroGame.java tPath("palette.dat"));%0020}%0020catch%0020(Exce
+KEY 250 INSERT 384 LieroGame.java ption%0020ignored)%0020{%0020}%000A%0009%0009arena%0020=%0020new%0020Are
+KEY 270 INSERT 420 LieroGame.java na(ctx.seed());%000A%0009%0009worms%0020=%0020new%0020Worm[]
+KEY 290 INSERT 456 LieroGame.java %0020{%0020new%0020Worm(0,%002064,%002070,%00201),%0020new%0020Worm(
+KEY 310 INSERT 492 LieroGame.java 1,%0020256,%002070,%00200)%0020};%000A%0009%0009ticks%0020=%00200;%000A%0009}%000A%0009@
+KEY 330 INSERT 528 LieroGame.java Override%0020public%0020void%0020step(double%0020dt)
+KEY 350 INSERT 564 LieroGame.java %0020{%000A%0009%0009ticks++;%000A%0009%0009Physics.stepWorm(wor
+KEY 370 INSERT 600 LieroGame.java ms[0],%0020arena,%0020dt,%00200.25,%0020ticks%0020%0025%002045%0020=
+KEY 390 INSERT 636 LieroGame.java =%00200,%00201.0);%000A%0009%0009Physics.stepWorm(worms[
+KEY 410 INSERT 672 LieroGame.java 1],%0020arena,%0020dt,%0020-0.25,%0020ticks%0020%0025%002055%0020==%0020
+KEY 430 INSERT 708 LieroGame.java 0,%00201.0);%000A%0009}%000A%0009@Override%0020public%0020void%0020r
+KEY 450 INSERT 744 LieroGame.java ender(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020
+KEY 470 INSERT 780 LieroGame.java arena.render(g,%0020w,%0020h);%0020}%000A%0009@Override%0020
+KEY 490 INSERT 816 LieroGame.java public%0020String%0020selfCheck()%0020{%000A%0009%0009Worm%0020t
+KEY 510 INSERT 852 LieroGame.java est%0020=%0020new%0020Worm(0,%002064,%002070,%00201);%0020test.r
+KEY 530 INSERT 888 LieroGame.java opeActive%0020=%0020true;%0020test.ropeAttached%0020
+KEY 550 INSERT 924 LieroGame.java =%0020true;%0020test.ropeLength%0020=%002040;%000A%0009%0009Phys
+KEY 570 INSERT 960 LieroGame.java ics.releaseRope(test);%000A%0009%0009return%0020test
+KEY 590 INSERT 996 LieroGame.java .ropeAttached%0020?%0020"ROPE_BUG:%0020Ninja%0020Rop
+KEY 610 INSERT 1032 LieroGame.java e%0020stayed%0020attached%0020after%0020releaseRope(
+KEY 630 INSERT 1068 LieroGame.java )"%0020:%0020null;%000A%0009
+KEY 650 INSERT 0 Physics.java package%0020project;%000A%000Apublic%0020final%0020class
+KEY 670 INSERT 36 Physics.java %0020Physics%0020{%000A%0009public%0020static%0020final%0020doub
+KEY 690 INSERT 72 Physics.java le%0020GRAVITY%0020=%0020210.0,%0020MOVE_SPEED%0020=%002056.
+KEY 710 INSERT 108 Physics.java 0,%0020JUMP_VEL%0020=%0020-112.0,%0020ROPE_SPEED%0020=%00202
+KEY 730 INSERT 144 Physics.java 90.0,%0020ROPE_MAX_LEN%0020=%0020115.0;%000A%000A%0009public
+KEY 750 INSERT 180 Physics.java %0020static%0020final%0020class%0020Worm%0020{%000A%0009%0009public%0020
+KEY 770 INSERT 216 Physics.java final%0020int%0020id;%000A%0009%0009public%0020double%0020x,%0020y,%0020
+KEY 790 INSERT 252 Physics.java vx,%0020vy,%0020aimAngle,%0020reloadTimer,%0020ropeX
+KEY 810 INSERT 288 Physics.java ,%0020ropeY,%0020ropeVx,%0020ropeVy,%0020ropeLength;
+KEY 830 INSERT 324 Physics.java %000A%0009%0009public%0020int%0020dir,%0020hp%0020=%0020100,%0020kills%0020=
+KEY 850 INSERT 360 Physics.java %00200,%0020animTick%0020=%00200,%0020weaponIdx%0020=%00200;%000A%0009%0009p
+KEY 870 INSERT 396 Physics.java ublic%0020boolean%0020onGround,%0020ropeActive,%0020
+KEY 890 INSERT 432 Physics.java ropeAttached;%000A%000A%0009%0009public%0020Worm(int%0020id,
+KEY 910 INSERT 468 Physics.java %0020double%0020x,%0020double%0020y,%0020int%0020dir)%0020{%000A%0009%0009%0009t
+KEY 930 INSERT 504 Physics.java his.id%0020=%0020id;%0020this.x%0020=%0020x;%0020this.y%0020=%0020y;
+KEY 950 INSERT 540 Physics.java %0020this.dir%0020=%0020dir;%000A%0009%0009%0009this.aimAngle%0020=%0020
+KEY 970 INSERT 576 Physics.java dir%0020==%00201%0020?%0020-0.35%0020:%0020Math.PI%0020+%00200.35;%000A%0009
+KEY 990 INSERT 612 Physics.java %0009}%000A%0009}%000A%000A%0009public%0020static%0020void%0020fireRope(
+KEY 1010 INSERT 648 Physics.java Worm%0020w)%0020{%000A%0009%0009w.ropeActive%0020=%0020true;%0020w.r
+KEY 1030 INSERT 684 Physics.java opeAttached%0020=%0020false;%000A%0009%0009w.ropeX%0020=%0020w.x
+KEY 1050 INSERT 720 Physics.java ;%0020w.ropeY%0020=%0020w.y%0020-%00202;%000A%0009%0009w.ropeVx%0020=%0020Ma
+KEY 1070 INSERT 756 Physics.java th.cos(w.aimAngle)%0020*%0020ROPE_SPEED;%0020w.r
+KEY 1090 INSERT 792 Physics.java opeVy%0020=%0020Math.sin(w.aimAngle)%0020*%0020ROPE_
+KEY 1110 INSERT 828 Physics.java SPEED;%000A%0009%0009w.ropeLength%0020=%00200.0;%000A%0009}%000A%000A%0009pu
+KEY 1130 INSERT 864 Physics.java blic%0020static%0020void%0020releaseRope(Worm%0020w)
+KEY 1150 INSERT 900 Physics.java %0020{%000A%0009%0009//%0020BUG%0020(n3):%0020clears%0020ropeLength%0020
+KEY 1170 INSERT 936 Physics.java but%0020forgets%0020ropeAttached!%000A%0009%0009w.ropeLe
+KEY 1190 INSERT 972 Physics.java ngth%0020=%00200.0;%000A%0009}%000A%000A%0009public%0020static%0020void%0020
+KEY 1210 INSERT 1008 Physics.java stepWorm(Worm%0020w,%0020Arena%0020arena,%0020double
+KEY 1230 INSERT 1044 Physics.java %0020dt,%0020double%0020moveInput,%0020boolean%0020jump,
+KEY 1250 INSERT 1080 Physics.java %0020double%0020gravScale)%0020{%000A%0009%0009if%0020(w.reloadT
+KEY 1270 INSERT 1116 Physics.java imer%0020>%00200)%0020w.reloadTimer%0020=%0020Math.max(0
+KEY 1290 INSERT 1152 Physics.java ,%0020w.reloadTimer%0020-%0020dt);%000A%0009%0009if%0020(moveInp
+KEY 1310 INSERT 1188 Physics.java ut%0020!=%00200)%0020{%0020w.dir%0020=%0020moveInput%0020>%00200%0020?%00201
+KEY 1330 INSERT 1224 Physics.java %0020:%00200;%0020w.vx%0020=%0020moveInput%0020*%0020MOVE_SPEED;
+KEY 1350 INSERT 1260 Physics.java %0020w.animTick++;%0020}%000A%0009%0009else%0020w.vx%0020*=%00200.78
+KEY 1370 INSERT 1296 Physics.java ;%000A%0009%0009if%0020(jump%0020&&%0020w.onGround)%0020{%0020w.vy%0020=
+KEY 1390 INSERT 1332 Physics.java %0020JUMP_VEL;%0020w.onGround%0020=%0020false;%0020}%000A%0009%0009w
+KEY 1410 INSERT 1368 Physics.java .vy%0020+=%0020GRAVITY%0020*%0020gravScale%0020*%0020dt;%000A%000A%0009%0009
+KEY 1430 INSERT 1404 Physics.java if%0020(w.ropeActive%0020&&%0020!w.ropeAttached)
+KEY 1450 INSERT 1440 Physics.java %0020{%000A%0009%0009%0009w.ropeX%0020+=%0020w.ropeVx%0020*%0020dt;%0020w.ro
+KEY 1470 INSERT 1476 Physics.java peY%0020+=%0020w.ropeVy%0020*%0020dt;%000A%0009%0009%0009double%0020dist
+KEY 1490 INSERT 1512 Physics.java %0020=%0020Math.hypot(w.ropeX%0020-%0020w.x,%0020w.ropeY
+KEY 1510 INSERT 1548 Physics.java %0020-%0020w.y);%000A%0009%0009%0009if%0020(arena.isSolid((int)%0020
+KEY 1530 INSERT 1584 Physics.java w.ropeX,%0020(int)%0020w.ropeY))%0020{%0020w.ropeAtt
+KEY 1550 INSERT 1620 Physics.java ached%0020=%0020true;%0020w.ropeLength%0020=%0020Math.ma
+KEY 1570 INSERT 1656 Physics.java x(16.0,%0020dist);%0020}%000A%0009%0009%0009else%0020if%0020(dist%0020>%0020
+KEY 1590 INSERT 1692 Physics.java ROPE_MAX_LEN)%0020w.ropeActive%0020=%0020false;%000A
+KEY 1610 INSERT 1728 Physics.java %0009%0009}%000A%0009%0009if%0020(w.ropeAttached)%0020{%000A%0009%0009%0009doubl
+KEY 1630 INSERT 1764 Physics.java e%0020dx%0020=%0020w.ropeX%0020-%0020w.x,%0020dy%0020=%0020w.ropeY%0020-
+KEY 1650 INSERT 1800 Physics.java %0020w.y,%0020d%0020=%0020Math.hypot(dx,%0020dy);%000A%0009%0009%0009if%0020
+KEY 1670 INSERT 1836 Physics.java (d%0020>%00204.0)%0020{%0020w.vx%0020=%0020(w.vx%0020+%0020(dx%0020/%0020d)%0020
+KEY 1690 INSERT 1872 Physics.java *%0020240.0%0020*%0020dt)%0020*%00200.985;%0020w.vy%0020=%0020(w.vy%0020
+KEY 1710 INSERT 1908 Physics.java +%0020(dy%0020/%0020d)%0020*%0020240.0%0020*%0020dt)%0020*%00200.985;%0020}%000A
+KEY 1730 INSERT 1944 Physics.java %0009%0009}%000A%0009%0009double%0020nx%0020=%0020w.x%0020+%0020w.vx%0020*%0020dt;%000A%0009
+KEY 1750 INSERT 1980 Physics.java %0009if%0020(!arena.isSolid((int)%0020nx,%0020(int)%0020
+KEY 1770 INSERT 2016 Physics.java w.y))%0020w.x%0020=%0020nx;%000A%0009%0009else%0020if%0020(!arena.is
+KEY 1790 INSERT 2052 Physics.java Solid((int)%0020nx,%0020(int)%0020(w.y%0020-%00203)))%0020{%0020
+KEY 1810 INSERT 2088 Physics.java w.x%0020=%0020nx;%0020w.y%0020-=%00202;%0020}%000A%0009%0009else%0020w.vx%0020=%0020
+KEY 1830 INSERT 2124 Physics.java 0;%000A%000A%0009%0009double%0020ny%0020=%0020w.y%0020+%0020w.vy%0020*%0020dt;%000A%0009
+KEY 1850 INSERT 2160 Physics.java %0009if%0020(!arena.isSolid((int)%0020w.x,%0020(int)
+KEY 1870 INSERT 2196 Physics.java %0020ny%0020+%00204))%0020{%0020w.y%0020=%0020ny;%0020w.onGround%0020=%0020f
+KEY 1890 INSERT 2232 Physics.java alse;%0020}%000A%0009%0009else%0020{%0020if%0020(w.vy%0020>%00200)%0020w.onG
+KEY 1910 INSERT 2268 Physics.java round%0020=%0020true;%0020w.vy%0020=%00200;%0020}%000A%0009%0009w.x%0020=%0020Ma
+KEY 1930 INSERT 2304 Physics.java th.max(8,%0020Math.min(Arena.W%0020-%00208,%0020w.x)
+KEY 1950 INSERT 2340 Physics.java );%000A%0009%0009w.y%0020=%0020Math.max(8,%0020Math.min(Aren
+KEY 1970 INSERT 2376 Physics.java a.H%0020-%00208,%0020w.y));%000A%0009}%000A}%000A
+COMMIT_END

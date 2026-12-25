@@ -1,0 +1,62 @@
+FORMAT 1
+FEATURE n0
+NAME root
+DESC Initial%0020Liero%0020project%0020skeleton
+COMMIT_BEGIN c-n0 1798092000000 the-moon Initial%0020Liero%0020project%0020skeleton
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 0 0 0 15
+AD package%0020project;
+AD import%0020studio.*;
+AD import%0020java.awt.*;
+AD public%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{
+AD %0009private%0020int%0020ticks;
+AD %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020=%00200;%0020}
+AD %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+AD %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009g.setColor(new%0020Color(0x0B0F14));%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+AD %0009%0009g.drawString("n0:%0020ROOT%0020SKELETON%0020ticks="%0020+%0020ticks,%002012,%002024);
+AD %0009}
+AD %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN UiLayout.java
+HUNK_BEGIN 0 0 0 9
+AD package%0020project;
+AD ~
+AD public%0020final%0020class%0020UiLayout%0020{
+AD %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"LIERO%0020ARENA%00201.33";
+AD %0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;
+AD %0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020232;
+AD %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00201;
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 LieroGame.java package%0020project;%000Aimport%0020studio.*;%000Aim
+KEY 40 INSERT 36 LieroGame.java port%0020java.awt.*;%000Apublic%0020final%0020class%0020
+KEY 60 INSERT 72 LieroGame.java LieroGame%0020implements%0020StudioApp%0020{%000A%0009pr
+KEY 80 INSERT 108 LieroGame.java ivate%0020int%0020ticks;%000A%0009@Override%0020public%0020v
+KEY 100 INSERT 144 LieroGame.java oid%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020
+KEY 120 INSERT 180 LieroGame.java =%00200;%0020}%000A%0009@Override%0020public%0020void%0020step(d
+KEY 140 INSERT 216 LieroGame.java ouble%0020dt)%0020{%0020ticks++;%0020}%000A%0009@Override%0020pu
+KEY 160 INSERT 252 LieroGame.java blic%0020void%0020render(Graphics2D%0020g,%0020int%0020w
+KEY 180 INSERT 288 LieroGame.java ,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Color(0x
+KEY 200 INSERT 324 LieroGame.java 0B0F14));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009
+KEY 220 INSERT 360 LieroGame.java g.setColor(new%0020Color(0x21E65F));%0020g.s
+KEY 240 INSERT 396 LieroGame.java etFont(new%0020Font(Font.MONOSPACED,%0020Fon
+KEY 260 INSERT 432 LieroGame.java t.BOLD,%002011));%000A%0009%0009g.drawString("n0:%0020RO
+KEY 280 INSERT 468 LieroGame.java OT%0020SKELETON%0020ticks="%0020+%0020ticks,%002012,%002024)
+KEY 300 INSERT 504 LieroGame.java ;%000A%0009}%000A%0009@Override%0020public%0020double%0020metric
+KEY 320 INSERT 540 LieroGame.java (String%0020k)%0020{%0020return%0020"ticks".equals(k
+KEY 340 INSERT 576 LieroGame.java )%0020?%0020ticks%0020:%0020Double.NaN;%0020}%000A}%000A
+KEY 360 INSERT 0 UiLayout.java package%0020project;%000A%000Apublic%0020final%0020class
+KEY 380 INSERT 36 UiLayout.java %0020UiLayout%0020{%000A%0009public%0020static%0020final%0020Str
+KEY 400 INSERT 72 UiLayout.java ing%0020WINDOW_TITLE%0020=%0020"LIERO%0020ARENA%00201.33
+KEY 420 INSERT 108 UiLayout.java ";%000A%0009public%0020static%0020final%0020int%0020WINDOW_W
+KEY 440 INSERT 144 UiLayout.java %0020=%0020336;%000A%0009public%0020static%0020final%0020int%0020WIN
+KEY 460 INSERT 180 UiLayout.java DOW_H%0020=%0020232;%000A%0009public%0020static%0020final%0020in
+KEY 480 INSERT 216 UiLayout.java t%0020WIDGET_COUNT%0020=%00201;%000A}%000A
+COMMIT_END

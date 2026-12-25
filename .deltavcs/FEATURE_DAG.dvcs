@@ -1,0 +1,63 @@
+FORMAT 1
+PLANNED_BEGIN feat-feature-dag
+TITLE Feature%0020DAG,%0020Commit%0020Linkage%0020&%0020Custom%0020Version%0020Generator
+TYPE FEATURE
+DESC First-class%0020project%0020Feature%0020DAG%0020persisted%0020in%0020.deltavcs/,%0020multi-commit%0020feature%0020linkage,%0020discussion%0020comments,%0020line-level%0020overlap%0020detection,%0020arbitrary%0020feature-subset%0020version%0020generation,%0020and%0020dedicated%0020Studio%0020Features%0020page%0020with%0020side-by-side%0020source%0020diffs.
+REASON Organizes%0020software%0020evolution%0020around%0020user-facing%0020capabilities%0020and%0020architectural%0020rationale%0020rather%0020than%0020flat%0020commit%0020logs,%0020enabling%0020arbitrary%0020custom%0020builds%0020from%0020any%0020clean%0020feature%0020subset%0020and%0020full%0020traceability%0020from%0020design%0020intent%0020to%0020source%0020changes.
+COMMENT 1798168336970 the-moon Seeded%0020core%0020architectural%0020roadmap%0020and%0020DeltaVCS%0020concurrency%0020follow-ups;%0020click%0020any%0020feature%0020to%0020inspect%0020its%0020rationale,%0020comments,%0020and%0020source%0020diffs.
+PLANNED_END
+PLANNED_BEGIN feat-core-audio
+TITLE Core%0020CompactUi%0020Audio%0020Output%0020API
+TYPE ENGINE
+DESC Shared%0020low-level%0020audio%0020output%0020pipeline%0020inside%0020CompactUi%0020supporting%0020PipeWire/PulseAudio/ALSA/Java%0020Sound%0020mixer%0020preference,%0020automatic%0020LineUnavailableException%0020fallback,%0020and%0020unified%0020PCM%0020buffer%0020streaming.
+REASON Duplicating%0020mixer%0020selection%0020and%0020audio%0020device%0020fallback%0020code%0020across%0020Winamp%0020and%0020GrooveRack%0020proves%0020this%0020functionality%0020is%0020low-level%0020enough%0020to%0020belong%0020in%0020the%0020core%0020CompactUi%0020API%0020so%0020every%0020audio%0020app%0020inherits%0020reliable%0020output%0020automatically.
+PLANNED_END
+PLANNED_BEGIN feat-flow-layout
+TITLE CompactUi%0020Flow/Flex%0020Layout%0020&%0020ScrollView
+TYPE FOUNDATION
+DESC Declarative%0020row/column%0020flow%0020and%0020flex%0020layout%0020containers%0020plus%0020a%0020styled%0020ScrollView%0020widget%0020inside%0020CompactUi.
+REASON Eliminates%0020fragile%0020hardcoded%0020pixel%0020coordinates%0020across%0020panels%0020and%0020apps%0020so%0020docked%0020panes%0020reflow%0020cleanly%0020on%0020arbitrary%0020window%0020resizes%0020without%0020manual%0020bounds%0020math.
+PLANNED_END
+PLANNED_BEGIN feat-std-controls
+TITLE CompactUi%0020Standard%0020Controls%0020Library%0020&%0020Unified%0020Theme
+TYPE UI
+DESC Standard%0020library%0020of%0020reusable%0020controls%0020(rotary%0020knobs,%0020momentary%0020pads,%0020tab%0020bars,%0020tooltips,%0020zoomable%0020grid/timeline%0020surfaces)%0020built%0020on%0020a%0020simple,%0020expressive%0020design%0020language%0020with%0020unified%0020consistent%0020theme%0020styling.
+REASON App-level%0020controls%0020like%0020sliders,%0020selectors,%0020pads,%0020and%0020readouts%0020are%0020standard%0020enough%0020to%0020live%0020in%0020a%0020core%0020standard%0020library%0020where%0020unified%0020styling%0020can%0020be%0020applied%0020consistently%0020across%0020every%0020widget%0020rather%0020than%0020reimplemented%0020per%0020app.
+DEP feat-flow-layout
+PLANNED_END
+PLANNED_BEGIN feat-piano-roll
+TITLE In-App%0020Piano-Roll%0020&%0020Note%0020Timeline%0020Editor
+TYPE FEATURE
+DESC Interactive%0020scrollable%0020piano-roll%0020and%0020multi-bar%0020beat-timeline%0020editor%0020built%0020on%0020CompactUi's%0020zoomable%0020grid/timeline%0020control%0020and%0020core%0020audio%0020API,%0020supporting%0020fractional/triplet%0020note%0020placement,%0020velocity,%0020and%0020live%0020auditioning.
+REASON Allows%0020musical%0020apps%0020like%0020GrooveRack%0020to%0020compose%0020multi-bar,%0020triplet-timed%0020arrangements%0020such%0020as%0020Bolero%0020of%0020Fire%0020directly%0020in-app%0020rather%0020than%0020hardcoding%0020note%0020sequences%0020in%0020Java%0020source.
+DEP feat-std-controls
+DEP feat-core-audio
+PLANNED_END
+PLANNED_BEGIN feat-structured-tree-dag
+TITLE Structured-Tree%0020Source%0020Language%0020&%0020Semantic%0020DAG%0020Storage
+TYPE ENGINE
+DESC Stores%0020source%0020as%0020a%0020committed%0020structured%0020syntax%0020tree%0020with%0020cross-class%0020symbol%0020references,%0020generates%0020readable%0020source%0020on%0020demand,%0020detects%0020syntax%0020validity%0020per%0020keypress,%0020and%0020groups%0020invalid-to-valid%0020keypress%0020spans%0020into%0020single%0020semantic%0020blocks%0020while%0020preserving%0020individual%0020keystroke%0020timestamps.
+REASON Moves%0020version%0020control%0020from%0020brittle%0020line-text%0020diffs%0020to%0020semantic%0020tree%0020deltas,%0020eliminating%0020false%0020merge%0020conflicts%0020and%0020preserving%0020exact%0020authoring%0020history%0020without%0020noisy%0020intermediate%0020syntax%0020errors.
+DEP feat-feature-dag
+PLANNED_END
+PLANNED_BEGIN feat-dvcs-path-staging
+TITLE Path-Scoped%0020Commits%0020&%0020Explicit%0020Staging
+TYPE ENGINE
+DESC Support%0020explicit%0020file%0020staging%0020and%0020path-scoped%0020commits%0020in%0020DeltaVCS%0020so%0020each%0020commit%0020only%0020captures%0020intentionally%0020staged%0020files%0020instead%0020of%0020diffing%0020the%0020entire%0020working%0020tree.
+REASON Prevents%0020parallel%0020workers%0020or%0020concurrent%0020edits%0020in%0020the%0020same%0020workspace%0020from%0020sweeping%0020each%0020other's%0020uncommitted%0020files%0020into%0020whole-tree%0020commits%0020(observed%0020when%0020n23%0020swept%0020up%0020CompactAudio.java%0020from%0020a%0020parallel%0020task).
+DEP feat-feature-dag
+PLANNED_END
+PLANNED_BEGIN feat-dvcs-atomic-save
+TITLE Atomic%0020Locked%0020RepoStore.save
+TYPE ENGINE
+DESC Acquire%0020an%0020exclusive%0020file%0020lock%0020under%0020.deltavcs/%0020and%0020write%0020HEAD,%0020FEATURES.idx,%0020FIXES.idx,%0020and%0020FEATURE_DAG.dvcs%0020atomically%0020via%0020temp-file%0020rename%0020with%0020stale-snapshot%0020checks.
+REASON Prevents%0020concurrent%0020writers%0020from%0020clobbering%0020HEAD,%0020FEATURES.idx,%0020or%0020FIXES.idx,%0020or%0020accidentally%0020deleting%0020FEATURE_DAG.dvcs%0020when%0020saving%0020from%0020a%0020stale%0020in-memory%0020RepoState%0020snapshot.
+DEP feat-feature-dag
+PLANNED_END
+PLANNED_BEGIN feat-dvcs-raw-fix-divergence
+TITLE RAW%0020vs%0020FIX_AWARE%0020Patch%0020Divergence%0020Handling
+TYPE ENGINE
+DESC Detect%0020when%0020an%0020attached%0020BugFix%0020heavily%0020rewrote%0020a%0020file%0020so%0020subsequent%0020commits%0020diverge%0020between%0020RAW%0020and%0020FIX_AWARE%0020histories,%0020and%0020provide%0020guided%0020rebase%0020or%0020companion-fix%0020generation.
+REASON When%0020earlier%0020bug%0020fixes%0020substantially%0020modify%0020a%0020file,%0020naive%0020single-patch%0020commits%0020can%0020fail%0020in%0020one%0020of%0020the%0020two%0020histories%0020(RAW%0020or%0020FIX_AWARE);%0020explicit%0020divergence%0020detection%0020and%0020companion-fix%0020assistance%0020keep%0020both%0020histories%0020healthy.
+DEP feat-feature-dag
+PLANNED_END

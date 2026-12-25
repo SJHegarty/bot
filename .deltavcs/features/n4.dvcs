@@ -1,0 +1,1793 @@
+FORMAT 1
+FEATURE n4
+NAME feature/ui-builder
+DESC Add%0020Visual%0020UI%0020Builder%0020model%0020&%00208px%0020snap-grid%0020panel
+BASE n3
+COMMIT_BEGIN c-n4 1798088640000 the-moon Add%0020Visual%0020UI%0020Builder%0020model%0020&%00208px%0020snap-grid%0020panel
+PATCH_BEGIN studio/UiBuilderModel.java
+HUNK_BEGIN 0 0 0 479
+AD package%0020studio;
+AD ~
+AD import%0020deltavcs.replay.KeystrokeRecorder;
+AD ~
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.Collections;
+AD import%0020java.util.List;
+AD import%0020java.util.Locale;
+AD import%0020java.util.Objects;
+AD import%0020java.util.regex.Matcher;
+AD import%0020java.util.regex.Pattern;
+AD ~
+AD /**
+AD %0020*%0020Generic%0020model%0020for%0020the%0020CompactUi%0020Visual%0020UI%0020Builder.
+AD %0020*%0020Manages%00208px-snapped%0020widgets,%0020parses%0020existing%0020{@code%0020UiLayout.java}%0020files,
+AD %0020*%0020generates%0020clean%0020tab-indented%0020Java%0020{@code%0020UiLayout.java}%0020source,
+AD %0020*%0020and%0020records%0020every%0020visual%0020edit%0020as%0020delta%0020events%0020into%0020the%0020active%0020{@link%0020KeystrokeRecorder}.
+AD %0020*/
+AD public%0020final%0020class%0020UiBuilderModel%0020{
+AD ~
+AD %0009public%0020static%0020final%0020int%0020GRID%0020=%00208;
+AD ~
+AD %0009private%0020static%0020final%0020Pattern%0020WIN_TITLE_PAT%0020=%0020Pattern.compile("WINDOW_TITLE\\s*=\\s*\"([^\"]*)\"");
+AD %0009private%0020static%0020final%0020Pattern%0020WIN_W_PAT%0020=%0020Pattern.compile("WINDOW_W\\s*=\\s*(\\d+)");
+AD %0009private%0020static%0020final%0020Pattern%0020WIN_H_PAT%0020=%0020Pattern.compile("WINDOW_H\\s*=\\s*(\\d+)");
+AD %0009private%0020static%0020final%0020Pattern%0020CANVAS_PAT%0020=%0020Pattern.compile("CompactUi\\.Canvas\\s+(\\w+)\\s*=\\s*win\\.canvas\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)");
+AD %0009private%0020static%0020final%0020Pattern%0020BUTTON_PAT%0020=%0020Pattern.compile("CompactUi\\.Button\\s+(\\w+)\\s*=\\s*win\\.button\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\s*\"([^\"]*)\",.*?accept\\(\"([^\"]*)\"");
+AD %0009private%0020static%0020final%0020Pattern%0020TOGGLE_PAT%0020=%0020Pattern.compile("CompactUi\\.Button\\s+(\\w+)\\s*=\\s*win\\.toggle\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\s*\"([^\"]*)\",\\s*(true|false),.*?accept\\(\"([^\"]*)\"");
+AD %0009private%0020static%0020final%0020Pattern%0020SLIDER_PAT%0020=%0020Pattern.compile("CompactUi\\.Slider\\s+(\\w+)\\s*=\\s*win\\.slider\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\s*([0-9.]+),.*?accept\\(\"([^\"]*)\",\\s*([0-9.]+)\\s*\\+\\s*v\\s*\\*\\s*([0-9.]+)");
+AD %0009private%0020static%0020final%0020Pattern%0020READOUT_PAT%0020=%0020Pattern.compile("CompactUi\\.Readout\\s+(\\w+)\\s*=\\s*win\\.readout\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\s*\"([^\"]*)\"\\)(?:\\.color\\(new\\s+Color\\(0x([0-9A-Fa-f]{6})\\)\\))?");
+AD %0009private%0020static%0020final%0020Pattern%0020LABEL_PAT%0020=%0020Pattern.compile("CompactUi\\.Label\\s+(\\w+)\\s*=\\s*win\\.label\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*\"([^\"]*)\"\\)(?:\\.color\\(new\\s+Color\\(0x([0-9A-Fa-f]{6})\\)\\))?");
+AD %0009private%0020static%0020final%0020Pattern%0020TREE_PAT%0020=%0020Pattern.compile("CompactUi\\.TreeView<String>\\s+(\\w+)\\s*=\\s*win\\.tree\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),.*?accept\\(\"([^\"]*)\"");
+AD ~
+AD %0009public%0020enum%0020WidgetType%0020{
+AD %0009%0009WINDOW("Window",%0020320,%0020224),
+AD %0009%0009CANVAS("Canvas",%0020288,%0020160),
+AD %0009%0009BUTTON("Button",%002072,%002016),
+AD %0009%0009TOGGLE("Toggle",%002072,%002016),
+AD %0009%0009SLIDER("Slider",%002096,%002016),
+AD %0009%0009READOUT("Readout",%002088,%002016),
+AD %0009%0009LABEL("Label",%002080,%002016),
+AD %0009%0009TREEVIEW("TreeView",%0020112,%002096);
+AD ~
+AD %0009%0009public%0020final%0020String%0020displayName;
+AD %0009%0009public%0020final%0020int%0020defaultW;
+AD %0009%0009public%0020final%0020int%0020defaultH;
+AD ~
+AD %0009%0009WidgetType(String%0020displayName,%0020int%0020defaultW,%0020int%0020defaultH)%0020{
+AD %0009%0009%0009this.displayName%0020=%0020displayName;
+AD %0009%0009%0009this.defaultW%0020=%0020defaultW;
+AD %0009%0009%0009this.defaultH%0020=%0020defaultH;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020WidgetDef%0020{
+AD %0009%0009public%0020WidgetType%0020type;
+AD %0009%0009public%0020String%0020id;
+AD %0009%0009public%0020String%0020label;
+AD %0009%0009public%0020String%0020action;
+AD %0009%0009public%0020int%0020x;
+AD %0009%0009public%0020int%0020y;
+AD %0009%0009public%0020int%0020w;
+AD %0009%0009public%0020int%0020h;
+AD %0009%0009public%0020String%0020colorHex;
+AD %0009%0009public%0020double%0020min;
+AD %0009%0009public%0020double%0020max;
+AD %0009%0009public%0020double%0020value;
+AD ~
+AD %0009%0009public%0020WidgetDef(
+AD %0009%0009%0009%0009WidgetType%0020type,
+AD %0009%0009%0009%0009String%0020id,
+AD %0009%0009%0009%0009String%0020label,
+AD %0009%0009%0009%0009String%0020action,
+AD %0009%0009%0009%0009int%0020x,
+AD %0009%0009%0009%0009int%0020y,
+AD %0009%0009%0009%0009int%0020w,
+AD %0009%0009%0009%0009int%0020h,
+AD %0009%0009%0009%0009String%0020colorHex,
+AD %0009%0009%0009%0009double%0020min,
+AD %0009%0009%0009%0009double%0020max,
+AD %0009%0009%0009%0009double%0020value
+AD %0009%0009)%0020{
+AD %0009%0009%0009this.type%0020=%0020Objects.requireNonNull(type);
+AD %0009%0009%0009this.id%0020=%0020sanitizeId(id);
+AD %0009%0009%0009this.label%0020=%0020label%0020==%0020null%0020?%0020""%0020:%0020label;
+AD %0009%0009%0009this.action%0020=%0020action%0020==%0020null%0020?%0020""%0020:%0020action;
+AD %0009%0009%0009this.x%0020=%0020snap(x);
+AD %0009%0009%0009this.y%0020=%0020snap(y);
+AD %0009%0009%0009this.w%0020=%0020Math.max(GRID%0020*%00202,%0020snap(w));
+AD %0009%0009%0009this.h%0020=%0020Math.max(GRID%0020*%00202,%0020snap(h));
+AD %0009%0009%0009this.colorHex%0020=%0020normalizeHex(colorHex);
+AD %0009%0009%0009this.min%0020=%0020min;
+AD %0009%0009%0009this.max%0020=%0020max;
+AD %0009%0009%0009this.value%0020=%0020value;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020final%0020List<WidgetDef>%0020widgets%0020=%0020new%0020ArrayList<>();
+AD %0009private%0020String%0020selectedId;
+AD %0009private%0020String%0020lastGeneratedSource%0020=%0020"";
+AD %0009private%0020KeystrokeRecorder%0020recorder;
+AD %0009private%0020int%0020nextSeq%0020=%00201;
+AD ~
+AD %0009public%0020UiBuilderModel()%0020{
+AD %0009%0009loadDefaultPreset("COMPACTUI%0020APP");
+AD %0009}
+AD ~
+AD %0009public%0020void%0020attachRecorder(KeystrokeRecorder%0020recorder)%0020{
+AD %0009%0009this.recorder%0020=%0020recorder;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020int%0020snap(int%0020value)%0020{
+AD %0009%0009return%0020Math.round(value%0020/%0020(float)%0020GRID)%0020*%0020GRID;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020String%0020sanitizeId(String%0020raw)%0020{
+AD %0009%0009if%0020(raw%0020==%0020null%0020||%0020raw.isBlank())%0020{
+AD %0009%0009%0009return%0020"widget";
+AD %0009%0009}
+AD %0009%0009StringBuilder%0020sb%0020=%0020new%0020StringBuilder();
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020raw.length();%0020i++)%0020{
+AD %0009%0009%0009char%0020ch%0020=%0020raw.charAt(i);
+AD %0009%0009%0009if%0020(Character.isLetterOrDigit(ch)%0020||%0020ch%0020==%0020'_')%0020{
+AD %0009%0009%0009%0009sb.append(ch);
+AD %0009%0009%0009}%0020else%0020if%0020(ch%0020==%0020'-'%0020||%0020ch%0020==%0020'%0020')%0020{
+AD %0009%0009%0009%0009sb.append('_');
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(sb.isEmpty()%0020||%0020Character.isDigit(sb.charAt(0)))%0020{
+AD %0009%0009%0009sb.insert(0,%0020"w_");
+AD %0009%0009}
+AD %0009%0009return%0020sb.toString();
+AD %0009}
+AD ~
+AD %0009public%0020static%0020String%0020normalizeHex(String%0020raw)%0020{
+AD %0009%0009if%0020(raw%0020==%0020null%0020||%0020raw.isBlank())%0020{
+AD %0009%0009%0009return%0020"#21E65F";
+AD %0009%0009}
+AD %0009%0009String%0020s%0020=%0020raw.trim().toUpperCase(Locale.ROOT);
+AD %0009%0009if%0020(!s.startsWith("#"))%0020{
+AD %0009%0009%0009s%0020=%0020"#"%0020+%0020s;
+AD %0009%0009}
+AD %0009%0009if%0020(s.length()%0020!=%00207)%0020{
+AD %0009%0009%0009return%0020"#21E65F";
+AD %0009%0009}
+AD %0009%0009for%0020(int%0020i%0020=%00201;%0020i%0020<%00207;%0020i++)%0020{
+AD %0009%0009%0009char%0020c%0020=%0020s.charAt(i);
+AD %0009%0009%0009boolean%0020hex%0020=%0020(c%0020>=%0020'0'%0020&&%0020c%0020<=%0020'9')%0020||%0020(c%0020>=%0020'A'%0020&&%0020c%0020<=%0020'F');
+AD %0009%0009%0009if%0020(!hex)%0020{
+AD %0009%0009%0009%0009return%0020"#21E65F";
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020s;
+AD %0009}
+AD ~
+AD %0009public%0020List<WidgetDef>%0020widgets()%0020{
+AD %0009%0009return%0020Collections.unmodifiableList(widgets);
+AD %0009}
+AD ~
+AD %0009public%0020WidgetDef%0020findById(String%0020id)%0020{
+AD %0009%0009if%0020(id%0020==%0020null)%0020return%0020null;
+AD %0009%0009for%0020(WidgetDef%0020w%0020:%0020widgets)%0020{
+AD %0009%0009%0009if%0020(w.id.equals(id))%0020return%0020w;
+AD %0009%0009}
+AD %0009%0009return%0020null;
+AD %0009}
+AD ~
+AD %0009public%0020WidgetDef%0020selected()%0020{
+AD %0009%0009return%0020findById(selectedId);
+AD %0009}
+AD ~
+AD %0009public%0020void%0020select(String%0020id)%0020{
+AD %0009%0009this.selectedId%0020=%0020id;
+AD %0009}
+AD ~
+AD %0009public%0020void%0020loadDefaultPreset(String%0020title)%0020{
+AD %0009%0009widgets.clear();
+AD %0009%0009nextSeq%0020=%00201;
+AD %0009%0009String%0020t%0020=%0020(title%0020==%0020null%0020||%0020title.isBlank())%0020?%0020"COMPACTUI%0020APP"%0020:%0020title;
+AD %0009%0009widgets.add(new%0020WidgetDef(WidgetType.WINDOW,%0020"win_app",%0020t,%0020"window",%00208,%00208,%0020336,%0020216,%0020"#33558F",%00200,%00201,%00200));
+AD %0009%0009widgets.add(new%0020WidgetDef(WidgetType.CANVAS,%0020"main_canvas",%0020"CANVAS",%0020"render",%002016,%002024,%0020320,%0020144,%0020"#1B1E24",%00200,%00201,%00200));
+AD %0009%0009widgets.add(new%0020WidgetDef(WidgetType.BUTTON,%0020"btn_ping",%0020"PING",%0020"ping",%002016,%0020176,%002072,%002016,%0020"#21E65F",%00200,%00201,%00200));
+AD %0009%0009widgets.add(new%0020WidgetDef(WidgetType.READOUT,%0020"lcd_status",%0020"READY",%0020"status",%002096,%0020176,%0020144,%002016,%0020"#21E65F",%00200,%00201,%00200));
+AD %0009%0009selectedId%0020=%0020"main_canvas";
+AD %0009%0009lastGeneratedSource%0020=%0020generateJavaSource();
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Parses%0020any%0020project's%0020{@code%0020UiLayout.java}%0020source%0020into%0020visual%0020builder%0020widgets.
+AD %0009%0020*/
+AD %0009public%0020void%0020parseFromJava(String%0020javaSource,%0020String%0020fallbackTitle)%0020{
+AD %0009%0009if%0020(javaSource%0020==%0020null%0020||%0020javaSource.isBlank())%0020{
+AD %0009%0009%0009loadDefaultPreset(fallbackTitle);
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009widgets.clear();
+AD %0009%0009nextSeq%0020=%00201;
+AD ~
+AD %0009%0009String%0020winTitle%0020=%0020fallbackTitle%0020!=%0020null%0020?%0020fallbackTitle%0020:%0020"COMPACTUI%0020APP";
+AD %0009%0009int%0020winW%0020=%0020336;
+AD %0009%0009int%0020winH%0020=%0020224;
+AD %0009%0009Matcher%0020mt%0020=%0020WIN_TITLE_PAT.matcher(javaSource);
+AD %0009%0009if%0020(mt.find())%0020winTitle%0020=%0020mt.group(1);
+AD %0009%0009Matcher%0020mw%0020=%0020WIN_W_PAT.matcher(javaSource);
+AD %0009%0009if%0020(mw.find())%0020winW%0020=%0020Integer.parseInt(mw.group(1));
+AD %0009%0009Matcher%0020mh%0020=%0020WIN_H_PAT.matcher(javaSource);
+AD %0009%0009if%0020(mh.find())%0020winH%0020=%0020Integer.parseInt(mh.group(1));
+AD ~
+AD %0009%0009int%0020ox%0020=%00208;
+AD %0009%0009int%0020oy%0020=%00208;
+AD %0009%0009widgets.add(new%0020WidgetDef(WidgetType.WINDOW,%0020"win_main",%0020winTitle,%0020"window",%0020ox,%0020oy,%0020winW,%0020winH,%0020"#33558F",%00200,%00201,%00200));
+AD ~
+AD %0009%0009for%0020(String%0020line%0020:%0020javaSource.split("\n"))%0020{
+AD %0009%0009%0009Matcher%0020m;
+AD %0009%0009%0009if%0020((m%0020=%0020CANVAS_PAT.matcher(line)).find())%0020{
+AD %0009%0009%0009%0009widgets.add(new%0020WidgetDef(WidgetType.CANVAS,%0020m.group(1),%0020m.group(1).toUpperCase(Locale.ROOT),%0020"render",
+AD %0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+AD %0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%0020Integer.parseInt(m.group(5)),%0020"#1B1E24",%00200,%00201,%00200));
+AD %0009%0009%0009}%0020else%0020if%0020((m%0020=%0020BUTTON_PAT.matcher(line)).find())%0020{
+AD %0009%0009%0009%0009widgets.add(new%0020WidgetDef(WidgetType.BUTTON,%0020m.group(1),%0020m.group(6),%0020m.group(7),
+AD %0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+AD %0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%0020Integer.parseInt(m.group(5)),%0020"#CDD6DF",%00200,%00201,%00200));
+AD %0009%0009%0009}%0020else%0020if%0020((m%0020=%0020TOGGLE_PAT.matcher(line)).find())%0020{
+AD %0009%0009%0009%0009widgets.add(new%0020WidgetDef(WidgetType.TOGGLE,%0020m.group(1),%0020m.group(6),%0020m.group(8),
+AD %0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+AD %0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%0020Integer.parseInt(m.group(5)),%0020"#2F86D6",%00200,%00201,
+AD %0009%0009%0009%0009%0009%0009"true".equals(m.group(7))%0020?%00201.0%0020:%00200.0));
+AD %0009%0009%0009}%0020else%0020if%0020((m%0020=%0020SLIDER_PAT.matcher(line)).find())%0020{
+AD %0009%0009%0009%0009double%0020norm%0020=%0020Double.parseDouble(m.group(6));
+AD %0009%0009%0009%0009double%0020min%0020=%0020Double.parseDouble(m.group(8));
+AD %0009%0009%0009%0009double%0020span%0020=%0020Double.parseDouble(m.group(9));
+AD %0009%0009%0009%0009widgets.add(new%0020WidgetDef(WidgetType.SLIDER,%0020m.group(1),%0020m.group(7).toUpperCase(Locale.ROOT),%0020m.group(7),
+AD %0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+AD %0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%0020Integer.parseInt(m.group(5)),%0020"#2F86D6",
+AD %0009%0009%0009%0009%0009%0009min,%0020min%0020+%0020span,%0020min%0020+%0020norm%0020*%0020span));
+AD %0009%0009%0009}%0020else%0020if%0020((m%0020=%0020READOUT_PAT.matcher(line)).find())%0020{
+AD %0009%0009%0009%0009String%0020hex%0020=%0020m.group(7)%0020!=%0020null%0020?%0020"#"%0020+%0020m.group(7)%0020:%0020"#21E65F";
+AD %0009%0009%0009%0009widgets.add(new%0020WidgetDef(WidgetType.READOUT,%0020m.group(1),%0020m.group(6),%0020m.group(1),
+AD %0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+AD %0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%0020Integer.parseInt(m.group(5)),%0020hex,%00200,%0020100,%00200));
+AD %0009%0009%0009}%0020else%0020if%0020((m%0020=%0020LABEL_PAT.matcher(line)).find())%0020{
+AD %0009%0009%0009%0009String%0020hex%0020=%0020m.group(6)%0020!=%0020null%0020?%0020"#"%0020+%0020m.group(6)%0020:%0020"#8A94A0";
+AD %0009%0009%0009%0009widgets.add(new%0020WidgetDef(WidgetType.LABEL,%0020m.group(1),%0020m.group(5),%0020"none",
+AD %0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+AD %0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%002016,%0020hex,%00200,%00201,%00200));
+AD %0009%0009%0009}%0020else%0020if%0020((m%0020=%0020TREE_PAT.matcher(line)).find())%0020{
+AD %0009%0009%0009%0009widgets.add(new%0020WidgetDef(WidgetType.TREEVIEW,%0020m.group(1),%0020m.group(1).toUpperCase(Locale.ROOT),%0020m.group(6),
+AD %0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+AD %0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%0020Integer.parseInt(m.group(5)),%0020"#21E65F",%00200,%00201,%00200));
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009selectedId%0020=%0020widgets.size()%0020>%00201%0020?%0020widgets.get(1).id%0020:%0020widgets.get(0).id;
+AD %0009%0009lastGeneratedSource%0020=%0020javaSource;
+AD %0009}
+AD ~
+AD %0009public%0020WidgetDef%0020addWidget(WidgetType%0020type)%0020{
+AD %0009%0009String%0020base%0020=%0020type.name().toLowerCase(Locale.ROOT);
+AD %0009%0009String%0020id%0020=%0020base%0020+%0020"_"%0020+%0020(nextSeq++);
+AD %0009%0009while%0020(findById(id)%0020!=%0020null)%0020{
+AD %0009%0009%0009id%0020=%0020base%0020+%0020"_"%0020+%0020(nextSeq++);
+AD %0009%0009}
+AD %0009%0009int%0020offset%0020=%0020(widgets.size()%0020%0025%00206)%0020*%002016;
+AD %0009%0009WidgetDef%0020def%0020=%0020new%0020WidgetDef(
+AD %0009%0009%0009%0009type,
+AD %0009%0009%0009%0009id,
+AD %0009%0009%0009%0009type.displayName.toUpperCase(Locale.ROOT),
+AD %0009%0009%0009%0009"on_"%0020+%0020id,
+AD %0009%0009%0009%000924%0020+%0020offset,
+AD %0009%0009%0009%000932%0020+%0020offset,
+AD %0009%0009%0009%0009type.defaultW,
+AD %0009%0009%0009%0009type.defaultH,
+AD %0009%0009%0009%0009type%0020==%0020WidgetType.READOUT%0020?%0020"#21E65F"%0020:%0020"#CDD6DF",
+AD %0009%0009%0009%00090.0,
+AD %0009%0009%0009%0009100.0,
+AD %0009%0009%0009%0009type%0020==%0020WidgetType.SLIDER%0020?%002050.0%0020:%00200.0
+AD %0009%0009);
+AD %0009%0009widgets.add(def);
+AD %0009%0009selectedId%0020=%0020def.id;
+AD %0009%0009emitDelta();
+AD %0009%0009return%0020def;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020moveWidget(String%0020id,%0020int%0020newX,%0020int%0020newY)%0020{
+AD %0009%0009WidgetDef%0020w%0020=%0020findById(id);
+AD %0009%0009if%0020(w%0020==%0020null)%0020return%0020false;
+AD %0009%0009int%0020sx%0020=%0020Math.max(0,%0020snap(newX));
+AD %0009%0009int%0020sy%0020=%0020Math.max(0,%0020snap(newY));
+AD %0009%0009if%0020(w.x%0020==%0020sx%0020&&%0020w.y%0020==%0020sy)%0020return%0020false;
+AD %0009%0009w.x%0020=%0020sx;
+AD %0009%0009w.y%0020=%0020sy;
+AD %0009%0009emitDelta();
+AD %0009%0009return%0020true;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020resizeWidget(String%0020id,%0020int%0020newW,%0020int%0020newH)%0020{
+AD %0009%0009WidgetDef%0020w%0020=%0020findById(id);
+AD %0009%0009if%0020(w%0020==%0020null)%0020return%0020false;
+AD %0009%0009int%0020sw%0020=%0020Math.max(GRID%0020*%00202,%0020snap(newW));
+AD %0009%0009int%0020sh%0020=%0020Math.max(GRID%0020*%00202,%0020snap(newH));
+AD %0009%0009if%0020(w.w%0020==%0020sw%0020&&%0020w.h%0020==%0020sh)%0020return%0020false;
+AD %0009%0009w.w%0020=%0020sw;
+AD %0009%0009w.h%0020=%0020sh;
+AD %0009%0009emitDelta();
+AD %0009%0009return%0020true;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020renameWidget(String%0020oldId,%0020String%0020newId,%0020String%0020newLabel)%0020{
+AD %0009%0009WidgetDef%0020w%0020=%0020findById(oldId);
+AD %0009%0009if%0020(w%0020==%0020null)%0020return%0020false;
+AD %0009%0009String%0020cleanId%0020=%0020sanitizeId(newId);
+AD %0009%0009if%0020(!cleanId.equals(oldId)%0020&&%0020findById(cleanId)%0020!=%0020null)%0020return%0020false;
+AD %0009%0009w.id%0020=%0020cleanId;
+AD %0009%0009if%0020(newLabel%0020!=%0020null)%0020w.label%0020=%0020newLabel;
+AD %0009%0009if%0020(oldId.equals(selectedId))%0020selectedId%0020=%0020cleanId;
+AD %0009%0009emitDelta();
+AD %0009%0009return%0020true;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020updateWidget(
+AD %0009%0009%0009String%0020oldId,
+AD %0009%0009%0009String%0020newId,
+AD %0009%0009%0009String%0020label,
+AD %0009%0009%0009String%0020action,
+AD %0009%0009%0009String%0020colorHex,
+AD %0009%0009%0009double%0020min,
+AD %0009%0009%0009double%0020max,
+AD %0009%0009%0009double%0020value
+AD %0009)%0020{
+AD %0009%0009WidgetDef%0020w%0020=%0020findById(oldId);
+AD %0009%0009if%0020(w%0020==%0020null)%0020return%0020false;
+AD %0009%0009String%0020cleanId%0020=%0020sanitizeId(newId);
+AD %0009%0009if%0020(!cleanId.equals(oldId)%0020&&%0020findById(cleanId)%0020!=%0020null)%0020return%0020false;
+AD %0009%0009w.id%0020=%0020cleanId;
+AD %0009%0009w.label%0020=%0020label%0020==%0020null%0020?%0020""%0020:%0020label;
+AD %0009%0009w.action%0020=%0020action%0020==%0020null%0020?%0020""%0020:%0020action;
+AD %0009%0009w.colorHex%0020=%0020normalizeHex(colorHex);
+AD %0009%0009w.min%0020=%0020min;
+AD %0009%0009w.max%0020=%0020Math.max(min%0020+%00200.001,%0020max);
+AD %0009%0009w.value%0020=%0020Math.max(w.min,%0020Math.min(w.max,%0020value));
+AD %0009%0009if%0020(oldId.equals(selectedId))%0020selectedId%0020=%0020cleanId;
+AD %0009%0009emitDelta();
+AD %0009%0009return%0020true;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020deleteWidget(String%0020id)%0020{
+AD %0009%0009WidgetDef%0020w%0020=%0020findById(id);
+AD %0009%0009if%0020(w%0020==%0020null)%0020return%0020false;
+AD %0009%0009widgets.remove(w);
+AD %0009%0009if%0020(id.equals(selectedId))%0020{
+AD %0009%0009%0009selectedId%0020=%0020widgets.isEmpty()%0020?%0020null%0020:%0020widgets.get(0).id;
+AD %0009%0009}
+AD %0009%0009emitDelta();
+AD %0009%0009return%0020true;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020emitDelta()%0020{
+AD %0009%0009String%0020prev%0020=%0020lastGeneratedSource%0020==%0020null%0020?%0020""%0020:%0020lastGeneratedSource;
+AD %0009%0009String%0020next%0020=%0020generateJavaSource();
+AD %0009%0009lastGeneratedSource%0020=%0020next;
+AD %0009%0009if%0020(recorder%0020!=%0020null%0020&&%0020recorder.isRecording()%0020&&%0020!prev.equals(next))%0020{
+AD %0009%0009%0009int%0020prefix%0020=%00200;
+AD %0009%0009%0009int%0020minLen%0020=%0020Math.min(prev.length(),%0020next.length());
+AD %0009%0009%0009while%0020(prefix%0020<%0020minLen%0020&&%0020prev.charAt(prefix)%0020==%0020next.charAt(prefix))%0020{
+AD %0009%0009%0009%0009prefix++;
+AD %0009%0009%0009}
+AD %0009%0009%0009int%0020suffix%0020=%00200;
+AD %0009%0009%0009while%0020(suffix%0020<%0020(minLen%0020-%0020prefix)
+AD %0009%0009%0009%0009%0009&&%0020prev.charAt(prev.length()%0020-%00201%0020-%0020suffix)%0020==%0020next.charAt(next.length()%0020-%00201%0020-%0020suffix))%0020{
+AD %0009%0009%0009%0009suffix++;
+AD %0009%0009%0009}
+AD %0009%0009%0009String%0020removed%0020=%0020prev.substring(prefix,%0020prev.length()%0020-%0020suffix);
+AD %0009%0009%0009String%0020inserted%0020=%0020next.substring(prefix,%0020next.length()%0020-%0020suffix);
+AD %0009%0009%0009if%0020(!removed.isEmpty())%0020{
+AD %0009%0009%0009%0009recorder.recordDelete("UiLayout.java",%0020prefix,%0020removed);
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(!inserted.isEmpty())%0020{
+AD %0009%0009%0009%0009recorder.recordInsert("UiLayout.java",%0020prefix,%0020inserted);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Generates%0020clean,%0020tab-indented,%0020compilable%0020Java%0020source%0020using%0020{@link%0020compactui.CompactUi}.
+AD %0009%0020*/
+AD %0009public%0020String%0020generateJavaSource()%0020{
+AD %0009%0009WidgetDef%0020winDef%0020=%0020null;
+AD %0009%0009for%0020(WidgetDef%0020w%0020:%0020widgets)%0020{
+AD %0009%0009%0009if%0020(w.type%0020==%0020WidgetType.WINDOW)%0020{
+AD %0009%0009%0009%0009winDef%0020=%0020w;
+AD %0009%0009%0009%0009break;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009String%0020winTitle%0020=%0020winDef%0020!=%0020null%0020?%0020winDef.label%0020:%0020"COMPACTUI%0020APP";
+AD %0009%0009int%0020winW%0020=%0020winDef%0020!=%0020null%0020?%0020winDef.w%0020:%0020336;
+AD %0009%0009int%0020winH%0020=%0020winDef%0020!=%0020null%0020?%0020winDef.h%0020:%0020224;
+AD %0009%0009int%0020originX%0020=%0020winDef%0020!=%0020null%0020?%0020winDef.x%0020:%00200;
+AD %0009%0009int%0020originY%0020=%0020winDef%0020!=%0020null%0020?%0020winDef.y%0020:%00200;
+AD ~
+AD %0009%0009StringBuilder%0020sb%0020=%0020new%0020StringBuilder();
+AD %0009%0009sb.append("package%0020project;\n\n");
+AD %0009%0009sb.append("import%0020compactui.CompactUi;\n");
+AD %0009%0009sb.append("import%0020studio.StudioContext;\n");
+AD %0009%0009sb.append("import%0020java.awt.Color;\n");
+AD %0009%0009sb.append("import%0020java.util.List;\n");
+AD %0009%0009sb.append("import%0020java.util.function.BiConsumer;\n\n");
+AD %0009%0009sb.append("/**\n");
+AD %0009%0009sb.append("%0020*%0020Auto-generated%0020by%0020CompactUi%0020Visual%0020UI%0020Builder.\n");
+AD %0009%0009sb.append("%0020*%0020Widgets:%0020").append(widgets.size()).append("\n");
+AD %0009%0009sb.append("%0020*/\n");
+AD %0009%0009sb.append("public%0020final%0020class%0020UiLayout%0020{\n\n");
+AD %0009%0009sb.append("\tpublic%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020\"").append(esc(winTitle)).append("\";\n");
+AD %0009%0009sb.append("\tpublic%0020static%0020final%0020int%0020WINDOW_W%0020=%0020").append(winW).append(";\n");
+AD %0009%0009sb.append("\tpublic%0020static%0020final%0020int%0020WINDOW_H%0020=%0020").append(winH).append(";\n");
+AD %0009%0009sb.append("\tpublic%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%0020").append(widgets.size()).append(";\n\n");
+AD %0009%0009sb.append("\tpublic%0020CompactUi.Window%0020buildWindow(StudioContext%0020ctx,%0020CompactUi.Painter%0020canvasPainter,%0020BiConsumer<String,%0020Object>%0020onControl)%0020{\n");
+AD %0009%0009sb.append("\t\tCompactUi.Window%0020win%0020=%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_W,%0020WINDOW_H);\n");
+AD ~
+AD %0009%0009for%0020(WidgetDef%0020w%0020:%0020widgets)%0020{
+AD %0009%0009%0009if%0020(w.type%0020==%0020WidgetType.WINDOW)%0020continue;
+AD %0009%0009%0009int%0020rx%0020=%0020Math.max(4,%0020w.x%0020-%0020originX);
+AD %0009%0009%0009int%0020ry%0020=%0020Math.max(16,%0020w.y%0020-%0020originY);
+AD %0009%0009%0009String%0020varName%0020=%0020w.id;
+AD %0009%0009%0009int%0020rgb%0020=%0020Integer.parseInt(w.colorHex.substring(1),%002016);
+AD %0009%0009%0009String%0020hexLiteral%0020=%0020String.format(Locale.ROOT,%0020"0x%002506X",%0020rgb);
+AD %0009%0009%0009String%0020act%0020=%0020esc(w.action.isEmpty()%0020?%0020w.id%0020:%0020w.action);
+AD ~
+AD %0009%0009%0009switch%0020(w.type)%0020{
+AD %0009%0009%0009%0009case%0020CANVAS%0020->%0020sb.append("\t\tCompactUi.Canvas%0020").append(varName)
+AD %0009%0009%0009%0009%0009%0009.append("%0020=%0020win.canvas(").append(rx).append(",%0020").append(ry)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w).append(",%0020").append(w.h)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020canvasPainter);\n");
+AD %0009%0009%0009%0009case%0020BUTTON%0020->%0020sb.append("\t\tCompactUi.Button%0020").append(varName)
+AD %0009%0009%0009%0009%0009%0009.append("%0020=%0020win.button(").append(rx).append(",%0020").append(ry)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w).append(",%0020").append(w.h)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020\"").append(esc(w.label)).append("\",%0020()%0020->%0020onControl.accept(\"")
+AD %0009%0009%0009%0009%0009%0009.append(act).append("\",%0020Boolean.TRUE));\n");
+AD %0009%0009%0009%0009case%0020TOGGLE%0020->%0020sb.append("\t\tCompactUi.Button%0020").append(varName)
+AD %0009%0009%0009%0009%0009%0009.append("%0020=%0020win.toggle(").append(rx).append(",%0020").append(ry)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w).append(",%0020").append(w.h)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020\"").append(esc(w.label)).append("\",%0020").append(w.value%0020>=%00200.5)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020on%0020->%0020onControl.accept(\"").append(act).append("\",%0020on));\n");
+AD %0009%0009%0009%0009case%0020SLIDER%0020->%0020{
+AD %0009%0009%0009%0009%0009double%0020norm%0020=%0020(w.max%0020>%0020w.min)%0020?%0020(w.value%0020-%0020w.min)%0020/%0020(w.max%0020-%0020w.min)%0020:%00200.5;
+AD %0009%0009%0009%0009%0009norm%0020=%0020Math.max(0.0,%0020Math.min(1.0,%0020norm));
+AD %0009%0009%0009%0009%0009sb.append(String.format(Locale.ROOT,
+AD %0009%0009%0009%0009%0009%0009%0009"\t\tCompactUi.Slider%0020%0025s%0020=%0020win.slider(%0025d,%0020%0025d,%0020%0025d,%0020%0025d,%0020%0025.3f,%0020v%0020->%0020onControl.accept(\"%0025s\",%0020%0025.3f%0020+%0020v%0020*%0020%0025.3f));\n",
+AD %0009%0009%0009%0009%0009%0009%0009varName,%0020rx,%0020ry,%0020w.w,%0020w.h,%0020norm,%0020act,%0020w.min,%0020(w.max%0020-%0020w.min)));
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%0020READOUT%0020->%0020sb.append("\t\tCompactUi.Readout%0020").append(varName)
+AD %0009%0009%0009%0009%0009%0009.append("%0020=%0020win.readout(").append(rx).append(",%0020").append(ry)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w).append(",%0020").append(w.h)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020\"").append(esc(w.label)).append("\").color(new%0020Color(")
+AD %0009%0009%0009%0009%0009%0009.append(hexLiteral).append("));\n");
+AD %0009%0009%0009%0009case%0020LABEL%0020->%0020sb.append("\t\tCompactUi.Label%0020").append(varName)
+AD %0009%0009%0009%0009%0009%0009.append("%0020=%0020win.label(").append(rx).append(",%0020").append(ry)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w).append(",%0020\"").append(esc(w.label))
+AD %0009%0009%0009%0009%0009%0009.append("\").color(new%0020Color(").append(hexLiteral).append("));\n");
+AD %0009%0009%0009%0009case%0020TREEVIEW%0020->%0020sb.append("\t\tCompactUi.TreeView<String>%0020").append(varName)
+AD %0009%0009%0009%0009%0009%0009.append("%0020=%0020win.tree(").append(rx).append(",%0020").append(ry)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w).append(",%0020").append(w.h)
+AD %0009%0009%0009%0009%0009%0009.append(",%0020n%0020->%0020onControl.accept(\"").append(act).append("\",%0020n.value));\n")
+AD %0009%0009%0009%0009%0009%0009.append("\t\t").append(varName)
+AD %0009%0009%0009%0009%0009%0009.append(".items(List.of(\"").append(esc(w.label)).append("\"),%0020List.of(\"")
+AD %0009%0009%0009%0009%0009%0009.append(esc(w.id)).append("\"));\n");
+AD %0009%0009%0009%0009default%0020->%0020{%0020}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009sb.append("\t\treturn%0020win;\n");
+AD %0009%0009sb.append("\t}\n");
+AD %0009%0009sb.append("}\n");
+AD %0009%0009return%0020sb.toString();
+AD %0009}
+AD ~
+AD %0009private%0020static%0020String%0020esc(String%0020s)%0020{
+AD %0009%0009return%0020s.replace("\\",%0020"\\\\").replace("\"",%0020"\\\"").replace("\n",%0020"%0020");
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN studio/UiBuilderPanel.java
+HUNK_BEGIN 0 0 0 429
+AD package%0020studio;
+AD ~
+AD import%0020compactui.CompactUi;
+AD import%0020studio.UiBuilderModel.WidgetDef;
+AD import%0020studio.UiBuilderModel.WidgetType;
+AD ~
+AD import%0020javax.swing.JButton;
+AD import%0020javax.swing.JLabel;
+AD import%0020javax.swing.JPanel;
+AD import%0020javax.swing.JTextField;
+AD import%0020java.awt.BorderLayout;
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Cursor;
+AD import%0020java.awt.Dimension;
+AD import%0020java.awt.FlowLayout;
+AD import%0020java.awt.Font;
+AD import%0020java.awt.Graphics;
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.awt.GridBagConstraints;
+AD import%0020java.awt.GridBagLayout;
+AD import%0020java.awt.Insets;
+AD import%0020java.awt.Point;
+AD import%0020java.awt.Rectangle;
+AD import%0020java.awt.RenderingHints;
+AD import%0020java.awt.event.MouseAdapter;
+AD import%0020java.awt.event.MouseEvent;
+AD import%0020java.util.List;
+AD import%0020java.util.Locale;
+AD ~
+AD /**
+AD %0020*%0020Interactive%0020CompactUi%0020Visual%0020UI%0020Builder%0020panel:
+AD %0020*%00208px%0020snap%0020grid,%0020drag-to-move,%00204-corner%0020resize%0020handles,%0020widget%0020palette,%0020and%0020property%0020inspector.
+AD %0020*/
+AD @SuppressWarnings({"serial",%0020"this-escape"})
+AD public%0020final%0020class%0020UiBuilderPanel%0020extends%0020JPanel%0020{
+AD ~
+AD %0009private%0020final%0020UiBuilderModel%0020model;
+AD %0009private%0020final%0020Runnable%0020onChange;
+AD %0009private%0020final%0020DesignCanvas%0020canvas;
+AD ~
+AD %0009private%0020final%0020JTextField%0020fId%0020=%0020field();
+AD %0009private%0020final%0020JTextField%0020fLabel%0020=%0020field();
+AD %0009private%0020final%0020JTextField%0020fAction%0020=%0020field();
+AD %0009private%0020final%0020JTextField%0020fColor%0020=%0020field();
+AD %0009private%0020final%0020JTextField%0020fMin%0020=%0020field();
+AD %0009private%0020final%0020JTextField%0020fMax%0020=%0020field();
+AD %0009private%0020final%0020JTextField%0020fValue%0020=%0020field();
+AD %0009private%0020final%0020JLabel%0020fTypeInfo%0020=%0020new%0020JLabel("No%0020selection");
+AD ~
+AD %0009public%0020UiBuilderPanel(UiBuilderModel%0020model,%0020Runnable%0020onChange)%0020{
+AD %0009%0009this.model%0020=%0020model;
+AD %0009%0009this.onChange%0020=%0020onChange;
+AD %0009%0009setLayout(new%0020BorderLayout(4,%00204));
+AD %0009%0009setBackground(CompactUi.BG);
+AD %0009%0009canvas%0020=%0020new%0020DesignCanvas();
+AD ~
+AD %0009%0009//%0020Top%0020widget%0020palette
+AD %0009%0009JPanel%0020palette%0020=%0020new%0020JPanel(new%0020FlowLayout(FlowLayout.LEFT,%00203,%00203));
+AD %0009%0009palette.setBackground(CompactUi.BG_LO);
+AD %0009%0009JLabel%0020palTitle%0020=%0020new%0020JLabel("ADD:");
+AD %0009%0009palTitle.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009palTitle.setForeground(CompactUi.ACCENT);
+AD %0009%0009palette.add(palTitle);
+AD ~
+AD %0009%0009for%0020(WidgetType%0020type%0020:%0020WidgetType.values())%0020{
+AD %0009%0009%0009JButton%0020btn%0020=%0020styledButton("+"%0020+%0020type.displayName);
+AD %0009%0009%0009btn.addActionListener(e%0020->%0020{
+AD %0009%0009%0009%0009model.addWidget(type);
+AD %0009%0009%0009%0009syncInspector();
+AD %0009%0009%0009%0009canvas.repaint();
+AD %0009%0009%0009%0009fireChanged();
+AD %0009%0009%0009});
+AD %0009%0009%0009palette.add(btn);
+AD %0009%0009}
+AD %0009%0009add(palette,%0020BorderLayout.NORTH);
+AD ~
+AD %0009%0009//%0020Center%0020interactive%0020design%0020surface
+AD %0009%0009add(canvas,%0020BorderLayout.CENTER);
+AD ~
+AD %0009%0009//%0020Right%0020property%0020inspector
+AD %0009%0009JPanel%0020inspector%0020=%0020new%0020JPanel(new%0020GridBagLayout());
+AD %0009%0009inspector.setBackground(CompactUi.BG_LO);
+AD %0009%0009inspector.setPreferredSize(new%0020Dimension(176,%0020260));
+AD %0009%0009GridBagConstraints%0020gc%0020=%0020new%0020GridBagConstraints();
+AD %0009%0009gc.insets%0020=%0020new%0020Insets(2,%00204,%00202,%00204);
+AD %0009%0009gc.fill%0020=%0020GridBagConstraints.HORIZONTAL;
+AD %0009%0009gc.weightx%0020=%00201.0;
+AD ~
+AD %0009%0009int%0020row%0020=%00200;
+AD %0009%0009fTypeInfo.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009fTypeInfo.setForeground(CompactUi.LED);
+AD %0009%0009gc.gridx%0020=%00200;%0020gc.gridy%0020=%0020row++;%0020gc.gridwidth%0020=%00202;
+AD %0009%0009inspector.add(fTypeInfo,%0020gc);
+AD ~
+AD %0009%0009gc.gridwidth%0020=%00201;
+AD %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020"ID",%0020fId);
+AD %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020"Label",%0020fLabel);
+AD %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020"Action",%0020fAction);
+AD %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020"Color",%0020fColor);
+AD %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020"Min",%0020fMin);
+AD %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020"Max",%0020fMax);
+AD %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020"Value",%0020fValue);
+AD ~
+AD %0009%0009JButton%0020applyBtn%0020=%0020styledButton("APPLY");
+AD %0009%0009applyBtn.addActionListener(e%0020->%0020applyInspector());
+AD %0009%0009JButton%0020delBtn%0020=%0020styledButton("DELETE");
+AD %0009%0009delBtn.setForeground(new%0020Color(0xFF7B7B));
+AD %0009%0009delBtn.addActionListener(e%0020->%0020{
+AD %0009%0009%0009WidgetDef%0020sel%0020=%0020model.selected();
+AD %0009%0009%0009if%0020(sel%0020!=%0020null%0020&&%0020model.deleteWidget(sel.id))%0020{
+AD %0009%0009%0009%0009syncInspector();
+AD %0009%0009%0009%0009canvas.repaint();
+AD %0009%0009%0009%0009fireChanged();
+AD %0009%0009%0009}
+AD %0009%0009});
+AD ~
+AD %0009%0009gc.gridx%0020=%00200;%0020gc.gridy%0020=%0020row;%0020gc.gridwidth%0020=%00201;
+AD %0009%0009inspector.add(applyBtn,%0020gc);
+AD %0009%0009gc.gridx%0020=%00201;
+AD %0009%0009inspector.add(delBtn,%0020gc);
+AD ~
+AD %0009%0009add(inspector,%0020BorderLayout.EAST);
+AD %0009%0009syncInspector();
+AD %0009}
+AD ~
+AD %0009public%0020void%0020refresh()%0020{
+AD %0009%0009syncInspector();
+AD %0009%0009canvas.repaint();
+AD %0009}
+AD ~
+AD %0009private%0020void%0020fireChanged()%0020{
+AD %0009%0009if%0020(onChange%0020!=%0020null)%0020{
+AD %0009%0009%0009onChange.run();
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020int%0020addProp(JPanel%0020panel,%0020GridBagConstraints%0020gc,%0020int%0020row,%0020String%0020name,%0020JTextField%0020field)%0020{
+AD %0009%0009JLabel%0020lbl%0020=%0020new%0020JLabel(name);
+AD %0009%0009lbl.setFont(CompactUi.font(9,%0020false));
+AD %0009%0009lbl.setForeground(CompactUi.TEXT_DIM);
+AD %0009%0009gc.gridx%0020=%00200;%0020gc.gridy%0020=%0020row;%0020gc.weightx%0020=%00200.35;
+AD %0009%0009panel.add(lbl,%0020gc);
+AD %0009%0009gc.gridx%0020=%00201;%0020gc.weightx%0020=%00200.65;
+AD %0009%0009panel.add(field,%0020gc);
+AD %0009%0009return%0020row%0020+%00201;
+AD %0009}
+AD ~
+AD %0009private%0020void%0020syncInspector()%0020{
+AD %0009%0009WidgetDef%0020sel%0020=%0020model.selected();
+AD %0009%0009if%0020(sel%0020==%0020null)%0020{
+AD %0009%0009%0009fTypeInfo.setText("NO%0020SELECTION");
+AD %0009%0009%0009fId.setText("");
+AD %0009%0009%0009fLabel.setText("");
+AD %0009%0009%0009fAction.setText("");
+AD %0009%0009%0009fColor.setText("");
+AD %0009%0009%0009fMin.setText("");
+AD %0009%0009%0009fMax.setText("");
+AD %0009%0009%0009fValue.setText("");
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009fTypeInfo.setText(sel.type.displayName.toUpperCase(Locale.ROOT)
+AD %0009%0009%0009%0009+%0020"%0020("%0020+%0020sel.x%0020+%0020","%0020+%0020sel.y%0020+%0020"%0020"%0020+%0020sel.w%0020+%0020"x"%0020+%0020sel.h%0020+%0020")");
+AD %0009%0009fId.setText(sel.id);
+AD %0009%0009fLabel.setText(sel.label);
+AD %0009%0009fAction.setText(sel.action);
+AD %0009%0009fColor.setText(sel.colorHex);
+AD %0009%0009fMin.setText(String.format(Locale.ROOT,%0020"%0025.2f",%0020sel.min));
+AD %0009%0009fMax.setText(String.format(Locale.ROOT,%0020"%0025.2f",%0020sel.max));
+AD %0009%0009fValue.setText(String.format(Locale.ROOT,%0020"%0025.2f",%0020sel.value));
+AD %0009}
+AD ~
+AD %0009private%0020void%0020applyInspector()%0020{
+AD %0009%0009WidgetDef%0020sel%0020=%0020model.selected();
+AD %0009%0009if%0020(sel%0020==%0020null)%0020{
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009double%0020min%0020=%0020parseDouble(fMin.getText(),%0020sel.min);
+AD %0009%0009double%0020max%0020=%0020parseDouble(fMax.getText(),%0020sel.max);
+AD %0009%0009double%0020val%0020=%0020parseDouble(fValue.getText(),%0020sel.value);
+AD %0009%0009if%0020(model.updateWidget(sel.id,%0020fId.getText(),%0020fLabel.getText(),%0020fAction.getText(),%0020fColor.getText(),%0020min,%0020max,%0020val))%0020{
+AD %0009%0009%0009syncInspector();
+AD %0009%0009%0009canvas.repaint();
+AD %0009%0009%0009fireChanged();
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020static%0020double%0020parseDouble(String%0020text,%0020double%0020fallback)%0020{
+AD %0009%0009try%0020{
+AD %0009%0009%0009return%0020Double.parseDouble(text.trim());
+AD %0009%0009}%0020catch%0020(Exception%0020e)%0020{
+AD %0009%0009%0009return%0020fallback;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020static%0020JTextField%0020field()%0020{
+AD %0009%0009JTextField%0020tf%0020=%0020new%0020JTextField();
+AD %0009%0009tf.setFont(CompactUi.font(9,%0020false));
+AD %0009%0009tf.setBackground(CompactUi.LCD_BG);
+AD %0009%0009tf.setForeground(CompactUi.TEXT);
+AD %0009%0009tf.setCaretColor(CompactUi.LED);
+AD %0009%0009tf.setBorder(javax.swing.BorderFactory.createLineBorder(CompactUi.EDGE_HI));
+AD %0009%0009return%0020tf;
+AD %0009}
+AD ~
+AD %0009private%0020static%0020JButton%0020styledButton(String%0020text)%0020{
+AD %0009%0009JButton%0020b%0020=%0020new%0020JButton(text);
+AD %0009%0009b.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009b.setBackground(CompactUi.BG_HI);
+AD %0009%0009b.setForeground(CompactUi.TEXT);
+AD %0009%0009b.setFocusPainted(false);
+AD %0009%0009b.setMargin(new%0020Insets(1,%00205,%00201,%00205));
+AD %0009%0009return%0020b;
+AD %0009}
+AD ~
+AD %0009private%0020final%0020class%0020DesignCanvas%0020extends%0020JPanel%0020{
+AD %0009%0009private%0020static%0020final%0020int%0020HANDLE%0020=%00206;
+AD %0009%0009private%0020WidgetDef%0020dragTarget;
+AD %0009%0009private%0020String%0020resizeCorner;%0020//%0020NW,%0020NE,%0020SW,%0020SE%0020or%0020null%0020for%0020move
+AD %0009%0009private%0020Point%0020dragStart;
+AD %0009%0009private%0020Rectangle%0020origBounds;
+AD ~
+AD %0009%0009DesignCanvas()%0020{
+AD %0009%0009%0009setBackground(CompactUi.LCD_BG);
+AD %0009%0009%0009MouseAdapter%0020mouse%0020=%0020new%0020MouseAdapter()%0020{
+AD %0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009WidgetDef%0020sel%0020=%0020model.selected();
+AD %0009%0009%0009%0009%0009if%0020(sel%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009String%0020corner%0020=%0020hitCorner(sel,%0020e.getX(),%0020e.getY());
+AD %0009%0009%0009%0009%0009%0009if%0020(corner%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009%0009dragTarget%0020=%0020sel;
+AD %0009%0009%0009%0009%0009%0009%0009resizeCorner%0020=%0020corner;
+AD %0009%0009%0009%0009%0009%0009%0009dragStart%0020=%0020e.getPoint();
+AD %0009%0009%0009%0009%0009%0009%0009origBounds%0020=%0020new%0020Rectangle(sel.x,%0020sel.y,%0020sel.w,%0020sel.h);
+AD %0009%0009%0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009WidgetDef%0020hit%0020=%0020hitWidget(e.getX(),%0020e.getY());
+AD %0009%0009%0009%0009%0009model.select(hit%0020!=%0020null%0020?%0020hit.id%0020:%0020null);
+AD %0009%0009%0009%0009%0009dragTarget%0020=%0020hit;
+AD %0009%0009%0009%0009%0009resizeCorner%0020=%0020null;
+AD %0009%0009%0009%0009%0009if%0020(hit%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009dragStart%0020=%0020e.getPoint();
+AD %0009%0009%0009%0009%0009%0009origBounds%0020=%0020new%0020Rectangle(hit.x,%0020hit.y,%0020hit.w,%0020hit.h);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009syncInspector();
+AD %0009%0009%0009%0009%0009repaint();
+AD %0009%0009%0009%0009}
+AD ~
+AD %0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009public%0020void%0020mouseDragged(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009if%0020(dragTarget%0020==%0020null%0020||%0020dragStart%0020==%0020null%0020||%0020origBounds%0020==%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009int%0020dx%0020=%0020e.getX()%0020-%0020dragStart.x;
+AD %0009%0009%0009%0009%0009int%0020dy%0020=%0020e.getY()%0020-%0020dragStart.y;
+AD %0009%0009%0009%0009%0009boolean%0020changed%0020=%0020false;
+AD %0009%0009%0009%0009%0009if%0020(resizeCorner%0020==%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009changed%0020=%0020model.moveWidget(dragTarget.id,%0020origBounds.x%0020+%0020dx,%0020origBounds.y%0020+%0020dy);
+AD %0009%0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009%0009int%0020nx%0020=%0020origBounds.x;
+AD %0009%0009%0009%0009%0009%0009int%0020ny%0020=%0020origBounds.y;
+AD %0009%0009%0009%0009%0009%0009int%0020nw%0020=%0020origBounds.width;
+AD %0009%0009%0009%0009%0009%0009int%0020nh%0020=%0020origBounds.height;
+AD %0009%0009%0009%0009%0009%0009if%0020(resizeCorner.contains("E"))%0020nw%0020=%0020origBounds.width%0020+%0020dx;
+AD %0009%0009%0009%0009%0009%0009if%0020(resizeCorner.contains("S"))%0020nh%0020=%0020origBounds.height%0020+%0020dy;
+AD %0009%0009%0009%0009%0009%0009if%0020(resizeCorner.contains("W"))%0020{%0020nx%0020=%0020origBounds.x%0020+%0020dx;%0020nw%0020=%0020origBounds.width%0020-%0020dx;%0020}
+AD %0009%0009%0009%0009%0009%0009if%0020(resizeCorner.contains("N"))%0020{%0020ny%0020=%0020origBounds.y%0020+%0020dy;%0020nh%0020=%0020origBounds.height%0020-%0020dy;%0020}
+AD %0009%0009%0009%0009%0009%0009changed%0020=%0020model.moveWidget(dragTarget.id,%0020nx,%0020ny)%0020|%0020model.resizeWidget(dragTarget.id,%0020nw,%0020nh);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009if%0020(changed)%0020{
+AD %0009%0009%0009%0009%0009%0009syncInspector();
+AD %0009%0009%0009%0009%0009%0009repaint();
+AD %0009%0009%0009%0009%0009%0009fireChanged();
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD ~
+AD %0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009public%0020void%0020mouseMoved(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009WidgetDef%0020sel%0020=%0020model.selected();
+AD %0009%0009%0009%0009%0009if%0020(sel%0020!=%0020null%0020&&%0020hitCorner(sel,%0020e.getX(),%0020e.getY())%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009setCursor(Cursor.getPredefinedCursor(Cursor.NW_RESIZE_CURSOR));
+AD %0009%0009%0009%0009%0009}%0020else%0020if%0020(hitWidget(e.getX(),%0020e.getY())%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009setCursor(Cursor.getPredefinedCursor(Cursor.MOVE_CURSOR));
+AD %0009%0009%0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009%0009%0009setCursor(Cursor.getDefaultCursor());
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD ~
+AD %0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009public%0020void%0020mouseReleased(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009dragTarget%0020=%0020null;
+AD %0009%0009%0009%0009%0009resizeCorner%0020=%0020null;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009};
+AD %0009%0009%0009addMouseListener(mouse);
+AD %0009%0009%0009addMouseMotionListener(mouse);
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020WidgetDef%0020hitWidget(int%0020x,%0020int%0020y)%0020{
+AD %0009%0009%0009List<WidgetDef>%0020list%0020=%0020model.widgets();
+AD %0009%0009%0009for%0020(int%0020i%0020=%0020list.size()%0020-%00201;%0020i%0020>=%00200;%0020i--)%0020{
+AD %0009%0009%0009%0009WidgetDef%0020w%0020=%0020list.get(i);
+AD %0009%0009%0009%0009if%0020(x%0020>=%0020w.x%0020&&%0020x%0020<=%0020w.x%0020+%0020w.w%0020&&%0020y%0020>=%0020w.y%0020&&%0020y%0020<=%0020w.y%0020+%0020w.h)%0020{
+AD %0009%0009%0009%0009%0009return%0020w;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020null;
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020String%0020hitCorner(WidgetDef%0020w,%0020int%0020x,%0020int%0020y)%0020{
+AD %0009%0009%0009if%0020(near(x,%0020y,%0020w.x,%0020w.y))%0020return%0020"NW";
+AD %0009%0009%0009if%0020(near(x,%0020y,%0020w.x%0020+%0020w.w,%0020w.y))%0020return%0020"NE";
+AD %0009%0009%0009if%0020(near(x,%0020y,%0020w.x,%0020w.y%0020+%0020w.h))%0020return%0020"SW";
+AD %0009%0009%0009if%0020(near(x,%0020y,%0020w.x%0020+%0020w.w,%0020w.y%0020+%0020w.h))%0020return%0020"SE";
+AD %0009%0009%0009return%0020null;
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020boolean%0020near(int%0020x,%0020int%0020y,%0020int%0020cx,%0020int%0020cy)%0020{
+AD %0009%0009%0009return%0020Math.abs(x%0020-%0020cx)%0020<=%0020HANDLE%0020&&%0020Math.abs(y%0020-%0020cy)%0020<=%0020HANDLE;
+AD %0009%0009}
+AD ~
+AD %0009%0009@Override
+AD %0009%0009protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009super.paintComponent(g0);
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0.create();
+AD %0009%0009%0009g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,%0020RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+AD %0009%0009%0009int%0020w%0020=%0020getWidth();
+AD %0009%0009%0009int%0020h%0020=%0020getHeight();
+AD ~
+AD %0009%0009%0009//%00208px%0020snap%0020grid
+AD %0009%0009%0009g.setColor(new%0020Color(0x16221A));
+AD %0009%0009%0009for%0020(int%0020gx%0020=%00200;%0020gx%0020<%0020w;%0020gx%0020+=%0020UiBuilderModel.GRID)%0020{
+AD %0009%0009%0009%0009for%0020(int%0020gy%0020=%00200;%0020gy%0020<%0020h;%0020gy%0020+=%0020UiBuilderModel.GRID)%0020{
+AD %0009%0009%0009%0009%0009g.fillRect(gx,%0020gy,%00201,%00201);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD ~
+AD %0009%0009%0009WidgetDef%0020selected%0020=%0020model.selected();
+AD %0009%0009%0009for%0020(WidgetDef%0020wd%0020:%0020model.widgets())%0020{
+AD %0009%0009%0009%0009drawWidgetPreview(g,%0020wd,%0020wd%0020==%0020selected);
+AD %0009%0009%0009}
+AD %0009%0009%0009g.dispose();
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020void%0020drawWidgetPreview(Graphics2D%0020g,%0020WidgetDef%0020wd,%0020boolean%0020selected)%0020{
+AD %0009%0009%0009Color%0020accent%0020=%0020Color.decode(wd.colorHex);
+AD %0009%0009%0009switch%0020(wd.type)%0020{
+AD %0009%0009%0009%0009case%0020WINDOW%0020->%0020{
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.BG);
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020wd.w,%0020wd.h);
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.TITLE_TOP);
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x%0020+%00201,%0020wd.y%0020+%00201,%0020wd.w%0020-%00202,%002013);
+AD %0009%0009%0009%0009%0009CompactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w,%0020wd.h,%0020false);
+AD %0009%0009%0009%0009%0009g.setFont(CompactUi.font(8,%0020true));
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.TITLE_TEXT);
+AD %0009%0009%0009%0009%0009g.drawString(wd.label,%0020wd.x%0020+%00206,%0020wd.y%0020+%002010);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%0020CANVAS%0020->%0020{
+AD %0009%0009%0009%0009%0009g.setColor(new%0020Color(0x0A1014));
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020wd.w,%0020wd.h);
+AD %0009%0009%0009%0009%0009CompactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w,%0020wd.h,%0020true);
+AD %0009%0009%0009%0009%0009g.setFont(CompactUi.font(9,%0020false));
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.TEXT_DIM);
+AD %0009%0009%0009%0009%0009g.drawString("[CANVAS:%0020"%0020+%0020wd.id%0020+%0020"]",%0020wd.x%0020+%00206,%0020wd.y%0020+%002014);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%0020BUTTON,%0020TOGGLE%0020->%0020{
+AD %0009%0009%0009%0009%0009g.setColor(wd.type%0020==%0020WidgetType.TOGGLE%0020&&%0020wd.value%0020>=%00200.5%0020?%0020CompactUi.SEL%0020:%0020CompactUi.BG_HI);
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020wd.w,%0020wd.h);
+AD %0009%0009%0009%0009%0009CompactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w,%0020wd.h,%0020false);
+AD %0009%0009%0009%0009%0009g.setFont(CompactUi.font(8,%0020true));
+AD %0009%0009%0009%0009%0009g.setColor(accent);
+AD %0009%0009%0009%0009%0009g.drawString(wd.label,%0020wd.x%0020+%00205,%0020wd.y%0020+%0020wd.h%0020-%00204);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%0020READOUT%0020->%0020{
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.LCD_BG);
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020wd.w,%0020wd.h);
+AD %0009%0009%0009%0009%0009CompactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w,%0020wd.h,%0020true);
+AD %0009%0009%0009%0009%0009g.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009%0009%0009%0009g.setColor(accent);
+AD %0009%0009%0009%0009%0009g.drawString(wd.label,%0020wd.x%0020+%00204,%0020wd.y%0020+%0020wd.h%0020-%00204);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%0020SLIDER%0020->%0020{
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.BG_LO);
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y%0020+%0020wd.h%0020/%00202%0020-%00202,%0020wd.w,%00204);
+AD %0009%0009%0009%0009%0009double%0020norm%0020=%0020(wd.max%0020>%0020wd.min)%0020?%0020(wd.value%0020-%0020wd.min)%0020/%0020(wd.max%0020-%0020wd.min)%0020:%00200.5;
+AD %0009%0009%0009%0009%0009int%0020tx%0020=%0020wd.x%0020+%0020(int)%0020Math.round(Math.max(0.0,%0020Math.min(1.0,%0020norm))%0020*%0020(wd.w%0020-%002010));
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.FILL);
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x%0020+%00201,%0020wd.y%0020+%0020wd.h%0020/%00202%0020-%00201,%0020Math.max(2,%0020tx%0020-%0020wd.x),%00202);
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.THUMB);
+AD %0009%0009%0009%0009%0009g.fillRect(tx,%0020wd.y%0020+%00202,%002010,%0020wd.h%0020-%00204);
+AD %0009%0009%0009%0009%0009CompactUi.bevel(g,%0020tx,%0020wd.y%0020+%00202,%002010,%0020wd.h%0020-%00204,%0020false);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%0020LABEL%0020->%0020{
+AD %0009%0009%0009%0009%0009g.setFont(CompactUi.font(9,%0020false));
+AD %0009%0009%0009%0009%0009g.setColor(accent);
+AD %0009%0009%0009%0009%0009g.drawString(wd.label,%0020wd.x%0020+%00202,%0020wd.y%0020+%002011);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009case%0020TREEVIEW%0020->%0020{
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.LCD_BG);
+AD %0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020wd.w,%0020wd.h);
+AD %0009%0009%0009%0009%0009CompactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w,%0020wd.h,%0020true);
+AD %0009%0009%0009%0009%0009g.setFont(CompactUi.font(8,%0020false));
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.LED);
+AD %0009%0009%0009%0009%0009g.drawString("v%0020"%0020+%0020wd.label,%0020wd.x%0020+%00205,%0020wd.y%0020+%002012);
+AD %0009%0009%0009%0009%0009g.setColor(CompactUi.TEXT_DIM);
+AD %0009%0009%0009%0009%0009g.drawString("%0020%0020|-%0020item_1",%0020wd.x%0020+%00205,%0020wd.y%0020+%002024);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD ~
+AD %0009%0009%0009if%0020(selected)%0020{
+AD %0009%0009%0009%0009g.setColor(CompactUi.ACCENT);
+AD %0009%0009%0009%0009g.drawRect(wd.x%0020-%00201,%0020wd.y%0020-%00201,%0020wd.w%0020+%00202,%0020wd.h%0020+%00202);
+AD %0009%0009%0009%0009drawHandle(g,%0020wd.x,%0020wd.y);
+AD %0009%0009%0009%0009drawHandle(g,%0020wd.x%0020+%0020wd.w,%0020wd.y);
+AD %0009%0009%0009%0009drawHandle(g,%0020wd.x,%0020wd.y%0020+%0020wd.h);
+AD %0009%0009%0009%0009drawHandle(g,%0020wd.x%0020+%0020wd.w,%0020wd.y%0020+%0020wd.h);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020void%0020drawHandle(Graphics2D%0020g,%0020int%0020cx,%0020int%0020cy)%0020{
+AD %0009%0009%0009g.setColor(CompactUi.ACCENT);
+AD %0009%0009%0009g.fillRect(cx%0020-%00203,%0020cy%0020-%00203,%00206,%00206);
+AD %0009%0009%0009g.setColor(Color.BLACK);
+AD %0009%0009%0009g.drawRect(cx%0020-%00203,%0020cy%0020-%00203,%00206,%00206);
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 studio/UiBuilderModel.java package%0020studio;%000A%000Aimport%0020deltavcs.rep
+KEY 40 INSERT 36 studio/UiBuilderModel.java lay.KeystrokeRecorder;%000A%000Aimport%0020java.
+KEY 60 INSERT 72 studio/UiBuilderModel.java util.ArrayList;%000Aimport%0020java.util.Col
+KEY 80 INSERT 108 studio/UiBuilderModel.java lections;%000Aimport%0020java.util.List;%000Aimp
+KEY 100 INSERT 144 studio/UiBuilderModel.java ort%0020java.util.Locale;%000Aimport%0020java.ut
+KEY 120 INSERT 180 studio/UiBuilderModel.java il.Objects;%000Aimport%0020java.util.regex.M
+KEY 140 INSERT 216 studio/UiBuilderModel.java atcher;%000Aimport%0020java.util.regex.Patte
+KEY 160 INSERT 252 studio/UiBuilderModel.java rn;%000A%000A/**%000A%0020*%0020Generic%0020model%0020for%0020the%0020Co
+KEY 180 INSERT 288 studio/UiBuilderModel.java mpactUi%0020Visual%0020UI%0020Builder.%000A%0020*%0020Manage
+KEY 200 INSERT 324 studio/UiBuilderModel.java s%00208px-snapped%0020widgets,%0020parses%0020existi
+KEY 220 INSERT 360 studio/UiBuilderModel.java ng%0020{@code%0020UiLayout.java}%0020files,%000A%0020*%0020g
+KEY 240 INSERT 396 studio/UiBuilderModel.java enerates%0020clean%0020tab-indented%0020Java%0020{@c
+KEY 260 INSERT 432 studio/UiBuilderModel.java ode%0020UiLayout.java}%0020source,%000A%0020*%0020and%0020re
+KEY 280 INSERT 468 studio/UiBuilderModel.java cords%0020every%0020visual%0020edit%0020as%0020delta%0020eve
+KEY 300 INSERT 504 studio/UiBuilderModel.java nts%0020into%0020the%0020active%0020{@link%0020Keystroke
+KEY 320 INSERT 540 studio/UiBuilderModel.java Recorder}.%000A%0020*/%000Apublic%0020final%0020class%0020Ui
+KEY 340 INSERT 576 studio/UiBuilderModel.java BuilderModel%0020{%000A%000A%0009public%0020static%0020final
+KEY 360 INSERT 612 studio/UiBuilderModel.java %0020int%0020GRID%0020=%00208;%000A%000A%0009private%0020static%0020fina
+KEY 380 INSERT 648 studio/UiBuilderModel.java l%0020Pattern%0020WIN_TITLE_PAT%0020=%0020Pattern.co
+KEY 400 INSERT 684 studio/UiBuilderModel.java mpile("WINDOW_TITLE\\s*=\\s*\"([^\"]
+KEY 420 INSERT 720 studio/UiBuilderModel.java *)\"");%000A%0009private%0020static%0020final%0020Patter
+KEY 440 INSERT 756 studio/UiBuilderModel.java n%0020WIN_W_PAT%0020=%0020Pattern.compile("WINDO
+KEY 460 INSERT 792 studio/UiBuilderModel.java W_W\\s*=\\s*(\\d+)");%000A%0009private%0020stati
+KEY 480 INSERT 828 studio/UiBuilderModel.java c%0020final%0020Pattern%0020WIN_H_PAT%0020=%0020Pattern.
+KEY 500 INSERT 864 studio/UiBuilderModel.java compile("WINDOW_H\\s*=\\s*(\\d+)");%000A
+KEY 520 INSERT 900 studio/UiBuilderModel.java %0009private%0020static%0020final%0020Pattern%0020CANVAS
+KEY 540 INSERT 936 studio/UiBuilderModel.java _PAT%0020=%0020Pattern.compile("CompactUi\\.
+KEY 560 INSERT 972 studio/UiBuilderModel.java Canvas\\s+(\\w+)\\s*=\\s*win\\.canva
+KEY 580 INSERT 1008 studio/UiBuilderModel.java s\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\s
+KEY 600 INSERT 1044 studio/UiBuilderModel.java *(\\d+)");%000A%0009private%0020static%0020final%0020Pat
+KEY 620 INSERT 1080 studio/UiBuilderModel.java tern%0020BUTTON_PAT%0020=%0020Pattern.compile("C
+KEY 640 INSERT 1116 studio/UiBuilderModel.java ompactUi\\.Button\\s+(\\w+)\\s*=\\s*
+KEY 660 INSERT 1152 studio/UiBuilderModel.java win\\.button\\((\\d+),\\s*(\\d+),\\s
+KEY 680 INSERT 1188 studio/UiBuilderModel.java *(\\d+),\\s*(\\d+),\\s*\"([^\"]*)\",
+KEY 700 INSERT 1224 studio/UiBuilderModel.java .*?accept\\(\"([^\"]*)\"");%000A%0009private
+KEY 720 INSERT 1260 studio/UiBuilderModel.java %0020static%0020final%0020Pattern%0020TOGGLE_PAT%0020=%0020P
+KEY 740 INSERT 1296 studio/UiBuilderModel.java attern.compile("CompactUi\\.Button\\
+KEY 760 INSERT 1332 studio/UiBuilderModel.java s+(\\w+)\\s*=\\s*win\\.toggle\\((\\d
+KEY 780 INSERT 1368 studio/UiBuilderModel.java +),\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),
+KEY 800 INSERT 1404 studio/UiBuilderModel.java \\s*\"([^\"]*)\",\\s*(true|false),.*
+KEY 820 INSERT 1440 studio/UiBuilderModel.java ?accept\\(\"([^\"]*)\"");%000A%0009private%0020s
+KEY 840 INSERT 1476 studio/UiBuilderModel.java tatic%0020final%0020Pattern%0020SLIDER_PAT%0020=%0020Pat
+KEY 860 INSERT 1512 studio/UiBuilderModel.java tern.compile("CompactUi\\.Slider\\s+
+KEY 880 INSERT 1548 studio/UiBuilderModel.java (\\w+)\\s*=\\s*win\\.slider\\((\\d+)
+KEY 900 INSERT 1584 studio/UiBuilderModel.java ,\\s*(\\d+),\\s*(\\d+),\\s*(\\d+),\\
+KEY 920 INSERT 1620 studio/UiBuilderModel.java s*([0-9.]+),.*?accept\\(\"([^\"]*)\"
+KEY 940 INSERT 1656 studio/UiBuilderModel.java ,\\s*([0-9.]+)\\s*\\+\\s*v\\s*\\*\\s
+KEY 960 INSERT 1692 studio/UiBuilderModel.java *([0-9.]+)");%000A%0009private%0020static%0020final%0020
+KEY 980 INSERT 1728 studio/UiBuilderModel.java Pattern%0020READOUT_PAT%0020=%0020Pattern.compil
+KEY 1000 INSERT 1764 studio/UiBuilderModel.java e("CompactUi\\.Readout\\s+(\\w+)\\s*
+KEY 1020 INSERT 1800 studio/UiBuilderModel.java =\\s*win\\.readout\\((\\d+),\\s*(\\d
+KEY 1040 INSERT 1836 studio/UiBuilderModel.java +),\\s*(\\d+),\\s*(\\d+),\\s*\"([^\"
+KEY 1060 INSERT 1872 studio/UiBuilderModel.java ]*)\"\\)(?:\\.color\\(new\\s+Color\\
+KEY 1080 INSERT 1908 studio/UiBuilderModel.java (0x([0-9A-Fa-f]{6})\\)\\))?");%000A%0009priv
+KEY 1100 INSERT 1944 studio/UiBuilderModel.java ate%0020static%0020final%0020Pattern%0020LABEL_PAT%0020=
+KEY 1120 INSERT 1980 studio/UiBuilderModel.java %0020Pattern.compile("CompactUi\\.Label\
+KEY 1140 INSERT 2016 studio/UiBuilderModel.java \s+(\\w+)\\s*=\\s*win\\.label\\((\\d
+KEY 1160 INSERT 2052 studio/UiBuilderModel.java +),\\s*(\\d+),\\s*(\\d+),\\s*\"([^\"
+KEY 1180 INSERT 2088 studio/UiBuilderModel.java ]*)\"\\)(?:\\.color\\(new\\s+Color\\
+KEY 1200 INSERT 2124 studio/UiBuilderModel.java (0x([0-9A-Fa-f]{6})\\)\\))?");%000A%0009priv
+KEY 1220 INSERT 2160 studio/UiBuilderModel.java ate%0020static%0020final%0020Pattern%0020TREE_PAT%0020=%0020
+KEY 1240 INSERT 2196 studio/UiBuilderModel.java Pattern.compile("CompactUi\\.TreeVie
+KEY 1260 INSERT 2232 studio/UiBuilderModel.java w<String>\\s+(\\w+)\\s*=\\s*win\\.tr
+KEY 1280 INSERT 2268 studio/UiBuilderModel.java ee\\((\\d+),\\s*(\\d+),\\s*(\\d+),\\
+KEY 1300 INSERT 2304 studio/UiBuilderModel.java s*(\\d+),.*?accept\\(\"([^\"]*)\"");
+KEY 1320 INSERT 2340 studio/UiBuilderModel.java %000A%000A%0009public%0020enum%0020WidgetType%0020{%000A%0009%0009WINDOW
+KEY 1340 INSERT 2376 studio/UiBuilderModel.java ("Window",%0020320,%0020224),%000A%0009%0009CANVAS("Canv
+KEY 1360 INSERT 2412 studio/UiBuilderModel.java as",%0020288,%0020160),%000A%0009%0009BUTTON("Button",%00207
+KEY 1380 INSERT 2448 studio/UiBuilderModel.java 2,%002016),%000A%0009%0009TOGGLE("Toggle",%002072,%002016),%000A
+KEY 1400 INSERT 2484 studio/UiBuilderModel.java %0009%0009SLIDER("Slider",%002096,%002016),%000A%0009%0009READOU
+KEY 1420 INSERT 2520 studio/UiBuilderModel.java T("Readout",%002088,%002016),%000A%0009%0009LABEL("Label
+KEY 1440 INSERT 2556 studio/UiBuilderModel.java ",%002080,%002016),%000A%0009%0009TREEVIEW("TreeView",%00201
+KEY 1460 INSERT 2592 studio/UiBuilderModel.java 12,%002096);%000A%000A%0009%0009public%0020final%0020String%0020disp
+KEY 1480 INSERT 2628 studio/UiBuilderModel.java layName;%000A%0009%0009public%0020final%0020int%0020defaultW
+KEY 1500 INSERT 2664 studio/UiBuilderModel.java ;%000A%0009%0009public%0020final%0020int%0020defaultH;%000A%000A%0009%0009Wi
+KEY 1520 INSERT 2700 studio/UiBuilderModel.java dgetType(String%0020displayName,%0020int%0020def
+KEY 1540 INSERT 2736 studio/UiBuilderModel.java aultW,%0020int%0020defaultH)%0020{%000A%0009%0009%0009this.displ
+KEY 1560 INSERT 2772 studio/UiBuilderModel.java ayName%0020=%0020displayName;%000A%0009%0009%0009this.defaul
+KEY 1580 INSERT 2808 studio/UiBuilderModel.java tW%0020=%0020defaultW;%000A%0009%0009%0009this.defaultH%0020=%0020de
+KEY 1600 INSERT 2844 studio/UiBuilderModel.java faultH;%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020static%0020final
+KEY 1620 INSERT 2880 studio/UiBuilderModel.java %0020class%0020WidgetDef%0020{%000A%0009%0009public%0020WidgetTy
+KEY 1640 INSERT 2916 studio/UiBuilderModel.java pe%0020type;%000A%0009%0009public%0020String%0020id;%000A%0009%0009publi
+KEY 1660 INSERT 2952 studio/UiBuilderModel.java c%0020String%0020label;%000A%0009%0009public%0020String%0020acti
+KEY 1680 INSERT 2988 studio/UiBuilderModel.java on;%000A%0009%0009public%0020int%0020x;%000A%0009%0009public%0020int%0020y;%000A
+KEY 1700 INSERT 3024 studio/UiBuilderModel.java %0009%0009public%0020int%0020w;%000A%0009%0009public%0020int%0020h;%000A%0009%0009pu
+KEY 1720 INSERT 3060 studio/UiBuilderModel.java blic%0020String%0020colorHex;%000A%0009%0009public%0020doubl
+KEY 1740 INSERT 3096 studio/UiBuilderModel.java e%0020min;%000A%0009%0009public%0020double%0020max;%000A%0009%0009public
+KEY 1760 INSERT 3132 studio/UiBuilderModel.java %0020double%0020value;%000A%000A%0009%0009public%0020WidgetDef(%000A
+KEY 1780 INSERT 3168 studio/UiBuilderModel.java %0009%0009%0009%0009WidgetType%0020type,%000A%0009%0009%0009%0009String%0020id,%000A
+KEY 1800 INSERT 3204 studio/UiBuilderModel.java %0009%0009%0009%0009String%0020label,%000A%0009%0009%0009%0009String%0020action,
+KEY 1820 INSERT 3240 studio/UiBuilderModel.java %000A%0009%0009%0009%0009int%0020x,%000A%0009%0009%0009%0009int%0020y,%000A%0009%0009%0009%0009int%0020w,%000A%0009%0009
+KEY 1840 INSERT 3276 studio/UiBuilderModel.java %0009%0009int%0020h,%000A%0009%0009%0009%0009String%0020colorHex,%000A%0009%0009%0009%0009do
+KEY 1860 INSERT 3312 studio/UiBuilderModel.java uble%0020min,%000A%0009%0009%0009%0009double%0020max,%000A%0009%0009%0009%0009double
+KEY 1880 INSERT 3348 studio/UiBuilderModel.java %0020value%000A%0009%0009)%0020{%000A%0009%0009%0009this.type%0020=%0020Objects.
+KEY 1900 INSERT 3384 studio/UiBuilderModel.java requireNonNull(type);%000A%0009%0009%0009this.id%0020=%0020s
+KEY 1920 INSERT 3420 studio/UiBuilderModel.java anitizeId(id);%000A%0009%0009%0009this.label%0020=%0020label
+KEY 1940 INSERT 3456 studio/UiBuilderModel.java %0020==%0020null%0020?%0020""%0020:%0020label;%000A%0009%0009%0009this.actio
+KEY 1960 INSERT 3492 studio/UiBuilderModel.java n%0020=%0020action%0020==%0020null%0020?%0020""%0020:%0020action;%000A%0009%0009
+KEY 1980 INSERT 3528 studio/UiBuilderModel.java %0009this.x%0020=%0020snap(x);%000A%0009%0009%0009this.y%0020=%0020snap(
+KEY 2000 INSERT 3564 studio/UiBuilderModel.java y);%000A%0009%0009%0009this.w%0020=%0020Math.max(GRID%0020*%00202,%0020s
+KEY 2020 INSERT 3600 studio/UiBuilderModel.java nap(w));%000A%0009%0009%0009this.h%0020=%0020Math.max(GRID%0020*
+KEY 2040 INSERT 3636 studio/UiBuilderModel.java %00202,%0020snap(h));%000A%0009%0009%0009this.colorHex%0020=%0020nor
+KEY 2060 INSERT 3672 studio/UiBuilderModel.java malizeHex(colorHex);%000A%0009%0009%0009this.min%0020=%0020m
+KEY 2080 INSERT 3708 studio/UiBuilderModel.java in;%000A%0009%0009%0009this.max%0020=%0020max;%000A%0009%0009%0009this.value
+KEY 2100 INSERT 3744 studio/UiBuilderModel.java %0020=%0020value;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020Lis
+KEY 2120 INSERT 3780 studio/UiBuilderModel.java t<WidgetDef>%0020widgets%0020=%0020new%0020ArrayList
+KEY 2140 INSERT 3816 studio/UiBuilderModel.java <>();%000A%0009private%0020String%0020selectedId;%000A%0009p
+KEY 2160 INSERT 3852 studio/UiBuilderModel.java rivate%0020String%0020lastGeneratedSource%0020=%0020
+KEY 2180 INSERT 3888 studio/UiBuilderModel.java "";%000A%0009private%0020KeystrokeRecorder%0020recor
+KEY 2200 INSERT 3924 studio/UiBuilderModel.java der;%000A%0009private%0020int%0020nextSeq%0020=%00201;%000A%000A%0009pub
+KEY 2220 INSERT 3960 studio/UiBuilderModel.java lic%0020UiBuilderModel()%0020{%000A%0009%0009loadDefault
+KEY 2240 INSERT 3996 studio/UiBuilderModel.java Preset("COMPACTUI%0020APP");%000A%0009}%000A%000A%0009public
+KEY 2260 INSERT 4032 studio/UiBuilderModel.java %0020void%0020attachRecorder(KeystrokeRecord
+KEY 2280 INSERT 4068 studio/UiBuilderModel.java er%0020recorder)%0020{%000A%0009%0009this.recorder%0020=%0020rec
+KEY 2300 INSERT 4104 studio/UiBuilderModel.java order;%000A%0009}%000A%000A%0009public%0020static%0020int%0020snap(i
+KEY 2320 INSERT 4140 studio/UiBuilderModel.java nt%0020value)%0020{%000A%0009%0009return%0020Math.round(valu
+KEY 2340 INSERT 4176 studio/UiBuilderModel.java e%0020/%0020(float)%0020GRID)%0020*%0020GRID;%000A%0009}%000A%000A%0009publi
+KEY 2360 INSERT 4212 studio/UiBuilderModel.java c%0020static%0020String%0020sanitizeId(String%0020ra
+KEY 2380 INSERT 4248 studio/UiBuilderModel.java w)%0020{%000A%0009%0009if%0020(raw%0020==%0020null%0020||%0020raw.isBlan
+KEY 2400 INSERT 4284 studio/UiBuilderModel.java k())%0020{%000A%0009%0009%0009return%0020"widget";%000A%0009%0009}%000A%0009%0009Str
+KEY 2420 INSERT 4320 studio/UiBuilderModel.java ingBuilder%0020sb%0020=%0020new%0020StringBuilder();
+KEY 2440 INSERT 4356 studio/UiBuilderModel.java %000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020raw.length();
+KEY 2460 INSERT 4392 studio/UiBuilderModel.java %0020i++)%0020{%000A%0009%0009%0009char%0020ch%0020=%0020raw.charAt(i);%000A
+KEY 2480 INSERT 4428 studio/UiBuilderModel.java %0009%0009%0009if%0020(Character.isLetterOrDigit(ch)
+KEY 2500 INSERT 4464 studio/UiBuilderModel.java %0020||%0020ch%0020==%0020'_')%0020{%000A%0009%0009%0009%0009sb.append(ch);%000A
+KEY 2520 INSERT 4500 studio/UiBuilderModel.java %0009%0009%0009}%0020else%0020if%0020(ch%0020==%0020'-'%0020||%0020ch%0020==%0020'%0020'
+KEY 2540 INSERT 4536 studio/UiBuilderModel.java )%0020{%000A%0009%0009%0009%0009sb.append('_');%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009i
+KEY 2560 INSERT 4572 studio/UiBuilderModel.java f%0020(sb.isEmpty()%0020||%0020Character.isDigit
+KEY 2580 INSERT 4608 studio/UiBuilderModel.java (sb.charAt(0)))%0020{%000A%0009%0009%0009sb.insert(0,%0020"w
+KEY 2600 INSERT 4644 studio/UiBuilderModel.java _");%000A%0009%0009}%000A%0009%0009return%0020sb.toString();%000A%0009}%000A
+KEY 2620 INSERT 4680 studio/UiBuilderModel.java %000A%0009public%0020static%0020String%0020normalizeHex(
+KEY 2640 INSERT 4716 studio/UiBuilderModel.java String%0020raw)%0020{%000A%0009%0009if%0020(raw%0020==%0020null%0020||%0020r
+KEY 2660 INSERT 4752 studio/UiBuilderModel.java aw.isBlank())%0020{%000A%0009%0009%0009return%0020"#21E65F";
+KEY 2680 INSERT 4788 studio/UiBuilderModel.java %000A%0009%0009}%000A%0009%0009String%0020s%0020=%0020raw.trim().toUpper
+KEY 2700 INSERT 4824 studio/UiBuilderModel.java Case(Locale.ROOT);%000A%0009%0009if%0020(!s.startsWi
+KEY 2720 INSERT 4860 studio/UiBuilderModel.java th("#"))%0020{%000A%0009%0009%0009s%0020=%0020"#"%0020+%0020s;%000A%0009%0009}%000A%0009%0009if%0020
+KEY 2740 INSERT 4896 studio/UiBuilderModel.java (s.length()%0020!=%00207)%0020{%000A%0009%0009%0009return%0020"#21E6
+KEY 2760 INSERT 4932 studio/UiBuilderModel.java 5F";%000A%0009%0009}%000A%0009%0009for%0020(int%0020i%0020=%00201;%0020i%0020<%00207;%0020i+
+KEY 2780 INSERT 4968 studio/UiBuilderModel.java +)%0020{%000A%0009%0009%0009char%0020c%0020=%0020s.charAt(i);%000A%0009%0009%0009boo
+KEY 2800 INSERT 5004 studio/UiBuilderModel.java lean%0020hex%0020=%0020(c%0020>=%0020'0'%0020&&%0020c%0020<=%0020'9')%0020||
+KEY 2820 INSERT 5040 studio/UiBuilderModel.java %0020(c%0020>=%0020'A'%0020&&%0020c%0020<=%0020'F');%000A%0009%0009%0009if%0020(!hex
+KEY 2840 INSERT 5076 studio/UiBuilderModel.java )%0020{%000A%0009%0009%0009%0009return%0020"#21E65F";%000A%0009%0009%0009}%000A%0009%0009}%000A%0009
+KEY 2860 INSERT 5112 studio/UiBuilderModel.java %0009return%0020s;%000A%0009}%000A%000A%0009public%0020List<WidgetDe
+KEY 2880 INSERT 5148 studio/UiBuilderModel.java f>%0020widgets()%0020{%000A%0009%0009return%0020Collections.
+KEY 2900 INSERT 5184 studio/UiBuilderModel.java unmodifiableList(widgets);%000A%0009}%000A%000A%0009publ
+KEY 2920 INSERT 5220 studio/UiBuilderModel.java ic%0020WidgetDef%0020findById(String%0020id)%0020{%000A%0009
+KEY 2940 INSERT 5256 studio/UiBuilderModel.java %0009if%0020(id%0020==%0020null)%0020return%0020null;%000A%0009%0009for%0020
+KEY 2960 INSERT 5292 studio/UiBuilderModel.java (WidgetDef%0020w%0020:%0020widgets)%0020{%000A%0009%0009%0009if%0020(w.i
+KEY 2980 INSERT 5328 studio/UiBuilderModel.java d.equals(id))%0020return%0020w;%000A%0009%0009}%000A%0009%0009return
+KEY 3000 INSERT 5364 studio/UiBuilderModel.java %0020null;%000A%0009}%000A%000A%0009public%0020WidgetDef%0020selecte
+KEY 3020 INSERT 5400 studio/UiBuilderModel.java d()%0020{%000A%0009%0009return%0020findById(selectedId);
+KEY 3040 INSERT 5436 studio/UiBuilderModel.java %000A%0009}%000A%000A%0009public%0020void%0020select(String%0020id)%0020
+KEY 3060 INSERT 5472 studio/UiBuilderModel.java {%000A%0009%0009this.selectedId%0020=%0020id;%000A%0009}%000A%000A%0009publi
+KEY 3080 INSERT 5508 studio/UiBuilderModel.java c%0020void%0020loadDefaultPreset(String%0020titl
+KEY 3100 INSERT 5544 studio/UiBuilderModel.java e)%0020{%000A%0009%0009widgets.clear();%000A%0009%0009nextSeq%0020=%0020
+KEY 3120 INSERT 5580 studio/UiBuilderModel.java 1;%000A%0009%0009String%0020t%0020=%0020(title%0020==%0020null%0020||%0020ti
+KEY 3140 INSERT 5616 studio/UiBuilderModel.java tle.isBlank())%0020?%0020"COMPACTUI%0020APP"%0020:%0020t
+KEY 3160 INSERT 5652 studio/UiBuilderModel.java itle;%000A%0009%0009widgets.add(new%0020WidgetDef(Wi
+KEY 3180 INSERT 5688 studio/UiBuilderModel.java dgetType.WINDOW,%0020"win_app",%0020t,%0020"wind
+KEY 3200 INSERT 5724 studio/UiBuilderModel.java ow",%00208,%00208,%0020336,%0020216,%0020"#33558F",%00200,%00201
+KEY 3220 INSERT 5760 studio/UiBuilderModel.java ,%00200));%000A%0009%0009widgets.add(new%0020WidgetDef(W
+KEY 3240 INSERT 5796 studio/UiBuilderModel.java idgetType.CANVAS,%0020"main_canvas",%0020"CA
+KEY 3260 INSERT 5832 studio/UiBuilderModel.java NVAS",%0020"render",%002016,%002024,%0020320,%0020144,%0020"
+KEY 3280 INSERT 5868 studio/UiBuilderModel.java #1B1E24",%00200,%00201,%00200));%000A%0009%0009widgets.add(n
+KEY 3300 INSERT 5904 studio/UiBuilderModel.java ew%0020WidgetDef(WidgetType.BUTTON,%0020"btn
+KEY 3320 INSERT 5940 studio/UiBuilderModel.java _ping",%0020"PING",%0020"ping",%002016,%0020176,%002072,
+KEY 3340 INSERT 5976 studio/UiBuilderModel.java %002016,%0020"#21E65F",%00200,%00201,%00200));%000A%0009%0009widgets
+KEY 3360 INSERT 6012 studio/UiBuilderModel.java .add(new%0020WidgetDef(WidgetType.READOU
+KEY 3380 INSERT 6048 studio/UiBuilderModel.java T,%0020"lcd_status",%0020"READY",%0020"status",%0020
+KEY 3400 INSERT 6084 studio/UiBuilderModel.java 96,%0020176,%0020144,%002016,%0020"#21E65F",%00200,%00201,%00200
+KEY 3420 INSERT 6120 studio/UiBuilderModel.java ));%000A%0009%0009selectedId%0020=%0020"main_canvas";%000A%0009%0009
+KEY 3440 INSERT 6156 studio/UiBuilderModel.java lastGeneratedSource%0020=%0020generateJavaSo
+KEY 3460 INSERT 6192 studio/UiBuilderModel.java urce();%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Parses%0020any%0020proj
+KEY 3480 INSERT 6228 studio/UiBuilderModel.java ect's%0020{@code%0020UiLayout.java}%0020source%0020i
+KEY 3500 INSERT 6264 studio/UiBuilderModel.java nto%0020visual%0020builder%0020widgets.%000A%0009%0020*/%000A%0009pu
+KEY 3520 INSERT 6300 studio/UiBuilderModel.java blic%0020void%0020parseFromJava(String%0020javaS
+KEY 3540 INSERT 6336 studio/UiBuilderModel.java ource,%0020String%0020fallbackTitle)%0020{%000A%0009%0009if%0020
+KEY 3560 INSERT 6372 studio/UiBuilderModel.java (javaSource%0020==%0020null%0020||%0020javaSource.is
+KEY 3580 INSERT 6408 studio/UiBuilderModel.java Blank())%0020{%000A%0009%0009%0009loadDefaultPreset(fall
+KEY 3600 INSERT 6444 studio/UiBuilderModel.java backTitle);%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009widgets
+KEY 3620 INSERT 6480 studio/UiBuilderModel.java .clear();%000A%0009%0009nextSeq%0020=%00201;%000A%000A%0009%0009String%0020w
+KEY 3640 INSERT 6516 studio/UiBuilderModel.java inTitle%0020=%0020fallbackTitle%0020!=%0020null%0020?%0020fa
+KEY 3660 INSERT 6552 studio/UiBuilderModel.java llbackTitle%0020:%0020"COMPACTUI%0020APP";%000A%0009%0009int
+KEY 3680 INSERT 6588 studio/UiBuilderModel.java %0020winW%0020=%0020336;%000A%0009%0009int%0020winH%0020=%0020224;%000A%0009%0009Mat
+KEY 3700 INSERT 6624 studio/UiBuilderModel.java cher%0020mt%0020=%0020WIN_TITLE_PAT.matcher(java
+KEY 3720 INSERT 6660 studio/UiBuilderModel.java Source);%000A%0009%0009if%0020(mt.find())%0020winTitle%0020=
+KEY 3740 INSERT 6696 studio/UiBuilderModel.java %0020mt.group(1);%000A%0009%0009Matcher%0020mw%0020=%0020WIN_W_P
+KEY 3760 INSERT 6732 studio/UiBuilderModel.java AT.matcher(javaSource);%000A%0009%0009if%0020(mw.fin
+KEY 3780 INSERT 6768 studio/UiBuilderModel.java d())%0020winW%0020=%0020Integer.parseInt(mw.grou
+KEY 3800 INSERT 6804 studio/UiBuilderModel.java p(1));%000A%0009%0009Matcher%0020mh%0020=%0020WIN_H_PAT.matc
+KEY 3820 INSERT 6840 studio/UiBuilderModel.java her(javaSource);%000A%0009%0009if%0020(mh.find())%0020wi
+KEY 3840 INSERT 6876 studio/UiBuilderModel.java nH%0020=%0020Integer.parseInt(mh.group(1));%000A
+KEY 3860 INSERT 6912 studio/UiBuilderModel.java %000A%0009%0009int%0020ox%0020=%00208;%000A%0009%0009int%0020oy%0020=%00208;%000A%0009%0009widge
+KEY 3880 INSERT 6948 studio/UiBuilderModel.java ts.add(new%0020WidgetDef(WidgetType.WIND
+KEY 3900 INSERT 6984 studio/UiBuilderModel.java OW,%0020"win_main",%0020winTitle,%0020"window",%0020
+KEY 3920 INSERT 7020 studio/UiBuilderModel.java ox,%0020oy,%0020winW,%0020winH,%0020"#33558F",%00200,%00201,
+KEY 3940 INSERT 7056 studio/UiBuilderModel.java %00200));%000A%000A%0009%0009for%0020(String%0020line%0020:%0020javaSour
+KEY 3960 INSERT 7092 studio/UiBuilderModel.java ce.split("\n"))%0020{%000A%0009%0009%0009Matcher%0020m;%000A%0009%0009%0009i
+KEY 3980 INSERT 7128 studio/UiBuilderModel.java f%0020((m%0020=%0020CANVAS_PAT.matcher(line)).fi
+KEY 4000 INSERT 7164 studio/UiBuilderModel.java nd())%0020{%000A%0009%0009%0009%0009widgets.add(new%0020WidgetDe
+KEY 4020 INSERT 7200 studio/UiBuilderModel.java f(WidgetType.CANVAS,%0020m.group(1),%0020m.g
+KEY 4040 INSERT 7236 studio/UiBuilderModel.java roup(1).toUpperCase(Locale.ROOT),%0020"r
+KEY 4060 INSERT 7272 studio/UiBuilderModel.java ender",%000A%0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(
+KEY 4080 INSERT 7308 studio/UiBuilderModel.java m.group(2)),%0020oy%0020+%0020Integer.parseInt(m
+KEY 4100 INSERT 7344 studio/UiBuilderModel.java .group(3)),%000A%0009%0009%0009%0009%0009%0009Integer.parseInt(m
+KEY 4120 INSERT 7380 studio/UiBuilderModel.java .group(4)),%0020Integer.parseInt(m.group
+KEY 4140 INSERT 7416 studio/UiBuilderModel.java (5)),%0020"#1B1E24",%00200,%00201,%00200));%000A%0009%0009%0009}%0020els
+KEY 4160 INSERT 7452 studio/UiBuilderModel.java e%0020if%0020((m%0020=%0020BUTTON_PAT.matcher(line))
+KEY 4180 INSERT 7488 studio/UiBuilderModel.java .find())%0020{%000A%0009%0009%0009%0009widgets.add(new%0020Widge
+KEY 4200 INSERT 7524 studio/UiBuilderModel.java tDef(WidgetType.BUTTON,%0020m.group(1),%0020
+KEY 4220 INSERT 7560 studio/UiBuilderModel.java m.group(6),%0020m.group(7),%000A%0009%0009%0009%0009%0009%0009ox%0020+%0020I
+KEY 4240 INSERT 7596 studio/UiBuilderModel.java nteger.parseInt(m.group(2)),%0020oy%0020+%0020In
+KEY 4260 INSERT 7632 studio/UiBuilderModel.java teger.parseInt(m.group(3)),%000A%0009%0009%0009%0009%0009%0009In
+KEY 4280 INSERT 7668 studio/UiBuilderModel.java teger.parseInt(m.group(4)),%0020Integer.
+KEY 4300 INSERT 7704 studio/UiBuilderModel.java parseInt(m.group(5)),%0020"#CDD6DF",%00200,%0020
+KEY 4320 INSERT 7740 studio/UiBuilderModel.java 1,%00200));%000A%0009%0009%0009}%0020else%0020if%0020((m%0020=%0020TOGGLE_PA
+KEY 4340 INSERT 7776 studio/UiBuilderModel.java T.matcher(line)).find())%0020{%000A%0009%0009%0009%0009widge
+KEY 4360 INSERT 7812 studio/UiBuilderModel.java ts.add(new%0020WidgetDef(WidgetType.TOGG
+KEY 4380 INSERT 7848 studio/UiBuilderModel.java LE,%0020m.group(1),%0020m.group(6),%0020m.group(
+KEY 4400 INSERT 7884 studio/UiBuilderModel.java 8),%000A%0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.gr
+KEY 4420 INSERT 7920 studio/UiBuilderModel.java oup(2)),%0020oy%0020+%0020Integer.parseInt(m.gro
+KEY 4440 INSERT 7956 studio/UiBuilderModel.java up(3)),%000A%0009%0009%0009%0009%0009%0009Integer.parseInt(m.gro
+KEY 4460 INSERT 7992 studio/UiBuilderModel.java up(4)),%0020Integer.parseInt(m.group(5))
+KEY 4480 INSERT 8028 studio/UiBuilderModel.java ,%0020"#2F86D6",%00200,%00201,%000A%0009%0009%0009%0009%0009%0009"true".equa
+KEY 4500 INSERT 8064 studio/UiBuilderModel.java ls(m.group(7))%0020?%00201.0%0020:%00200.0));%000A%0009%0009%0009}%0020e
+KEY 4520 INSERT 8100 studio/UiBuilderModel.java lse%0020if%0020((m%0020=%0020SLIDER_PAT.matcher(line
+KEY 4540 INSERT 8136 studio/UiBuilderModel.java )).find())%0020{%000A%0009%0009%0009%0009double%0020norm%0020=%0020Doubl
+KEY 4560 INSERT 8172 studio/UiBuilderModel.java e.parseDouble(m.group(6));%000A%0009%0009%0009%0009doubl
+KEY 4580 INSERT 8208 studio/UiBuilderModel.java e%0020min%0020=%0020Double.parseDouble(m.group(8
+KEY 4600 INSERT 8244 studio/UiBuilderModel.java ));%000A%0009%0009%0009%0009double%0020span%0020=%0020Double.parseDo
+KEY 4620 INSERT 8280 studio/UiBuilderModel.java uble(m.group(9));%000A%0009%0009%0009%0009widgets.add(ne
+KEY 4640 INSERT 8316 studio/UiBuilderModel.java w%0020WidgetDef(WidgetType.SLIDER,%0020m.gro
+KEY 4660 INSERT 8352 studio/UiBuilderModel.java up(1),%0020m.group(7).toUpperCase(Locale
+KEY 4680 INSERT 8388 studio/UiBuilderModel.java .ROOT),%0020m.group(7),%000A%0009%0009%0009%0009%0009%0009ox%0020+%0020Integ
+KEY 4700 INSERT 8424 studio/UiBuilderModel.java er.parseInt(m.group(2)),%0020oy%0020+%0020Intege
+KEY 4720 INSERT 8460 studio/UiBuilderModel.java r.parseInt(m.group(3)),%000A%0009%0009%0009%0009%0009%0009Intege
+KEY 4740 INSERT 8496 studio/UiBuilderModel.java r.parseInt(m.group(4)),%0020Integer.pars
+KEY 4760 INSERT 8532 studio/UiBuilderModel.java eInt(m.group(5)),%0020"#2F86D6",%000A%0009%0009%0009%0009%0009%0009m
+KEY 4780 INSERT 8568 studio/UiBuilderModel.java in,%0020min%0020+%0020span,%0020min%0020+%0020norm%0020*%0020span));
+KEY 4800 INSERT 8604 studio/UiBuilderModel.java %000A%0009%0009%0009}%0020else%0020if%0020((m%0020=%0020READOUT_PAT.matc
+KEY 4820 INSERT 8640 studio/UiBuilderModel.java her(line)).find())%0020{%000A%0009%0009%0009%0009String%0020hex%0020
+KEY 4840 INSERT 8676 studio/UiBuilderModel.java =%0020m.group(7)%0020!=%0020null%0020?%0020"#"%0020+%0020m.group
+KEY 4860 INSERT 8712 studio/UiBuilderModel.java (7)%0020:%0020"#21E65F";%000A%0009%0009%0009%0009widgets.add(new
+KEY 4880 INSERT 8748 studio/UiBuilderModel.java %0020WidgetDef(WidgetType.READOUT,%0020m.gro
+KEY 4900 INSERT 8784 studio/UiBuilderModel.java up(1),%0020m.group(6),%0020m.group(1),%000A%0009%0009%0009%0009%0009
+KEY 4920 INSERT 8820 studio/UiBuilderModel.java %0009ox%0020+%0020Integer.parseInt(m.group(2)),%0020
+KEY 4940 INSERT 8856 studio/UiBuilderModel.java oy%0020+%0020Integer.parseInt(m.group(3)),%000A%0009
+KEY 4960 INSERT 8892 studio/UiBuilderModel.java %0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),%0020I
+KEY 4980 INSERT 8928 studio/UiBuilderModel.java nteger.parseInt(m.group(5)),%0020hex,%00200,
+KEY 5000 INSERT 8964 studio/UiBuilderModel.java %0020100,%00200));%000A%0009%0009%0009}%0020else%0020if%0020((m%0020=%0020LABEL_
+KEY 5020 INSERT 9000 studio/UiBuilderModel.java PAT.matcher(line)).find())%0020{%000A%0009%0009%0009%0009Str
+KEY 5040 INSERT 9036 studio/UiBuilderModel.java ing%0020hex%0020=%0020m.group(6)%0020!=%0020null%0020?%0020"#"%0020+
+KEY 5060 INSERT 9072 studio/UiBuilderModel.java %0020m.group(6)%0020:%0020"#8A94A0";%000A%0009%0009%0009%0009widgets
+KEY 5080 INSERT 9108 studio/UiBuilderModel.java .add(new%0020WidgetDef(WidgetType.LABEL,
+KEY 5100 INSERT 9144 studio/UiBuilderModel.java %0020m.group(1),%0020m.group(5),%0020"none",%000A%0009%0009%0009
+KEY 5120 INSERT 9180 studio/UiBuilderModel.java %0009%0009%0009ox%0020+%0020Integer.parseInt(m.group(2))
+KEY 5140 INSERT 9216 studio/UiBuilderModel.java ,%0020oy%0020+%0020Integer.parseInt(m.group(3)),
+KEY 5160 INSERT 9252 studio/UiBuilderModel.java %000A%0009%0009%0009%0009%0009%0009Integer.parseInt(m.group(4)),
+KEY 5180 INSERT 9288 studio/UiBuilderModel.java %002016,%0020hex,%00200,%00201,%00200));%000A%0009%0009%0009}%0020else%0020if%0020((
+KEY 5200 INSERT 9324 studio/UiBuilderModel.java m%0020=%0020TREE_PAT.matcher(line)).find())%0020
+KEY 5220 INSERT 9360 studio/UiBuilderModel.java {%000A%0009%0009%0009%0009widgets.add(new%0020WidgetDef(Widg
+KEY 5240 INSERT 9396 studio/UiBuilderModel.java etType.TREEVIEW,%0020m.group(1),%0020m.group
+KEY 5260 INSERT 9432 studio/UiBuilderModel.java (1).toUpperCase(Locale.ROOT),%0020m.grou
+KEY 5280 INSERT 9468 studio/UiBuilderModel.java p(6),%000A%0009%0009%0009%0009%0009%0009ox%0020+%0020Integer.parseInt(m.
+KEY 5300 INSERT 9504 studio/UiBuilderModel.java group(2)),%0020oy%0020+%0020Integer.parseInt(m.g
+KEY 5320 INSERT 9540 studio/UiBuilderModel.java roup(3)),%000A%0009%0009%0009%0009%0009%0009Integer.parseInt(m.g
+KEY 5340 INSERT 9576 studio/UiBuilderModel.java roup(4)),%0020Integer.parseInt(m.group(5
+KEY 5360 INSERT 9612 studio/UiBuilderModel.java )),%0020"#21E65F",%00200,%00201,%00200));%000A%0009%0009%0009}%000A%0009%0009}%000A%0009
+KEY 5380 INSERT 9648 studio/UiBuilderModel.java %0009selectedId%0020=%0020widgets.size()%0020>%00201%0020?%0020w
+KEY 5400 INSERT 9684 studio/UiBuilderModel.java idgets.get(1).id%0020:%0020widgets.get(0).id
+KEY 5420 INSERT 9720 studio/UiBuilderModel.java ;%000A%0009%0009lastGeneratedSource%0020=%0020javaSource
+KEY 5440 INSERT 9756 studio/UiBuilderModel.java ;%000A%0009}%000A%000A%0009public%0020WidgetDef%0020addWidget(Wi
+KEY 5460 INSERT 9792 studio/UiBuilderModel.java dgetType%0020type)%0020{%000A%0009%0009String%0020base%0020=%0020typ
+KEY 5480 INSERT 9828 studio/UiBuilderModel.java e.name().toLowerCase(Locale.ROOT);%000A%0009
+KEY 5500 INSERT 9864 studio/UiBuilderModel.java %0009String%0020id%0020=%0020base%0020+%0020"_"%0020+%0020(nextSeq++
+KEY 5520 INSERT 9900 studio/UiBuilderModel.java );%000A%0009%0009while%0020(findById(id)%0020!=%0020null)%0020{%000A
+KEY 5540 INSERT 9936 studio/UiBuilderModel.java %0009%0009%0009id%0020=%0020base%0020+%0020"_"%0020+%0020(nextSeq++);%000A%0009%0009
+KEY 5560 INSERT 9972 studio/UiBuilderModel.java }%000A%0009%0009int%0020offset%0020=%0020(widgets.size()%0020%0025%00206
+KEY 5580 INSERT 10008 studio/UiBuilderModel.java )%0020*%002016;%000A%0009%0009WidgetDef%0020def%0020=%0020new%0020Widget
+KEY 5600 INSERT 10044 studio/UiBuilderModel.java Def(%000A%0009%0009%0009%0009type,%000A%0009%0009%0009%0009id,%000A%0009%0009%0009%0009type.disp
+KEY 5620 INSERT 10080 studio/UiBuilderModel.java layName.toUpperCase(Locale.ROOT),%000A%0009%0009
+KEY 5640 INSERT 10116 studio/UiBuilderModel.java %0009%0009"on_"%0020+%0020id,%000A%0009%0009%0009%000924%0020+%0020offset,%000A%0009%0009%0009%00093
+KEY 5660 INSERT 10152 studio/UiBuilderModel.java 2%0020+%0020offset,%000A%0009%0009%0009%0009type.defaultW,%000A%0009%0009%0009%0009t
+KEY 5680 INSERT 10188 studio/UiBuilderModel.java ype.defaultH,%000A%0009%0009%0009%0009type%0020==%0020WidgetType
+KEY 5700 INSERT 10224 studio/UiBuilderModel.java .READOUT%0020?%0020"#21E65F"%0020:%0020"#CDD6DF",%000A%0009%0009
+KEY 5720 INSERT 10260 studio/UiBuilderModel.java %0009%00090.0,%000A%0009%0009%0009%0009100.0,%000A%0009%0009%0009%0009type%0020==%0020Widget
+KEY 5740 INSERT 10296 studio/UiBuilderModel.java Type.SLIDER%0020?%002050.0%0020:%00200.0%000A%0009%0009);%000A%0009%0009widg
+KEY 5760 INSERT 10332 studio/UiBuilderModel.java ets.add(def);%000A%0009%0009selectedId%0020=%0020def.id;
+KEY 5780 INSERT 10368 studio/UiBuilderModel.java %000A%0009%0009emitDelta();%000A%0009%0009return%0020def;%000A%0009}%000A%000A%0009p
+KEY 5800 INSERT 10404 studio/UiBuilderModel.java ublic%0020boolean%0020moveWidget(String%0020id,%0020
+KEY 5820 INSERT 10440 studio/UiBuilderModel.java int%0020newX,%0020int%0020newY)%0020{%000A%0009%0009WidgetDef%0020w%0020
+KEY 5840 INSERT 10476 studio/UiBuilderModel.java =%0020findById(id);%000A%0009%0009if%0020(w%0020==%0020null)%0020ret
+KEY 5860 INSERT 10512 studio/UiBuilderModel.java urn%0020false;%000A%0009%0009int%0020sx%0020=%0020Math.max(0,%0020sn
+KEY 5880 INSERT 10548 studio/UiBuilderModel.java ap(newX));%000A%0009%0009int%0020sy%0020=%0020Math.max(0,%0020sn
+KEY 5900 INSERT 10584 studio/UiBuilderModel.java ap(newY));%000A%0009%0009if%0020(w.x%0020==%0020sx%0020&&%0020w.y%0020==
+KEY 5920 INSERT 10620 studio/UiBuilderModel.java %0020sy)%0020return%0020false;%000A%0009%0009w.x%0020=%0020sx;%000A%0009%0009w.y
+KEY 5940 INSERT 10656 studio/UiBuilderModel.java %0020=%0020sy;%000A%0009%0009emitDelta();%000A%0009%0009return%0020true;
+KEY 5960 INSERT 10692 studio/UiBuilderModel.java %000A%0009}%000A%000A%0009public%0020boolean%0020resizeWidget(St
+KEY 5980 INSERT 10728 studio/UiBuilderModel.java ring%0020id,%0020int%0020newW,%0020int%0020newH)%0020{%000A%0009%0009Wid
+KEY 6000 INSERT 10764 studio/UiBuilderModel.java getDef%0020w%0020=%0020findById(id);%000A%0009%0009if%0020(w%0020==%0020
+KEY 6020 INSERT 10800 studio/UiBuilderModel.java null)%0020return%0020false;%000A%0009%0009int%0020sw%0020=%0020Math.
+KEY 6040 INSERT 10836 studio/UiBuilderModel.java max(GRID%0020*%00202,%0020snap(newW));%000A%0009%0009int%0020sh%0020
+KEY 6060 INSERT 10872 studio/UiBuilderModel.java =%0020Math.max(GRID%0020*%00202,%0020snap(newH));%000A%0009%0009
+KEY 6080 INSERT 10908 studio/UiBuilderModel.java if%0020(w.w%0020==%0020sw%0020&&%0020w.h%0020==%0020sh)%0020return%0020f
+KEY 6100 INSERT 10944 studio/UiBuilderModel.java alse;%000A%0009%0009w.w%0020=%0020sw;%000A%0009%0009w.h%0020=%0020sh;%000A%0009%0009emit
+KEY 6120 INSERT 10980 studio/UiBuilderModel.java Delta();%000A%0009%0009return%0020true;%000A%0009}%000A%000A%0009public%0020
+KEY 6140 INSERT 11016 studio/UiBuilderModel.java boolean%0020renameWidget(String%0020oldId,%0020S
+KEY 6160 INSERT 11052 studio/UiBuilderModel.java tring%0020newId,%0020String%0020newLabel)%0020{%000A%0009%0009Wi
+KEY 6180 INSERT 11088 studio/UiBuilderModel.java dgetDef%0020w%0020=%0020findById(oldId);%000A%0009%0009if%0020(w
+KEY 6200 INSERT 11124 studio/UiBuilderModel.java %0020==%0020null)%0020return%0020false;%000A%0009%0009String%0020cle
+KEY 6220 INSERT 11160 studio/UiBuilderModel.java anId%0020=%0020sanitizeId(newId);%000A%0009%0009if%0020(!cle
+KEY 6240 INSERT 11196 studio/UiBuilderModel.java anId.equals(oldId)%0020&&%0020findById(clean
+KEY 6260 INSERT 11232 studio/UiBuilderModel.java Id)%0020!=%0020null)%0020return%0020false;%000A%0009%0009w.id%0020=%0020
+KEY 6280 INSERT 11268 studio/UiBuilderModel.java cleanId;%000A%0009%0009if%0020(newLabel%0020!=%0020null)%0020w.l
+KEY 6300 INSERT 11304 studio/UiBuilderModel.java abel%0020=%0020newLabel;%000A%0009%0009if%0020(oldId.equals(
+KEY 6320 INSERT 11340 studio/UiBuilderModel.java selectedId))%0020selectedId%0020=%0020cleanId;%000A%0009
+KEY 6340 INSERT 11376 studio/UiBuilderModel.java %0009emitDelta();%000A%0009%0009return%0020true;%000A%0009}%000A%000A%0009pu
+KEY 6360 INSERT 11412 studio/UiBuilderModel.java blic%0020boolean%0020updateWidget(%000A%0009%0009%0009String
+KEY 6380 INSERT 11448 studio/UiBuilderModel.java %0020oldId,%000A%0009%0009%0009String%0020newId,%000A%0009%0009%0009String%0020l
+KEY 6400 INSERT 11484 studio/UiBuilderModel.java abel,%000A%0009%0009%0009String%0020action,%000A%0009%0009%0009String%0020co
+KEY 6420 INSERT 11520 studio/UiBuilderModel.java lorHex,%000A%0009%0009%0009double%0020min,%000A%0009%0009%0009double%0020max
+KEY 6440 INSERT 11556 studio/UiBuilderModel.java ,%000A%0009%0009%0009double%0020value%000A%0009)%0020{%000A%0009%0009WidgetDef%0020w
+KEY 6460 INSERT 11592 studio/UiBuilderModel.java %0020=%0020findById(oldId);%000A%0009%0009if%0020(w%0020==%0020null)
+KEY 6480 INSERT 11628 studio/UiBuilderModel.java %0020return%0020false;%000A%0009%0009String%0020cleanId%0020=%0020sa
+KEY 6500 INSERT 11664 studio/UiBuilderModel.java nitizeId(newId);%000A%0009%0009if%0020(!cleanId.equa
+KEY 6520 INSERT 11700 studio/UiBuilderModel.java ls(oldId)%0020&&%0020findById(cleanId)%0020!=%0020nu
+KEY 6540 INSERT 11736 studio/UiBuilderModel.java ll)%0020return%0020false;%000A%0009%0009w.id%0020=%0020cleanId;%000A
+KEY 6560 INSERT 11772 studio/UiBuilderModel.java %0009%0009w.label%0020=%0020label%0020==%0020null%0020?%0020""%0020:%0020lab
+KEY 6580 INSERT 11808 studio/UiBuilderModel.java el;%000A%0009%0009w.action%0020=%0020action%0020==%0020null%0020?%0020""
+KEY 6600 INSERT 11844 studio/UiBuilderModel.java %0020:%0020action;%000A%0009%0009w.colorHex%0020=%0020normalizeH
+KEY 6620 INSERT 11880 studio/UiBuilderModel.java ex(colorHex);%000A%0009%0009w.min%0020=%0020min;%000A%0009%0009w.max
+KEY 6640 INSERT 11916 studio/UiBuilderModel.java %0020=%0020Math.max(min%0020+%00200.001,%0020max);%000A%0009%0009w.v
+KEY 6660 INSERT 11952 studio/UiBuilderModel.java alue%0020=%0020Math.max(w.min,%0020Math.min(w.ma
+KEY 6680 INSERT 11988 studio/UiBuilderModel.java x,%0020value));%000A%0009%0009if%0020(oldId.equals(selec
+KEY 6700 INSERT 12024 studio/UiBuilderModel.java tedId))%0020selectedId%0020=%0020cleanId;%000A%0009%0009emit
+KEY 6720 INSERT 12060 studio/UiBuilderModel.java Delta();%000A%0009%0009return%0020true;%000A%0009}%000A%000A%0009public%0020
+KEY 6740 INSERT 12096 studio/UiBuilderModel.java boolean%0020deleteWidget(String%0020id)%0020{%000A%0009%0009
+KEY 6760 INSERT 12132 studio/UiBuilderModel.java WidgetDef%0020w%0020=%0020findById(id);%000A%0009%0009if%0020(w%0020
+KEY 6780 INSERT 12168 studio/UiBuilderModel.java ==%0020null)%0020return%0020false;%000A%0009%0009widgets.rem
+KEY 6800 INSERT 12204 studio/UiBuilderModel.java ove(w);%000A%0009%0009if%0020(id.equals(selectedId))
+KEY 6820 INSERT 12240 studio/UiBuilderModel.java %0020{%000A%0009%0009%0009selectedId%0020=%0020widgets.isEmpty()
+KEY 6840 INSERT 12276 studio/UiBuilderModel.java %0020?%0020null%0020:%0020widgets.get(0).id;%000A%0009%0009}%000A%0009%0009e
+KEY 6860 INSERT 12312 studio/UiBuilderModel.java mitDelta();%000A%0009%0009return%0020true;%000A%0009}%000A%000A%0009priv
+KEY 6880 INSERT 12348 studio/UiBuilderModel.java ate%0020void%0020emitDelta()%0020{%000A%0009%0009String%0020prev
+KEY 6900 INSERT 12384 studio/UiBuilderModel.java %0020=%0020lastGeneratedSource%0020==%0020null%0020?%0020""%0020
+KEY 6920 INSERT 12420 studio/UiBuilderModel.java :%0020lastGeneratedSource;%000A%0009%0009String%0020next
+KEY 6940 INSERT 12456 studio/UiBuilderModel.java %0020=%0020generateJavaSource();%000A%0009%0009lastGener
+KEY 6960 INSERT 12492 studio/UiBuilderModel.java atedSource%0020=%0020next;%000A%0009%0009if%0020(recorder%0020!=
+KEY 6980 INSERT 12528 studio/UiBuilderModel.java %0020null%0020&&%0020recorder.isRecording()%0020&&%0020!
+KEY 7000 INSERT 12564 studio/UiBuilderModel.java prev.equals(next))%0020{%000A%0009%0009%0009int%0020prefix%0020=
+KEY 7020 INSERT 12600 studio/UiBuilderModel.java %00200;%000A%0009%0009%0009int%0020minLen%0020=%0020Math.min(prev.le
+KEY 7040 INSERT 12636 studio/UiBuilderModel.java ngth(),%0020next.length());%000A%0009%0009%0009while%0020(pr
+KEY 7060 INSERT 12672 studio/UiBuilderModel.java efix%0020<%0020minLen%0020&&%0020prev.charAt(prefix)
+KEY 7080 INSERT 12708 studio/UiBuilderModel.java %0020==%0020next.charAt(prefix))%0020{%000A%0009%0009%0009%0009prefi
+KEY 7100 INSERT 12744 studio/UiBuilderModel.java x++;%000A%0009%0009%0009}%000A%0009%0009%0009int%0020suffix%0020=%00200;%000A%0009%0009%0009whil
+KEY 7120 INSERT 12780 studio/UiBuilderModel.java e%0020(suffix%0020<%0020(minLen%0020-%0020prefix)%000A%0009%0009%0009%0009%0009&
+KEY 7140 INSERT 12816 studio/UiBuilderModel.java &%0020prev.charAt(prev.length()%0020-%00201%0020-%0020su
+KEY 7160 INSERT 12852 studio/UiBuilderModel.java ffix)%0020==%0020next.charAt(next.length()%0020-
+KEY 7180 INSERT 12888 studio/UiBuilderModel.java %00201%0020-%0020suffix))%0020{%000A%0009%0009%0009%0009suffix++;%000A%0009%0009%0009}%000A%0009
+KEY 7200 INSERT 12924 studio/UiBuilderModel.java %0009%0009String%0020removed%0020=%0020prev.substring(pr
+KEY 7220 INSERT 12960 studio/UiBuilderModel.java efix,%0020prev.length()%0020-%0020suffix);%000A%0009%0009%0009St
+KEY 7240 INSERT 12996 studio/UiBuilderModel.java ring%0020inserted%0020=%0020next.substring(prefi
+KEY 7260 INSERT 13032 studio/UiBuilderModel.java x,%0020next.length()%0020-%0020suffix);%000A%0009%0009%0009if%0020(!
+KEY 7280 INSERT 13068 studio/UiBuilderModel.java removed.isEmpty())%0020{%000A%0009%0009%0009%0009recorder.re
+KEY 7300 INSERT 13104 studio/UiBuilderModel.java cordDelete("UiLayout.java",%0020prefix,%0020
+KEY 7320 INSERT 13140 studio/UiBuilderModel.java removed);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(!inserted.isEm
+KEY 7340 INSERT 13176 studio/UiBuilderModel.java pty())%0020{%000A%0009%0009%0009%0009recorder.recordInsert("
+KEY 7360 INSERT 13212 studio/UiBuilderModel.java UiLayout.java",%0020prefix,%0020inserted);%000A%0009
+KEY 7380 INSERT 13248 studio/UiBuilderModel.java %0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Generates%0020clean
+KEY 7400 INSERT 13284 studio/UiBuilderModel.java ,%0020tab-indented,%0020compilable%0020Java%0020sour
+KEY 7420 INSERT 13320 studio/UiBuilderModel.java ce%0020using%0020{@link%0020compactui.CompactUi}
+KEY 7440 INSERT 13356 studio/UiBuilderModel.java .%000A%0009%0020*/%000A%0009public%0020String%0020generateJavaSo
+KEY 7460 INSERT 13392 studio/UiBuilderModel.java urce()%0020{%000A%0009%0009WidgetDef%0020winDef%0020=%0020null;%000A
+KEY 7480 INSERT 13428 studio/UiBuilderModel.java %0009%0009for%0020(WidgetDef%0020w%0020:%0020widgets)%0020{%000A%0009%0009%0009i
+KEY 7500 INSERT 13464 studio/UiBuilderModel.java f%0020(w.type%0020==%0020WidgetType.WINDOW)%0020{%000A%0009%0009
+KEY 7520 INSERT 13500 studio/UiBuilderModel.java %0009%0009winDef%0020=%0020w;%000A%0009%0009%0009%0009break;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009
+KEY 7540 INSERT 13536 studio/UiBuilderModel.java String%0020winTitle%0020=%0020winDef%0020!=%0020null%0020?%0020w
+KEY 7560 INSERT 13572 studio/UiBuilderModel.java inDef.label%0020:%0020"COMPACTUI%0020APP";%000A%0009%0009int
+KEY 7580 INSERT 13608 studio/UiBuilderModel.java %0020winW%0020=%0020winDef%0020!=%0020null%0020?%0020winDef.w%0020:%0020
+KEY 7600 INSERT 13644 studio/UiBuilderModel.java 336;%000A%0009%0009int%0020winH%0020=%0020winDef%0020!=%0020null%0020?%0020w
+KEY 7620 INSERT 13680 studio/UiBuilderModel.java inDef.h%0020:%0020224;%000A%0009%0009int%0020originX%0020=%0020winDe
+KEY 7640 INSERT 13716 studio/UiBuilderModel.java f%0020!=%0020null%0020?%0020winDef.x%0020:%00200;%000A%0009%0009int%0020orig
+KEY 7660 INSERT 13752 studio/UiBuilderModel.java inY%0020=%0020winDef%0020!=%0020null%0020?%0020winDef.y%0020:%00200;
+KEY 7680 INSERT 13788 studio/UiBuilderModel.java %000A%000A%0009%0009StringBuilder%0020sb%0020=%0020new%0020StringBui
+KEY 7700 INSERT 13824 studio/UiBuilderModel.java lder();%000A%0009%0009sb.append("package%0020project
+KEY 7720 INSERT 13860 studio/UiBuilderModel.java ;\n\n");%000A%0009%0009sb.append("import%0020compact
+KEY 7740 INSERT 13896 studio/UiBuilderModel.java ui.CompactUi;\n");%000A%0009%0009sb.append("impo
+KEY 7760 INSERT 13932 studio/UiBuilderModel.java rt%0020studio.StudioContext;\n");%000A%0009%0009sb.a
+KEY 7780 INSERT 13968 studio/UiBuilderModel.java ppend("import%0020java.awt.Color;\n");%000A%0009
+KEY 7800 INSERT 14004 studio/UiBuilderModel.java %0009sb.append("import%0020java.util.List;\n
+KEY 7820 INSERT 14040 studio/UiBuilderModel.java ");%000A%0009%0009sb.append("import%0020java.util.fu
+KEY 7840 INSERT 14076 studio/UiBuilderModel.java nction.BiConsumer;\n\n");%000A%0009%0009sb.appen
+KEY 7860 INSERT 14112 studio/UiBuilderModel.java d("/**\n");%000A%0009%0009sb.append("%0020*%0020Auto-gen
+KEY 7880 INSERT 14148 studio/UiBuilderModel.java erated%0020by%0020CompactUi%0020Visual%0020UI%0020Builde
+KEY 7900 INSERT 14184 studio/UiBuilderModel.java r.\n");%000A%0009%0009sb.append("%0020*%0020Widgets:%0020").
+KEY 7920 INSERT 14220 studio/UiBuilderModel.java append(widgets.size()).append("\n");
+KEY 7940 INSERT 14256 studio/UiBuilderModel.java %000A%0009%0009sb.append("%0020*/\n");%000A%0009%0009sb.append("
+KEY 7960 INSERT 14292 studio/UiBuilderModel.java public%0020final%0020class%0020UiLayout%0020{\n\n");
+KEY 7980 INSERT 14328 studio/UiBuilderModel.java %000A%0009%0009sb.append("\tpublic%0020static%0020final%0020
+KEY 8000 INSERT 14364 studio/UiBuilderModel.java String%0020WINDOW_TITLE%0020=%0020\"").append(es
+KEY 8020 INSERT 14400 studio/UiBuilderModel.java c(winTitle)).append("\";\n");%000A%0009%0009sb.a
+KEY 8040 INSERT 14436 studio/UiBuilderModel.java ppend("\tpublic%0020static%0020final%0020int%0020WIN
+KEY 8060 INSERT 14472 studio/UiBuilderModel.java DOW_W%0020=%0020").append(winW).append(";\n"
+KEY 8080 INSERT 14508 studio/UiBuilderModel.java );%000A%0009%0009sb.append("\tpublic%0020static%0020fina
+KEY 8100 INSERT 14544 studio/UiBuilderModel.java l%0020int%0020WINDOW_H%0020=%0020").append(winH).app
+KEY 8120 INSERT 14580 studio/UiBuilderModel.java end(";\n");%000A%0009%0009sb.append("\tpublic%0020st
+KEY 8140 INSERT 14616 studio/UiBuilderModel.java atic%0020final%0020int%0020WIDGET_COUNT%0020=%0020").app
+KEY 8160 INSERT 14652 studio/UiBuilderModel.java end(widgets.size()).append(";\n\n");
+KEY 8180 INSERT 14688 studio/UiBuilderModel.java %000A%0009%0009sb.append("\tpublic%0020CompactUi.Win
+KEY 8200 INSERT 14724 studio/UiBuilderModel.java dow%0020buildWindow(StudioContext%0020ctx,%0020C
+KEY 8220 INSERT 14760 studio/UiBuilderModel.java ompactUi.Painter%0020canvasPainter,%0020BiCo
+KEY 8240 INSERT 14796 studio/UiBuilderModel.java nsumer<String,%0020Object>%0020onControl)%0020{\
+KEY 8260 INSERT 14832 studio/UiBuilderModel.java n");%000A%0009%0009sb.append("\t\tCompactUi.Wind
+KEY 8280 INSERT 14868 studio/UiBuilderModel.java ow%0020win%0020=%0020CompactUi.window(WINDOW_TIT
+KEY 8300 INSERT 14904 studio/UiBuilderModel.java LE,%0020WINDOW_W,%0020WINDOW_H);\n");%000A%000A%0009%0009for
+KEY 8320 INSERT 14940 studio/UiBuilderModel.java %0020(WidgetDef%0020w%0020:%0020widgets)%0020{%000A%0009%0009%0009if%0020(w.
+KEY 8340 INSERT 14976 studio/UiBuilderModel.java type%0020==%0020WidgetType.WINDOW)%0020continue;
+KEY 8360 INSERT 15012 studio/UiBuilderModel.java %000A%0009%0009%0009int%0020rx%0020=%0020Math.max(4,%0020w.x%0020-%0020origi
+KEY 8380 INSERT 15048 studio/UiBuilderModel.java nX);%000A%0009%0009%0009int%0020ry%0020=%0020Math.max(16,%0020w.y%0020-%0020
+KEY 8400 INSERT 15084 studio/UiBuilderModel.java originY);%000A%0009%0009%0009String%0020varName%0020=%0020w.id;%000A
+KEY 8420 INSERT 15120 studio/UiBuilderModel.java %0009%0009%0009int%0020rgb%0020=%0020Integer.parseInt(w.colo
+KEY 8440 INSERT 15156 studio/UiBuilderModel.java rHex.substring(1),%002016);%000A%0009%0009%0009String%0020he
+KEY 8460 INSERT 15192 studio/UiBuilderModel.java xLiteral%0020=%0020String.format(Locale.ROOT
+KEY 8480 INSERT 15228 studio/UiBuilderModel.java ,%0020"0x%002506X",%0020rgb);%000A%0009%0009%0009String%0020act%0020=%0020es
+KEY 8500 INSERT 15264 studio/UiBuilderModel.java c(w.action.isEmpty()%0020?%0020w.id%0020:%0020w.acti
+KEY 8520 INSERT 15300 studio/UiBuilderModel.java on);%000A%000A%0009%0009%0009switch%0020(w.type)%0020{%000A%0009%0009%0009%0009case%0020
+KEY 8540 INSERT 15336 studio/UiBuilderModel.java CANVAS%0020->%0020sb.append("\t\tCompactUi.C
+KEY 8560 INSERT 15372 studio/UiBuilderModel.java anvas%0020").append(varName)%000A%0009%0009%0009%0009%0009%0009.appe
+KEY 8580 INSERT 15408 studio/UiBuilderModel.java nd("%0020=%0020win.canvas(").append(rx).appe
+KEY 8600 INSERT 15444 studio/UiBuilderModel.java nd(",%0020").append(ry)%000A%0009%0009%0009%0009%0009%0009.append(",
+KEY 8620 INSERT 15480 studio/UiBuilderModel.java %0020").append(w.w).append(",%0020").append(
+KEY 8640 INSERT 15516 studio/UiBuilderModel.java w.h)%000A%0009%0009%0009%0009%0009%0009.append(",%0020canvasPainter)
+KEY 8660 INSERT 15552 studio/UiBuilderModel.java ;\n");%000A%0009%0009%0009%0009case%0020BUTTON%0020->%0020sb.append(
+KEY 8680 INSERT 15588 studio/UiBuilderModel.java "\t\tCompactUi.Button%0020").append(varN
+KEY 8700 INSERT 15624 studio/UiBuilderModel.java ame)%000A%0009%0009%0009%0009%0009%0009.append("%0020=%0020win.button(")
+KEY 8720 INSERT 15660 studio/UiBuilderModel.java .append(rx).append(",%0020").append(ry)%000A
+KEY 8740 INSERT 15696 studio/UiBuilderModel.java %0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w).appe
+KEY 8760 INSERT 15732 studio/UiBuilderModel.java nd(",%0020").append(w.h)%000A%0009%0009%0009%0009%0009%0009.append("
+KEY 8780 INSERT 15768 studio/UiBuilderModel.java ,%0020\"").append(esc(w.label)).append("
+KEY 8800 INSERT 15804 studio/UiBuilderModel.java \",%0020()%0020->%0020onControl.accept(\"")%000A%0009%0009%0009%0009
+KEY 8820 INSERT 15840 studio/UiBuilderModel.java %0009%0009.append(act).append("\",%0020Boolean.T
+KEY 8840 INSERT 15876 studio/UiBuilderModel.java RUE));\n");%000A%0009%0009%0009%0009case%0020TOGGLE%0020->%0020sb.ap
+KEY 8860 INSERT 15912 studio/UiBuilderModel.java pend("\t\tCompactUi.Button%0020").append
+KEY 8880 INSERT 15948 studio/UiBuilderModel.java (varName)%000A%0009%0009%0009%0009%0009%0009.append("%0020=%0020win.togg
+KEY 8900 INSERT 15984 studio/UiBuilderModel.java le(").append(rx).append(",%0020").append
+KEY 8920 INSERT 16020 studio/UiBuilderModel.java (ry)%000A%0009%0009%0009%0009%0009%0009.append(",%0020").append(w.w)
+KEY 8940 INSERT 16056 studio/UiBuilderModel.java .append(",%0020").append(w.h)%000A%0009%0009%0009%0009%0009%0009.app
+KEY 8960 INSERT 16092 studio/UiBuilderModel.java end(",%0020\"").append(esc(w.label)).app
+KEY 8980 INSERT 16128 studio/UiBuilderModel.java end("\",%0020").append(w.value%0020>=%00200.5)%000A%0009
+KEY 9000 INSERT 16164 studio/UiBuilderModel.java %0009%0009%0009%0009%0009.append(",%0020on%0020->%0020onControl.acce
+KEY 9020 INSERT 16200 studio/UiBuilderModel.java pt(\"").append(act).append("\",%0020on))
+KEY 9040 INSERT 16236 studio/UiBuilderModel.java ;\n");%000A%0009%0009%0009%0009case%0020SLIDER%0020->%0020{%000A%0009%0009%0009%0009%0009dou
+KEY 9060 INSERT 16272 studio/UiBuilderModel.java ble%0020norm%0020=%0020(w.max%0020>%0020w.min)%0020?%0020(w.valu
+KEY 9080 INSERT 16308 studio/UiBuilderModel.java e%0020-%0020w.min)%0020/%0020(w.max%0020-%0020w.min)%0020:%00200.5;%000A
+KEY 9100 INSERT 16344 studio/UiBuilderModel.java %0009%0009%0009%0009%0009norm%0020=%0020Math.max(0.0,%0020Math.min(1
+KEY 9120 INSERT 16380 studio/UiBuilderModel.java .0,%0020norm));%000A%0009%0009%0009%0009%0009sb.append(String.fo
+KEY 9140 INSERT 16416 studio/UiBuilderModel.java rmat(Locale.ROOT,%000A%0009%0009%0009%0009%0009%0009%0009"\t\tCompac
+KEY 9160 INSERT 16452 studio/UiBuilderModel.java tUi.Slider%0020%0025s%0020=%0020win.slider(%0025d,%0020%0025d,%0020%0025
+KEY 9180 INSERT 16488 studio/UiBuilderModel.java d,%0020%0025d,%0020%0025.3f,%0020v%0020->%0020onControl.accept(\
+KEY 9200 INSERT 16524 studio/UiBuilderModel.java "%0025s\",%0020%0025.3f%0020+%0020v%0020*%0020%0025.3f));\n",%000A%0009%0009%0009%0009%0009%0009
+KEY 9220 INSERT 16560 studio/UiBuilderModel.java %0009varName,%0020rx,%0020ry,%0020w.w,%0020w.h,%0020norm,%0020ac
+KEY 9240 INSERT 16596 studio/UiBuilderModel.java t,%0020w.min,%0020(w.max%0020-%0020w.min)));%000A%0009%0009%0009%0009}%000A%0009
+KEY 9260 INSERT 16632 studio/UiBuilderModel.java %0009%0009%0009case%0020READOUT%0020->%0020sb.append("\t\tCo
+KEY 9280 INSERT 16668 studio/UiBuilderModel.java mpactUi.Readout%0020").append(varName)%000A%0009
+KEY 9300 INSERT 16704 studio/UiBuilderModel.java %0009%0009%0009%0009%0009.append("%0020=%0020win.readout(").appe
+KEY 9320 INSERT 16740 studio/UiBuilderModel.java nd(rx).append(",%0020").append(ry)%000A%0009%0009%0009%0009%0009
+KEY 9340 INSERT 16776 studio/UiBuilderModel.java %0009.append(",%0020").append(w.w).append(",
+KEY 9360 INSERT 16812 studio/UiBuilderModel.java %0020").append(w.h)%000A%0009%0009%0009%0009%0009%0009.append(",%0020\""
+KEY 9380 INSERT 16848 studio/UiBuilderModel.java ).append(esc(w.label)).append("\").c
+KEY 9400 INSERT 16884 studio/UiBuilderModel.java olor(new%0020Color(")%000A%0009%0009%0009%0009%0009%0009.append(hexL
+KEY 9420 INSERT 16920 studio/UiBuilderModel.java iteral).append("));\n");%000A%0009%0009%0009%0009case%0020LA
+KEY 9440 INSERT 16956 studio/UiBuilderModel.java BEL%0020->%0020sb.append("\t\tCompactUi.Labe
+KEY 9460 INSERT 16992 studio/UiBuilderModel.java l%0020").append(varName)%000A%0009%0009%0009%0009%0009%0009.append("
+KEY 9480 INSERT 17028 studio/UiBuilderModel.java %0020=%0020win.label(").append(rx).append(",
+KEY 9500 INSERT 17064 studio/UiBuilderModel.java %0020").append(ry)%000A%0009%0009%0009%0009%0009%0009.append(",%0020").a
+KEY 9520 INSERT 17100 studio/UiBuilderModel.java ppend(w.w).append(",%0020\"").append(esc
+KEY 9540 INSERT 17136 studio/UiBuilderModel.java (w.label))%000A%0009%0009%0009%0009%0009%0009.append("\").color(
+KEY 9560 INSERT 17172 studio/UiBuilderModel.java new%0020Color(").append(hexLiteral).appe
+KEY 9580 INSERT 17208 studio/UiBuilderModel.java nd("));\n");%000A%0009%0009%0009%0009case%0020TREEVIEW%0020->%0020sb
+KEY 9600 INSERT 17244 studio/UiBuilderModel.java .append("\t\tCompactUi.TreeView<Stri
+KEY 9620 INSERT 17280 studio/UiBuilderModel.java ng>%0020").append(varName)%000A%0009%0009%0009%0009%0009%0009.append
+KEY 9640 INSERT 17316 studio/UiBuilderModel.java ("%0020=%0020win.tree(").append(rx).append("
+KEY 9660 INSERT 17352 studio/UiBuilderModel.java ,%0020").append(ry)%000A%0009%0009%0009%0009%0009%0009.append(",%0020").
+KEY 9680 INSERT 17388 studio/UiBuilderModel.java append(w.w).append(",%0020").append(w.h)
+KEY 9700 INSERT 17424 studio/UiBuilderModel.java %000A%0009%0009%0009%0009%0009%0009.append(",%0020n%0020->%0020onControl.acc
+KEY 9720 INSERT 17460 studio/UiBuilderModel.java ept(\"").append(act).append("\",%0020n.v
+KEY 9740 INSERT 17496 studio/UiBuilderModel.java alue));\n")%000A%0009%0009%0009%0009%0009%0009.append("\t\t").ap
+KEY 9760 INSERT 17532 studio/UiBuilderModel.java pend(varName)%000A%0009%0009%0009%0009%0009%0009.append(".items(
+KEY 9780 INSERT 17568 studio/UiBuilderModel.java List.of(\"").append(esc(w.label)).ap
+KEY 9800 INSERT 17604 studio/UiBuilderModel.java pend("\"),%0020List.of(\"")%000A%0009%0009%0009%0009%0009%0009.appen
+KEY 9820 INSERT 17640 studio/UiBuilderModel.java d(esc(w.id)).append("\"));\n");%000A%0009%0009%0009%0009
+KEY 9840 INSERT 17676 studio/UiBuilderModel.java default%0020->%0020{%0020}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009sb.append
+KEY 9860 INSERT 17712 studio/UiBuilderModel.java ("\t\treturn%0020win;\n");%000A%0009%0009sb.append("
+KEY 9880 INSERT 17748 studio/UiBuilderModel.java \t}\n");%000A%0009%0009sb.append("}\n");%000A%0009%0009retur
+KEY 9900 INSERT 17784 studio/UiBuilderModel.java n%0020sb.toString();%000A%0009}%000A%000A%0009private%0020static
+KEY 9920 INSERT 17820 studio/UiBuilderModel.java %0020String%0020esc(String%0020s)%0020{%000A%0009%0009return%0020s.r
+KEY 9940 INSERT 17856 studio/UiBuilderModel.java eplace("\\",%0020"\\\\").replace("\"",%0020"
+KEY 9960 INSERT 17892 studio/UiBuilderModel.java \\\"").replace("\n",%0020"%0020");%000A%0009}%000A}%000A
+KEY 9980 INSERT 0 studio/UiBuilderPanel.java package%0020studio;%000A%000Aimport%0020compactui.Co
+KEY 10000 INSERT 36 studio/UiBuilderPanel.java mpactUi;%000Aimport%0020studio.UiBuilderMode
+KEY 10020 INSERT 72 studio/UiBuilderPanel.java l.WidgetDef;%000Aimport%0020studio.UiBuilder
+KEY 10040 INSERT 108 studio/UiBuilderPanel.java Model.WidgetType;%000A%000Aimport%0020javax.swin
+KEY 10060 INSERT 144 studio/UiBuilderPanel.java g.JButton;%000Aimport%0020javax.swing.JLabel
+KEY 10080 INSERT 180 studio/UiBuilderPanel.java ;%000Aimport%0020javax.swing.JPanel;%000Aimport%0020
+KEY 10100 INSERT 216 studio/UiBuilderPanel.java javax.swing.JTextField;%000Aimport%0020java.
+KEY 10120 INSERT 252 studio/UiBuilderPanel.java awt.BorderLayout;%000Aimport%0020java.awt.Co
+KEY 10140 INSERT 288 studio/UiBuilderPanel.java lor;%000Aimport%0020java.awt.Cursor;%000Aimport%0020
+KEY 10160 INSERT 324 studio/UiBuilderPanel.java java.awt.Dimension;%000Aimport%0020java.awt.
+KEY 10180 INSERT 360 studio/UiBuilderPanel.java FlowLayout;%000Aimport%0020java.awt.Font;%000Aim
+KEY 10200 INSERT 396 studio/UiBuilderPanel.java port%0020java.awt.Graphics;%000Aimport%0020java.
+KEY 10220 INSERT 432 studio/UiBuilderPanel.java awt.Graphics2D;%000Aimport%0020java.awt.Grid
+KEY 10240 INSERT 468 studio/UiBuilderPanel.java BagConstraints;%000Aimport%0020java.awt.Grid
+KEY 10260 INSERT 504 studio/UiBuilderPanel.java BagLayout;%000Aimport%0020java.awt.Insets;%000Ai
+KEY 10280 INSERT 540 studio/UiBuilderPanel.java mport%0020java.awt.Point;%000Aimport%0020java.aw
+KEY 10300 INSERT 576 studio/UiBuilderPanel.java t.Rectangle;%000Aimport%0020java.awt.Renderi
+KEY 10320 INSERT 612 studio/UiBuilderPanel.java ngHints;%000Aimport%0020java.awt.event.Mouse
+KEY 10340 INSERT 648 studio/UiBuilderPanel.java Adapter;%000Aimport%0020java.awt.event.Mouse
+KEY 10360 INSERT 684 studio/UiBuilderPanel.java Event;%000Aimport%0020java.util.List;%000Aimport
+KEY 10380 INSERT 720 studio/UiBuilderPanel.java %0020java.util.Locale;%000A%000A/**%000A%0020*%0020Interacti
+KEY 10400 INSERT 756 studio/UiBuilderPanel.java ve%0020CompactUi%0020Visual%0020UI%0020Builder%0020panel
+KEY 10420 INSERT 792 studio/UiBuilderPanel.java :%000A%0020*%00208px%0020snap%0020grid,%0020drag-to-move,%00204-
+KEY 10440 INSERT 828 studio/UiBuilderPanel.java corner%0020resize%0020handles,%0020widget%0020palett
+KEY 10460 INSERT 864 studio/UiBuilderPanel.java e,%0020and%0020property%0020inspector.%000A%0020*/%000A@Supp
+KEY 10480 INSERT 900 studio/UiBuilderPanel.java ressWarnings({"serial",%0020"this-escape
+KEY 10500 INSERT 936 studio/UiBuilderPanel.java "})%000Apublic%0020final%0020class%0020UiBuilderPane
+KEY 10520 INSERT 972 studio/UiBuilderPanel.java l%0020extends%0020JPanel%0020{%000A%000A%0009private%0020final%0020U
+KEY 10540 INSERT 1008 studio/UiBuilderPanel.java iBuilderModel%0020model;%000A%0009private%0020final%0020
+KEY 10560 INSERT 1044 studio/UiBuilderPanel.java Runnable%0020onChange;%000A%0009private%0020final%0020De
+KEY 10580 INSERT 1080 studio/UiBuilderPanel.java signCanvas%0020canvas;%000A%000A%0009private%0020final%0020J
+KEY 10600 INSERT 1116 studio/UiBuilderPanel.java TextField%0020fId%0020=%0020field();%000A%0009private%0020fi
+KEY 10620 INSERT 1152 studio/UiBuilderPanel.java nal%0020JTextField%0020fLabel%0020=%0020field();%000A%0009pr
+KEY 10640 INSERT 1188 studio/UiBuilderPanel.java ivate%0020final%0020JTextField%0020fAction%0020=%0020fie
+KEY 10660 INSERT 1224 studio/UiBuilderPanel.java ld();%000A%0009private%0020final%0020JTextField%0020fCol
+KEY 10680 INSERT 1260 studio/UiBuilderPanel.java or%0020=%0020field();%000A%0009private%0020final%0020JTextFi
+KEY 10700 INSERT 1296 studio/UiBuilderPanel.java eld%0020fMin%0020=%0020field();%000A%0009private%0020final%0020J
+KEY 10720 INSERT 1332 studio/UiBuilderPanel.java TextField%0020fMax%0020=%0020field();%000A%0009private%0020f
+KEY 10740 INSERT 1368 studio/UiBuilderPanel.java inal%0020JTextField%0020fValue%0020=%0020field();%000A%0009p
+KEY 10760 INSERT 1404 studio/UiBuilderPanel.java rivate%0020final%0020JLabel%0020fTypeInfo%0020=%0020new%0020
+KEY 10780 INSERT 1440 studio/UiBuilderPanel.java JLabel("No%0020selection");%000A%000A%0009public%0020UiB
+KEY 10800 INSERT 1476 studio/UiBuilderPanel.java uilderPanel(UiBuilderModel%0020model,%0020Ru
+KEY 10820 INSERT 1512 studio/UiBuilderPanel.java nnable%0020onChange)%0020{%000A%0009%0009this.model%0020=%0020mo
+KEY 10840 INSERT 1548 studio/UiBuilderPanel.java del;%000A%0009%0009this.onChange%0020=%0020onChange;%000A%0009%0009s
+KEY 10860 INSERT 1584 studio/UiBuilderPanel.java etLayout(new%0020BorderLayout(4,%00204));%000A%0009%0009
+KEY 10880 INSERT 1620 studio/UiBuilderPanel.java setBackground(CompactUi.BG);%000A%0009%0009canva
+KEY 10900 INSERT 1656 studio/UiBuilderPanel.java s%0020=%0020new%0020DesignCanvas();%000A%000A%0009%0009//%0020Top%0020wi
+KEY 10920 INSERT 1692 studio/UiBuilderPanel.java dget%0020palette%000A%0009%0009JPanel%0020palette%0020=%0020new%0020
+KEY 10940 INSERT 1728 studio/UiBuilderPanel.java JPanel(new%0020FlowLayout(FlowLayout.LEF
+KEY 10960 INSERT 1764 studio/UiBuilderPanel.java T,%00203,%00203));%000A%0009%0009palette.setBackground(C
+KEY 10980 INSERT 1800 studio/UiBuilderPanel.java ompactUi.BG_LO);%000A%0009%0009JLabel%0020palTitle%0020=
+KEY 11000 INSERT 1836 studio/UiBuilderPanel.java %0020new%0020JLabel("ADD:");%000A%0009%0009palTitle.setF
+KEY 11020 INSERT 1872 studio/UiBuilderPanel.java ont(CompactUi.font(9,%0020true));%000A%0009%0009palT
+KEY 11040 INSERT 1908 studio/UiBuilderPanel.java itle.setForeground(CompactUi.ACCENT)
+KEY 11060 INSERT 1944 studio/UiBuilderPanel.java ;%000A%0009%0009palette.add(palTitle);%000A%000A%0009%0009for%0020(W
+KEY 11080 INSERT 1980 studio/UiBuilderPanel.java idgetType%0020type%0020:%0020WidgetType.values()
+KEY 11100 INSERT 2016 studio/UiBuilderPanel.java )%0020{%000A%0009%0009%0009JButton%0020btn%0020=%0020styledButton("+
+KEY 11120 INSERT 2052 studio/UiBuilderPanel.java "%0020+%0020type.displayName);%000A%0009%0009%0009btn.addAct
+KEY 11140 INSERT 2088 studio/UiBuilderPanel.java ionListener(e%0020->%0020{%000A%0009%0009%0009%0009model.addWidg
+KEY 11160 INSERT 2124 studio/UiBuilderPanel.java et(type);%000A%0009%0009%0009%0009syncInspector();%000A%0009%0009%0009%0009c
+KEY 11180 INSERT 2160 studio/UiBuilderPanel.java anvas.repaint();%000A%0009%0009%0009%0009fireChanged();%000A
+KEY 11200 INSERT 2196 studio/UiBuilderPanel.java %0009%0009%0009});%000A%0009%0009%0009palette.add(btn);%000A%0009%0009}%000A%0009%0009ad
+KEY 11220 INSERT 2232 studio/UiBuilderPanel.java d(palette,%0020BorderLayout.NORTH);%000A%000A%0009%0009/
+KEY 11240 INSERT 2268 studio/UiBuilderPanel.java /%0020Center%0020interactive%0020design%0020surface%000A
+KEY 11260 INSERT 2304 studio/UiBuilderPanel.java %0009%0009add(canvas,%0020BorderLayout.CENTER);%000A
+KEY 11280 INSERT 2340 studio/UiBuilderPanel.java %000A%0009%0009//%0020Right%0020property%0020inspector%000A%0009%0009JPa
+KEY 11300 INSERT 2376 studio/UiBuilderPanel.java nel%0020inspector%0020=%0020new%0020JPanel(new%0020GridB
+KEY 11320 INSERT 2412 studio/UiBuilderPanel.java agLayout());%000A%0009%0009inspector.setBackgrou
+KEY 11340 INSERT 2448 studio/UiBuilderPanel.java nd(CompactUi.BG_LO);%000A%0009%0009inspector.set
+KEY 11360 INSERT 2484 studio/UiBuilderPanel.java PreferredSize(new%0020Dimension(176,%0020260
+KEY 11380 INSERT 2520 studio/UiBuilderPanel.java ));%000A%0009%0009GridBagConstraints%0020gc%0020=%0020new%0020Gr
+KEY 11400 INSERT 2556 studio/UiBuilderPanel.java idBagConstraints();%000A%0009%0009gc.insets%0020=%0020ne
+KEY 11420 INSERT 2592 studio/UiBuilderPanel.java w%0020Insets(2,%00204,%00202,%00204);%000A%0009%0009gc.fill%0020=%0020Gr
+KEY 11440 INSERT 2628 studio/UiBuilderPanel.java idBagConstraints.HORIZONTAL;%000A%0009%0009gc.we
+KEY 11460 INSERT 2664 studio/UiBuilderPanel.java ightx%0020=%00201.0;%000A%000A%0009%0009int%0020row%0020=%00200;%000A%0009%0009fType
+KEY 11480 INSERT 2700 studio/UiBuilderPanel.java Info.setFont(CompactUi.font(9,%0020true)
+KEY 11500 INSERT 2736 studio/UiBuilderPanel.java );%000A%0009%0009fTypeInfo.setForeground(Compact
+KEY 11520 INSERT 2772 studio/UiBuilderPanel.java Ui.LED);%000A%0009%0009gc.gridx%0020=%00200;%0020gc.gridy%0020=%0020
+KEY 11540 INSERT 2808 studio/UiBuilderPanel.java row++;%0020gc.gridwidth%0020=%00202;%000A%0009%0009inspector
+KEY 11560 INSERT 2844 studio/UiBuilderPanel.java .add(fTypeInfo,%0020gc);%000A%000A%0009%0009gc.gridwidth
+KEY 11580 INSERT 2880 studio/UiBuilderPanel.java %0020=%00201;%000A%0009%0009row%0020=%0020addProp(inspector,%0020gc,
+KEY 11600 INSERT 2916 studio/UiBuilderPanel.java %0020row,%0020"ID",%0020fId);%000A%0009%0009row%0020=%0020addProp(in
+KEY 11620 INSERT 2952 studio/UiBuilderPanel.java spector,%0020gc,%0020row,%0020"Label",%0020fLabel);%000A
+KEY 11640 INSERT 2988 studio/UiBuilderPanel.java %0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row,%0020
+KEY 11660 INSERT 3024 studio/UiBuilderPanel.java "Action",%0020fAction);%000A%0009%0009row%0020=%0020addProp(
+KEY 11680 INSERT 3060 studio/UiBuilderPanel.java inspector,%0020gc,%0020row,%0020"Color",%0020fColor)
+KEY 11700 INSERT 3096 studio/UiBuilderPanel.java ;%000A%0009%0009row%0020=%0020addProp(inspector,%0020gc,%0020row
+KEY 11720 INSERT 3132 studio/UiBuilderPanel.java ,%0020"Min",%0020fMin);%000A%0009%0009row%0020=%0020addProp(insp
+KEY 11740 INSERT 3168 studio/UiBuilderPanel.java ector,%0020gc,%0020row,%0020"Max",%0020fMax);%000A%0009%0009row%0020
+KEY 11760 INSERT 3204 studio/UiBuilderPanel.java =%0020addProp(inspector,%0020gc,%0020row,%0020"Value
+KEY 11780 INSERT 3240 studio/UiBuilderPanel.java ",%0020fValue);%000A%000A%0009%0009JButton%0020applyBtn%0020=%0020st
+KEY 11800 INSERT 3276 studio/UiBuilderPanel.java yledButton("APPLY");%000A%0009%0009applyBtn.addA
+KEY 11820 INSERT 3312 studio/UiBuilderPanel.java ctionListener(e%0020->%0020applyInspector())
+KEY 11840 INSERT 3348 studio/UiBuilderPanel.java ;%000A%0009%0009JButton%0020delBtn%0020=%0020styledButton("D
+KEY 11860 INSERT 3384 studio/UiBuilderPanel.java ELETE");%000A%0009%0009delBtn.setForeground(new%0020
+KEY 11880 INSERT 3420 studio/UiBuilderPanel.java Color(0xFF7B7B));%000A%0009%0009delBtn.addAction
+KEY 11900 INSERT 3456 studio/UiBuilderPanel.java Listener(e%0020->%0020{%000A%0009%0009%0009WidgetDef%0020sel%0020=%0020m
+KEY 11920 INSERT 3492 studio/UiBuilderPanel.java odel.selected();%000A%0009%0009%0009if%0020(sel%0020!=%0020null%0020
+KEY 11940 INSERT 3528 studio/UiBuilderPanel.java &&%0020model.deleteWidget(sel.id))%0020{%000A%0009%0009%0009
+KEY 11960 INSERT 3564 studio/UiBuilderPanel.java %0009syncInspector();%000A%0009%0009%0009%0009canvas.repaint
+KEY 11980 INSERT 3600 studio/UiBuilderPanel.java ();%000A%0009%0009%0009%0009fireChanged();%000A%0009%0009%0009}%000A%0009%0009});%000A%000A%0009
+KEY 12000 INSERT 3636 studio/UiBuilderPanel.java %0009gc.gridx%0020=%00200;%0020gc.gridy%0020=%0020row;%0020gc.gr
+KEY 12020 INSERT 3672 studio/UiBuilderPanel.java idwidth%0020=%00201;%000A%0009%0009inspector.add(applyBt
+KEY 12040 INSERT 3708 studio/UiBuilderPanel.java n,%0020gc);%000A%0009%0009gc.gridx%0020=%00201;%000A%0009%0009inspector.
+KEY 12060 INSERT 3744 studio/UiBuilderPanel.java add(delBtn,%0020gc);%000A%000A%0009%0009add(inspector,%0020B
+KEY 12080 INSERT 3780 studio/UiBuilderPanel.java orderLayout.EAST);%000A%0009%0009syncInspector()
+KEY 12100 INSERT 3816 studio/UiBuilderPanel.java ;%000A%0009}%000A%000A%0009public%0020void%0020refresh()%0020{%000A%0009%0009syn
+KEY 12120 INSERT 3852 studio/UiBuilderPanel.java cInspector();%000A%0009%0009canvas.repaint();%000A%0009}
+KEY 12140 INSERT 3888 studio/UiBuilderPanel.java %000A%000A%0009private%0020void%0020fireChanged()%0020{%000A%0009%0009if
+KEY 12160 INSERT 3924 studio/UiBuilderPanel.java %0020(onChange%0020!=%0020null)%0020{%000A%0009%0009%0009onChange.ru
+KEY 12180 INSERT 3960 studio/UiBuilderPanel.java n();%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020int%0020addProp(JP
+KEY 12200 INSERT 3996 studio/UiBuilderPanel.java anel%0020panel,%0020GridBagConstraints%0020gc,%0020i
+KEY 12220 INSERT 4032 studio/UiBuilderPanel.java nt%0020row,%0020String%0020name,%0020JTextField%0020fiel
+KEY 12240 INSERT 4068 studio/UiBuilderPanel.java d)%0020{%000A%0009%0009JLabel%0020lbl%0020=%0020new%0020JLabel(name)
+KEY 12260 INSERT 4104 studio/UiBuilderPanel.java ;%000A%0009%0009lbl.setFont(CompactUi.font(9,%0020fa
+KEY 12280 INSERT 4140 studio/UiBuilderPanel.java lse));%000A%0009%0009lbl.setForeground(CompactUi
+KEY 12300 INSERT 4176 studio/UiBuilderPanel.java .TEXT_DIM);%000A%0009%0009gc.gridx%0020=%00200;%0020gc.gridy
+KEY 12320 INSERT 4212 studio/UiBuilderPanel.java %0020=%0020row;%0020gc.weightx%0020=%00200.35;%000A%0009%0009panel.a
+KEY 12340 INSERT 4248 studio/UiBuilderPanel.java dd(lbl,%0020gc);%000A%0009%0009gc.gridx%0020=%00201;%0020gc.weig
+KEY 12360 INSERT 4284 studio/UiBuilderPanel.java htx%0020=%00200.65;%000A%0009%0009panel.add(field,%0020gc);%000A
+KEY 12380 INSERT 4320 studio/UiBuilderPanel.java %0009%0009return%0020row%0020+%00201;%000A%0009}%000A%000A%0009private%0020void%0020
+KEY 12400 INSERT 4356 studio/UiBuilderPanel.java syncInspector()%0020{%000A%0009%0009WidgetDef%0020sel%0020=%0020
+KEY 12420 INSERT 4392 studio/UiBuilderPanel.java model.selected();%000A%0009%0009if%0020(sel%0020==%0020null)
+KEY 12440 INSERT 4428 studio/UiBuilderPanel.java %0020{%000A%0009%0009%0009fTypeInfo.setText("NO%0020SELECTIO
+KEY 12460 INSERT 4464 studio/UiBuilderPanel.java N");%000A%0009%0009%0009fId.setText("");%000A%0009%0009%0009fLabel.s
+KEY 12480 INSERT 4500 studio/UiBuilderPanel.java etText("");%000A%0009%0009%0009fAction.setText("");%000A
+KEY 12500 INSERT 4536 studio/UiBuilderPanel.java %0009%0009%0009fColor.setText("");%000A%0009%0009%0009fMin.setTe
+KEY 12520 INSERT 4572 studio/UiBuilderPanel.java xt("");%000A%0009%0009%0009fMax.setText("");%000A%0009%0009%0009fVal
+KEY 12540 INSERT 4608 studio/UiBuilderPanel.java ue.setText("");%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009fTy
+KEY 12560 INSERT 4644 studio/UiBuilderPanel.java peInfo.setText(sel.type.displayName.
+KEY 12580 INSERT 4680 studio/UiBuilderPanel.java toUpperCase(Locale.ROOT)%000A%0009%0009%0009%0009+%0020"%0020("%0020
+KEY 12600 INSERT 4716 studio/UiBuilderPanel.java +%0020sel.x%0020+%0020","%0020+%0020sel.y%0020+%0020"%0020"%0020+%0020sel.w%0020
+KEY 12620 INSERT 4752 studio/UiBuilderPanel.java +%0020"x"%0020+%0020sel.h%0020+%0020")");%000A%0009%0009fId.setText(
+KEY 12640 INSERT 4788 studio/UiBuilderPanel.java sel.id);%000A%0009%0009fLabel.setText(sel.label)
+KEY 12660 INSERT 4824 studio/UiBuilderPanel.java ;%000A%0009%0009fAction.setText(sel.action);%000A%0009%0009f
+KEY 12680 INSERT 4860 studio/UiBuilderPanel.java Color.setText(sel.colorHex);%000A%0009%0009fMin.
+KEY 12700 INSERT 4896 studio/UiBuilderPanel.java setText(String.format(Locale.ROOT,%0020"
+KEY 12720 INSERT 4932 studio/UiBuilderPanel.java %0025.2f",%0020sel.min));%000A%0009%0009fMax.setText(Str
+KEY 12740 INSERT 4968 studio/UiBuilderPanel.java ing.format(Locale.ROOT,%0020"%0025.2f",%0020sel.
+KEY 12760 INSERT 5004 studio/UiBuilderPanel.java max));%000A%0009%0009fValue.setText(String.forma
+KEY 12780 INSERT 5040 studio/UiBuilderPanel.java t(Locale.ROOT,%0020"%0025.2f",%0020sel.value));%000A
+KEY 12800 INSERT 5076 studio/UiBuilderPanel.java %0009}%000A%000A%0009private%0020void%0020applyInspector()%0020{
+KEY 12820 INSERT 5112 studio/UiBuilderPanel.java %000A%0009%0009WidgetDef%0020sel%0020=%0020model.selected();
+KEY 12840 INSERT 5148 studio/UiBuilderPanel.java %000A%0009%0009if%0020(sel%0020==%0020null)%0020{%000A%0009%0009%0009return;%000A%0009%0009}
+KEY 12860 INSERT 5184 studio/UiBuilderPanel.java %000A%0009%0009double%0020min%0020=%0020parseDouble(fMin.get
+KEY 12880 INSERT 5220 studio/UiBuilderPanel.java Text(),%0020sel.min);%000A%0009%0009double%0020max%0020=%0020par
+KEY 12900 INSERT 5256 studio/UiBuilderPanel.java seDouble(fMax.getText(),%0020sel.max);%000A%0009
+KEY 12920 INSERT 5292 studio/UiBuilderPanel.java %0009double%0020val%0020=%0020parseDouble(fValue.get
+KEY 12940 INSERT 5328 studio/UiBuilderPanel.java Text(),%0020sel.value);%000A%0009%0009if%0020(model.upda
+KEY 12960 INSERT 5364 studio/UiBuilderPanel.java teWidget(sel.id,%0020fId.getText(),%0020fLab
+KEY 12980 INSERT 5400 studio/UiBuilderPanel.java el.getText(),%0020fAction.getText(),%0020fCo
+KEY 13000 INSERT 5436 studio/UiBuilderPanel.java lor.getText(),%0020min,%0020max,%0020val))%0020{%000A%0009%0009%0009
+KEY 13020 INSERT 5472 studio/UiBuilderPanel.java syncInspector();%000A%0009%0009%0009canvas.repaint()
+KEY 13040 INSERT 5508 studio/UiBuilderPanel.java ;%000A%0009%0009%0009fireChanged();%000A%0009%0009}%000A%0009}%000A%000A%0009private
+KEY 13060 INSERT 5544 studio/UiBuilderPanel.java %0020static%0020double%0020parseDouble(String%0020te
+KEY 13080 INSERT 5580 studio/UiBuilderPanel.java xt,%0020double%0020fallback)%0020{%000A%0009%0009try%0020{%000A%0009%0009%0009re
+KEY 13100 INSERT 5616 studio/UiBuilderPanel.java turn%0020Double.parseDouble(text.trim())
+KEY 13120 INSERT 5652 studio/UiBuilderPanel.java ;%000A%0009%0009}%0020catch%0020(Exception%0020e)%0020{%000A%0009%0009%0009retur
+KEY 13140 INSERT 5688 studio/UiBuilderPanel.java n%0020fallback;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020
+KEY 13160 INSERT 5724 studio/UiBuilderPanel.java JTextField%0020field()%0020{%000A%0009%0009JTextField%0020tf
+KEY 13180 INSERT 5760 studio/UiBuilderPanel.java %0020=%0020new%0020JTextField();%000A%0009%0009tf.setFont(Co
+KEY 13200 INSERT 5796 studio/UiBuilderPanel.java mpactUi.font(9,%0020false));%000A%0009%0009tf.setBac
+KEY 13220 INSERT 5832 studio/UiBuilderPanel.java kground(CompactUi.LCD_BG);%000A%0009%0009tf.setF
+KEY 13240 INSERT 5868 studio/UiBuilderPanel.java oreground(CompactUi.TEXT);%000A%0009%0009tf.setC
+KEY 13260 INSERT 5904 studio/UiBuilderPanel.java aretColor(CompactUi.LED);%000A%0009%0009tf.setBo
+KEY 13280 INSERT 5940 studio/UiBuilderPanel.java rder(javax.swing.BorderFactory.creat
+KEY 13300 INSERT 5976 studio/UiBuilderPanel.java eLineBorder(CompactUi.EDGE_HI));%000A%0009%0009r
+KEY 13320 INSERT 6012 studio/UiBuilderPanel.java eturn%0020tf;%000A%0009}%000A%000A%0009private%0020static%0020JButto
+KEY 13340 INSERT 6048 studio/UiBuilderPanel.java n%0020styledButton(String%0020text)%0020{%000A%0009%0009JBut
+KEY 13360 INSERT 6084 studio/UiBuilderPanel.java ton%0020b%0020=%0020new%0020JButton(text);%000A%0009%0009b.setFo
+KEY 13380 INSERT 6120 studio/UiBuilderPanel.java nt(CompactUi.font(9,%0020true));%000A%0009%0009b.set
+KEY 13400 INSERT 6156 studio/UiBuilderPanel.java Background(CompactUi.BG_HI);%000A%0009%0009b.set
+KEY 13420 INSERT 6192 studio/UiBuilderPanel.java Foreground(CompactUi.TEXT);%000A%0009%0009b.setF
+KEY 13440 INSERT 6228 studio/UiBuilderPanel.java ocusPainted(false);%000A%0009%0009b.setMargin(ne
+KEY 13460 INSERT 6264 studio/UiBuilderPanel.java w%0020Insets(1,%00205,%00201,%00205));%000A%0009%0009return%0020b;%000A%0009
+KEY 13480 INSERT 6300 studio/UiBuilderPanel.java }%000A%000A%0009private%0020final%0020class%0020DesignCanvas
+KEY 13500 INSERT 6336 studio/UiBuilderPanel.java %0020extends%0020JPanel%0020{%000A%0009%0009private%0020static%0020f
+KEY 13520 INSERT 6372 studio/UiBuilderPanel.java inal%0020int%0020HANDLE%0020=%00206;%000A%0009%0009private%0020Widge
+KEY 13540 INSERT 6408 studio/UiBuilderPanel.java tDef%0020dragTarget;%000A%0009%0009private%0020String%0020re
+KEY 13560 INSERT 6444 studio/UiBuilderPanel.java sizeCorner;%0020//%0020NW,%0020NE,%0020SW,%0020SE%0020or%0020nul
+KEY 13580 INSERT 6480 studio/UiBuilderPanel.java l%0020for%0020move%000A%0009%0009private%0020Point%0020dragStart
+KEY 13600 INSERT 6516 studio/UiBuilderPanel.java ;%000A%0009%0009private%0020Rectangle%0020origBounds;%000A%000A%0009
+KEY 13620 INSERT 6552 studio/UiBuilderPanel.java %0009DesignCanvas()%0020{%000A%0009%0009%0009setBackground(C
+KEY 13640 INSERT 6588 studio/UiBuilderPanel.java ompactUi.LCD_BG);%000A%0009%0009%0009MouseAdapter%0020mo
+KEY 13660 INSERT 6624 studio/UiBuilderPanel.java use%0020=%0020new%0020MouseAdapter()%0020{%000A%0009%0009%0009%0009@Over
+KEY 13680 INSERT 6660 studio/UiBuilderPanel.java ride%000A%0009%0009%0009%0009public%0020void%0020mousePressed(Mo
+KEY 13700 INSERT 6696 studio/UiBuilderPanel.java useEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009WidgetDef%0020sel%0020=%0020m
+KEY 13720 INSERT 6732 studio/UiBuilderPanel.java odel.selected();%000A%0009%0009%0009%0009%0009if%0020(sel%0020!=%0020nul
+KEY 13740 INSERT 6768 studio/UiBuilderPanel.java l)%0020{%000A%0009%0009%0009%0009%0009%0009String%0020corner%0020=%0020hitCorner
+KEY 13760 INSERT 6804 studio/UiBuilderPanel.java (sel,%0020e.getX(),%0020e.getY());%000A%0009%0009%0009%0009%0009%0009if%0020
+KEY 13780 INSERT 6840 studio/UiBuilderPanel.java (corner%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009%0009dragTarget
+KEY 13800 INSERT 6876 studio/UiBuilderPanel.java %0020=%0020sel;%000A%0009%0009%0009%0009%0009%0009%0009resizeCorner%0020=%0020corner
+KEY 13820 INSERT 6912 studio/UiBuilderPanel.java ;%000A%0009%0009%0009%0009%0009%0009%0009dragStart%0020=%0020e.getPoint();%000A%0009
+KEY 13840 INSERT 6948 studio/UiBuilderPanel.java %0009%0009%0009%0009%0009%0009origBounds%0020=%0020new%0020Rectangle(sel
+KEY 13860 INSERT 6984 studio/UiBuilderPanel.java .x,%0020sel.y,%0020sel.w,%0020sel.h);%000A%0009%0009%0009%0009%0009%0009%0009ret
+KEY 13880 INSERT 7020 studio/UiBuilderPanel.java urn;%000A%0009%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009WidgetDef%0020h
+KEY 13900 INSERT 7056 studio/UiBuilderPanel.java it%0020=%0020hitWidget(e.getX(),%0020e.getY());%000A
+KEY 13920 INSERT 7092 studio/UiBuilderPanel.java %0009%0009%0009%0009%0009model.select(hit%0020!=%0020null%0020?%0020hit.
+KEY 13940 INSERT 7128 studio/UiBuilderPanel.java id%0020:%0020null);%000A%0009%0009%0009%0009%0009dragTarget%0020=%0020hit;%000A%0009
+KEY 13960 INSERT 7164 studio/UiBuilderPanel.java %0009%0009%0009%0009resizeCorner%0020=%0020null;%000A%0009%0009%0009%0009%0009if%0020(hi
+KEY 13980 INSERT 7200 studio/UiBuilderPanel.java t%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009dragStart%0020=%0020e.get
+KEY 14000 INSERT 7236 studio/UiBuilderPanel.java Point();%000A%0009%0009%0009%0009%0009%0009origBounds%0020=%0020new%0020Rect
+KEY 14020 INSERT 7272 studio/UiBuilderPanel.java angle(hit.x,%0020hit.y,%0020hit.w,%0020hit.h);%000A%0009
+KEY 14040 INSERT 7308 studio/UiBuilderPanel.java %0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009syncInspector();%000A%0009%0009%0009%0009%0009rep
+KEY 14060 INSERT 7344 studio/UiBuilderPanel.java aint();%000A%0009%0009%0009%0009}%000A%000A%0009%0009%0009%0009@Override%000A%0009%0009%0009%0009pub
+KEY 14080 INSERT 7380 studio/UiBuilderPanel.java lic%0020void%0020mouseDragged(MouseEvent%0020e)%0020
+KEY 14100 INSERT 7416 studio/UiBuilderPanel.java {%000A%0009%0009%0009%0009%0009if%0020(dragTarget%0020==%0020null%0020||%0020dra
+KEY 14120 INSERT 7452 studio/UiBuilderPanel.java gStart%0020==%0020null%0020||%0020origBounds%0020==%0020null
+KEY 14140 INSERT 7488 studio/UiBuilderPanel.java )%0020{%000A%0009%0009%0009%0009%0009%0009return;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009int%0020dx
+KEY 14160 INSERT 7524 studio/UiBuilderPanel.java %0020=%0020e.getX()%0020-%0020dragStart.x;%000A%0009%0009%0009%0009%0009int%0020
+KEY 14180 INSERT 7560 studio/UiBuilderPanel.java dy%0020=%0020e.getY()%0020-%0020dragStart.y;%000A%0009%0009%0009%0009%0009bo
+KEY 14200 INSERT 7596 studio/UiBuilderPanel.java olean%0020changed%0020=%0020false;%000A%0009%0009%0009%0009%0009if%0020(resi
+KEY 14220 INSERT 7632 studio/UiBuilderPanel.java zeCorner%0020==%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009changed%0020=%0020
+KEY 14240 INSERT 7668 studio/UiBuilderPanel.java model.moveWidget(dragTarget.id,%0020orig
+KEY 14260 INSERT 7704 studio/UiBuilderPanel.java Bounds.x%0020+%0020dx,%0020origBounds.y%0020+%0020dy);%000A%0009
+KEY 14280 INSERT 7740 studio/UiBuilderPanel.java %0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009%0009int%0020nx%0020=%0020origBoun
+KEY 14300 INSERT 7776 studio/UiBuilderPanel.java ds.x;%000A%0009%0009%0009%0009%0009%0009int%0020ny%0020=%0020origBounds.y;%000A%0009
+KEY 14320 INSERT 7812 studio/UiBuilderPanel.java %0009%0009%0009%0009%0009int%0020nw%0020=%0020origBounds.width;%000A%0009%0009%0009%0009
+KEY 14340 INSERT 7848 studio/UiBuilderPanel.java %0009%0009int%0020nh%0020=%0020origBounds.height;%000A%0009%0009%0009%0009%0009%0009
+KEY 14360 INSERT 7884 studio/UiBuilderPanel.java if%0020(resizeCorner.contains("E"))%0020nw%0020=
+KEY 14380 INSERT 7920 studio/UiBuilderPanel.java %0020origBounds.width%0020+%0020dx;%000A%0009%0009%0009%0009%0009%0009if%0020(re
+KEY 14400 INSERT 7956 studio/UiBuilderPanel.java sizeCorner.contains("S"))%0020nh%0020=%0020origB
+KEY 14420 INSERT 7992 studio/UiBuilderPanel.java ounds.height%0020+%0020dy;%000A%0009%0009%0009%0009%0009%0009if%0020(resizeC
+KEY 14440 INSERT 8028 studio/UiBuilderPanel.java orner.contains("W"))%0020{%0020nx%0020=%0020origBoun
+KEY 14460 INSERT 8064 studio/UiBuilderPanel.java ds.x%0020+%0020dx;%0020nw%0020=%0020origBounds.width%0020-%0020d
+KEY 14480 INSERT 8100 studio/UiBuilderPanel.java x;%0020}%000A%0009%0009%0009%0009%0009%0009if%0020(resizeCorner.contains
+KEY 14500 INSERT 8136 studio/UiBuilderPanel.java ("N"))%0020{%0020ny%0020=%0020origBounds.y%0020+%0020dy;%0020nh%0020
+KEY 14520 INSERT 8172 studio/UiBuilderPanel.java =%0020origBounds.height%0020-%0020dy;%0020}%000A%0009%0009%0009%0009%0009%0009ch
+KEY 14540 INSERT 8208 studio/UiBuilderPanel.java anged%0020=%0020model.moveWidget(dragTarget.
+KEY 14560 INSERT 8244 studio/UiBuilderPanel.java id,%0020nx,%0020ny)%0020|%0020model.resizeWidget(dra
+KEY 14580 INSERT 8280 studio/UiBuilderPanel.java gTarget.id,%0020nw,%0020nh);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009if%0020
+KEY 14600 INSERT 8316 studio/UiBuilderPanel.java (changed)%0020{%000A%0009%0009%0009%0009%0009%0009syncInspector();%000A%0009
+KEY 14620 INSERT 8352 studio/UiBuilderPanel.java %0009%0009%0009%0009%0009repaint();%000A%0009%0009%0009%0009%0009%0009fireChanged();
+KEY 14640 INSERT 8388 studio/UiBuilderPanel.java %000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%000A%0009%0009%0009%0009@Override%000A%0009%0009%0009%0009pub
+KEY 14660 INSERT 8424 studio/UiBuilderPanel.java lic%0020void%0020mouseMoved(MouseEvent%0020e)%0020{%000A
+KEY 14680 INSERT 8460 studio/UiBuilderPanel.java %0009%0009%0009%0009%0009WidgetDef%0020sel%0020=%0020model.selected(
+KEY 14700 INSERT 8496 studio/UiBuilderPanel.java );%000A%0009%0009%0009%0009%0009if%0020(sel%0020!=%0020null%0020&&%0020hitCorner
+KEY 14720 INSERT 8532 studio/UiBuilderPanel.java (sel,%0020e.getX(),%0020e.getY())%0020!=%0020null)%0020{
+KEY 14740 INSERT 8568 studio/UiBuilderPanel.java %000A%0009%0009%0009%0009%0009%0009setCursor(Cursor.getPredefine
+KEY 14760 INSERT 8604 studio/UiBuilderPanel.java dCursor(Cursor.NW_RESIZE_CURSOR));%000A%0009
+KEY 14780 INSERT 8640 studio/UiBuilderPanel.java %0009%0009%0009%0009}%0020else%0020if%0020(hitWidget(e.getX(),%0020e
+KEY 14800 INSERT 8676 studio/UiBuilderPanel.java .getY())%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009setCursor(
+KEY 14820 INSERT 8712 studio/UiBuilderPanel.java Cursor.getPredefinedCursor(Cursor.MO
+KEY 14840 INSERT 8748 studio/UiBuilderPanel.java VE_CURSOR));%000A%0009%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009%0009set
+KEY 14860 INSERT 8784 studio/UiBuilderPanel.java Cursor(Cursor.getDefaultCursor());%000A%0009
+KEY 14880 INSERT 8820 studio/UiBuilderPanel.java %0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%000A%0009%0009%0009%0009@Override%000A%0009%0009%0009%0009publi
+KEY 14900 INSERT 8856 studio/UiBuilderPanel.java c%0020void%0020mouseReleased(MouseEvent%0020e)%0020{
+KEY 14920 INSERT 8892 studio/UiBuilderPanel.java %000A%0009%0009%0009%0009%0009dragTarget%0020=%0020null;%000A%0009%0009%0009%0009%0009resize
+KEY 14940 INSERT 8928 studio/UiBuilderPanel.java Corner%0020=%0020null;%000A%0009%0009%0009%0009}%000A%0009%0009%0009};%000A%0009%0009%0009addMou
+KEY 14960 INSERT 8964 studio/UiBuilderPanel.java seListener(mouse);%000A%0009%0009%0009addMouseMotion
+KEY 14980 INSERT 9000 studio/UiBuilderPanel.java Listener(mouse);%000A%0009%0009}%000A%000A%0009%0009private%0020Widg
+KEY 15000 INSERT 9036 studio/UiBuilderPanel.java etDef%0020hitWidget(int%0020x,%0020int%0020y)%0020{%000A%0009%0009%0009L
+KEY 15020 INSERT 9072 studio/UiBuilderPanel.java ist<WidgetDef>%0020list%0020=%0020model.widgets(
+KEY 15040 INSERT 9108 studio/UiBuilderPanel.java );%000A%0009%0009%0009for%0020(int%0020i%0020=%0020list.size()%0020-%00201;%0020
+KEY 15060 INSERT 9144 studio/UiBuilderPanel.java i%0020>=%00200;%0020i--)%0020{%000A%0009%0009%0009%0009WidgetDef%0020w%0020=%0020lis
+KEY 15080 INSERT 9180 studio/UiBuilderPanel.java t.get(i);%000A%0009%0009%0009%0009if%0020(x%0020>=%0020w.x%0020&&%0020x%0020<=%0020w
+KEY 15100 INSERT 9216 studio/UiBuilderPanel.java .x%0020+%0020w.w%0020&&%0020y%0020>=%0020w.y%0020&&%0020y%0020<=%0020w.y%0020+%0020w
+KEY 15120 INSERT 9252 studio/UiBuilderPanel.java .h)%0020{%000A%0009%0009%0009%0009%0009return%0020w;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009r
+KEY 15140 INSERT 9288 studio/UiBuilderPanel.java eturn%0020null;%000A%0009%0009}%000A%000A%0009%0009private%0020String%0020hi
+KEY 15160 INSERT 9324 studio/UiBuilderPanel.java tCorner(WidgetDef%0020w,%0020int%0020x,%0020int%0020y)%0020{
+KEY 15180 INSERT 9360 studio/UiBuilderPanel.java %000A%0009%0009%0009if%0020(near(x,%0020y,%0020w.x,%0020w.y))%0020return
+KEY 15200 INSERT 9396 studio/UiBuilderPanel.java %0020"NW";%000A%0009%0009%0009if%0020(near(x,%0020y,%0020w.x%0020+%0020w.w,%0020
+KEY 15220 INSERT 9432 studio/UiBuilderPanel.java w.y))%0020return%0020"NE";%000A%0009%0009%0009if%0020(near(x,%0020y,
+KEY 15240 INSERT 9468 studio/UiBuilderPanel.java %0020w.x,%0020w.y%0020+%0020w.h))%0020return%0020"SW";%000A%0009%0009%0009if
+KEY 15260 INSERT 9504 studio/UiBuilderPanel.java %0020(near(x,%0020y,%0020w.x%0020+%0020w.w,%0020w.y%0020+%0020w.h))%0020
+KEY 15280 INSERT 9540 studio/UiBuilderPanel.java return%0020"SE";%000A%0009%0009%0009return%0020null;%000A%0009%0009}%000A%000A%0009%0009
+KEY 15300 INSERT 9576 studio/UiBuilderPanel.java private%0020boolean%0020near(int%0020x,%0020int%0020y,%0020i
+KEY 15320 INSERT 9612 studio/UiBuilderPanel.java nt%0020cx,%0020int%0020cy)%0020{%000A%0009%0009%0009return%0020Math.abs(
+KEY 15340 INSERT 9648 studio/UiBuilderPanel.java x%0020-%0020cx)%0020<=%0020HANDLE%0020&&%0020Math.abs(y%0020-%0020cy
+KEY 15360 INSERT 9684 studio/UiBuilderPanel.java )%0020<=%0020HANDLE;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009prot
+KEY 15380 INSERT 9720 studio/UiBuilderPanel.java ected%0020void%0020paintComponent(Graphics%0020g
+KEY 15400 INSERT 9756 studio/UiBuilderPanel.java 0)%0020{%000A%0009%0009%0009super.paintComponent(g0);%000A%0009%0009
+KEY 15420 INSERT 9792 studio/UiBuilderPanel.java %0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0.crea
+KEY 15440 INSERT 9828 studio/UiBuilderPanel.java te();%000A%0009%0009%0009g.setRenderingHint(Renderin
+KEY 15460 INSERT 9864 studio/UiBuilderPanel.java gHints.KEY_TEXT_ANTIALIASING,%0020Render
+KEY 15480 INSERT 9900 studio/UiBuilderPanel.java ingHints.VALUE_TEXT_ANTIALIAS_OFF);%000A
+KEY 15500 INSERT 9936 studio/UiBuilderPanel.java %0009%0009%0009int%0020w%0020=%0020getWidth();%000A%0009%0009%0009int%0020h%0020=%0020ge
+KEY 15520 INSERT 9972 studio/UiBuilderPanel.java tHeight();%000A%000A%0009%0009%0009//%00208px%0020snap%0020grid%000A%0009%0009%0009g
+KEY 15540 INSERT 10008 studio/UiBuilderPanel.java .setColor(new%0020Color(0x16221A));%000A%0009%0009%0009f
+KEY 15560 INSERT 10044 studio/UiBuilderPanel.java or%0020(int%0020gx%0020=%00200;%0020gx%0020<%0020w;%0020gx%0020+=%0020UiBuil
+KEY 15580 INSERT 10080 studio/UiBuilderPanel.java derModel.GRID)%0020{%000A%0009%0009%0009%0009for%0020(int%0020gy%0020=%00200
+KEY 15600 INSERT 10116 studio/UiBuilderPanel.java ;%0020gy%0020<%0020h;%0020gy%0020+=%0020UiBuilderModel.GRID)
+KEY 15620 INSERT 10152 studio/UiBuilderPanel.java %0020{%000A%0009%0009%0009%0009%0009g.fillRect(gx,%0020gy,%00201,%00201);%000A%0009%0009
+KEY 15640 INSERT 10188 studio/UiBuilderPanel.java %0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009WidgetDef%0020selected%0020=%0020mo
+KEY 15660 INSERT 10224 studio/UiBuilderPanel.java del.selected();%000A%0009%0009%0009for%0020(WidgetDef%0020wd
+KEY 15680 INSERT 10260 studio/UiBuilderPanel.java %0020:%0020model.widgets())%0020{%000A%0009%0009%0009%0009drawWidget
+KEY 15700 INSERT 10296 studio/UiBuilderPanel.java Preview(g,%0020wd,%0020wd%0020==%0020selected);%000A%0009%0009%0009}
+KEY 15720 INSERT 10332 studio/UiBuilderPanel.java %000A%0009%0009%0009g.dispose();%000A%0009%0009}%000A%000A%0009%0009private%0020void
+KEY 15740 INSERT 10368 studio/UiBuilderPanel.java %0020drawWidgetPreview(Graphics2D%0020g,%0020Wid
+KEY 15760 INSERT 10404 studio/UiBuilderPanel.java getDef%0020wd,%0020boolean%0020selected)%0020{%000A%0009%0009%0009Co
+KEY 15780 INSERT 10440 studio/UiBuilderPanel.java lor%0020accent%0020=%0020Color.decode(wd.colorHe
+KEY 15800 INSERT 10476 studio/UiBuilderPanel.java x);%000A%0009%0009%0009switch%0020(wd.type)%0020{%000A%0009%0009%0009%0009case%0020W
+KEY 15820 INSERT 10512 studio/UiBuilderPanel.java INDOW%0020->%0020{%000A%0009%0009%0009%0009%0009g.setColor(CompactUi
+KEY 15840 INSERT 10548 studio/UiBuilderPanel.java .BG);%000A%0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020wd
+KEY 15860 INSERT 10584 studio/UiBuilderPanel.java .w,%0020wd.h);%000A%0009%0009%0009%0009%0009g.setColor(CompactUi
+KEY 15880 INSERT 10620 studio/UiBuilderPanel.java .TITLE_TOP);%000A%0009%0009%0009%0009%0009g.fillRect(wd.x%0020+%0020
+KEY 15900 INSERT 10656 studio/UiBuilderPanel.java 1,%0020wd.y%0020+%00201,%0020wd.w%0020-%00202,%002013);%000A%0009%0009%0009%0009%0009Com
+KEY 15920 INSERT 10692 studio/UiBuilderPanel.java pactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w,%0020wd
+KEY 15940 INSERT 10728 studio/UiBuilderPanel.java .h,%0020false);%000A%0009%0009%0009%0009%0009g.setFont(CompactUi
+KEY 15960 INSERT 10764 studio/UiBuilderPanel.java .font(8,%0020true));%000A%0009%0009%0009%0009%0009g.setColor(Com
+KEY 15980 INSERT 10800 studio/UiBuilderPanel.java pactUi.TITLE_TEXT);%000A%0009%0009%0009%0009%0009g.drawStrin
+KEY 16000 INSERT 10836 studio/UiBuilderPanel.java g(wd.label,%0020wd.x%0020+%00206,%0020wd.y%0020+%002010);%000A%0009%0009
+KEY 16020 INSERT 10872 studio/UiBuilderPanel.java %0009%0009}%000A%0009%0009%0009%0009case%0020CANVAS%0020->%0020{%000A%0009%0009%0009%0009%0009g.setC
+KEY 16040 INSERT 10908 studio/UiBuilderPanel.java olor(new%0020Color(0x0A1014));%000A%0009%0009%0009%0009%0009g.fi
+KEY 16060 INSERT 10944 studio/UiBuilderPanel.java llRect(wd.x,%0020wd.y,%0020wd.w,%0020wd.h);%000A%0009%0009%0009%0009
+KEY 16080 INSERT 10980 studio/UiBuilderPanel.java %0009CompactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w
+KEY 16100 INSERT 11016 studio/UiBuilderPanel.java ,%0020wd.h,%0020true);%000A%0009%0009%0009%0009%0009g.setFont(Compac
+KEY 16120 INSERT 11052 studio/UiBuilderPanel.java tUi.font(9,%0020false));%000A%0009%0009%0009%0009%0009g.setColor
+KEY 16140 INSERT 11088 studio/UiBuilderPanel.java (CompactUi.TEXT_DIM);%000A%0009%0009%0009%0009%0009g.drawStr
+KEY 16160 INSERT 11124 studio/UiBuilderPanel.java ing("[CANVAS:%0020"%0020+%0020wd.id%0020+%0020"]",%0020wd.x%0020
+KEY 16180 INSERT 11160 studio/UiBuilderPanel.java +%00206,%0020wd.y%0020+%002014);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020BUTT
+KEY 16200 INSERT 11196 studio/UiBuilderPanel.java ON,%0020TOGGLE%0020->%0020{%000A%0009%0009%0009%0009%0009g.setColor(wd.t
+KEY 16220 INSERT 11232 studio/UiBuilderPanel.java ype%0020==%0020WidgetType.TOGGLE%0020&&%0020wd.value
+KEY 16240 INSERT 11268 studio/UiBuilderPanel.java %0020>=%00200.5%0020?%0020CompactUi.SEL%0020:%0020CompactUi.
+KEY 16260 INSERT 11304 studio/UiBuilderPanel.java BG_HI);%000A%0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020
+KEY 16280 INSERT 11340 studio/UiBuilderPanel.java wd.w,%0020wd.h);%000A%0009%0009%0009%0009%0009CompactUi.bevel(g,
+KEY 16300 INSERT 11376 studio/UiBuilderPanel.java %0020wd.x,%0020wd.y,%0020wd.w,%0020wd.h,%0020false);%000A%0009%0009%0009
+KEY 16320 INSERT 11412 studio/UiBuilderPanel.java %0009%0009g.setFont(CompactUi.font(8,%0020true))
+KEY 16340 INSERT 11448 studio/UiBuilderPanel.java ;%000A%0009%0009%0009%0009%0009g.setColor(accent);%000A%0009%0009%0009%0009%0009g.dr
+KEY 16360 INSERT 11484 studio/UiBuilderPanel.java awString(wd.label,%0020wd.x%0020+%00205,%0020wd.y%0020+%0020
+KEY 16380 INSERT 11520 studio/UiBuilderPanel.java wd.h%0020-%00204);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020READOUT%0020->
+KEY 16400 INSERT 11556 studio/UiBuilderPanel.java %0020{%000A%0009%0009%0009%0009%0009g.setColor(CompactUi.LCD_BG)
+KEY 16420 INSERT 11592 studio/UiBuilderPanel.java ;%000A%0009%0009%0009%0009%0009g.fillRect(wd.x,%0020wd.y,%0020wd.w,%0020
+KEY 16440 INSERT 11628 studio/UiBuilderPanel.java wd.h);%000A%0009%0009%0009%0009%0009CompactUi.bevel(g,%0020wd.x,
+KEY 16460 INSERT 11664 studio/UiBuilderPanel.java %0020wd.y,%0020wd.w,%0020wd.h,%0020true);%000A%0009%0009%0009%0009%0009g.set
+KEY 16480 INSERT 11700 studio/UiBuilderPanel.java Font(CompactUi.font(9,%0020true));%000A%0009%0009%0009%0009%0009
+KEY 16500 INSERT 11736 studio/UiBuilderPanel.java g.setColor(accent);%000A%0009%0009%0009%0009%0009g.drawStrin
+KEY 16520 INSERT 11772 studio/UiBuilderPanel.java g(wd.label,%0020wd.x%0020+%00204,%0020wd.y%0020+%0020wd.h%0020-%0020
+KEY 16540 INSERT 11808 studio/UiBuilderPanel.java 4);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020SLIDER%0020->%0020{%000A%0009%0009%0009%0009%0009
+KEY 16560 INSERT 11844 studio/UiBuilderPanel.java g.setColor(CompactUi.BG_LO);%000A%0009%0009%0009%0009%0009g.
+KEY 16580 INSERT 11880 studio/UiBuilderPanel.java fillRect(wd.x,%0020wd.y%0020+%0020wd.h%0020/%00202%0020-%00202,%0020
+KEY 16600 INSERT 11916 studio/UiBuilderPanel.java wd.w,%00204);%000A%0009%0009%0009%0009%0009double%0020norm%0020=%0020(wd.max
+KEY 16620 INSERT 11952 studio/UiBuilderPanel.java %0020>%0020wd.min)%0020?%0020(wd.value%0020-%0020wd.min)%0020/%0020(
+KEY 16640 INSERT 11988 studio/UiBuilderPanel.java wd.max%0020-%0020wd.min)%0020:%00200.5;%000A%0009%0009%0009%0009%0009int%0020tx%0020
+KEY 16660 INSERT 12024 studio/UiBuilderPanel.java =%0020wd.x%0020+%0020(int)%0020Math.round(Math.max(0
+KEY 16680 INSERT 12060 studio/UiBuilderPanel.java .0,%0020Math.min(1.0,%0020norm))%0020*%0020(wd.w%0020-%00201
+KEY 16700 INSERT 12096 studio/UiBuilderPanel.java 0));%000A%0009%0009%0009%0009%0009g.setColor(CompactUi.FILL)
+KEY 16720 INSERT 12132 studio/UiBuilderPanel.java ;%000A%0009%0009%0009%0009%0009g.fillRect(wd.x%0020+%00201,%0020wd.y%0020+%0020w
+KEY 16740 INSERT 12168 studio/UiBuilderPanel.java d.h%0020/%00202%0020-%00201,%0020Math.max(2,%0020tx%0020-%0020wd.x),
+KEY 16760 INSERT 12204 studio/UiBuilderPanel.java %00202);%000A%0009%0009%0009%0009%0009g.setColor(CompactUi.THUMB
+KEY 16780 INSERT 12240 studio/UiBuilderPanel.java );%000A%0009%0009%0009%0009%0009g.fillRect(tx,%0020wd.y%0020+%00202,%002010,
+KEY 16800 INSERT 12276 studio/UiBuilderPanel.java %0020wd.h%0020-%00204);%000A%0009%0009%0009%0009%0009CompactUi.bevel(g,%0020
+KEY 16820 INSERT 12312 studio/UiBuilderPanel.java tx,%0020wd.y%0020+%00202,%002010,%0020wd.h%0020-%00204,%0020false);%000A
+KEY 16840 INSERT 12348 studio/UiBuilderPanel.java %0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020LABEL%0020->%0020{%000A%0009%0009%0009%0009%0009g.set
+KEY 16860 INSERT 12384 studio/UiBuilderPanel.java Font(CompactUi.font(9,%0020false));%000A%0009%0009%0009%0009
+KEY 16880 INSERT 12420 studio/UiBuilderPanel.java %0009g.setColor(accent);%000A%0009%0009%0009%0009%0009g.drawStri
+KEY 16900 INSERT 12456 studio/UiBuilderPanel.java ng(wd.label,%0020wd.x%0020+%00202,%0020wd.y%0020+%002011);%000A%0009
+KEY 16920 INSERT 12492 studio/UiBuilderPanel.java %0009%0009%0009}%000A%0009%0009%0009%0009case%0020TREEVIEW%0020->%0020{%000A%0009%0009%0009%0009%0009g.s
+KEY 16940 INSERT 12528 studio/UiBuilderPanel.java etColor(CompactUi.LCD_BG);%000A%0009%0009%0009%0009%0009g.fi
+KEY 16960 INSERT 12564 studio/UiBuilderPanel.java llRect(wd.x,%0020wd.y,%0020wd.w,%0020wd.h);%000A%0009%0009%0009%0009
+KEY 16980 INSERT 12600 studio/UiBuilderPanel.java %0009CompactUi.bevel(g,%0020wd.x,%0020wd.y,%0020wd.w
+KEY 17000 INSERT 12636 studio/UiBuilderPanel.java ,%0020wd.h,%0020true);%000A%0009%0009%0009%0009%0009g.setFont(Compac
+KEY 17020 INSERT 12672 studio/UiBuilderPanel.java tUi.font(8,%0020false));%000A%0009%0009%0009%0009%0009g.setColor
+KEY 17040 INSERT 12708 studio/UiBuilderPanel.java (CompactUi.LED);%000A%0009%0009%0009%0009%0009g.drawString("
+KEY 17060 INSERT 12744 studio/UiBuilderPanel.java v%0020"%0020+%0020wd.label,%0020wd.x%0020+%00205,%0020wd.y%0020+%002012)
+KEY 17080 INSERT 12780 studio/UiBuilderPanel.java ;%000A%0009%0009%0009%0009%0009g.setColor(CompactUi.TEXT_DIM
+KEY 17100 INSERT 12816 studio/UiBuilderPanel.java );%000A%0009%0009%0009%0009%0009g.drawString("%0020%0020|-%0020item_1",%0020
+KEY 17120 INSERT 12852 studio/UiBuilderPanel.java wd.x%0020+%00205,%0020wd.y%0020+%002024);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009
+KEY 17140 INSERT 12888 studio/UiBuilderPanel.java %0009if%0020(selected)%0020{%000A%0009%0009%0009%0009g.setColor(Comp
+KEY 17160 INSERT 12924 studio/UiBuilderPanel.java actUi.ACCENT);%000A%0009%0009%0009%0009g.drawRect(wd.x%0020-
+KEY 17180 INSERT 12960 studio/UiBuilderPanel.java %00201,%0020wd.y%0020-%00201,%0020wd.w%0020+%00202,%0020wd.h%0020+%00202);%000A%0009
+KEY 17200 INSERT 12996 studio/UiBuilderPanel.java %0009%0009%0009drawHandle(g,%0020wd.x,%0020wd.y);%000A%0009%0009%0009%0009dr
+KEY 17220 INSERT 13032 studio/UiBuilderPanel.java awHandle(g,%0020wd.x%0020+%0020wd.w,%0020wd.y);%000A%0009%0009%0009%0009
+KEY 17240 INSERT 13068 studio/UiBuilderPanel.java drawHandle(g,%0020wd.x,%0020wd.y%0020+%0020wd.h);%000A%0009%0009
+KEY 17260 INSERT 13104 studio/UiBuilderPanel.java %0009%0009drawHandle(g,%0020wd.x%0020+%0020wd.w,%0020wd.y%0020+%0020
+KEY 17280 INSERT 13140 studio/UiBuilderPanel.java wd.h);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009private%0020void%0020draw
+KEY 17300 INSERT 13176 studio/UiBuilderPanel.java Handle(Graphics2D%0020g,%0020int%0020cx,%0020int%0020cy)
+KEY 17320 INSERT 13212 studio/UiBuilderPanel.java %0020{%000A%0009%0009%0009g.setColor(CompactUi.ACCENT);%000A
+KEY 17340 INSERT 13248 studio/UiBuilderPanel.java %0009%0009%0009g.fillRect(cx%0020-%00203,%0020cy%0020-%00203,%00206,%00206);
+KEY 17360 INSERT 13284 studio/UiBuilderPanel.java %000A%0009%0009%0009g.setColor(Color.BLACK);%000A%0009%0009%0009g.dr
+KEY 17380 INSERT 13320 studio/UiBuilderPanel.java awRect(cx%0020-%00203,%0020cy%0020-%00203,%00206,%00206);%000A%0009%0009}%000A%0009}
+KEY 17400 INSERT 13356 studio/UiBuilderPanel.java %000A}%000A
+COMMIT_END

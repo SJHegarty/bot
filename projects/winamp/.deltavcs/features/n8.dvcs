@@ -1,0 +1,978 @@
+FORMAT 1
+FEATURE n8
+NAME feature/dockable-panels
+DESC Magnetically%0020dockable%0020Main/EQ/Playlist%0020panels%0020with%0020real%0020TreeView%0020playlist%0020and%002010-band%0020EQ
+BASE n6
+COMMIT_BEGIN c-n8 1798096500000 the-moon Compose%0020Winamp%0020as%00203%0020magnetically%0020dockable%0020CompactUi%0020panels%0020(Main,%002010-band%0020EQ,%0020TreeView%0020Playlist)
+PATCH_BEGIN Playlist.java
+HUNK_BEGIN 2 1 2 5
+CB package%0020project;
+CB ~
+RM import%0020java.util.List;
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.LinkedHashMap;
+AD import%0020java.util.List;
+AD import%0020java.util.Map;
+AD import%0020java.util.Random;
+CA ~
+CA public%0020final%0020class%0020Playlist%0020{
+HUNK_END
+HUNK_BEGIN 5 1 9 1
+CB ~
+CB public%0020final%0020class%0020Playlist%0020{
+RM %0009public%0020record%0020Track(String%0020title,%0020String%0020artist,%0020int%0020bpm,%0020double%0020durationSec)%0020{
+AD %0009public%0020record%0020Track(String%0020album,%0020String%0020title,%0020String%0020artist,%0020int%0020bpm,%0020double%0020durationSec)%0020{
+CA %0009%0009public%0020String%0020display(int%0020index)%0020{
+CA %0009%0009%0009return%0020String.format("%002502d.%0020%0025s%0020-%0020%0025s%0020(%0025d%0020BPM)",%0020index%0020+%00201,%0020title,%0020artist,%0020bpm);
+HUNK_END
+HUNK_BEGIN 9 0 13 3
+CB %0009%0009%0009return%0020String.format("%002502d.%0020%0025s%0020-%0020%0025s%0020(%0025d%0020BPM)",%0020index%0020+%00201,%0020title,%0020artist,%0020bpm);
+CB %0009%0009}
+AD %0009%0009public%0020String%0020shortDisplay(int%0020index)%0020{
+AD %0009%0009%0009return%0020String.format("%002502d.%0020%0025s%0020-%0020%0025s",%0020index%0020+%00201,%0020title,%0020artist);
+AD %0009%0009}
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 12 5 19 11
+CB ~
+CB %0009private%0020final%0020List<Track>%0020tracks%0020=%0020List.of(
+RM %0009%0009%0009new%0020Track("NEON%0020PULSE",%0020"CHIPWAVE",%0020128,%002048.0),
+RM %0009%0009%0009new%0020Track("PHOSPHOR%0020DRIFT",%0020"MODTRACK",%0020140,%002054.0),
+RM %0009%0009%0009new%0020Track("MIDNIGHT%00208-BIT",%0020"KEYGEN",%0020118,%002062.0)
+RM %0009);
+RM %0009private%0020int%0020index%0020=%00200;
+AD %0009%0009%0009new%0020Track("SYNTHWAVE%0020VOL.%00201",%0020"NEON%0020PULSE",%0020"CHIPWAVE",%0020128,%002048.0),
+AD %0009%0009%0009new%0020Track("SYNTHWAVE%0020VOL.%00201",%0020"PHOSPHOR%0020DRIFT",%0020"MODTRACK",%0020140,%002054.0),
+AD %0009%0009%0009new%0020Track("SYNTHWAVE%0020VOL.%00201",%0020"LASER%0020ARCADE",%0020"BITCRUSH",%0020132,%002050.0),
+AD %0009%0009%0009new%0020Track("MODTRACK%0020CLASSICS",%0020"MIDNIGHT%00208-BIT",%0020"KEYGEN",%0020118,%002062.0),
+AD %0009%0009%0009new%0020Track("MODTRACK%0020CLASSICS",%0020"AMIGA%0020SUNRISE",%0020"PROTRACK",%0020124,%002058.0),
+AD %0009%0009%0009new%0020Track("MODTRACK%0020CLASSICS",%0020"CHROME%0020VECTOR",%0020"DEMO94",%0020136,%002046.0)
+AD %0009);
+AD %0009private%0020final%0020Random%0020rng%0020=%0020new%0020Random(1337L);
+AD %0009private%0020int%0020index%0020=%00200;
+AD %0009private%0020boolean%0020shuffle%0020=%0020false;
+AD %0009private%0020boolean%0020repeat%0020=%0020true;
+CA ~
+CA %0009public%0020Track%0020current()%0020{%0020return%0020tracks.get(index);%0020}
+HUNK_END
+HUNK_BEGIN 21 2 34 35
+CB %0009public%0020int%0020index()%0020{%0020return%0020index;%0020}
+CB %0009public%0020List<Track>%0020all()%0020{%0020return%0020tracks;%0020}
+RM %0009public%0020Track%0020next()%0020{%0020index%0020=%0020(index%0020+%00201)%0020%0025%0020tracks.size();%0020return%0020current();%0020}
+RM %0009public%0020Track%0020prev()%0020{%0020index%0020=%0020(index%0020-%00201%0020+%0020tracks.size())%0020%0025%0020tracks.size();%0020return%0020current();%0020}
+AD %0009public%0020boolean%0020isShuffle()%0020{%0020return%0020shuffle;%0020}
+AD %0009public%0020void%0020setShuffle(boolean%0020on)%0020{%0020shuffle%0020=%0020on;%0020}
+AD %0009public%0020boolean%0020isRepeat()%0020{%0020return%0020repeat;%0020}
+AD %0009public%0020void%0020setRepeat(boolean%0020on)%0020{%0020repeat%0020=%0020on;%0020}
+AD ~
+AD %0009public%0020Track%0020select(int%0020idx)%0020{
+AD %0009%0009if%0020(idx%0020>=%00200%0020&&%0020idx%0020<%0020tracks.size())%0020index%0020=%0020idx;
+AD %0009%0009return%0020current();
+AD %0009}
+AD ~
+AD %0009public%0020Track%0020next()%0020{
+AD %0009%0009if%0020(shuffle%0020&&%0020tracks.size()%0020>%00201)%0020{
+AD %0009%0009%0009int%0020nextIdx%0020=%0020index;
+AD %0009%0009%0009while%0020(nextIdx%0020==%0020index)%0020nextIdx%0020=%0020rng.nextInt(tracks.size());
+AD %0009%0009%0009index%0020=%0020nextIdx;
+AD %0009%0009}%0020else%0020if%0020(index%0020+%00201%0020<%0020tracks.size())%0020{
+AD %0009%0009%0009index++;
+AD %0009%0009}%0020else%0020if%0020(repeat)%0020{
+AD %0009%0009%0009index%0020=%00200;
+AD %0009%0009}
+AD %0009%0009return%0020current();
+AD %0009}
+AD ~
+AD %0009public%0020Track%0020prev()%0020{
+AD %0009%0009index%0020=%0020(index%0020-%00201%0020+%0020tracks.size())%0020%0025%0020tracks.size();
+AD %0009%0009return%0020current();
+AD %0009}
+AD ~
+AD %0009public%0020Map<String,%0020List<Integer>>%0020byAlbum()%0020{
+AD %0009%0009Map<String,%0020List<Integer>>%0020map%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020tracks.size();%0020i++)%0020{
+AD %0009%0009%0009map.computeIfAbsent(tracks.get(i).album(),%0020k%0020->%0020new%0020ArrayList<>()).add(i);
+AD %0009%0009}
+AD %0009%0009return%0020map;
+AD %0009}
+CA }
+CA ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN UiLayout.java
+HUNK_BEGIN 3 2 3 0
+CB ~
+CB import%0020compactui.CompactUi;
+RM import%0020studio.StudioContext;
+RM import%0020java.awt.Color;
+CA import%0020java.util.function.BiConsumer;
+CA ~
+HUNK_END
+HUNK_BEGIN 8 1 6 1
+CB ~
+CB /**
+RM %0020*%0020CompactUi%0020player%0020deck%0020layout%0020for%0020CompactAmp%0020Media%0020Player.
+AD %0020*%0020Declarative%0020CompactUi%0020layout%0020for%0020CompactAmp%0020Media%0020Player.
+CA %0020*/
+CA public%0020final%0020class%0020UiLayout%0020{
+HUNK_END
+HUNK_BEGIN 11 11 9 11
+CB %0020*/
+CB public%0020final%0020class%0020UiLayout%0020{
+RM ~
+RM %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPACTAMP%00202.91";
+RM %0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;
+RM %0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020224;
+RM %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%002012;
+RM ~
+RM %0009public%0020CompactUi.Window%0020buildWindow(StudioContext%0020ctx,%0020CompactUi.Painter%0020canvasPainter,%0020BiConsumer<String,%0020Object>%0020onControl)%0020{
+RM %0009%0009CompactUi.Window%0020win%0020=%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_W,%0020WINDOW_H);
+RM %0009%0009CompactUi.Canvas%0020viz_canvas%0020=%0020win.canvas(8,%002016,%0020320,%0020120,%0020canvasPainter);
+RM %0009%0009CompactUi.Readout%0020lcd_time%0020=%0020win.readout(8,%0020144,%002072,%002016,%0020"00:00").color(new%0020Color(0x21E65F));
+RM %0009%0009CompactUi.Readout%0020lcd_track%0020=%0020win.readout(88,%0020144,%0020240,%002016,%0020"01.%0020NEON%0020PULSE%0020(128%0020BPM)").color(new%0020Color(0x21E65F));
+AD %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPACTAMP%00202.91";
+AD %0009public%0020static%0020final%0020int%0020WINDOW_WIDTH%0020=%0020540;
+AD %0009public%0020static%0020final%0020int%0020WINDOW_HEIGHT%0020=%0020270;
+AD %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%002013;
+AD ~
+AD %0009private%0020UiLayout()%0020{}
+AD ~
+AD %0009public%0020static%0020CompactUi.Window%0020build(BiConsumer<String,%0020Object>%0020onControl)%0020{
+AD %0009%0009CompactUi.Window%0020win%0020=%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_WIDTH,%0020WINDOW_HEIGHT);
+AD %0009%0009CompactUi.Readout%0020lcd_time%0020=%0020win.readout(8,%002024,%002072,%002024,%0020"00:00");
+AD %0009%0009CompactUi.Readout%0020lcd_track%0020=%0020win.readout(88,%002024,%0020240,%002024,%0020"01.%0020NEON%0020PULSE%0020-%0020CHIPWAVE");
+CA %0009%0009CompactUi.Slider%0020sld_seek%0020=%0020win.slider(8,%0020168,%0020184,%002016,%00200.000,%0020v%0020->%0020onControl.accept("seek",%00200.000%0020+%0020v%0020*%00201.000));
+CA %0009%0009CompactUi.Slider%0020sld_vol%0020=%0020win.slider(200,%0020168,%002064,%002016,%00200.800,%0020v%0020->%0020onControl.accept("volume",%00200.000%0020+%0020v%0020*%00201.000));
+HUNK_END
+HUNK_BEGIN 24 7 22 9
+CB %0009%0009CompactUi.Slider%0020sld_seek%0020=%0020win.slider(8,%0020168,%0020184,%002016,%00200.000,%0020v%0020->%0020onControl.accept("seek",%00200.000%0020+%0020v%0020*%00201.000));
+CB %0009%0009CompactUi.Slider%0020sld_vol%0020=%0020win.slider(200,%0020168,%002064,%002016,%00200.800,%0020v%0020->%0020onControl.accept("volume",%00200.000%0020+%0020v%0020*%00201.000));
+RM %0009%0009CompactUi.Slider%0020sld_eq%0020=%0020win.slider(272,%0020168,%002056,%002016,%00200.600,%0020v%0020->%0020onControl.accept("eqBass",%00200.000%0020+%0020v%0020*%00202.000));
+RM %0009%0009CompactUi.Button%0020btn_prev%0020=%0020win.button(8,%0020192,%002048,%002016,%0020"PREV",%0020()%0020->%0020onControl.accept("prev",%0020Boolean.TRUE));
+RM %0009%0009CompactUi.Button%0020btn_play%0020=%0020win.button(64,%0020192,%002048,%002016,%0020"PLAY",%0020()%0020->%0020onControl.accept("play",%0020Boolean.TRUE));
+RM %0009%0009CompactUi.Button%0020btn_pause%0020=%0020win.button(120,%0020192,%002056,%002016,%0020"PAUSE",%0020()%0020->%0020onControl.accept("pause",%0020Boolean.TRUE));
+RM %0009%0009CompactUi.Button%0020btn_stop%0020=%0020win.button(184,%0020192,%002048,%002016,%0020"STOP",%0020()%0020->%0020onControl.accept("stop",%0020Boolean.TRUE));
+RM %0009%0009CompactUi.Button%0020btn_next%0020=%0020win.button(240,%0020192,%002048,%002016,%0020"NEXT",%0020()%0020->%0020onControl.accept("next",%0020Boolean.TRUE));
+RM %0009%0009CompactUi.Button%0020tog_mode%0020=%0020win.toggle(296,%0020192,%002032,%002016,%0020"VIS",%0020true,%0020on%0020->%0020onControl.accept("mode",%0020on));
+AD %0009%0009CompactUi.Slider%0020sld_bal%0020=%0020win.slider(272,%0020168,%002056,%002016,%00200.500,%0020v%0020->%0020onControl.accept("balance",%0020-1.000%0020+%0020v%0020*%00202.000));
+AD %0009%0009CompactUi.Button%0020btn_prev%0020=%0020win.button(8,%0020192,%002040,%002016,%0020"PREV",%0020()%0020->%0020onControl.accept("prev",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_play%0020=%0020win.button(52,%0020192,%002040,%002016,%0020"PLAY",%0020()%0020->%0020onControl.accept("play",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_pause%0020=%0020win.button(96,%0020192,%002044,%002016,%0020"PAUSE",%0020()%0020->%0020onControl.accept("pause",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_stop%0020=%0020win.button(144,%0020192,%002040,%002016,%0020"STOP",%0020()%0020->%0020onControl.accept("stop",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_next%0020=%0020win.button(188,%0020192,%002040,%002016,%0020"NEXT",%0020()%0020->%0020onControl.accept("next",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020tog_mode%0020=%0020win.toggle(236,%0020192,%002030,%002016,%0020"VIS",%0020true,%0020on%0020->%0020onControl.accept("mode",%0020on));
+AD %0009%0009CompactUi.Button%0020tog_eq%0020=%0020win.toggle(270,%0020192,%002026,%002016,%0020"EQ",%0020true,%0020on%0020->%0020onControl.accept("eqPanel",%0020on));
+AD %0009%0009CompactUi.Button%0020tog_pl%0020=%0020win.toggle(300,%0020192,%002026,%002016,%0020"PL",%0020true,%0020on%0020->%0020onControl.accept("plPanel",%0020on));
+CA %0009%0009return%0020win;
+CA %0009}
+HUNK_END
+PATCH_END
+PATCH_BEGIN WinampApp.java
+HUNK_BEGIN 2 0 2 1
+CB package%0020project;
+CB ~
+AD import%0020compactui.CompactUi;
+CA import%0020studio.StudioApp;
+CA import%0020studio.StudioContext;
+HUNK_END
+HUNK_BEGIN 4 1 5 5
+CB import%0020studio.StudioApp;
+CB import%0020studio.StudioContext;
+RM import%0020java.awt.Color;
+AD ~
+AD import%0020javax.swing.JComponent;
+AD import%0020javax.swing.SwingConstants;
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Dimension;
+CA import%0020java.awt.Font;
+CA import%0020java.awt.GradientPaint;
+HUNK_END
+HUNK_BEGIN 8 1 13 4
+CB import%0020java.awt.GradientPaint;
+CB import%0020java.awt.Graphics2D;
+RM import%0020java.util.List;
+AD import%0020java.lang.reflect.Method;
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.List;
+AD import%0020java.util.Map;
+CA ~
+CA public%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{
+HUNK_END
+HUNK_BEGIN 11 0 19 10
+CB ~
+CB public%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{
+AD %0009private%0020static%0020final%0020String[]%0020EQ_LABELS%0020=%0020{"60",%0020"170",%0020"310",%0020"600",%0020"1K",%0020"3K",%0020"6K",%0020"12K",%0020"14K",%0020"16K"};
+AD %0009private%0020static%0020final%0020String[]%0020PRESET_NAMES%0020=%0020{"FLAT",%0020"ROCK",%0020"BASS",%0020"TECHNO",%0020"SOFT"};
+AD %0009private%0020static%0020final%0020double[][]%0020PRESET_GAINS%0020=%0020{
+AD %0009%0009%0009{1.0,%00201.0,%00201.0,%00201.0,%00201.0,%00201.0,%00201.0,%00201.0,%00201.0,%00201.0},
+AD %0009%0009%0009{1.5,%00201.3,%00200.9,%00200.8,%00200.9,%00201.1,%00201.4,%00201.5,%00201.5,%00201.4},
+AD %0009%0009%0009{1.8,%00201.7,%00201.4,%00201.1,%00200.9,%00200.9,%00201.0,%00201.0,%00201.0,%00201.0},
+AD %0009%0009%0009{1.6,%00201.4,%00201.1,%00200.8,%00200.8,%00201.0,%00201.3,%00201.5,%00201.6,%00201.5},
+AD %0009%0009%0009{1.1,%00201.1,%00201.0,%00201.0,%00200.9,%00200.8,%00200.7,%00200.7,%00200.6,%00200.6}
+AD %0009};
+AD ~
+CA %0009private%0020StudioContext%0020ctx;
+CA %0009private%0020SynthAudio%0020audio;
+HUNK_END
+HUNK_BEGIN 16 1 34 16
+CB %0009private%0020Visualizer%0020visualizer;
+CB %0009private%0020int%0020ticks%0020=%00200;
+RM ~
+AD %0009private%0020int%0020presetIdx%0020=%00200;
+AD ~
+AD %0009//%0020Composable%0020magnetically%0020dockable%0020panels
+AD %0009private%0020CompactUi.DockDesktop%0020desktop;
+AD %0009private%0020CompactUi.DockPanel%0020mainPanel;
+AD %0009private%0020CompactUi.DockPanel%0020eqPanel;
+AD %0009private%0020CompactUi.DockPanel%0020plPanel;
+AD %0009private%0020CompactUi.Readout%0020timeReadout;
+AD %0009private%0020CompactUi.Readout%0020trackReadout;
+AD %0009private%0020CompactUi.Readout%0020presetReadout;
+AD %0009private%0020CompactUi.Slider%0020seekSlider;
+AD %0009private%0020CompactUi.Button%0020eqToggleBtn;
+AD %0009private%0020CompactUi.Button%0020plToggleBtn;
+AD %0009private%0020CompactUi.TreeView<Integer>%0020playlistTree;
+AD %0009private%0020final%0020List<CompactUi.Slider>%0020eqSliders%0020=%0020new%0020ArrayList<>();
+AD ~
+CA %0009@Override
+CA %0009public%0020void%0020init(StudioContext%0020ctx)%0020{
+HUNK_END
+HUNK_BEGIN 25 0 58 1
+CB %0009%0009this.audio.selectTrack(0,%0020playlist.current().durationSec());
+CB %0009%0009this.ticks%0020=%00200;
+AD %0009%0009buildDockableUi();
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 27 1 61 128
+CB %0009}
+CB ~
+RM %0009@Override
+AD %0009private%0020void%0020buildDockableUi()%0020{
+AD %0009%0009desktop%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009desktop.setPreferredSize(new%0020Dimension(540,%0020270));
+AD ~
+AD %0009%0009//%00201)%0020Primary%0020Anchor%0020Panel:%0020Main%0020Player
+AD %0009%0009mainPanel%0020=%0020desktop.addPanel("main",%0020"COMPACTAMP%00202.91",%00206,%00206,%0020268,%0020136,%0020true);
+AD %0009%0009timeReadout%0020=%0020mainPanel.readout(8,%002022,%002066,%002024,%0020"00:00");
+AD %0009%0009trackReadout%0020=%0020mainPanel.readout(80,%002022,%0020180,%002024,%0020playlist.current().shortDisplay(0));
+AD %0009%0009mainPanel.canvas(8,%002050,%0020128,%002038,%0020(g,%0020w,%0020h)%0020->%0020visualizer.render(g,%00200,%00200,%0020w,%0020h,%0020audio.pcmFrame()));
+AD ~
+AD %0009%0009mainPanel.label(142,%002050,%002040,%0020"VOL");
+AD %0009%0009mainPanel.slider(170,%002050,%002090,%002012,%0020audio.volume(),%0020v%0020->%0020onControl("volume",%0020v));
+AD %0009%0009mainPanel.label(142,%002066,%002040,%0020"BAL");
+AD %0009%0009mainPanel.slider(170,%002066,%002090,%002012,%00200.5,%0020v%0020->%0020onControl("balance",%0020-1.0%0020+%0020v%0020*%00202.0));
+AD %0009%0009eqToggleBtn%0020=%0020mainPanel.toggle(142,%002080,%002036,%002012,%0020"EQ",%0020true,%0020on%0020->%0020onControl("eqPanel",%0020on));
+AD %0009%0009plToggleBtn%0020=%0020mainPanel.toggle(182,%002080,%002036,%002012,%0020"PL",%0020true,%0020on%0020->%0020onControl("plPanel",%0020on));
+AD %0009%0009mainPanel.toggle(222,%002080,%002038,%002012,%0020"VIS",%0020true,%0020on%0020->%0020onControl("mode",%0020on));
+AD ~
+AD %0009%0009seekSlider%0020=%0020mainPanel.slider(8,%002096,%0020252,%002012,%00200.0,%0020v%0020->%0020onControl("seek",%0020v));
+AD ~
+AD %0009%0009mainPanel.button(8,%0020113,%002036,%002016,%0020"|<",%0020()%0020->%0020onControl("prev",%0020Boolean.TRUE));
+AD %0009%0009mainPanel.button(48,%0020113,%002044,%002016,%0020"PLAY",%0020()%0020->%0020onControl("play",%0020Boolean.TRUE));
+AD %0009%0009mainPanel.button(96,%0020113,%002046,%002016,%0020"PAUSE",%0020()%0020->%0020onControl("pause",%0020Boolean.TRUE));
+AD %0009%0009mainPanel.button(146,%0020113,%002042,%002016,%0020"STOP",%0020()%0020->%0020onControl("stop",%0020Boolean.TRUE));
+AD %0009%0009mainPanel.button(192,%0020113,%002036,%002016,%0020">|",%0020()%0020->%0020onControl("next",%0020Boolean.TRUE));
+AD %0009%0009mainPanel.label(232,%0020116,%002032,%0020"44K",%0020SwingConstants.RIGHT);
+AD ~
+AD %0009%0009//%00202)%0020Secondary%0020Dockable%0020Panel:%002010-Band%0020Graphic%0020Equalizer%0020(magnetically%0020docked%0020below%0020Main)
+AD %0009%0009eqPanel%0020=%0020desktop.addPanel("eq",%0020"EQUALIZER",%00206,%0020142,%0020268,%0020114,%0020false);
+AD %0009%0009eqPanel.dockBelow(mainPanel);
+AD %0009%0009eqPanel.onVisibilityChange(vis%0020->%0020{%0020if%0020(eqToggleBtn%0020!=%0020null)%0020eqToggleBtn.on(vis);%0020});
+AD %0009%0009eqPanel.toggle(8,%002022,%002034,%002014,%0020"ON",%0020true,%0020on%0020->%0020onControl("eqEnabled",%0020on));
+AD %0009%0009eqPanel.button(46,%002022,%002058,%002014,%0020"PRESET",%0020()%0020->%0020onControl("eqPreset",%0020Boolean.TRUE));
+AD %0009%0009presetReadout%0020=%0020eqPanel.readout(108,%002022,%0020152,%002014,%0020"FLAT");
+AD ~
+AD %0009%0009eqSliders.clear();
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002010;%0020i++)%0020{
+AD %0009%0009%0009final%0020int%0020band%0020=%0020i;
+AD %0009%0009%0009int%0020sx%0020=%002010%0020+%0020i%0020*%002025;
+AD %0009%0009%0009CompactUi.Slider%0020sl%0020=%0020eqPanel.slider(sx,%002040,%002014,%002054,%00200.5,%0020v%0020->%0020applyEqBand(band,%0020v%0020*%00202.0));
+AD %0009%0009%0009eqSliders.add(sl);
+AD %0009%0009%0009eqPanel.label(sx%0020-%00204,%002096,%002024,%0020EQ_LABELS[i],%0020SwingConstants.CENTER);
+AD %0009%0009}
+AD ~
+AD %0009%0009//%00203)%0020Secondary%0020Dockable%0020Panel:%0020Playlist%0020with%0020real%0020TreeView%0020(magnetically%0020docked%0020right%0020of%0020Main)
+AD %0009%0009plPanel%0020=%0020desktop.addPanel("pl",%0020"PLAYLIST",%0020274,%00206,%0020250,%0020250,%0020false);
+AD %0009%0009plPanel.dockRight(mainPanel);
+AD %0009%0009plPanel.onVisibilityChange(vis%0020->%0020{%0020if%0020(plToggleBtn%0020!=%0020null)%0020plToggleBtn.on(vis);%0020});
+AD ~
+AD %0009%0009playlistTree%0020=%0020plPanel.tree(8,%002022,%0020234,%0020198,%0020node%0020->%0020{
+AD %0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009selectAndPlayTrack(node.value);
+AD %0009%0009%0009}
+AD %0009%0009});
+AD %0009%0009playlistTree.onActivate(node%0020->%0020{
+AD %0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009selectAndPlayTrack(node.value);
+AD %0009%0009%0009}
+AD %0009%0009});
+AD %0009%0009populatePlaylistTree();
+AD ~
+AD %0009%0009plPanel.toggle(8,%0020226,%002048,%002016,%0020"SHUF",%0020playlist.isShuffle(),%0020on%0020->%0020onControl("shuffle",%0020on));
+AD %0009%0009plPanel.toggle(60,%0020226,%002044,%002016,%0020"REP",%0020playlist.isRepeat(),%0020on%0020->%0020onControl("repeat",%0020on));
+AD %0009%0009plPanel.button(108,%0020226,%002062,%002016,%0020"PLAY%0020SEL",%0020()%0020->%0020{
+AD %0009%0009%0009Integer%0020sel%0020=%0020playlistTree.selectedValue();
+AD %0009%0009%0009if%0020(sel%0020!=%0020null)%0020selectAndPlayTrack(sel);
+AD %0009%0009});
+AD %0009%0009plPanel.label(174,%0020229,%002068,%0020playlist.all().size()%0020+%0020"%0020TRACKS",%0020SwingConstants.RIGHT);
+AD %0009}
+AD ~
+AD %0009private%0020void%0020populatePlaylistTree()%0020{
+AD %0009%0009List<CompactUi.TreeNode<Integer>>%0020albumNodes%0020=%0020new%0020ArrayList<>();
+AD %0009%0009for%0020(Map.Entry<String,%0020List<Integer>>%0020en%0020:%0020playlist.byAlbum().entrySet())%0020{
+AD %0009%0009%0009CompactUi.TreeNode<Integer>%0020folder%0020=%0020CompactUi.node(en.getKey(),%0020null);
+AD %0009%0009%0009for%0020(int%0020idx%0020:%0020en.getValue())%0020{
+AD %0009%0009%0009%0009folder.add(CompactUi.node(playlist.all().get(idx).shortDisplay(idx),%0020idx));
+AD %0009%0009%0009}
+AD %0009%0009%0009albumNodes.add(folder);
+AD %0009%0009}
+AD %0009%0009playlistTree.roots(albumNodes).expandAll().highlightValue(playlist.index());
+AD %0009}
+AD ~
+AD %0009private%0020void%0020selectAndPlayTrack(int%0020idx)%0020{
+AD %0009%0009Playlist.Track%0020t%0020=%0020playlist.select(idx);
+AD %0009%0009audio.selectTrack(playlist.index(),%0020t.durationSec());
+AD %0009%0009audio.play();
+AD %0009%0009if%0020(playlistTree%0020!=%0020null)%0020playlistTree.highlightValue(playlist.index());
+AD %0009%0009syncReadouts();
+AD %0009}
+AD ~
+AD %0009private%0020void%0020applyEqBand(int%0020band,%0020double%0020gain)%0020{
+AD %0009%0009if%0020(band%0020==%00200%0020||%0020band%0020==%00201)%0020audio.setEqBass(gain);
+AD %0009%0009invokeIfPresent(audio,%0020"setEqBand",%0020new%0020Class<?>[]{int.class,%0020double.class},%0020band,%0020gain);
+AD %0009}
+AD ~
+AD %0009private%0020void%0020applyPreset(int%0020idx)%0020{
+AD %0009%0009presetIdx%0020=%0020Math.floorMod(idx,%0020PRESET_NAMES.length);
+AD %0009%0009double[]%0020gains%0020=%0020PRESET_GAINS[presetIdx];
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020gains.length;%0020i++)%0020{
+AD %0009%0009%0009if%0020(i%0020<%0020eqSliders.size())%0020eqSliders.get(i).value(gains[i]%0020*%00200.5);
+AD %0009%0009%0009applyEqBand(i,%0020gains[i]);
+AD %0009%0009}
+AD %0009%0009if%0020(presetReadout%0020!=%0020null)%0020presetReadout.text(PRESET_NAMES[presetIdx]);
+AD %0009}
+AD ~
+AD %0009private%0020void%0020syncReadouts()%0020{
+AD %0009%0009String%0020tm%0020=%0020formatTime(audio.positionSec());
+AD %0009%0009String%0020trk%0020=%0020playlist.current().shortDisplay(playlist.index());
+AD %0009%0009if%0020(timeReadout%0020!=%0020null)%0020timeReadout.text(tm);
+AD %0009%0009if%0020(trackReadout%0020!=%0020null)%0020trackReadout.text(trk);
+AD %0009%0009if%0020(seekSlider%0020!=%0020null%0020&&%0020audio.durationSec()%0020>%00200)%0020{
+AD %0009%0009%0009seekSlider.value(audio.positionSec()%0020/%0020audio.durationSec());
+AD %0009%0009}
+AD %0009%0009if%0020(ctx%0020!=%0020null)%0020{
+AD %0009%0009%0009ctx.setReadout("lcd_time",%0020tm);
+AD %0009%0009%0009ctx.setReadout("lcd_track",%0020playlist.current().display(playlist.index()));
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020JComponent%0020createView()%0020{
+AD %0009%0009return%0020desktop;
+AD %0009}
+AD ~
+AD %0009public%0020CompactUi.DockDesktop%0020desktop()%0020{%0020return%0020desktop;%0020}
+AD %0009public%0020CompactUi.TreeView<Integer>%0020playlistTree()%0020{%0020return%0020playlistTree;%0020}
+AD ~
+AD %0009@Override
+CA %0009public%0020void%0020onControl(String%0020id,%0020Object%0020value)%0020{
+CA %0009%0009switch%0020(id)%0020{
+HUNK_END
+HUNK_BEGIN 33 2 194 12
+CB %0009%0009%0009case%0020"pause"%0020->%0020audio.pause();
+CB %0009%0009%0009case%0020"stop"%0020->%0020audio.stop();
+RM %0009%0009%0009case%0020"next"%0020->%0020{%0020Playlist.Track%0020t%0020=%0020playlist.next();%0020audio.selectTrack(playlist.index(),%0020t.durationSec());%0020audio.play();%0020}
+RM %0009%0009%0009case%0020"prev"%0020->%0020{%0020Playlist.Track%0020t%0020=%0020playlist.prev();%0020audio.selectTrack(playlist.index(),%0020t.durationSec());%0020audio.play();%0020}
+AD %0009%0009%0009case%0020"next"%0020->%0020{
+AD %0009%0009%0009%0009Playlist.Track%0020t%0020=%0020playlist.next();
+AD %0009%0009%0009%0009audio.selectTrack(playlist.index(),%0020t.durationSec());
+AD %0009%0009%0009%0009audio.play();
+AD %0009%0009%0009%0009if%0020(playlistTree%0020!=%0020null)%0020playlistTree.highlightValue(playlist.index());
+AD %0009%0009%0009}
+AD %0009%0009%0009case%0020"prev"%0020->%0020{
+AD %0009%0009%0009%0009Playlist.Track%0020t%0020=%0020playlist.prev();
+AD %0009%0009%0009%0009audio.selectTrack(playlist.index(),%0020t.durationSec());
+AD %0009%0009%0009%0009audio.play();
+AD %0009%0009%0009%0009if%0020(playlistTree%0020!=%0020null)%0020playlistTree.highlightValue(playlist.index());
+AD %0009%0009%0009}
+CA %0009%0009%0009case%0020"seek"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.seekNormalized(n.doubleValue());%0020}
+CA %0009%0009%0009case%0020"volume"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setVolume(n.doubleValue());%0020}
+HUNK_END
+HUNK_BEGIN 37 2 208 9
+CB %0009%0009%0009case%0020"seek"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.seekNormalized(n.doubleValue());%0020}
+CB %0009%0009%0009case%0020"volume"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setVolume(n.doubleValue());%0020}
+RM %0009%0009%0009case%0020"eqBass"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setEqBass(n.doubleValue());%0020}
+RM %0009%0009%0009case%0020"mode"%0020->%0020visualizer.setSpectrumMode(Boolean.TRUE.equals(value));
+AD %0009%0009%0009case%0020"balance"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020invokeIfPresent(audio,%0020"setBalance",%0020new%0020Class<?>[]{double.class},%0020n.doubleValue());%0020}
+AD %0009%0009%0009case%0020"eqBass"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setEqBass(n.doubleValue());%0020}
+AD %0009%0009%0009case%0020"eqEnabled"%0020->%0020invokeIfPresent(audio,%0020"setEqEnabled",%0020new%0020Class<?>[]{boolean.class},%0020Boolean.TRUE.equals(value));
+AD %0009%0009%0009case%0020"eqPreset"%0020->%0020applyPreset(presetIdx%0020+%00201);
+AD %0009%0009%0009case%0020"mode"%0020->%0020visualizer.setSpectrumMode(Boolean.TRUE.equals(value));
+AD %0009%0009%0009case%0020"eqPanel"%0020->%0020{%0020if%0020(desktop%0020!=%0020null)%0020desktop.setPanelVisible("eq",%0020Boolean.TRUE.equals(value));%0020}
+AD %0009%0009%0009case%0020"plPanel"%0020->%0020{%0020if%0020(desktop%0020!=%0020null)%0020desktop.setPanelVisible("pl",%0020Boolean.TRUE.equals(value));%0020}
+AD %0009%0009%0009case%0020"shuffle"%0020->%0020playlist.setShuffle(Boolean.TRUE.equals(value));
+AD %0009%0009%0009case%0020"repeat"%0020->%0020playlist.setRepeat(Boolean.TRUE.equals(value));
+CA %0009%0009%0009default%0020->%0020{%0020}
+CA %0009%0009}
+HUNK_END
+HUNK_BEGIN 41 0 219 1
+CB %0009%0009%0009default%0020->%0020{%0020}
+CB %0009%0009}
+AD %0009%0009syncReadouts();
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 48 4 227 1
+CB %0009%0009audio.step(dt);
+CB %0009%0009visualizer.update(audio.pcmFrame(),%0020dt);
+RM %0009%0009if%0020(ctx%0020!=%0020null)%0020{
+RM %0009%0009%0009ctx.setReadout("lcd_time",%0020formatTime(audio.positionSec()));
+RM %0009%0009%0009ctx.setReadout("lcd_track",%0020playlist.current().display(playlist.index()));
+RM %0009%0009}
+AD %0009%0009syncReadouts();
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 56 0 232 6
+CB %0009@Override
+CB %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009if%0020(desktop%0020!=%0020null)%0020{
+AD %0009%0009%0009desktop.setSize(Math.max(w,%0020530),%0020Math.max(h,%0020265));
+AD %0009%0009%0009CompactUi.layoutTree(desktop);
+AD %0009%0009%0009desktop.printAll(g);
+AD %0009%0009%0009return;
+AD %0009%0009}
+CA %0009%0009g.setPaint(new%0020GradientPaint(0,%00200,%0020new%0020Color(0x2B3038),%00200,%0020h,%0020new%0020Color(0x181B21)));
+CA %0009%0009g.fillRect(0,%00200,%0020w,%0020h);
+HUNK_END
+HUNK_BEGIN 58 44 240 0
+CB %0009%0009g.setPaint(new%0020GradientPaint(0,%00200,%0020new%0020Color(0x2B3038),%00200,%0020h,%0020new%0020Color(0x181B21)));
+CB %0009%0009g.fillRect(0,%00200,%0020w,%0020h);
+RM ~
+RM %0009%0009//%0020Top%0020LCD%0020deck%0020bar
+RM %0009%0009g.setColor(new%0020Color(0x050906));
+RM %0009%0009g.fillRect(8,%00208,%0020w%0020-%002016,%002036);
+RM %0009%0009g.setColor(new%0020Color(0x4F5866));
+RM %0009%0009g.drawRect(8,%00208,%0020w%0020-%002016,%002036);
+RM ~
+RM %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002016));
+RM %0009%0009g.setColor(new%0020Color(0x21E65F));
+RM %0009%0009g.drawString(formatTime(audio.positionSec()),%002016,%002031);
+RM ~
+RM %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+RM %0009%0009g.drawString(playlist.current().display(playlist.index()),%002088,%002022);
+RM %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));
+RM %0009%0009g.setColor(new%0020Color(0xF2C230));
+RM %0009%0009g.drawString((audio.isPlaying()%0020?%0020"PLAYING"%0020:%0020"PAUSED")
+RM %0009%0009%0009%0009+%0020"%0020%0020VOL:"%0020+%0020(int)%0020Math.round(audio.volume()%0020*%0020100)%0020+%0020"%0025%0020%0020"
+RM %0009%0009%0009%0009+%0020(visualizer.isSpectrumMode()%0020?%0020"SPECTRUM"%0020:%0020"SCOPE"),%002088,%002037);
+RM ~
+RM %0009%0009//%0020Live%0020Visualizer
+RM %0009%0009int%0020vizY%0020=%002052;
+RM %0009%0009int%0020vizH%0020=%0020Math.max(80,%0020h%0020-%0020140);
+RM %0009%0009visualizer.render(g,%00208,%0020vizY,%0020w%0020-%002016,%0020vizH,%0020audio.pcmFrame());
+RM %0009%0009g.setColor(new%0020Color(0x4F5866));
+RM %0009%0009g.drawRect(8,%0020vizY,%0020w%0020-%002016,%0020vizH);
+RM ~
+RM %0009%0009//%0020Playlist%0020box
+RM %0009%0009int%0020plY%0020=%0020vizY%0020+%0020vizH%0020+%00208;
+RM %0009%0009int%0020plH%0020=%0020h%0020-%0020plY%0020-%00208;
+RM %0009%0009g.setColor(new%0020Color(0x060A08));
+RM %0009%0009g.fillRect(8,%0020plY,%0020w%0020-%002016,%0020plH);
+RM %0009%0009g.setColor(new%0020Color(0x4F5866));
+RM %0009%0009g.drawRect(8,%0020plY,%0020w%0020-%002016,%0020plH);
+RM %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));
+RM %0009%0009List<Playlist.Track>%0020all%0020=%0020playlist.all();
+RM %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020all.size();%0020i++)%0020{
+RM %0009%0009%0009boolean%0020cur%0020=%0020i%0020==%0020playlist.index();
+RM %0009%0009%0009if%0020(cur)%0020{
+RM %0009%0009%0009%0009g.setColor(new%0020Color(0x1D3B66));
+RM %0009%0009%0009%0009g.fillRect(10,%0020plY%0020+%00204%0020+%0020i%0020*%002018,%0020w%0020-%002020,%002016);
+RM %0009%0009%0009}
+RM %0009%0009%0009g.setColor(cur%0020?%0020new%0020Color(0x21E65F)%0020:%0020new%0020Color(0x9BA6B2));
+RM %0009%0009%0009g.drawString(all.get(i).display(i),%002016,%0020plY%0020+%002016%0020+%0020i%0020*%002018);
+RM %0009%0009}
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 111 2 249 4
+CB %0009@Override
+CB %0009public%0020String%0020statusLine()%0020{
+RM %0009%0009return%0020playlist.current().title()%0020+%0020"%0020|%0020"%0020+%0020formatTime(audio.positionSec())
+RM %0009%0009%0009%0009+%0020"%0020|%0020VOL%0020"%0020+%0020(int)%0020Math.round(audio.volume()%0020*%0020100)%0020+%0020"%0025";
+AD %0009%0009Object%0020mixer%0020=%0020invokeIfPresent(audio,%0020"selectedMixerName",%0020new%0020Class<?>[0]);
+AD %0009%0009return%0020playlist.current().title()%0020+%0020"%0020|%0020"%0020+%0020formatTime(audio.positionSec())
+AD %0009%0009%0009%0009+%0020"%0020|%0020VOL%0020"%0020+%0020(int)%0020Math.round(audio.volume()%0020*%0020100)%0020+%0020"%0025"
+AD %0009%0009%0009%0009+%0020(mixer%0020!=%0020null%0020?%0020"%0020|%0020MIXER:"%0020+%0020mixer%0020:%0020"");
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 123 1 263 1
+CB %0009%0009%0009%0009return%0020"SEEK_BUG:%0020seekNormalized(1.5)%0020exceeded%0020durationSec";
+CB %0009%0009%0009}
+RM %0009%0009%0009byte[]%0020playBuf%0020=%0020new%0020byte[SynthAudio.FRAME_SAMPLES%0020*%00202];
+AD %0009%0009%0009byte[]%0020playBuf%0020=%0020new%0020byte[SynthAudio.FRAME_SAMPLES%0020*%00204];
+CA %0009%0009%0009t.play();
+CA %0009%0009%0009t.renderPcmBytes(playBuf,%0020SynthAudio.FRAME_SAMPLES,%00200.25);
+HUNK_END
+HUNK_BEGIN 132 1 272 1
+CB %0009%0009%0009if%0020(!hasSignal)%0020return%0020"AUDIO_BUG:%0020playing%0020PCM%0020buffer%0020is%0020silent";
+CB %0009%0009%0009t.pause();
+RM %0009%0009%0009byte[]%0020pauseBuf%0020=%0020new%0020byte[SynthAudio.FRAME_SAMPLES%0020*%00202];
+AD %0009%0009%0009byte[]%0020pauseBuf%0020=%0020new%0020byte[SynthAudio.FRAME_SAMPLES%0020*%00204];
+CA %0009%0009%0009t.renderPcmBytes(pauseBuf,%0020SynthAudio.FRAME_SAMPLES,%00200.25);
+CA %0009%0009%0009for%0020(byte%0020b%0020:%0020pauseBuf)%0020{
+HUNK_END
+HUNK_BEGIN 159 0 299 9
+CB %0009%0009};
+CB %0009}
+AD ~
+AD %0009private%0020static%0020Object%0020invokeIfPresent(Object%0020target,%0020String%0020name,%0020Class<?>[]%0020types,%0020Object...%0020args)%0020{
+AD %0009%0009try%0020{
+AD %0009%0009%0009Method%0020m%0020=%0020target.getClass().getMethod(name,%0020types);
+AD %0009%0009%0009return%0020m.invoke(target,%0020args);
+AD %0009%0009}%0020catch%0020(Exception%0020ignored)%0020{
+AD %0009%0009%0009return%0020null;
+AD %0009%0009}
+AD %0009}
+CA }
+CA ~
+HUNK_END
+PATCH_END
+KEY 1798096500030 DELETE 35 Playlist.java List;%000A%000Apublic%0020final%0020class%0020Playlist%0020{%000A%0009public%0020record%0020Track(String%0020title,%0020String%0020artist,%0020int%0020bpm,%0020double%0020durationSec)%0020{%000A%0009%0009public%0020String%0020display(int%0020index)%0020{%000A%0009%0009%0009return%0020String.format("%002502d.%0020%0025s%0020-%0020%0025s%0020(%0025d%0020BPM)",%0020index%0020+%00201,%0020title,%0020artist,%0020bpm);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020List<Track>%0020tracks%0020=%0020List.of(%000A%0009%0009%0009new%0020Track("NEON%0020PULSE",%0020"CHIPWAVE",%0020128,%002048.0),%000A%0009%0009%0009new%0020Track("PHOSPHOR%0020DRIFT",%0020"MODTRACK",%0020140,%002054.0),%000A%0009%0009%0009new%0020Track("MIDNIGHT%00208-BIT",%0020"KEYGEN",%0020118,%002062.0)%000A%0009);%000A%0009private%0020int%0020index%0020=%00200;%000A%000A%0009public%0020Track%0020current()%0020{%0020return%0020tracks.get(index);%0020}%000A%0009public%0020int%0020index()%0020{%0020return%0020index;%0020}%000A%0009public%0020List<Track>%0020all()%0020{%0020return%0020tracks;%0020}%000A%0009public%0020Track%0020next()%0020{%0020index%0020=%0020(index%0020+%00201)%0020%0025%0020tracks.size();%0020return%0020current();%0020}%000A%0009public%0020Track%0020prev()%0020{%0020index%0020=%0020(index%0020-%00201%0020+%0020tracks.size())%0020%0025%0020tracks.size();%0020return%0020current();%0020
+KEY 1798096500050 INSERT 35 Playlist.java ArrayList;%000Aimport%0020java.util.LinkedHa
+KEY 1798096500070 INSERT 71 Playlist.java shMap;%000Aimport%0020java.util.List;%000Aimport
+KEY 1798096500090 INSERT 107 Playlist.java %0020java.util.Map;%000Aimport%0020java.util.Ran
+KEY 1798096500110 INSERT 143 Playlist.java dom;%000A%000Apublic%0020final%0020class%0020Playlist%0020{%000A
+KEY 1798096500130 INSERT 179 Playlist.java %0009public%0020record%0020Track(String%0020album,%0020S
+KEY 1798096500150 INSERT 215 Playlist.java tring%0020title,%0020String%0020artist,%0020int%0020bpm,
+KEY 1798096500170 INSERT 251 Playlist.java %0020double%0020durationSec)%0020{%000A%0009%0009public%0020Stri
+KEY 1798096500190 INSERT 287 Playlist.java ng%0020display(int%0020index)%0020{%000A%0009%0009%0009return%0020St
+KEY 1798096500210 INSERT 323 Playlist.java ring.format("%002502d.%0020%0025s%0020-%0020%0025s%0020(%0025d%0020BPM)"
+KEY 1798096500230 INSERT 359 Playlist.java ,%0020index%0020+%00201,%0020title,%0020artist,%0020bpm);%000A%0009%0009
+KEY 1798096500250 INSERT 395 Playlist.java }%000A%0009%0009public%0020String%0020shortDisplay(int%0020i
+KEY 1798096500270 INSERT 431 Playlist.java ndex)%0020{%000A%0009%0009%0009return%0020String.format("%002502
+KEY 1798096500290 INSERT 467 Playlist.java d.%0020%0025s%0020-%0020%0025s",%0020index%0020+%00201,%0020title,%0020artis
+KEY 1798096500310 INSERT 503 Playlist.java t);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020final%0020List<Trac
+KEY 1798096500330 INSERT 539 Playlist.java k>%0020tracks%0020=%0020List.of(%000A%0009%0009%0009new%0020Track("S
+KEY 1798096500350 INSERT 575 Playlist.java YNTHWAVE%0020VOL.%00201",%0020"NEON%0020PULSE",%0020"CHI
+KEY 1798096500370 INSERT 611 Playlist.java PWAVE",%0020128,%002048.0),%000A%0009%0009%0009new%0020Track("SY
+KEY 1798096500390 INSERT 647 Playlist.java NTHWAVE%0020VOL.%00201",%0020"PHOSPHOR%0020DRIFT",%0020"
+KEY 1798096500410 INSERT 683 Playlist.java MODTRACK",%0020140,%002054.0),%000A%0009%0009%0009new%0020Track(
+KEY 1798096500430 INSERT 719 Playlist.java "SYNTHWAVE%0020VOL.%00201",%0020"LASER%0020ARCADE",%0020
+KEY 1798096500450 INSERT 755 Playlist.java "BITCRUSH",%0020132,%002050.0),%000A%0009%0009%0009new%0020Track
+KEY 1798096500470 INSERT 791 Playlist.java ("MODTRACK%0020CLASSICS",%0020"MIDNIGHT%00208-BI
+KEY 1798096500490 INSERT 827 Playlist.java T",%0020"KEYGEN",%0020118,%002062.0),%000A%0009%0009%0009new%0020Tra
+KEY 1798096500510 INSERT 863 Playlist.java ck("MODTRACK%0020CLASSICS",%0020"AMIGA%0020SUNRI
+KEY 1798096500530 INSERT 899 Playlist.java SE",%0020"PROTRACK",%0020124,%002058.0),%000A%0009%0009%0009new%0020
+KEY 1798096500550 INSERT 935 Playlist.java Track("MODTRACK%0020CLASSICS",%0020"CHROME%0020V
+KEY 1798096500570 INSERT 971 Playlist.java ECTOR",%0020"DEMO94",%0020136,%002046.0)%000A%0009);%000A%0009pr
+KEY 1798096500590 INSERT 1007 Playlist.java ivate%0020final%0020Random%0020rng%0020=%0020new%0020Random(
+KEY 1798096500610 INSERT 1043 Playlist.java 1337L);%000A%0009private%0020int%0020index%0020=%00200;%000A%0009pri
+KEY 1798096500630 INSERT 1079 Playlist.java vate%0020boolean%0020shuffle%0020=%0020false;%000A%0009priva
+KEY 1798096500650 INSERT 1115 Playlist.java te%0020boolean%0020repeat%0020=%0020true;%000A%000A%0009public%0020T
+KEY 1798096500670 INSERT 1151 Playlist.java rack%0020current()%0020{%0020return%0020tracks.get(i
+KEY 1798096500690 INSERT 1187 Playlist.java ndex);%0020}%000A%0009public%0020int%0020index()%0020{%0020retur
+KEY 1798096500710 INSERT 1223 Playlist.java n%0020index;%0020}%000A%0009public%0020List<Track>%0020all()
+KEY 1798096500730 INSERT 1259 Playlist.java %0020{%0020return%0020tracks;%0020}%000A%0009public%0020boolean%0020
+KEY 1798096500750 INSERT 1295 Playlist.java isShuffle()%0020{%0020return%0020shuffle;%0020}%000A%0009pub
+KEY 1798096500770 INSERT 1331 Playlist.java lic%0020void%0020setShuffle(boolean%0020on)%0020{%0020sh
+KEY 1798096500790 INSERT 1367 Playlist.java uffle%0020=%0020on;%0020}%000A%0009public%0020boolean%0020isRepe
+KEY 1798096500810 INSERT 1403 Playlist.java at()%0020{%0020return%0020repeat;%0020}%000A%0009public%0020void
+KEY 1798096500830 INSERT 1439 Playlist.java %0020setRepeat(boolean%0020on)%0020{%0020repeat%0020=%0020on
+KEY 1798096500850 INSERT 1475 Playlist.java ;%0020}%000A%000A%0009public%0020Track%0020select(int%0020idx)%0020{
+KEY 1798096500870 INSERT 1511 Playlist.java %000A%0009%0009if%0020(idx%0020>=%00200%0020&&%0020idx%0020<%0020tracks.size
+KEY 1798096500890 INSERT 1547 Playlist.java ())%0020index%0020=%0020idx;%000A%0009%0009return%0020current();
+KEY 1798096500910 INSERT 1583 Playlist.java %000A%0009}%000A%000A%0009public%0020Track%0020next()%0020{%000A%0009%0009if%0020(sh
+KEY 1798096500930 INSERT 1619 Playlist.java uffle%0020&&%0020tracks.size()%0020>%00201)%0020{%000A%0009%0009%0009int
+KEY 1798096500950 INSERT 1655 Playlist.java %0020nextIdx%0020=%0020index;%000A%0009%0009%0009while%0020(nextIdx%0020
+KEY 1798096500970 INSERT 1691 Playlist.java ==%0020index)%0020nextIdx%0020=%0020rng.nextInt(trac
+KEY 1798096500990 INSERT 1727 Playlist.java ks.size());%000A%0009%0009%0009index%0020=%0020nextIdx;%000A%0009%0009}%0020
+KEY 1798096501010 INSERT 1763 Playlist.java else%0020if%0020(index%0020+%00201%0020<%0020tracks.size())%0020
+KEY 1798096501030 INSERT 1799 Playlist.java {%000A%0009%0009%0009index++;%000A%0009%0009}%0020else%0020if%0020(repeat)%0020{
+KEY 1798096501050 INSERT 1835 Playlist.java %000A%0009%0009%0009index%0020=%00200;%000A%0009%0009}%000A%0009%0009return%0020current(
+KEY 1798096501070 INSERT 1871 Playlist.java );%000A%0009}%000A%000A%0009public%0020Track%0020prev()%0020{%000A%0009%0009inde
+KEY 1798096501090 INSERT 1907 Playlist.java x%0020=%0020(index%0020-%00201%0020+%0020tracks.size())%0020%0025%0020tr
+KEY 1798096501110 INSERT 1943 Playlist.java acks.size();%000A%0009%0009return%0020current();%000A%0009}%000A
+KEY 1798096501130 INSERT 1979 Playlist.java %000A%0009public%0020Map<String,%0020List<Integer>>%0020
+KEY 1798096501150 INSERT 2015 Playlist.java byAlbum()%0020{%000A%0009%0009Map<String,%0020List<Integ
+KEY 1798096501170 INSERT 2051 Playlist.java er>>%0020map%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009
+KEY 1798096501190 INSERT 2087 Playlist.java for%0020(int%0020i%0020=%00200;%0020i%0020<%0020tracks.size();%0020i
+KEY 1798096501210 INSERT 2123 Playlist.java ++)%0020{%000A%0009%0009%0009map.computeIfAbsent(tracks.
+KEY 1798096501230 INSERT 2159 Playlist.java get(i).album(),%0020k%0020->%0020new%0020ArrayList<>
+KEY 1798096501250 INSERT 2195 Playlist.java ()).add(i);%000A%0009%0009}%000A%0009%0009return%0020map;%000A%0009
+KEY 1798096501280 DELETE 53 UiLayout.java studio.StudioContext;%000Aimport%0020java.awt.Color;%000Aimport%0020java.util.function.BiConsumer;%000A%000A/**%000A%0020*%0020CompactUi%0020player%0020deck%0020layout%0020for%0020CompactAmp%0020Media%0020Player.%000A%0020*/%000Apublic%0020final%0020class%0020UiLayout%0020{%000A%000A%0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPACTAMP%00202.91";%000A%0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;%000A%0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020224;%000A%0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%002012;%000A%000A%0009public%0020CompactUi.Window%0020buildWindow(StudioContext%0020ctx,%0020CompactUi.Painter%0020canvasPainter,%0020BiConsumer<String,%0020Object>%0020onControl)%0020{%000A%0009%0009CompactUi.Window%0020win%0020=%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_W,%0020WINDOW_H);%000A%0009%0009CompactUi.Canvas%0020viz_canvas%0020=%0020win.canvas(8,%002016,%0020320,%0020120,%0020canvasPainter);%000A%0009%0009CompactUi.Readout%0020lcd_time%0020=%0020win.readout(8,%0020144,%002072,%002016,%0020"00:00").color(new%0020Color(0x21E65F));%000A%0009%0009CompactUi.Readout%0020lcd_track%0020=%0020win.readout(88,%0020144,%0020240,%002016,%0020"01.%0020NEON%0020PULSE%0020(128%0020BPM)").color(new%0020Color(0x21E65F));%000A%0009%0009CompactUi.Slider%0020sld_seek%0020=%0020win.slider(8,%0020168,%0020184,%002016,%00200.000,%0020v%0020->%0020onControl.accept("seek",%00200.000%0020+%0020v%0020*%00201.000));%000A%0009%0009CompactUi.Slider%0020sld_vol%0020=%0020win.slider(200,%0020168,%002064,%002016,%00200.800,%0020v%0020->%0020onControl.accept("volume",%00200.000%0020+%0020v%0020*%00201.000));%000A%0009%0009CompactUi.Slider%0020sld_eq%0020=%0020win.slider(272,%0020168,%002056,%002016,%00200.600,%0020v%0020->%0020onControl.accept("eqBass",%00200.000%0020+%0020v%0020*%00202.000));%000A%0009%0009CompactUi.Button%0020btn_prev%0020=%0020win.button(8,%0020192,%002048,%002016,%0020"PREV",%0020()%0020->%0020onControl.accept("prev",%0020Boolean.TRUE));%000A%0009%0009CompactUi.Button%0020btn_play%0020=%0020win.button(64,%0020192,%002048,%002016,%0020"PLAY",%0020()%0020->%0020onControl.accept("play",%0020Boolean.TRUE));%000A%0009%0009CompactUi.Button%0020btn_pause%0020=%0020win.button(120,%0020192,%002056,%002016,%0020"PAUSE",%0020()%0020->%0020onControl.accept("pause",%0020Boolean.TRUE));%000A%0009%0009CompactUi.Button%0020btn_stop%0020=%0020win.button(184,%0020192,%002048,%002016,%0020"STOP",%0020()%0020->%0020onControl.accept("stop",%0020Boolean.TRUE));%000A%0009%0009CompactUi.Button%0020btn_next%0020=%0020win.button(240,%0020192,%002048,%002016,%0020"NEXT",%0020()%0020->%0020onControl.accept("next",%0020Boolean.TRUE));%000A%0009%0009CompactUi.Button%0020tog_mode%0020=%0020win.toggle(296,%0020192,%002032,%002016,%0020"VIS",%0020true,%0020on%0020->%0020onControl.accept("mode
+KEY 1798096501300 INSERT 53 UiLayout.java java.util.function.BiConsumer;%000A%000A/**%000A
+KEY 1798096501320 INSERT 89 UiLayout.java %0020*%0020Declarative%0020CompactUi%0020layout%0020for%0020
+KEY 1798096501340 INSERT 125 UiLayout.java CompactAmp%0020Media%0020Player.%000A%0020*/%000Apublic%0020
+KEY 1798096501360 INSERT 161 UiLayout.java final%0020class%0020UiLayout%0020{%000A%0009public%0020stati
+KEY 1798096501380 INSERT 197 UiLayout.java c%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPA
+KEY 1798096501400 INSERT 233 UiLayout.java CTAMP%00202.91";%000A%0009public%0020static%0020final%0020in
+KEY 1798096501420 INSERT 269 UiLayout.java t%0020WINDOW_WIDTH%0020=%0020540;%000A%0009public%0020static
+KEY 1798096501440 INSERT 305 UiLayout.java %0020final%0020int%0020WINDOW_HEIGHT%0020=%0020270;%000A%0009pub
+KEY 1798096501460 INSERT 341 UiLayout.java lic%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%0020
+KEY 1798096501480 INSERT 377 UiLayout.java 13;%000A%000A%0009private%0020UiLayout()%0020{}%000A%000A%0009public
+KEY 1798096501500 INSERT 413 UiLayout.java %0020static%0020CompactUi.Window%0020build(BiCon
+KEY 1798096501520 INSERT 449 UiLayout.java sumer<String,%0020Object>%0020onControl)%0020{%000A%0009
+KEY 1798096501540 INSERT 485 UiLayout.java %0009CompactUi.Window%0020win%0020=%0020CompactUi.wi
+KEY 1798096501560 INSERT 521 UiLayout.java ndow(WINDOW_TITLE,%0020WINDOW_WIDTH,%0020WIN
+KEY 1798096501580 INSERT 557 UiLayout.java DOW_HEIGHT);%000A%0009%0009CompactUi.Readout%0020lcd
+KEY 1798096501600 INSERT 593 UiLayout.java _time%0020=%0020win.readout(8,%002024,%002072,%002024,%0020"
+KEY 1798096501620 INSERT 629 UiLayout.java 00:00");%000A%0009%0009CompactUi.Readout%0020lcd_tra
+KEY 1798096501640 INSERT 665 UiLayout.java ck%0020=%0020win.readout(88,%002024,%0020240,%002024,%0020"0
+KEY 1798096501660 INSERT 701 UiLayout.java 1.%0020NEON%0020PULSE%0020-%0020CHIPWAVE");%000A%0009%0009Compac
+KEY 1798096501680 INSERT 737 UiLayout.java tUi.Slider%0020sld_seek%0020=%0020win.slider(8,%0020
+KEY 1798096501700 INSERT 773 UiLayout.java 168,%0020184,%002016,%00200.000,%0020v%0020->%0020onControl.
+KEY 1798096501720 INSERT 809 UiLayout.java accept("seek",%00200.000%0020+%0020v%0020*%00201.000));%000A
+KEY 1798096501740 INSERT 845 UiLayout.java %0009%0009CompactUi.Slider%0020sld_vol%0020=%0020win.sli
+KEY 1798096501760 INSERT 881 UiLayout.java der(200,%0020168,%002064,%002016,%00200.800,%0020v%0020->%0020on
+KEY 1798096501780 INSERT 917 UiLayout.java Control.accept("volume",%00200.000%0020+%0020v%0020*
+KEY 1798096501800 INSERT 953 UiLayout.java %00201.000));%000A%0009%0009CompactUi.Slider%0020sld_bal
+KEY 1798096501820 INSERT 989 UiLayout.java %0020=%0020win.slider(272,%0020168,%002056,%002016,%00200.50
+KEY 1798096501840 INSERT 1025 UiLayout.java 0,%0020v%0020->%0020onControl.accept("balance",%0020
+KEY 1798096501860 INSERT 1061 UiLayout.java -1.000%0020+%0020v%0020*%00202.000));%000A%0009%0009CompactUi.Bu
+KEY 1798096501880 INSERT 1097 UiLayout.java tton%0020btn_prev%0020=%0020win.button(8,%0020192,%00204
+KEY 1798096501900 INSERT 1133 UiLayout.java 0,%002016,%0020"PREV",%0020()%0020->%0020onControl.accep
+KEY 1798096501920 INSERT 1169 UiLayout.java t("prev",%0020Boolean.TRUE));%000A%0009%0009CompactU
+KEY 1798096501940 INSERT 1205 UiLayout.java i.Button%0020btn_play%0020=%0020win.button(52,%00201
+KEY 1798096501960 INSERT 1241 UiLayout.java 92,%002040,%002016,%0020"PLAY",%0020()%0020->%0020onControl.
+KEY 1798096501980 INSERT 1277 UiLayout.java accept("play",%0020Boolean.TRUE));%000A%0009%0009Com
+KEY 1798096502000 INSERT 1313 UiLayout.java pactUi.Button%0020btn_pause%0020=%0020win.button
+KEY 1798096502020 INSERT 1349 UiLayout.java (96,%0020192,%002044,%002016,%0020"PAUSE",%0020()%0020->%0020onC
+KEY 1798096502040 INSERT 1385 UiLayout.java ontrol.accept("pause",%0020Boolean.TRUE)
+KEY 1798096502060 INSERT 1421 UiLayout.java );%000A%0009%0009CompactUi.Button%0020btn_stop%0020=%0020win
+KEY 1798096502080 INSERT 1457 UiLayout.java .button(144,%0020192,%002040,%002016,%0020"STOP",%0020()
+KEY 1798096502100 INSERT 1493 UiLayout.java %0020->%0020onControl.accept("stop",%0020Boolean
+KEY 1798096502120 INSERT 1529 UiLayout.java .TRUE));%000A%0009%0009CompactUi.Button%0020btn_next
+KEY 1798096502140 INSERT 1565 UiLayout.java %0020=%0020win.button(188,%0020192,%002040,%002016,%0020"NEX
+KEY 1798096502160 INSERT 1601 UiLayout.java T",%0020()%0020->%0020onControl.accept("next",%0020B
+KEY 1798096502180 INSERT 1637 UiLayout.java oolean.TRUE));%000A%0009%0009CompactUi.Button%0020to
+KEY 1798096502200 INSERT 1673 UiLayout.java g_mode%0020=%0020win.toggle(236,%0020192,%002030,%002016
+KEY 1798096502220 INSERT 1709 UiLayout.java ,%0020"VIS",%0020true,%0020on%0020->%0020onControl.accep
+KEY 1798096502240 INSERT 1745 UiLayout.java t("mode",%0020on));%000A%0009%0009CompactUi.Button%0020t
+KEY 1798096502260 INSERT 1781 UiLayout.java og_eq%0020=%0020win.toggle(270,%0020192,%002026,%002016,
+KEY 1798096502280 INSERT 1817 UiLayout.java %0020"EQ",%0020true,%0020on%0020->%0020onControl.accept(
+KEY 1798096502300 INSERT 1853 UiLayout.java "eqPanel",%0020on));%000A%0009%0009CompactUi.Button%0020
+KEY 1798096502320 INSERT 1889 UiLayout.java tog_pl%0020=%0020win.toggle(300,%0020192,%002026,%002016
+KEY 1798096502340 INSERT 1925 UiLayout.java ,%0020"PL",%0020true,%0020on%0020->%0020onControl.accept
+KEY 1798096502360 INSERT 1961 UiLayout.java ("plPanel
+KEY 1798096502390 DELETE 25 WinampApp.java studio.StudioApp;%000Aimport%0020studio.StudioContext;%000Aimport%0020java.awt.Color;%000Aimport%0020java.awt.Font;%000Aimport%0020java.awt.GradientPaint;%000Aimport%0020java.awt.Graphics2D;%000Aimport%0020java.util.List;%000A%000Apublic%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{%000A%0009private%0020StudioContext%0020ctx;%000A%0009private%0020SynthAudio%0020audio;%000A%0009private%0020Playlist%0020playlist;%000A%0009private%0020Visualizer%0020visualizer;%000A%0009private%0020int%0020ticks%0020=%00200;%000A%000A%0009@Override%000A%0009public%0020void%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009this.audio%0020=%0020new%0020SynthAudio();%000A%0009%0009this.playlist%0020=%0020new%0020Playlist();%000A%0009%0009this.visualizer%0020=%0020new%0020Visualizer();%000A%0009%0009this.audio.selectTrack(0,%0020playlist.current().durationSec());%000A%0009%0009this.ticks%0020=%00200;%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020onControl(String%0020id,%0020Object%0020value)%0020{%000A%0009%0009switch%0020(id)%0020{%000A%0009%0009%0009case%0020"play"%0020->%0020audio.play();%000A%0009%0009%0009case%0020"pause"%0020->%0020audio.pause();%000A%0009%0009%0009case%0020"stop"%0020->%0020audio.stop();%000A%0009%0009%0009case%0020"next"%0020->%0020{%0020Playlist.Track%0020t%0020=%0020playlist.next();%0020audio.selectTrack(playlist.index(),%0020t.durationSec());%0020audio.play();%0020}%000A%0009%0009%0009case%0020"prev"%0020->%0020{%0020Playlist.Track%0020t%0020=%0020playlist.prev();%0020audio.selectTrack(playlist.index(),%0020t.durationSec());%0020audio.play();%0020}%000A%0009%0009%0009case%0020"seek"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.seekNormalized(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"volume"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setVolume(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"eqBass"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setEqBass(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"mode"%0020->%0020visualizer.setSpectrumMode(Boolean.TRUE.equals(value));%000A%0009%0009%0009default%0020->%0020{%0020}%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020step(double%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009%0009audio.step(dt);%000A%0009%0009visualizer.update(audio.pcmFrame(),%0020dt);%000A%0009%0009if%0020(ctx%0020!=%0020null)%0020{%000A%0009%0009%0009ctx.setReadout("lcd_time",%0020formatTime(audio.positionSec()));%000A%0009%0009%0009ctx.setReadout("lcd_track",%0020playlist.current().display(playlist.index()));%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setPaint(new%0020GradientPaint(0,%00200,%0020new%0020Color(0x2B3038),%00200,%0020h,%0020new%0020Color(0x181B21)));%000A%0009%0009g.fillRect(0,%00200,%0020w,%0020h);%000A%000A%0009%0009//%0020Top%0020LCD%0020deck%0020bar%000A%0009%0009g.setColor(new%0020Color(0x050906));%000A%0009%0009g.fillRect(8,%00208,%0020w%0020-%002016,%002036);%000A%0009%0009g.setColor(new%0020Color(0x4F5866));%000A%0009%0009g.drawRect(8,%00208,%0020w%0020-%002016,%002036);%000A%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002016));%000A%0009%0009g.setColor(new%0020Color(0x21E65F));%000A%0009%0009g.drawString(formatTime(audio.positionSec()),%002016,%002031);%000A%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString(playlist.current().display(playlist.index()),%002088,%002022);%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));%000A%0009%0009g.setColor(new%0020Color(0xF2C230));%000A%0009%0009g.drawString((audio.isPlaying()%0020?%0020"PLAYING"%0020:%0020"PAUSED")%000A%0009%0009%0009%0009+%0020"%0020%0020VOL:"%0020+%0020(int)%0020Math.round(audio.volume()%0020*%0020100)%0020+%0020"%0025%0020%0020"%000A%0009%0009%0009%0009+%0020(visualizer.isSpectrumMode()%0020?%0020"SPECTRUM"%0020:%0020"SCOPE"),%002088,%002037);%000A%000A%0009%0009//%0020Live%0020Visualizer%000A%0009%0009int%0020vizY%0020=%002052;%000A%0009%0009int%0020vizH%0020=%0020Math.max(80,%0020h%0020-%0020140);%000A%0009%0009visualizer.render(g,%00208,%0020vizY,%0020w%0020-%002016,%0020vizH,%0020audio.pcmFrame());%000A%0009%0009g.setColor(new%0020Color(0x4F5866));%000A%0009%0009g.drawRect(8,%0020vizY,%0020w%0020-%002016,%0020vizH);%000A%000A%0009%0009//%0020Playlist%0020box%000A%0009%0009int%0020plY%0020=%0020vizY%0020+%0020vizH%0020+%00208;%000A%0009%0009int%0020plH%0020=%0020h%0020-%0020plY%0020-%00208;%000A%0009%0009g.setColor(new%0020Color(0x060A08));%000A%0009%0009g.fillRect(8,%0020plY,%0020w%0020-%002016,%0020plH);%000A%0009%0009g.setColor(new%0020Color(0x4F5866));%000A%0009%0009g.drawRect(8,%0020plY,%0020w%0020-%002016,%0020plH);%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));%000A%0009%0009List<Playlist.Track>%0020all%0020=%0020playlist.all();%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020all.size();%0020i++)%0020{%000A%0009%0009%0009boolean%0020cur%0020=%0020i%0020==%0020playlist.index();%000A%0009%0009%0009if%0020(cur)%0020{%000A%0009%0009%0009%0009g.setColor(new%0020Color(0x1D3B66));%000A%0009%0009%0009%0009g.fillRect(10,%0020plY%0020+%00204%0020+%0020i%0020*%002018,%0020w%0020-%002020,%002016);%000A%0009%0009%0009}%000A%0009%0009%0009g.setColor(cur%0020?%0020new%0020Color(0x21E65F)%0020:%0020new%0020Color(0x9BA6B2));%000A%0009%0009%0009g.drawString(all.get(i).display(i),%002016,%0020plY%0020+%002016%0020+%0020i%0020*%002018);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020String%0020formatTime(double%0020sec)%0020{%000A%0009%0009int%0020s%0020=%0020Math.max(0,%0020(int)%0020Math.floor(sec));%000A%0009%0009return%0020String.format("%002502d:%002502d",%0020s%0020/%002060,%0020s%0020%0025%002060);%000A%0009}%000A%000A%0009@Override%000A%0009public%0020String%0020statusLine()%0020{%000A%0009%0009return%0020playlist.current().title()%0020+%0020"%0020|%0020"%0020+%0020formatTime(audio.positionSec())%000A%0009%0009%0009%0009+%0020"%0020|%0020VOL%0020"%0020+%0020(int)%0020Math.round(audio.volume()%0020*%0020100)%0020+%0020"%0025";%000A%0009}%000A%000A%0009@Override%000A%0009public%0020String%0020selfCheck()%0020{%000A%0009%0009SynthAudio%0020t%0020=%0020new%0020SynthAudio();%000A%0009%0009try%0020{%000A%0009%0009%0009t.seekNormalized(1.5);%000A%0009%0009%0009if%0020(t.positionSec()%0020>%0020t.durationSec())%0020{%000A%0009%0009%0009%0009return%0020"SEEK_BUG:%0020seekNormalized(1.5)%0020exceeded%0020durationSec";%000A%0009%0009%0009}%000A%0009%0009%0009byte[]%0020playBuf%0020=%0020new%0020byte[SynthAudio.FRAME_SAMPLES%0020*%00202];%000A%0009%0009%0009t.play();%000A%0009%0009%0009t.renderPcmBytes(playBuf,%0020SynthAudio.FRAME_SAMPLES,%00200.25);%000A%0009%0009%0009boolean%0020hasSignal%0020=%0020false;%000A%0009%0009%0009for%0020(byte%0020b%0020:%0020playBuf)%0020{%000A%0009%0009%0009%0009if%0020(b%0020!=%00200)%0020{%0020hasSignal%0020=%0020true;%0020break;%0020}%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(!hasSignal)%0020return%0020"AUDIO_BUG:%0020playing%0020PCM%0020buffer%0020is%0020silent";%000A%0009%0009%0009t.pause();%000A%0009%0009%0009byte[]%0020pauseBuf%0020=%0020new%0020byte[SynthAudio.FRAME_SAMPLES%0020*%00202];%000A%0009%0009%0009t.renderPcmBytes(pauseBuf,%0020SynthAudio.FRAME_SAMPLES,%00200.25);%000A%0009%0009%0009for%0020(byte%0020b%0020:%0020pauseBuf)%0020{%000A%0009%0009%0009%0009if%0020(b%0020!=%00200)%0020return%0020"AUDIO_BUG:%0020paused%0020PCM%0020buffer%0020is%0020non-zero";%000A%0009%0009%0009}%000A%0009%0009%0009return%0020null;%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009t.close();%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020dispose()%0020{%000A%0009%0009if%0020(audio%0020!=%0020null)%0020{%000A%0009%0009%0009audio.close();%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020double%0020metric(String%0020key)%0020{%000A%0009%0009return%0020switch%0020(key)%0020{%000A%0009%0009%0009case%0020"ticks"%0020->%0020ticks;%000A%0009%0009%0009case%0020"volume"%0020->%0020audio.volume();%000A%0009%0009%0009case%0020"track"%0020->%0020playlist.index();%000A%0009%0009%0009default%0020->%0020Double.NaN;%000A%0009%0009};
+KEY 1798096502410 INSERT 25 WinampApp.java compactui.CompactUi;%000Aimport%0020studio.S
+KEY 1798096502430 INSERT 61 WinampApp.java tudioApp;%000Aimport%0020studio.StudioContex
+KEY 1798096502450 INSERT 97 WinampApp.java t;%000A%000Aimport%0020javax.swing.JComponent;%000Ai
+KEY 1798096502470 INSERT 133 WinampApp.java mport%0020javax.swing.SwingConstants;%000Aim
+KEY 1798096502490 INSERT 169 WinampApp.java port%0020java.awt.Color;%000Aimport%0020java.awt
+KEY 1798096502510 INSERT 205 WinampApp.java .Dimension;%000Aimport%0020java.awt.Font;%000Aim
+KEY 1798096502530 INSERT 241 WinampApp.java port%0020java.awt.GradientPaint;%000Aimport%0020
+KEY 1798096502550 INSERT 277 WinampApp.java java.awt.Graphics2D;%000Aimport%0020java.lan
+KEY 1798096502570 INSERT 313 WinampApp.java g.reflect.Method;%000Aimport%0020java.util.A
+KEY 1798096502590 INSERT 349 WinampApp.java rrayList;%000Aimport%0020java.util.List;%000Aimp
+KEY 1798096502610 INSERT 385 WinampApp.java ort%0020java.util.Map;%000A%000Apublic%0020final%0020cla
+KEY 1798096502630 INSERT 421 WinampApp.java ss%0020WinampApp%0020implements%0020StudioApp%0020{%000A
+KEY 1798096502650 INSERT 457 WinampApp.java %0009private%0020static%0020final%0020String[]%0020EQ_LA
+KEY 1798096502670 INSERT 493 WinampApp.java BELS%0020=%0020{"60",%0020"170",%0020"310",%0020"600",%0020"
+KEY 1798096502690 INSERT 529 WinampApp.java 1K",%0020"3K",%0020"6K",%0020"12K",%0020"14K",%0020"16K"
+KEY 1798096502710 INSERT 565 WinampApp.java };%000A%0009private%0020static%0020final%0020String[]%0020PR
+KEY 1798096502730 INSERT 601 WinampApp.java ESET_NAMES%0020=%0020{"FLAT",%0020"ROCK",%0020"BASS"
+KEY 1798096502750 INSERT 637 WinampApp.java ,%0020"TECHNO",%0020"SOFT"};%000A%0009private%0020static
+KEY 1798096502770 INSERT 673 WinampApp.java %0020final%0020double[][]%0020PRESET_GAINS%0020=%0020{%000A%0009
+KEY 1798096502790 INSERT 709 WinampApp.java %0009%0009{1.0,%00201.0,%00201.0,%00201.0,%00201.0,%00201.0,%00201.0
+KEY 1798096502810 INSERT 745 WinampApp.java ,%00201.0,%00201.0,%00201.0},%000A%0009%0009%0009{1.5,%00201.3,%00200.9,
+KEY 1798096502830 INSERT 781 WinampApp.java %00200.8,%00200.9,%00201.1,%00201.4,%00201.5,%00201.5,%00201.4},
+KEY 1798096502850 INSERT 817 WinampApp.java %000A%0009%0009%0009{1.8,%00201.7,%00201.4,%00201.1,%00200.9,%00200.9,%00201
+KEY 1798096502870 INSERT 853 WinampApp.java .0,%00201.0,%00201.0,%00201.0},%000A%0009%0009%0009{1.6,%00201.4,%00201.
+KEY 1798096502890 INSERT 889 WinampApp.java 1,%00200.8,%00200.8,%00201.0,%00201.3,%00201.5,%00201.6,%00201.5
+KEY 1798096502910 INSERT 925 WinampApp.java },%000A%0009%0009%0009{1.1,%00201.1,%00201.0,%00201.0,%00200.9,%00200.8,
+KEY 1798096502930 INSERT 961 WinampApp.java %00200.7,%00200.7,%00200.6,%00200.6}%000A%0009};%000A%000A%0009private%0020S
+KEY 1798096502950 INSERT 997 WinampApp.java tudioContext%0020ctx;%000A%0009private%0020SynthAudi
+KEY 1798096502970 INSERT 1033 WinampApp.java o%0020audio;%000A%0009private%0020Playlist%0020playlist;
+KEY 1798096502990 INSERT 1069 WinampApp.java %000A%0009private%0020Visualizer%0020visualizer;%000A%0009pr
+KEY 1798096503010 INSERT 1105 WinampApp.java ivate%0020int%0020ticks%0020=%00200;%000A%0009private%0020int%0020pr
+KEY 1798096503030 INSERT 1141 WinampApp.java esetIdx%0020=%00200;%000A%000A%0009//%0020Composable%0020magneti
+KEY 1798096503050 INSERT 1177 WinampApp.java cally%0020dockable%0020panels%000A%0009private%0020Compa
+KEY 1798096503070 INSERT 1213 WinampApp.java ctUi.DockDesktop%0020desktop;%000A%0009private%0020C
+KEY 1798096503090 INSERT 1249 WinampApp.java ompactUi.DockPanel%0020mainPanel;%000A%0009priva
+KEY 1798096503110 INSERT 1285 WinampApp.java te%0020CompactUi.DockPanel%0020eqPanel;%000A%0009pri
+KEY 1798096503130 INSERT 1321 WinampApp.java vate%0020CompactUi.DockPanel%0020plPanel;%000A%0009p
+KEY 1798096503150 INSERT 1357 WinampApp.java rivate%0020CompactUi.Readout%0020timeReadout
+KEY 1798096503170 INSERT 1393 WinampApp.java ;%000A%0009private%0020CompactUi.Readout%0020trackRe
+KEY 1798096503190 INSERT 1429 WinampApp.java adout;%000A%0009private%0020CompactUi.Readout%0020pr
+KEY 1798096503210 INSERT 1465 WinampApp.java esetReadout;%000A%0009private%0020CompactUi.Slid
+KEY 1798096503230 INSERT 1501 WinampApp.java er%0020seekSlider;%000A%0009private%0020CompactUi.Bu
+KEY 1798096503250 INSERT 1537 WinampApp.java tton%0020eqToggleBtn;%000A%0009private%0020CompactUi
+KEY 1798096503270 INSERT 1573 WinampApp.java .Button%0020plToggleBtn;%000A%0009private%0020Compac
+KEY 1798096503290 INSERT 1609 WinampApp.java tUi.TreeView<Integer>%0020playlistTree;%000A
+KEY 1798096503310 INSERT 1645 WinampApp.java %0009private%0020final%0020List<CompactUi.Slider
+KEY 1798096503330 INSERT 1681 WinampApp.java >%0020eqSliders%0020=%0020new%0020ArrayList<>();%000A%000A%0009@
+KEY 1798096503350 INSERT 1717 WinampApp.java Override%000A%0009public%0020void%0020init(StudioCon
+KEY 1798096503370 INSERT 1753 WinampApp.java text%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009this
+KEY 1798096503390 INSERT 1789 WinampApp.java .audio%0020=%0020new%0020SynthAudio();%000A%0009%0009this.pl
+KEY 1798096503410 INSERT 1825 WinampApp.java aylist%0020=%0020new%0020Playlist();%000A%0009%0009this.visu
+KEY 1798096503430 INSERT 1861 WinampApp.java alizer%0020=%0020new%0020Visualizer();%000A%0009%0009this.au
+KEY 1798096503450 INSERT 1897 WinampApp.java dio.selectTrack(0,%0020playlist.current(
+KEY 1798096503470 INSERT 1933 WinampApp.java ).durationSec());%000A%0009%0009this.ticks%0020=%00200;%000A
+KEY 1798096503490 INSERT 1969 WinampApp.java %0009%0009buildDockableUi();%000A%0009}%000A%000A%0009private%0020vo
+KEY 1798096503510 INSERT 2005 WinampApp.java id%0020buildDockableUi()%0020{%000A%0009%0009desktop%0020=%0020C
+KEY 1798096503530 INSERT 2041 WinampApp.java ompactUi.dockDesktop();%000A%0009%0009desktop.se
+KEY 1798096503550 INSERT 2077 WinampApp.java tPreferredSize(new%0020Dimension(540,%002027
+KEY 1798096503570 INSERT 2113 WinampApp.java 0));%000A%000A%0009%0009//%00201)%0020Primary%0020Anchor%0020Panel:%0020
+KEY 1798096503590 INSERT 2149 WinampApp.java Main%0020Player%000A%0009%0009mainPanel%0020=%0020desktop.ad
+KEY 1798096503610 INSERT 2185 WinampApp.java dPanel("main",%0020"COMPACTAMP%00202.91",%00206,
+KEY 1798096503630 INSERT 2221 WinampApp.java %00206,%0020268,%0020136,%0020true);%000A%0009%0009timeReadout%0020=
+KEY 1798096503650 INSERT 2257 WinampApp.java %0020mainPanel.readout(8,%002022,%002066,%002024,%0020"0
+KEY 1798096503670 INSERT 2293 WinampApp.java 0:00");%000A%0009%0009trackReadout%0020=%0020mainPanel.r
+KEY 1798096503690 INSERT 2329 WinampApp.java eadout(80,%002022,%0020180,%002024,%0020playlist.cur
+KEY 1798096503710 INSERT 2365 WinampApp.java rent().shortDisplay(0));%000A%0009%0009mainPanel
+KEY 1798096503730 INSERT 2401 WinampApp.java .canvas(8,%002050,%0020128,%002038,%0020(g,%0020w,%0020h)%0020->
+KEY 1798096503750 INSERT 2437 WinampApp.java %0020visualizer.render(g,%00200,%00200,%0020w,%0020h,%0020au
+KEY 1798096503770 INSERT 2473 WinampApp.java dio.pcmFrame()));%000A%000A%0009%0009mainPanel.label
+KEY 1798096503790 INSERT 2509 WinampApp.java (142,%002050,%002040,%0020"VOL");%000A%0009%0009mainPanel.sl
+KEY 1798096503810 INSERT 2545 WinampApp.java ider(170,%002050,%002090,%002012,%0020audio.volume()
+KEY 1798096503830 INSERT 2581 WinampApp.java ,%0020v%0020->%0020onControl("volume",%0020v));%000A%0009%0009ma
+KEY 1798096503850 INSERT 2617 WinampApp.java inPanel.label(142,%002066,%002040,%0020"BAL");%000A%0009
+KEY 1798096503870 INSERT 2653 WinampApp.java %0009mainPanel.slider(170,%002066,%002090,%002012,%00200
+KEY 1798096503890 INSERT 2689 WinampApp.java .5,%0020v%0020->%0020onControl("balance",%0020-1.0%0020+
+KEY 1798096503910 INSERT 2725 WinampApp.java %0020v%0020*%00202.0));%000A%0009%0009eqToggleBtn%0020=%0020mainPane
+KEY 1798096503930 INSERT 2761 WinampApp.java l.toggle(142,%002080,%002036,%002012,%0020"EQ",%0020true
+KEY 1798096503950 INSERT 2797 WinampApp.java ,%0020on%0020->%0020onControl("eqPanel",%0020on));%000A%0009
+KEY 1798096503970 INSERT 2833 WinampApp.java %0009plToggleBtn%0020=%0020mainPanel.toggle(182,
+KEY 1798096503990 INSERT 2869 WinampApp.java %002080,%002036,%002012,%0020"PL",%0020true,%0020on%0020->%0020onCon
+KEY 1798096504010 INSERT 2905 WinampApp.java trol("plPanel",%0020on));%000A%0009%0009mainPanel.to
+KEY 1798096504030 INSERT 2941 WinampApp.java ggle(222,%002080,%002038,%002012,%0020"VIS",%0020true,%0020o
+KEY 1798096504050 INSERT 2977 WinampApp.java n%0020->%0020onControl("mode",%0020on));%000A%000A%0009%0009seek
+KEY 1798096504070 INSERT 3013 WinampApp.java Slider%0020=%0020mainPanel.slider(8,%002096,%0020252
+KEY 1798096504090 INSERT 3049 WinampApp.java ,%002012,%00200.0,%0020v%0020->%0020onControl("seek",%0020v)
+KEY 1798096504110 INSERT 3085 WinampApp.java );%000A%000A%0009%0009mainPanel.button(8,%0020113,%002036,%00201
+KEY 1798096504130 INSERT 3121 WinampApp.java 6,%0020"|<",%0020()%0020->%0020onControl("prev",%0020Boo
+KEY 1798096504150 INSERT 3157 WinampApp.java lean.TRUE));%000A%0009%0009mainPanel.button(48,%0020
+KEY 1798096504170 INSERT 3193 WinampApp.java 113,%002044,%002016,%0020"PLAY",%0020()%0020->%0020onControl
+KEY 1798096504190 INSERT 3229 WinampApp.java ("play",%0020Boolean.TRUE));%000A%0009%0009mainPanel
+KEY 1798096504210 INSERT 3265 WinampApp.java .button(96,%0020113,%002046,%002016,%0020"PAUSE",%0020()
+KEY 1798096504230 INSERT 3301 WinampApp.java %0020->%0020onControl("pause",%0020Boolean.TRUE)
+KEY 1798096504250 INSERT 3337 WinampApp.java );%000A%0009%0009mainPanel.button(146,%0020113,%002042,%0020
+KEY 1798096504270 INSERT 3373 WinampApp.java 16,%0020"STOP",%0020()%0020->%0020onControl("stop",%0020
+KEY 1798096504290 INSERT 3409 WinampApp.java Boolean.TRUE));%000A%0009%0009mainPanel.button(1
+KEY 1798096504310 INSERT 3445 WinampApp.java 92,%0020113,%002036,%002016,%0020">|",%0020()%0020->%0020onContr
+KEY 1798096504330 INSERT 3481 WinampApp.java ol("next",%0020Boolean.TRUE));%000A%0009%0009mainPan
+KEY 1798096504350 INSERT 3517 WinampApp.java el.label(232,%0020116,%002032,%0020"44K",%0020SwingC
+KEY 1798096504370 INSERT 3553 WinampApp.java onstants.RIGHT);%000A%000A%0009%0009//%00202)%0020Secondary%0020
+KEY 1798096504390 INSERT 3589 WinampApp.java Dockable%0020Panel:%002010-Band%0020Graphic%0020Equa
+KEY 1798096504410 INSERT 3625 WinampApp.java lizer%0020(magnetically%0020docked%0020below%0020Mai
+KEY 1798096504430 INSERT 3661 WinampApp.java n)%000A%0009%0009eqPanel%0020=%0020desktop.addPanel("eq"
+KEY 1798096504450 INSERT 3697 WinampApp.java ,%0020"EQUALIZER",%00206,%0020142,%0020268,%0020114,%0020fal
+KEY 1798096504470 INSERT 3733 WinampApp.java se);%000A%0009%0009eqPanel.dockBelow(mainPanel);
+KEY 1798096504490 INSERT 3769 WinampApp.java %000A%0009%0009eqPanel.onVisibilityChange(vis%0020->
+KEY 1798096504510 INSERT 3805 WinampApp.java %0020{%0020if%0020(eqToggleBtn%0020!=%0020null)%0020eqToggle
+KEY 1798096504530 INSERT 3841 WinampApp.java Btn.on(vis);%0020});%000A%0009%0009eqPanel.toggle(8,
+KEY 1798096504550 INSERT 3877 WinampApp.java %002022,%002034,%002014,%0020"ON",%0020true,%0020on%0020->%0020onCon
+KEY 1798096504570 INSERT 3913 WinampApp.java trol("eqEnabled",%0020on));%000A%0009%0009eqPanel.bu
+KEY 1798096504590 INSERT 3949 WinampApp.java tton(46,%002022,%002058,%002014,%0020"PRESET",%0020()%0020->
+KEY 1798096504610 INSERT 3985 WinampApp.java %0020onControl("eqPreset",%0020Boolean.TRUE)
+KEY 1798096504630 INSERT 4021 WinampApp.java );%000A%0009%0009presetReadout%0020=%0020eqPanel.readout
+KEY 1798096504650 INSERT 4057 WinampApp.java (108,%002022,%0020152,%002014,%0020"FLAT");%000A%000A%0009%0009eqSli
+KEY 1798096504670 INSERT 4093 WinampApp.java ders.clear();%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020
+KEY 1798096504690 INSERT 4129 WinampApp.java 10;%0020i++)%0020{%000A%0009%0009%0009final%0020int%0020band%0020=%0020i;%000A%0009%0009
+KEY 1798096504710 INSERT 4165 WinampApp.java %0009int%0020sx%0020=%002010%0020+%0020i%0020*%002025;%000A%0009%0009%0009CompactUi.
+KEY 1798096504730 INSERT 4201 WinampApp.java Slider%0020sl%0020=%0020eqPanel.slider(sx,%002040,%00201
+KEY 1798096504750 INSERT 4237 WinampApp.java 4,%002054,%00200.5,%0020v%0020->%0020applyEqBand(band,%0020v
+KEY 1798096504770 INSERT 4273 WinampApp.java %0020*%00202.0));%000A%0009%0009%0009eqSliders.add(sl);%000A%0009%0009%0009e
+KEY 1798096504790 INSERT 4309 WinampApp.java qPanel.label(sx%0020-%00204,%002096,%002024,%0020EQ_LABE
+KEY 1798096504810 INSERT 4345 WinampApp.java LS[i],%0020SwingConstants.CENTER);%000A%0009%0009}%000A%000A
+KEY 1798096504830 INSERT 4381 WinampApp.java %0009%0009//%00203)%0020Secondary%0020Dockable%0020Panel:%0020Pl
+KEY 1798096504850 INSERT 4417 WinampApp.java aylist%0020with%0020real%0020TreeView%0020(magnetica
+KEY 1798096504870 INSERT 4453 WinampApp.java lly%0020docked%0020right%0020of%0020Main)%000A%0009%0009plPanel%0020
+KEY 1798096504890 INSERT 4489 WinampApp.java =%0020desktop.addPanel("pl",%0020"PLAYLIST",
+KEY 1798096504910 INSERT 4525 WinampApp.java %0020274,%00206,%0020250,%0020250,%0020false);%000A%0009%0009plPanel
+KEY 1798096504930 INSERT 4561 WinampApp.java .dockRight(mainPanel);%000A%0009%0009plPanel.onV
+KEY 1798096504950 INSERT 4597 WinampApp.java isibilityChange(vis%0020->%0020{%0020if%0020(plToggl
+KEY 1798096504970 INSERT 4633 WinampApp.java eBtn%0020!=%0020null)%0020plToggleBtn.on(vis);%0020}
+KEY 1798096504990 INSERT 4669 WinampApp.java );%000A%000A%0009%0009playlistTree%0020=%0020plPanel.tree(8,
+KEY 1798096505010 INSERT 4705 WinampApp.java %002022,%0020234,%0020198,%0020node%0020->%0020{%000A%0009%0009%0009if%0020(node
+KEY 1798096505030 INSERT 4741 WinampApp.java %0020!=%0020null%0020&&%0020node.value%0020!=%0020null)%0020{%000A%0009%0009
+KEY 1798096505050 INSERT 4777 WinampApp.java %0009%0009selectAndPlayTrack(node.value);%000A%0009%0009
+KEY 1798096505070 INSERT 4813 WinampApp.java %0009}%000A%0009%0009});%000A%0009%0009playlistTree.onActivate(n
+KEY 1798096505090 INSERT 4849 WinampApp.java ode%0020->%0020{%000A%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node
+KEY 1798096505110 INSERT 4885 WinampApp.java .value%0020!=%0020null)%0020{%000A%0009%0009%0009%0009selectAndPlayT
+KEY 1798096505130 INSERT 4921 WinampApp.java rack(node.value);%000A%0009%0009%0009}%000A%0009%0009});%000A%0009%0009popul
+KEY 1798096505150 INSERT 4957 WinampApp.java atePlaylistTree();%000A%000A%0009%0009plPanel.toggle
+KEY 1798096505170 INSERT 4993 WinampApp.java (8,%0020226,%002048,%002016,%0020"SHUF",%0020playlist.is
+KEY 1798096505190 INSERT 5029 WinampApp.java Shuffle(),%0020on%0020->%0020onControl("shuffle"
+KEY 1798096505210 INSERT 5065 WinampApp.java ,%0020on));%000A%0009%0009plPanel.toggle(60,%0020226,%002044
+KEY 1798096505230 INSERT 5101 WinampApp.java ,%002016,%0020"REP",%0020playlist.isRepeat(),%0020on
+KEY 1798096505250 INSERT 5137 WinampApp.java %0020->%0020onControl("repeat",%0020on));%000A%0009%0009plPa
+KEY 1798096505270 INSERT 5173 WinampApp.java nel.button(108,%0020226,%002062,%002016,%0020"PLAY%0020S
+KEY 1798096505290 INSERT 5209 WinampApp.java EL",%0020()%0020->%0020{%000A%0009%0009%0009Integer%0020sel%0020=%0020playli
+KEY 1798096505310 INSERT 5245 WinampApp.java stTree.selectedValue();%000A%0009%0009%0009if%0020(sel%0020!
+KEY 1798096505330 INSERT 5281 WinampApp.java =%0020null)%0020selectAndPlayTrack(sel);%000A%0009%0009}
+KEY 1798096505350 INSERT 5317 WinampApp.java );%000A%0009%0009plPanel.label(174,%0020229,%002068,%0020pla
+KEY 1798096505370 INSERT 5353 WinampApp.java ylist.all().size()%0020+%0020"%0020TRACKS",%0020Swin
+KEY 1798096505390 INSERT 5389 WinampApp.java gConstants.RIGHT);%000A%0009}%000A%000A%0009private%0020void
+KEY 1798096505410 INSERT 5425 WinampApp.java %0020populatePlaylistTree()%0020{%000A%0009%0009List<Com
+KEY 1798096505430 INSERT 5461 WinampApp.java pactUi.TreeNode<Integer>>%0020albumNodes
+KEY 1798096505450 INSERT 5497 WinampApp.java %0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(Map.Ent
+KEY 1798096505470 INSERT 5533 WinampApp.java ry<String,%0020List<Integer>>%0020en%0020:%0020playl
+KEY 1798096505490 INSERT 5569 WinampApp.java ist.byAlbum().entrySet())%0020{%000A%0009%0009%0009Compa
+KEY 1798096505510 INSERT 5605 WinampApp.java ctUi.TreeNode<Integer>%0020folder%0020=%0020Comp
+KEY 1798096505530 INSERT 5641 WinampApp.java actUi.node(en.getKey(),%0020null);%000A%0009%0009%0009fo
+KEY 1798096505550 INSERT 5677 WinampApp.java r%0020(int%0020idx%0020:%0020en.getValue())%0020{%000A%0009%0009%0009%0009fo
+KEY 1798096505570 INSERT 5713 WinampApp.java lder.add(CompactUi.node(playlist.all
+KEY 1798096505590 INSERT 5749 WinampApp.java ().get(idx).shortDisplay(idx),%0020idx))
+KEY 1798096505610 INSERT 5785 WinampApp.java ;%000A%0009%0009%0009}%000A%0009%0009%0009albumNodes.add(folder);%000A%0009%0009
+KEY 1798096505630 INSERT 5821 WinampApp.java }%000A%0009%0009playlistTree.roots(albumNodes).e
+KEY 1798096505650 INSERT 5857 WinampApp.java xpandAll().highlightValue(playlist.i
+KEY 1798096505670 INSERT 5893 WinampApp.java ndex());%000A%0009}%000A%000A%0009private%0020void%0020selectAnd
+KEY 1798096505690 INSERT 5929 WinampApp.java PlayTrack(int%0020idx)%0020{%000A%0009%0009Playlist.Trac
+KEY 1798096505710 INSERT 5965 WinampApp.java k%0020t%0020=%0020playlist.select(idx);%000A%0009%0009audio.
+KEY 1798096505730 INSERT 6001 WinampApp.java selectTrack(playlist.index(),%0020t.dura
+KEY 1798096505750 INSERT 6037 WinampApp.java tionSec());%000A%0009%0009audio.play();%000A%0009%0009if%0020(pl
+KEY 1798096505770 INSERT 6073 WinampApp.java aylistTree%0020!=%0020null)%0020playlistTree.hig
+KEY 1798096505790 INSERT 6109 WinampApp.java hlightValue(playlist.index());%000A%0009%0009syn
+KEY 1798096505810 INSERT 6145 WinampApp.java cReadouts();%000A%0009}%000A%000A%0009private%0020void%0020apply
+KEY 1798096505830 INSERT 6181 WinampApp.java EqBand(int%0020band,%0020double%0020gain)%0020{%000A%0009%0009if
+KEY 1798096505850 INSERT 6217 WinampApp.java %0020(band%0020==%00200%0020||%0020band%0020==%00201)%0020audio.setE
+KEY 1798096505870 INSERT 6253 WinampApp.java qBass(gain);%000A%0009%0009invokeIfPresent(audio
+KEY 1798096505890 INSERT 6289 WinampApp.java ,%0020"setEqBand",%0020new%0020Class<?>[]{int.cl
+KEY 1798096505910 INSERT 6325 WinampApp.java ass,%0020double.class},%0020band,%0020gain);%000A%0009}%000A
+KEY 1798096505930 INSERT 6361 WinampApp.java %000A%0009private%0020void%0020applyPreset(int%0020idx)%0020
+KEY 1798096505950 INSERT 6397 WinampApp.java {%000A%0009%0009presetIdx%0020=%0020Math.floorMod(idx,%0020P
+KEY 1798096505970 INSERT 6433 WinampApp.java RESET_NAMES.length);%000A%0009%0009double[]%0020gain
+KEY 1798096505990 INSERT 6469 WinampApp.java s%0020=%0020PRESET_GAINS[presetIdx];%000A%0009%0009for%0020(
+KEY 1798096506010 INSERT 6505 WinampApp.java int%0020i%0020=%00200;%0020i%0020<%0020gains.length;%0020i++)%0020{%000A
+KEY 1798096506030 INSERT 6541 WinampApp.java %0009%0009%0009if%0020(i%0020<%0020eqSliders.size())%0020eqSlide
+KEY 1798096506050 INSERT 6577 WinampApp.java rs.get(i).value(gains[i]%0020*%00200.5);%000A%0009%0009%0009
+KEY 1798096506070 INSERT 6613 WinampApp.java applyEqBand(i,%0020gains[i]);%000A%0009%0009}%000A%0009%0009if%0020(
+KEY 1798096506090 INSERT 6649 WinampApp.java presetReadout%0020!=%0020null)%0020presetReadout
+KEY 1798096506110 INSERT 6685 WinampApp.java .text(PRESET_NAMES[presetIdx]);%000A%0009}%000A%000A
+KEY 1798096506130 INSERT 6721 WinampApp.java %0009private%0020void%0020syncReadouts()%0020{%000A%0009%0009Str
+KEY 1798096506150 INSERT 6757 WinampApp.java ing%0020tm%0020=%0020formatTime(audio.positionSe
+KEY 1798096506170 INSERT 6793 WinampApp.java c());%000A%0009%0009String%0020trk%0020=%0020playlist.curren
+KEY 1798096506190 INSERT 6829 WinampApp.java t().shortDisplay(playlist.index());%000A
+KEY 1798096506210 INSERT 6865 WinampApp.java %0009%0009if%0020(timeReadout%0020!=%0020null)%0020timeReado
+KEY 1798096506230 INSERT 6901 WinampApp.java ut.text(tm);%000A%0009%0009if%0020(trackReadout%0020!=%0020n
+KEY 1798096506250 INSERT 6937 WinampApp.java ull)%0020trackReadout.text(trk);%000A%0009%0009if%0020(s
+KEY 1798096506270 INSERT 6973 WinampApp.java eekSlider%0020!=%0020null%0020&&%0020audio.durationS
+KEY 1798096506290 INSERT 7009 WinampApp.java ec()%0020>%00200)%0020{%000A%0009%0009%0009seekSlider.value(audi
+KEY 1798096506310 INSERT 7045 WinampApp.java o.positionSec()%0020/%0020audio.durationSec(
+KEY 1798096506330 INSERT 7081 WinampApp.java ));%000A%0009%0009}%000A%0009%0009if%0020(ctx%0020!=%0020null)%0020{%000A%0009%0009%0009ctx.
+KEY 1798096506350 INSERT 7117 WinampApp.java setReadout("lcd_time",%0020tm);%000A%0009%0009%0009ctx.s
+KEY 1798096506370 INSERT 7153 WinampApp.java etReadout("lcd_track",%0020playlist.curr
+KEY 1798096506390 INSERT 7189 WinampApp.java ent().display(playlist.index()));%000A%0009%0009
+KEY 1798096506410 INSERT 7225 WinampApp.java }%000A%0009}%000A%000A%0009@Override%000A%0009public%0020JComponent%0020
+KEY 1798096506430 INSERT 7261 WinampApp.java createView()%0020{%000A%0009%0009return%0020desktop;%000A%0009}%000A
+KEY 1798096506450 INSERT 7297 WinampApp.java %000A%0009public%0020CompactUi.DockDesktop%0020deskt
+KEY 1798096506470 INSERT 7333 WinampApp.java op()%0020{%0020return%0020desktop;%0020}%000A%0009public%0020Com
+KEY 1798096506490 INSERT 7369 WinampApp.java pactUi.TreeView<Integer>%0020playlistTre
+KEY 1798096506510 INSERT 7405 WinampApp.java e()%0020{%0020return%0020playlistTree;%0020}%000A%000A%0009@Over
+KEY 1798096506530 INSERT 7441 WinampApp.java ride%000A%0009public%0020void%0020onControl(String%0020i
+KEY 1798096506550 INSERT 7477 WinampApp.java d,%0020Object%0020value)%0020{%000A%0009%0009switch%0020(id)%0020{%000A%0009
+KEY 1798096506570 INSERT 7513 WinampApp.java %0009%0009case%0020"play"%0020->%0020audio.play();%000A%0009%0009%0009ca
+KEY 1798096506590 INSERT 7549 WinampApp.java se%0020"pause"%0020->%0020audio.pause();%000A%0009%0009%0009case
+KEY 1798096506610 INSERT 7585 WinampApp.java %0020"stop"%0020->%0020audio.stop();%000A%0009%0009%0009case%0020"ne
+KEY 1798096506630 INSERT 7621 WinampApp.java xt"%0020->%0020{%000A%0009%0009%0009%0009Playlist.Track%0020t%0020=%0020play
+KEY 1798096506650 INSERT 7657 WinampApp.java list.next();%000A%0009%0009%0009%0009audio.selectTrack(p
+KEY 1798096506670 INSERT 7693 WinampApp.java laylist.index(),%0020t.durationSec());%000A%0009
+KEY 1798096506690 INSERT 7729 WinampApp.java %0009%0009%0009audio.play();%000A%0009%0009%0009%0009if%0020(playlistTre
+KEY 1798096506710 INSERT 7765 WinampApp.java e%0020!=%0020null)%0020playlistTree.highlightVal
+KEY 1798096506730 INSERT 7801 WinampApp.java ue(playlist.index());%000A%0009%0009%0009}%000A%0009%0009%0009case%0020"
+KEY 1798096506750 INSERT 7837 WinampApp.java prev"%0020->%0020{%000A%0009%0009%0009%0009Playlist.Track%0020t%0020=%0020pl
+KEY 1798096506770 INSERT 7873 WinampApp.java aylist.prev();%000A%0009%0009%0009%0009audio.selectTrack
+KEY 1798096506790 INSERT 7909 WinampApp.java (playlist.index(),%0020t.durationSec());
+KEY 1798096506810 INSERT 7945 WinampApp.java %000A%0009%0009%0009%0009audio.play();%000A%0009%0009%0009%0009if%0020(playlistT
+KEY 1798096506830 INSERT 7981 WinampApp.java ree%0020!=%0020null)%0020playlistTree.highlightV
+KEY 1798096506850 INSERT 8017 WinampApp.java alue(playlist.index());%000A%0009%0009%0009}%000A%0009%0009%0009case
+KEY 1798096506870 INSERT 8053 WinampApp.java %0020"seek"%0020->%0020{%0020if%0020(value%0020instanceof%0020Nu
+KEY 1798096506890 INSERT 8089 WinampApp.java mber%0020n)%0020audio.seekNormalized(n.doubl
+KEY 1798096506910 INSERT 8125 WinampApp.java eValue());%0020}%000A%0009%0009%0009case%0020"volume"%0020->%0020{%0020i
+KEY 1798096506930 INSERT 8161 WinampApp.java f%0020(value%0020instanceof%0020Number%0020n)%0020audio.
+KEY 1798096506950 INSERT 8197 WinampApp.java setVolume(n.doubleValue());%0020}%000A%0009%0009%0009cas
+KEY 1798096506970 INSERT 8233 WinampApp.java e%0020"balance"%0020->%0020{%0020if%0020(value%0020instanceo
+KEY 1798096506990 INSERT 8269 WinampApp.java f%0020Number%0020n)%0020invokeIfPresent(audio,%0020"
+KEY 1798096507010 INSERT 8305 WinampApp.java setBalance",%0020new%0020Class<?>[]{double.c
+KEY 1798096507030 INSERT 8341 WinampApp.java lass},%0020n.doubleValue());%0020}%000A%0009%0009%0009case%0020"
+KEY 1798096507050 INSERT 8377 WinampApp.java eqBass"%0020->%0020{%0020if%0020(value%0020instanceof%0020Nu
+KEY 1798096507070 INSERT 8413 WinampApp.java mber%0020n)%0020audio.setEqBass(n.doubleValu
+KEY 1798096507090 INSERT 8449 WinampApp.java e());%0020}%000A%0009%0009%0009case%0020"eqEnabled"%0020->%0020invok
+KEY 1798096507110 INSERT 8485 WinampApp.java eIfPresent(audio,%0020"setEqEnabled",%0020ne
+KEY 1798096507130 INSERT 8521 WinampApp.java w%0020Class<?>[]{boolean.class},%0020Boolean
+KEY 1798096507150 INSERT 8557 WinampApp.java .TRUE.equals(value));%000A%0009%0009%0009case%0020"eqPre
+KEY 1798096507170 INSERT 8593 WinampApp.java set"%0020->%0020applyPreset(presetIdx%0020+%00201);%000A
+KEY 1798096507190 INSERT 8629 WinampApp.java %0009%0009%0009case%0020"mode"%0020->%0020visualizer.setSpec
+KEY 1798096507210 INSERT 8665 WinampApp.java trumMode(Boolean.TRUE.equals(value))
+KEY 1798096507230 INSERT 8701 WinampApp.java ;%000A%0009%0009%0009case%0020"eqPanel"%0020->%0020{%0020if%0020(desktop
+KEY 1798096507250 INSERT 8737 WinampApp.java %0020!=%0020null)%0020desktop.setPanelVisible("e
+KEY 1798096507270 INSERT 8773 WinampApp.java q",%0020Boolean.TRUE.equals(value));%0020}%000A%0009
+KEY 1798096507290 INSERT 8809 WinampApp.java %0009%0009case%0020"plPanel"%0020->%0020{%0020if%0020(desktop%0020!=
+KEY 1798096507310 INSERT 8845 WinampApp.java %0020null)%0020desktop.setPanelVisible("pl",
+KEY 1798096507330 INSERT 8881 WinampApp.java %0020Boolean.TRUE.equals(value));%0020}%000A%0009%0009%0009c
+KEY 1798096507350 INSERT 8917 WinampApp.java ase%0020"shuffle"%0020->%0020playlist.setShuffle
+KEY 1798096507370 INSERT 8953 WinampApp.java (Boolean.TRUE.equals(value));%000A%0009%0009%0009cas
+KEY 1798096507390 INSERT 8989 WinampApp.java e%0020"repeat"%0020->%0020playlist.setRepeat(Boo
+KEY 1798096507410 INSERT 9025 WinampApp.java lean.TRUE.equals(value));%000A%0009%0009%0009default
+KEY 1798096507430 INSERT 9061 WinampApp.java %0020->%0020{%0020}%000A%0009%0009}%000A%0009%0009syncReadouts();%000A%0009}%000A%000A%0009@
+KEY 1798096507450 INSERT 9097 WinampApp.java Override%000A%0009public%0020void%0020step(double%0020dt
+KEY 1798096507470 INSERT 9133 WinampApp.java )%0020{%000A%0009%0009ticks++;%000A%0009%0009audio.step(dt);%000A%0009%0009v
+KEY 1798096507490 INSERT 9169 WinampApp.java isualizer.update(audio.pcmFrame(),%0020d
+KEY 1798096507510 INSERT 9205 WinampApp.java t);%000A%0009%0009syncReadouts();%000A%0009}%000A%000A%0009@Override
+KEY 1798096507530 INSERT 9241 WinampApp.java %000A%0009public%0020void%0020render(Graphics2D%0020g,%0020i
+KEY 1798096507550 INSERT 9277 WinampApp.java nt%0020w,%0020int%0020h)%0020{%000A%0009%0009if%0020(desktop%0020!=%0020null
+KEY 1798096507570 INSERT 9313 WinampApp.java )%0020{%000A%0009%0009%0009desktop.setSize(Math.max(w,%00205
+KEY 1798096507590 INSERT 9349 WinampApp.java 30),%0020Math.max(h,%0020265));%000A%0009%0009%0009CompactUi
+KEY 1798096507610 INSERT 9385 WinampApp.java .layoutTree(desktop);%000A%0009%0009%0009desktop.pri
+KEY 1798096507630 INSERT 9421 WinampApp.java ntAll(g);%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009g.setPain
+KEY 1798096507650 INSERT 9457 WinampApp.java t(new%0020GradientPaint(0,%00200,%0020new%0020Color(
+KEY 1798096507670 INSERT 9493 WinampApp.java 0x2B3038),%00200,%0020h,%0020new%0020Color(0x181B21)
+KEY 1798096507690 INSERT 9529 WinampApp.java ));%000A%0009%0009g.fillRect(0,%00200,%0020w,%0020h);%000A%0009}%000A%000A%0009p
+KEY 1798096507710 INSERT 9565 WinampApp.java rivate%0020static%0020String%0020formatTime(doub
+KEY 1798096507730 INSERT 9601 WinampApp.java le%0020sec)%0020{%000A%0009%0009int%0020s%0020=%0020Math.max(0,%0020(int
+KEY 1798096507750 INSERT 9637 WinampApp.java )%0020Math.floor(sec));%000A%0009%0009return%0020String.
+KEY 1798096507770 INSERT 9673 WinampApp.java format("%002502d:%002502d",%0020s%0020/%002060,%0020s%0020%0025%002060);
+KEY 1798096507790 INSERT 9709 WinampApp.java %000A%0009}%000A%000A%0009@Override%000A%0009public%0020String%0020statu
+KEY 1798096507810 INSERT 9745 WinampApp.java sLine()%0020{%000A%0009%0009Object%0020mixer%0020=%0020invokeIfP
+KEY 1798096507830 INSERT 9781 WinampApp.java resent(audio,%0020"selectedMixerName",%0020n
+KEY 1798096507850 INSERT 9817 WinampApp.java ew%0020Class<?>[0]);%000A%0009%0009return%0020playlist.c
+KEY 1798096507870 INSERT 9853 WinampApp.java urrent().title()%0020+%0020"%0020|%0020"%0020+%0020formatTim
+KEY 1798096507890 INSERT 9889 WinampApp.java e(audio.positionSec())%000A%0009%0009%0009%0009+%0020"%0020|%0020VOL
+KEY 1798096507910 INSERT 9925 WinampApp.java %0020"%0020+%0020(int)%0020Math.round(audio.volume()
+KEY 1798096507930 INSERT 9961 WinampApp.java %0020*%0020100)%0020+%0020"%0025"%000A%0009%0009%0009%0009+%0020(mixer%0020!=%0020null%0020?
+KEY 1798096507950 INSERT 9997 WinampApp.java %0020"%0020|%0020MIXER:"%0020+%0020mixer%0020:%0020"");%000A%0009}%000A%000A%0009@Ov
+KEY 1798096507970 INSERT 10033 WinampApp.java erride%000A%0009public%0020String%0020selfCheck()%0020{%000A
+KEY 1798096507990 INSERT 10069 WinampApp.java %0009%0009SynthAudio%0020t%0020=%0020new%0020SynthAudio();%000A%0009
+KEY 1798096508010 INSERT 10105 WinampApp.java %0009try%0020{%000A%0009%0009%0009t.seekNormalized(1.5);%000A%0009%0009%0009
+KEY 1798096508030 INSERT 10141 WinampApp.java if%0020(t.positionSec()%0020>%0020t.durationSec(
+KEY 1798096508050 INSERT 10177 WinampApp.java ))%0020{%000A%0009%0009%0009%0009return%0020"SEEK_BUG:%0020seekNorma
+KEY 1798096508070 INSERT 10213 WinampApp.java lized(1.5)%0020exceeded%0020durationSec";%000A%0009%0009
+KEY 1798096508090 INSERT 10249 WinampApp.java %0009}%000A%0009%0009%0009byte[]%0020playBuf%0020=%0020new%0020byte[Synt
+KEY 1798096508110 INSERT 10285 WinampApp.java hAudio.FRAME_SAMPLES%0020*%00204];%000A%0009%0009%0009t.play
+KEY 1798096508130 INSERT 10321 WinampApp.java ();%000A%0009%0009%0009t.renderPcmBytes(playBuf,%0020Syn
+KEY 1798096508150 INSERT 10357 WinampApp.java thAudio.FRAME_SAMPLES,%00200.25);%000A%0009%0009%0009boo
+KEY 1798096508170 INSERT 10393 WinampApp.java lean%0020hasSignal%0020=%0020false;%000A%0009%0009%0009for%0020(byte
+KEY 1798096508190 INSERT 10429 WinampApp.java %0020b%0020:%0020playBuf)%0020{%000A%0009%0009%0009%0009if%0020(b%0020!=%00200)%0020{%0020ha
+KEY 1798096508210 INSERT 10465 WinampApp.java sSignal%0020=%0020true;%0020break;%0020}%000A%0009%0009%0009}%000A%0009%0009%0009if%0020
+KEY 1798096508230 INSERT 10501 WinampApp.java (!hasSignal)%0020return%0020"AUDIO_BUG:%0020play
+KEY 1798096508250 INSERT 10537 WinampApp.java ing%0020PCM%0020buffer%0020is%0020silent";%000A%0009%0009%0009t.paus
+KEY 1798096508270 INSERT 10573 WinampApp.java e();%000A%0009%0009%0009byte[]%0020pauseBuf%0020=%0020new%0020byte[S
+KEY 1798096508290 INSERT 10609 WinampApp.java ynthAudio.FRAME_SAMPLES%0020*%00204];%000A%0009%0009%0009t.r
+KEY 1798096508310 INSERT 10645 WinampApp.java enderPcmBytes(pauseBuf,%0020SynthAudio.F
+KEY 1798096508330 INSERT 10681 WinampApp.java RAME_SAMPLES,%00200.25);%000A%0009%0009%0009for%0020(byte%0020b%0020
+KEY 1798096508350 INSERT 10717 WinampApp.java :%0020pauseBuf)%0020{%000A%0009%0009%0009%0009if%0020(b%0020!=%00200)%0020return
+KEY 1798096508370 INSERT 10753 WinampApp.java %0020"AUDIO_BUG:%0020paused%0020PCM%0020buffer%0020is%0020no
+KEY 1798096508390 INSERT 10789 WinampApp.java n-zero";%000A%0009%0009%0009}%000A%0009%0009%0009return%0020null;%000A%0009%0009}%0020fi
+KEY 1798096508410 INSERT 10825 WinampApp.java nally%0020{%000A%0009%0009%0009t.close();%000A%0009%0009}%000A%0009}%000A%000A%0009@Over
+KEY 1798096508430 INSERT 10861 WinampApp.java ride%000A%0009public%0020void%0020dispose()%0020{%000A%0009%0009if%0020(
+KEY 1798096508450 INSERT 10897 WinampApp.java audio%0020!=%0020null)%0020{%000A%0009%0009%0009audio.close();%000A%0009
+KEY 1798096508470 INSERT 10933 WinampApp.java %0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020double%0020met
+KEY 1798096508490 INSERT 10969 WinampApp.java ric(String%0020key)%0020{%000A%0009%0009return%0020switch%0020(k
+KEY 1798096508510 INSERT 11005 WinampApp.java ey)%0020{%000A%0009%0009%0009case%0020"ticks"%0020->%0020ticks;%000A%0009%0009%0009c
+KEY 1798096508530 INSERT 11041 WinampApp.java ase%0020"volume"%0020->%0020audio.volume();%000A%0009%0009%0009c
+KEY 1798096508550 INSERT 11077 WinampApp.java ase%0020"track"%0020->%0020playlist.index();%000A%0009%0009%0009
+KEY 1798096508570 INSERT 11113 WinampApp.java default%0020->%0020Double.NaN;%000A%0009%0009};%000A%0009}%000A%000A%0009pri
+KEY 1798096508590 INSERT 11149 WinampApp.java vate%0020static%0020Object%0020invokeIfPresent(O
+KEY 1798096508610 INSERT 11185 WinampApp.java bject%0020target,%0020String%0020name,%0020Class<?>[
+KEY 1798096508630 INSERT 11221 WinampApp.java ]%0020types,%0020Object...%0020args)%0020{%000A%0009%0009try%0020{%000A%0009
+KEY 1798096508650 INSERT 11257 WinampApp.java %0009%0009Method%0020m%0020=%0020target.getClass().getMe
+KEY 1798096508670 INSERT 11293 WinampApp.java thod(name,%0020types);%000A%0009%0009%0009return%0020m.invok
+KEY 1798096508690 INSERT 11329 WinampApp.java e(target,%0020args);%000A%0009%0009}%0020catch%0020(Exceptio
+KEY 1798096508710 INSERT 11365 WinampApp.java n%0020ignored)%0020{%000A%0009%0009%0009return%0020null;%000A%0009%0009}
+COMMIT_END

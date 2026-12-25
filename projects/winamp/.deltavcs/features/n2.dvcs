@@ -1,0 +1,199 @@
+FORMAT 1
+FEATURE n2
+NAME feature/synth-audio
+DESC Add%00203-track%0020chiptune%0020synth%0020&%0020PCM%0020buffer%0020engine
+BASE n1
+COMMIT_BEGIN c-n2 1798095720000 the-moon Add%00203-track%0020chiptune%0020synth%0020&%0020PCM%0020buffer%0020engine
+PATCH_BEGIN SynthAudio.java
+HUNK_BEGIN 0 0 0 67
+AD package%0020project;
+AD ~
+AD /**
+AD %0020*%0020Chiptune/synth%0020PCM%0020generator%0020that%0020feeds%0020live%0020audio%0020frames%0020to%0020the%0020visualizer
+AD %0020*%0020and%0020safely%0020no-ops%0020hardware%0020audio%0020output%0020in%0020headless%0020mode.
+AD %0020*/
+AD public%0020final%0020class%0020SynthAudio%0020{
+AD %0009public%0020static%0020final%0020int%0020SAMPLE_RATE%0020=%002022050;
+AD %0009public%0020static%0020final%0020int%0020FRAME_SAMPLES%0020=%0020256;
+AD ~
+AD %0009private%0020int%0020trackIdx%0020=%00200;
+AD %0009private%0020double%0020durationSec%0020=%002048.0;
+AD %0009private%0020double%0020positionSec%0020=%00200.0;
+AD %0009private%0020double%0020volume%0020=%00200.80;
+AD %0009private%0020double%0020eqBass%0020=%00201.20;
+AD %0009private%0020boolean%0020playing%0020=%0020true;
+AD %0009private%0020final%0020double[]%0020pcm%0020=%0020new%0020double[FRAME_SAMPLES];
+AD ~
+AD %0009public%0020void%0020selectTrack(int%0020idx,%0020double%0020durationSec)%0020{
+AD %0009%0009this.trackIdx%0020=%0020Math.floorMod(idx,%00203);
+AD %0009%0009this.durationSec%0020=%0020Math.max(8.0,%0020durationSec);
+AD %0009%0009this.positionSec%0020=%00200.0;
+AD %0009}
+AD ~
+AD %0009public%0020void%0020play()%0020{%0020playing%0020=%0020true;%0020}
+AD %0009public%0020void%0020pause()%0020{%0020playing%0020=%0020false;%0020}
+AD %0009public%0020void%0020stop()%0020{%0020playing%0020=%0020false;%0020positionSec%0020=%00200.0;%0020}
+AD %0009public%0020boolean%0020isPlaying()%0020{%0020return%0020playing;%0020}
+AD %0009public%0020void%0020setVolume(double%0020v)%0020{%0020volume%0020=%0020Math.max(0.0,%0020Math.min(1.0,%0020v));%0020}
+AD %0009public%0020double%0020volume()%0020{%0020return%0020volume;%0020}
+AD %0009public%0020void%0020setEqBass(double%0020b)%0020{%0020eqBass%0020=%0020Math.max(0.2,%0020Math.min(2.0,%0020b));%0020}
+AD %0009public%0020double%0020positionSec()%0020{%0020return%0020positionSec;%0020}
+AD %0009public%0020double%0020durationSec()%0020{%0020return%0020durationSec;%0020}
+AD ~
+AD %0009public%0020void%0020seekNormalized(double%0020norm)%0020{
+AD %0009%0009//%0020BUG%0020(n2):%0020does%0020not%0020clamp%0020seek%0020position%0020to%0020[0,%0020durationSec]!
+AD %0009%0009positionSec%0020=%0020norm%0020*%0020durationSec;
+AD %0009}
+AD ~
+AD %0009public%0020void%0020step(double%0020dt)%0020{
+AD %0009%0009if%0020(playing)%0020{
+AD %0009%0009%0009positionSec%0020+=%0020dt;
+AD %0009%0009%0009if%0020(positionSec%0020>=%0020durationSec)%0020positionSec%0020=%00200.0;
+AD %0009%0009}
+AD %0009%0009//%0020Synthesize%0020live%0020chiptune%0020waveform%0020for%0020visualizer
+AD %0009%0009double[]%0020scale%0020=%0020switch%0020(trackIdx)%0020{
+AD %0009%0009%0009case%00200%0020->%0020new%0020double[]{220,%0020261.63,%0020329.63,%0020392.0,%0020440.0,%0020329.63,%0020293.66,%0020392.0};
+AD %0009%0009%0009case%00201%0020->%0020new%0020double[]{196,%0020246.94,%0020293.66,%0020369.99,%0020392.0,%0020369.99,%0020293.66,%0020246.94};
+AD %0009%0009%0009default%0020->%0020new%0020double[]{174.61,%0020220,%0020261.63,%0020349.23,%0020329.63,%0020261.63,%0020220,%0020196};
+AD %0009%0009};
+AD %0009%0009int%0020stepIdx%0020=%0020((int)%0020(positionSec%0020*%0020(4.0%0020+%0020trackIdx)))%0020%0025%0020scale.length;
+AD %0009%0009double%0020leadHz%0020=%0020scale[stepIdx];
+AD %0009%0009double%0020bassHz%0020=%0020scale[stepIdx]%0020*%00200.5;
+AD %0009%0009double%0020beat%0020=%00200.5%0020+%00200.5%0020*%0020Math.sin(positionSec%0020*%0020Math.PI%0020*%0020(2.0%0020+%0020trackIdx));
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020FRAME_SAMPLES;%0020i++)%0020{
+AD %0009%0009%0009if%0020(!playing)%0020{%0020pcm[i]%0020=%00200.0;%0020continue;%0020}
+AD %0009%0009%0009double%0020t%0020=%0020positionSec%0020+%0020i%0020/%0020(double)%0020SAMPLE_RATE;
+AD %0009%0009%0009double%0020sq%0020=%0020Math.sin(2%0020*%0020Math.PI%0020*%0020leadHz%0020*%0020t)%0020>=%00200%0020?%00200.35%0020:%0020-0.35;
+AD %0009%0009%0009double%0020bass%0020=%0020Math.sin(2%0020*%0020Math.PI%0020*%0020bassHz%0020*%0020t)%0020*%00200.45%0020*%0020eqBass;
+AD %0009%0009%0009double%0020arp%0020=%0020Math.sin(2%0020*%0020Math.PI%0020*%0020(leadHz%0020*%00201.5)%0020*%0020t)%0020*%00200.22%0020*%0020beat;
+AD %0009%0009%0009pcm[i]%0020=%0020Math.max(-1.0,%0020Math.min(1.0,%0020(sq%0020+%0020bass%0020+%0020arp)%0020*%0020volume));
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020double[]%0020pcmFrame()%0020{%0020return%0020pcm;%0020}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN WinampApp.java
+HUNK_BEGIN 4 9 4 12
+CB import%0020java.awt.*;
+CB public%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{
+RM %0009private%0020int%0020ticks;
+RM %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020=%00200;%0020}
+RM %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+RM %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+RM %0009%0009g.setColor(new%0020Color(0x161A22));%0020g.fillRect(0,%00200,%0020w,%0020h);
+RM %0009%0009g.setColor(new%0020Color(0x33558F));%0020g.fillRect(0,%00200,%0020w,%002018);
+RM %0009%0009g.setColor(Color.WHITE);%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+RM %0009%0009g.drawString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020"]",%00208,%002013);
+RM %0009}
+AD %0009private%0020SynthAudio%0020audio;%0020private%0020int%0020ticks;
+AD %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020audio%0020=%0020new%0020SynthAudio();%0020ticks%0020=%00200;%0020}
+AD %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020audio.step(dt);%0020}
+AD %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009g.setColor(new%0020Color(0x0A0E12));%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+AD %0009%0009g.drawString(String.format("n2:%0020SYNTH%0020AUDIO%0020pos=%0025.1fs",%0020audio.positionSec()),%002012,%002026);
+AD %0009}
+AD %0009@Override%0020public%0020String%0020selfCheck()%0020{
+AD %0009%0009SynthAudio%0020t%0020=%0020new%0020SynthAudio();%0020t.seekNormalized(1.5);
+AD %0009%0009return%0020t.positionSec()%0020>%0020t.durationSec()%0020?%0020"SEEK_BUG:%0020seekNormalized(1.5)%0020exceeded%0020durationSec"%0020:%0020null;
+AD %0009}
+CA %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+CA }
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 SynthAudio.java package%0020project;%000A%000A/**%000A%0020*%0020Chiptune/sy
+KEY 40 INSERT 36 SynthAudio.java nth%0020PCM%0020generator%0020that%0020feeds%0020live%0020au
+KEY 60 INSERT 72 SynthAudio.java dio%0020frames%0020to%0020the%0020visualizer%000A%0020*%0020and%0020
+KEY 80 INSERT 108 SynthAudio.java safely%0020no-ops%0020hardware%0020audio%0020output%0020
+KEY 100 INSERT 144 SynthAudio.java in%0020headless%0020mode.%000A%0020*/%000Apublic%0020final%0020c
+KEY 120 INSERT 180 SynthAudio.java lass%0020SynthAudio%0020{%000A%0009public%0020static%0020fin
+KEY 140 INSERT 216 SynthAudio.java al%0020int%0020SAMPLE_RATE%0020=%002022050;%000A%0009public%0020
+KEY 160 INSERT 252 SynthAudio.java static%0020final%0020int%0020FRAME_SAMPLES%0020=%0020256
+KEY 180 INSERT 288 SynthAudio.java ;%000A%000A%0009private%0020int%0020trackIdx%0020=%00200;%000A%0009priva
+KEY 200 INSERT 324 SynthAudio.java te%0020double%0020durationSec%0020=%002048.0;%000A%0009priva
+KEY 220 INSERT 360 SynthAudio.java te%0020double%0020positionSec%0020=%00200.0;%000A%0009privat
+KEY 240 INSERT 396 SynthAudio.java e%0020double%0020volume%0020=%00200.80;%000A%0009private%0020dou
+KEY 260 INSERT 432 SynthAudio.java ble%0020eqBass%0020=%00201.20;%000A%0009private%0020boolean%0020
+KEY 280 INSERT 468 SynthAudio.java playing%0020=%0020true;%000A%0009private%0020final%0020doubl
+KEY 300 INSERT 504 SynthAudio.java e[]%0020pcm%0020=%0020new%0020double[FRAME_SAMPLES];
+KEY 320 INSERT 540 SynthAudio.java %000A%000A%0009public%0020void%0020selectTrack(int%0020idx,%0020
+KEY 340 INSERT 576 SynthAudio.java double%0020durationSec)%0020{%000A%0009%0009this.trackId
+KEY 360 INSERT 612 SynthAudio.java x%0020=%0020Math.floorMod(idx,%00203);%000A%0009%0009this.du
+KEY 380 INSERT 648 SynthAudio.java rationSec%0020=%0020Math.max(8.0,%0020durationSe
+KEY 400 INSERT 684 SynthAudio.java c);%000A%0009%0009this.positionSec%0020=%00200.0;%000A%0009}%000A%000A%0009p
+KEY 420 INSERT 720 SynthAudio.java ublic%0020void%0020play()%0020{%0020playing%0020=%0020true;%0020
+KEY 440 INSERT 756 SynthAudio.java }%000A%0009public%0020void%0020pause()%0020{%0020playing%0020=%0020f
+KEY 460 INSERT 792 SynthAudio.java alse;%0020}%000A%0009public%0020void%0020stop()%0020{%0020playin
+KEY 480 INSERT 828 SynthAudio.java g%0020=%0020false;%0020positionSec%0020=%00200.0;%0020}%000A%0009pub
+KEY 500 INSERT 864 SynthAudio.java lic%0020boolean%0020isPlaying()%0020{%0020return%0020pla
+KEY 520 INSERT 900 SynthAudio.java ying;%0020}%000A%0009public%0020void%0020setVolume(doubl
+KEY 540 INSERT 936 SynthAudio.java e%0020v)%0020{%0020volume%0020=%0020Math.max(0.0,%0020Math.m
+KEY 560 INSERT 972 SynthAudio.java in(1.0,%0020v));%0020}%000A%0009public%0020double%0020volume
+KEY 580 INSERT 1008 SynthAudio.java ()%0020{%0020return%0020volume;%0020}%000A%0009public%0020void%0020s
+KEY 600 INSERT 1044 SynthAudio.java etEqBass(double%0020b)%0020{%0020eqBass%0020=%0020Math.m
+KEY 620 INSERT 1080 SynthAudio.java ax(0.2,%0020Math.min(2.0,%0020b));%0020}%000A%0009public
+KEY 640 INSERT 1116 SynthAudio.java %0020double%0020positionSec()%0020{%0020return%0020posit
+KEY 660 INSERT 1152 SynthAudio.java ionSec;%0020}%000A%0009public%0020double%0020durationSec
+KEY 680 INSERT 1188 SynthAudio.java ()%0020{%0020return%0020durationSec;%0020}%000A%000A%0009public%0020
+KEY 700 INSERT 1224 SynthAudio.java void%0020seekNormalized(double%0020norm)%0020{%000A%0009
+KEY 720 INSERT 1260 SynthAudio.java %0009//%0020BUG%0020(n2):%0020does%0020not%0020clamp%0020seek%0020po
+KEY 740 INSERT 1296 SynthAudio.java sition%0020to%0020[0,%0020durationSec]!%000A%0009%0009positi
+KEY 760 INSERT 1332 SynthAudio.java onSec%0020=%0020norm%0020*%0020durationSec;%000A%0009}%000A%000A%0009pub
+KEY 780 INSERT 1368 SynthAudio.java lic%0020void%0020step(double%0020dt)%0020{%000A%0009%0009if%0020(pla
+KEY 800 INSERT 1404 SynthAudio.java ying)%0020{%000A%0009%0009%0009positionSec%0020+=%0020dt;%000A%0009%0009%0009if%0020
+KEY 820 INSERT 1440 SynthAudio.java (positionSec%0020>=%0020durationSec)%0020positio
+KEY 840 INSERT 1476 SynthAudio.java nSec%0020=%00200.0;%000A%0009%0009}%000A%0009%0009//%0020Synthesize%0020live
+KEY 860 INSERT 1512 SynthAudio.java %0020chiptune%0020waveform%0020for%0020visualizer%000A%0009%0009
+KEY 880 INSERT 1548 SynthAudio.java double[]%0020scale%0020=%0020switch%0020(trackIdx)%0020{
+KEY 900 INSERT 1584 SynthAudio.java %000A%0009%0009%0009case%00200%0020->%0020new%0020double[]{220,%0020261.
+KEY 920 INSERT 1620 SynthAudio.java 63,%0020329.63,%0020392.0,%0020440.0,%0020329.63,%002029
+KEY 940 INSERT 1656 SynthAudio.java 3.66,%0020392.0};%000A%0009%0009%0009case%00201%0020->%0020new%0020doubl
+KEY 960 INSERT 1692 SynthAudio.java e[]{196,%0020246.94,%0020293.66,%0020369.99,%0020392
+KEY 980 INSERT 1728 SynthAudio.java .0,%0020369.99,%0020293.66,%0020246.94};%000A%0009%0009%0009defa
+KEY 1000 INSERT 1764 SynthAudio.java ult%0020->%0020new%0020double[]{174.61,%0020220,%0020261
+KEY 1020 INSERT 1800 SynthAudio.java .63,%0020349.23,%0020329.63,%0020261.63,%0020220,%002019
+KEY 1040 INSERT 1836 SynthAudio.java 6};%000A%0009%0009};%000A%0009%0009int%0020stepIdx%0020=%0020((int)%0020(pos
+KEY 1060 INSERT 1872 SynthAudio.java itionSec%0020*%0020(4.0%0020+%0020trackIdx)))%0020%0025%0020scal
+KEY 1080 INSERT 1908 SynthAudio.java e.length;%000A%0009%0009double%0020leadHz%0020=%0020scale[st
+KEY 1100 INSERT 1944 SynthAudio.java epIdx];%000A%0009%0009double%0020bassHz%0020=%0020scale[step
+KEY 1120 INSERT 1980 SynthAudio.java Idx]%0020*%00200.5;%000A%0009%0009double%0020beat%0020=%00200.5%0020+%00200.
+KEY 1140 INSERT 2016 SynthAudio.java 5%0020*%0020Math.sin(positionSec%0020*%0020Math.PI%0020*
+KEY 1160 INSERT 2052 SynthAudio.java %0020(2.0%0020+%0020trackIdx));%000A%0009%0009for%0020(int%0020i%0020=%00200
+KEY 1180 INSERT 2088 SynthAudio.java ;%0020i%0020<%0020FRAME_SAMPLES;%0020i++)%0020{%000A%0009%0009%0009if%0020(!
+KEY 1200 INSERT 2124 SynthAudio.java playing)%0020{%0020pcm[i]%0020=%00200.0;%0020continue;%0020}
+KEY 1220 INSERT 2160 SynthAudio.java %000A%0009%0009%0009double%0020t%0020=%0020positionSec%0020+%0020i%0020/%0020(do
+KEY 1240 INSERT 2196 SynthAudio.java uble)%0020SAMPLE_RATE;%000A%0009%0009%0009double%0020sq%0020=%0020Ma
+KEY 1260 INSERT 2232 SynthAudio.java th.sin(2%0020*%0020Math.PI%0020*%0020leadHz%0020*%0020t)%0020>=%0020
+KEY 1280 INSERT 2268 SynthAudio.java 0%0020?%00200.35%0020:%0020-0.35;%000A%0009%0009%0009double%0020bass%0020=%0020M
+KEY 1300 INSERT 2304 SynthAudio.java ath.sin(2%0020*%0020Math.PI%0020*%0020bassHz%0020*%0020t)%0020*%0020
+KEY 1320 INSERT 2340 SynthAudio.java 0.45%0020*%0020eqBass;%000A%0009%0009%0009double%0020arp%0020=%0020Math.
+KEY 1340 INSERT 2376 SynthAudio.java sin(2%0020*%0020Math.PI%0020*%0020(leadHz%0020*%00201.5)%0020*%0020t
+KEY 1360 INSERT 2412 SynthAudio.java )%0020*%00200.22%0020*%0020beat;%000A%0009%0009%0009pcm[i]%0020=%0020Math.ma
+KEY 1380 INSERT 2448 SynthAudio.java x(-1.0,%0020Math.min(1.0,%0020(sq%0020+%0020bass%0020+%0020a
+KEY 1400 INSERT 2484 SynthAudio.java rp)%0020*%0020volume));%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020doub
+KEY 1420 INSERT 2520 SynthAudio.java le[]%0020pcmFrame()%0020{%0020return%0020pcm;%0020}%000A}%000A
+KEY 1450 DELETE 114 WinampApp.java int%0020ticks;%000A%0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020=%00200;%0020}%000A%0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}%000A%0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Color(0x161A22));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009g.setColor(new%0020Color(0x33558F));%0020g.fillRect(0,%00200,%0020w,%002018);%000A%0009%0009g.setColor(Color.WHITE);%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020"]",%00208,%002013)
+KEY 1470 INSERT 114 WinampApp.java SynthAudio%0020audio;%0020private%0020int%0020ticks;
+KEY 1490 INSERT 150 WinampApp.java %000A%0009@Override%0020public%0020void%0020init(StudioC
+KEY 1510 INSERT 186 WinampApp.java ontext%0020ctx)%0020{%0020audio%0020=%0020new%0020SynthAudio
+KEY 1530 INSERT 222 WinampApp.java ();%0020ticks%0020=%00200;%0020}%000A%0009@Override%0020public%0020v
+KEY 1550 INSERT 258 WinampApp.java oid%0020step(double%0020dt)%0020{%0020ticks++;%0020audio
+KEY 1570 INSERT 294 WinampApp.java .step(dt);%0020}%000A%0009@Override%0020public%0020void%0020
+KEY 1590 INSERT 330 WinampApp.java render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+KEY 1610 INSERT 366 WinampApp.java %000A%0009%0009g.setColor(new%0020Color(0x0A0E12));%0020
+KEY 1630 INSERT 402 WinampApp.java g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009g.setColor
+KEY 1650 INSERT 438 WinampApp.java (new%0020Color(0x21E65F));%0020g.setFont(new
+KEY 1670 INSERT 474 WinampApp.java %0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011
+KEY 1690 INSERT 510 WinampApp.java ));%000A%0009%0009g.drawString(String.format("n2
+KEY 1710 INSERT 546 WinampApp.java :%0020SYNTH%0020AUDIO%0020pos=%0025.1fs",%0020audio.posi
+KEY 1730 INSERT 582 WinampApp.java tionSec()),%002012,%002026);%000A%0009}%000A%0009@Override%0020p
+KEY 1750 INSERT 618 WinampApp.java ublic%0020String%0020selfCheck()%0020{%000A%0009%0009SynthAu
+KEY 1770 INSERT 654 WinampApp.java dio%0020t%0020=%0020new%0020SynthAudio();%0020t.seekNorm
+KEY 1790 INSERT 690 WinampApp.java alized(1.5);%000A%0009%0009return%0020t.positionSec(
+KEY 1810 INSERT 726 WinampApp.java )%0020>%0020t.durationSec()%0020?%0020"SEEK_BUG:%0020see
+KEY 1830 INSERT 762 WinampApp.java kNormalized(1.5)%0020exceeded%0020durationSe
+KEY 1850 INSERT 798 WinampApp.java c"%0020:%0020null
+COMMIT_END

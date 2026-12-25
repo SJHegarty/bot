@@ -1,0 +1,269 @@
+package studio;
+
+import deltavcs.dag.PatchEngine;
+import deltavcs.model.DeltaCommit;
+import deltavcs.model.FeatureNode;
+import deltavcs.model.KeystrokeEvent;
+import deltavcs.model.LinePatch;
+import deltavcs.model.NodeId;
+import deltavcs.model.RepoState;
+import deltavcs.store.RepoStore;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.TreeSet;
+import java.util.stream.Stream;
+
+/**
+ * Generic on-disk project loader, discoverer, and scaffolder for CompactUi Studio.
+ *
+ * Project directory format:
+ *   <projectDir>/project.properties  (name, entryClass, layoutClass)
+ *   <projectDir>/src/ (*.java files)       (plain Java sources implementing studio.StudioApp)
+ *   <projectDir>/assets/             (optional project-owned assets)
+ *   <projectDir>/.deltavcs/          (optional persisted Delta-DAG history)
+ */
+public final class ProjectLoader {
+
+	public record LoadedProject(
+			Path dir,
+			String name,
+			String entryClass,
+			String layoutClass,
+			Map<String, String> sourceFiles,
+			RepoState repo
+	) {}
+
+	private ProjectLoader() {}
+
+	/**
+	 * Generically discovers all projects under {@code workspaceRoot}:
+	 * checks {@code workspaceRoot} itself (if it has {@code project.properties})
+	 * and all subdirectories of {@code workspaceRoot/projects/}.
+	 */
+	public static List<Path> discoverProjects(Path workspaceRoot) throws IOException {
+		List<Path> found = new ArrayList<>();
+		if (workspaceRoot == null || !Files.isDirectory(workspaceRoot)) {
+			return found;
+		}
+		Path absRoot = workspaceRoot.toAbsolutePath().normalize();
+		Path projectsSub = absRoot.resolve("projects");
+		if (Files.isDirectory(projectsSub)) {
+			try (Stream<Path> s = Files.list(projectsSub)) {
+				s.filter(Files::isDirectory)
+						.filter(p -> Files.isRegularFile(p.resolve("project.properties")))
+						.sorted(Comparator.comparing(p -> p.getFileName().toString()))
+						.forEach(found::add);
+			}
+		}
+		if (Files.isRegularFile(absRoot.resolve("project.properties"))) {
+			found.add(absRoot);
+		}
+		return found;
+	}
+
+	public static LoadedProject load(Path projectDir) throws IOException {
+		Path abs = projectDir.toAbsolutePath().normalize();
+		Properties props = new Properties();
+		Path propsPath = abs.resolve("project.properties");
+		if (Files.isRegularFile(propsPath)) {
+			try (InputStream in = Files.newInputStream(propsPath)) {
+				props.load(in);
+			}
+		}
+		String name = props.getProperty("name", abs.getFileName().toString());
+		String entryClass = props.getProperty("entryClass", "MainApp");
+		String layoutClass = props.getProperty("layoutClass", "UiLayout");
+
+		Map<String, String> sources = new LinkedHashMap<>();
+		Path srcDir = abs.resolve("src");
+		if (Files.isDirectory(srcDir)) {
+			try (Stream<Path> s = Files.walk(srcDir)) {
+				List<Path> javaFiles = s.filter(Files::isRegularFile)
+						.filter(p -> p.getFileName().toString().endsWith(".java"))
+						.sorted(Comparator.comparing(p -> srcDir.relativize(p).toString().replace('\\', '/')))
+						.toList();
+				for (Path jf : javaFiles) {
+					String rel = srcDir.relativize(jf).toString().replace('\\', '/');
+					sources.put(rel, Files.readString(jf, StandardCharsets.UTF_8));
+				}
+			}
+		}
+
+		RepoState repo;
+		Path dvcsDir = abs.resolve(".deltavcs");
+		if (Files.isDirectory(dvcsDir) && Files.isRegularFile(dvcsDir.resolve("HEAD"))) {
+			repo = RepoStore.load(abs);
+		} else {
+			repo = initRootRepo(sources, "Initial import: " + name);
+		}
+
+		return new LoadedProject(abs, name, entryClass, layoutClass, sources, repo);
+	}
+
+	public static void saveWorkingTree(Path projectDir, Map<String, String> files) throws IOException {
+		Path srcDir = projectDir.resolve("src");
+		Files.createDirectories(srcDir);
+		for (Map.Entry<String, String> e : files.entrySet()) {
+			Path target = srcDir.resolve(e.getKey());
+			Path parent = target.getParent();
+			if (parent != null) {
+				Files.createDirectories(parent);
+			}
+			Files.writeString(target, e.getValue(), StandardCharsets.UTF_8);
+		}
+	}
+
+	public static void saveRepo(Path projectDir, RepoState repo) throws IOException {
+		RepoStore.save(projectDir, repo);
+	}
+
+	public static LoadedProject createBlankProject(Path dir, String displayName) throws IOException {
+		Path abs = dir.toAbsolutePath().normalize();
+		Files.createDirectories(abs.resolve("src"));
+		Files.createDirectories(abs.resolve("assets"));
+
+		String safeName = (displayName == null || displayName.isBlank()) ? "Untitled Project" : displayName.trim();
+		String propsText = "name=" + safeName + "\nentryClass=MainApp\nlayoutClass=UiLayout\n";
+		Files.writeString(abs.resolve("project.properties"), propsText, StandardCharsets.UTF_8);
+
+		UiBuilderModel ui = new UiBuilderModel();
+		ui.loadDefaultPreset(safeName.toUpperCase());
+		String uiSrc = ui.generateJavaSource();
+		String appSrc = blankMainAppSource(safeName);
+
+		Map<String, String> files = new LinkedHashMap<>();
+		files.put("UiLayout.java", uiSrc);
+		files.put("MainApp.java", appSrc);
+		saveWorkingTree(abs, files);
+
+		RepoState repo = initRootRepo(files, "Create blank project: " + safeName);
+		RepoStore.save(abs, repo);
+		return new LoadedProject(abs, safeName, "MainApp", "UiLayout", files, repo);
+	}
+
+	public static RepoState initRootRepo(Map<String, String> files, String message) {
+		NodeId rootId = new NodeId("n0");
+		List<LinePatch> patches = new ArrayList<>();
+		List<KeystrokeEvent> events = new ArrayList<>();
+		long t = 0L;
+		for (String f : new TreeSet<>(files.keySet())) {
+			String text = files.get(f);
+			patches.add(PatchEngine.diff(f, "", text));
+			t = appendKeystrokes(f, "", text, events, t);
+		}
+		DeltaCommit commit = new DeltaCommit(
+				new NodeId("c-n0"),
+				"studio",
+				Instant.now().toEpochMilli(),
+				message,
+				patches,
+				events
+		);
+		FeatureNode root = new FeatureNode(rootId, "root", List.of(), message, List.of(commit));
+		Map<NodeId, FeatureNode> features = new LinkedHashMap<>();
+		features.put(rootId, root);
+		return new RepoState(features, Map.of(), rootId);
+	}
+
+	public static long appendKeystrokes(
+			String file,
+			String oldText,
+			String newText,
+			List<KeystrokeEvent> out,
+			long startMs
+	) {
+		int prefix = 0;
+		int minLen = Math.min(oldText.length(), newText.length());
+		while (prefix < minLen && oldText.charAt(prefix) == newText.charAt(prefix)) {
+			prefix++;
+		}
+		int suffix = 0;
+		while (suffix < (minLen - prefix)
+				&& oldText.charAt(oldText.length() - 1 - suffix) == newText.charAt(newText.length() - 1 - suffix)) {
+			suffix++;
+		}
+		long t = startMs;
+		String removed = oldText.substring(prefix, oldText.length() - suffix);
+		String inserted = newText.substring(prefix, newText.length() - suffix);
+		if (!removed.isEmpty()) {
+			t += 30L;
+			out.add(new KeystrokeEvent(t, file, KeystrokeEvent.Kind.DELETE, prefix, removed));
+		}
+		int pos = prefix;
+		int chunk = 36;
+		for (int i = 0; i < inserted.length(); i += chunk) {
+			int end = Math.min(inserted.length(), i + chunk);
+			String piece = inserted.substring(i, end);
+			t += 20L;
+			out.add(new KeystrokeEvent(t, file, KeystrokeEvent.Kind.INSERT, pos, piece));
+			pos += piece.length();
+		}
+		return t;
+	}
+
+	private static String blankMainAppSource(String title) {
+		return "package project;\n\n"
+				+ "import studio.StudioApp;\n"
+				+ "import studio.StudioContext;\n"
+				+ "import java.awt.Color;\n"
+				+ "import java.awt.Font;\n"
+				+ "import java.awt.Graphics2D;\n\n"
+				+ "public final class MainApp implements StudioApp {\n"
+				+ "\tprivate StudioContext ctx;\n"
+				+ "\tprivate int ticks = 0;\n"
+				+ "\tprivate int pings = 0;\n\n"
+				+ "\t@Override\n"
+				+ "\tpublic void init(StudioContext ctx) {\n"
+				+ "\t\tthis.ctx = ctx;\n"
+				+ "\t\tthis.ticks = 0;\n"
+				+ "\t\tthis.pings = 0;\n"
+				+ "\t\tctx.setReadout(\"lcd_status\", \"READY\");\n"
+				+ "\t}\n\n"
+				+ "\t@Override\n"
+				+ "\tpublic void step(double dt) {\n"
+				+ "\t\tticks++;\n"
+				+ "\t}\n\n"
+				+ "\t@Override\n"
+				+ "\tpublic void onControl(String id, Object value) {\n"
+				+ "\t\tif (\"ping\".equals(id)) {\n"
+				+ "\t\t\tpings++;\n"
+				+ "\t\t\tif (ctx != null) ctx.setReadout(\"lcd_status\", \"PINGS: \" + pings);\n"
+				+ "\t\t}\n"
+				+ "\t}\n\n"
+				+ "\t@Override\n"
+				+ "\tpublic void render(Graphics2D g, int w, int h) {\n"
+				+ "\t\tg.setColor(new Color(0x0B0E14));\n"
+				+ "\t\tg.fillRect(0, 0, w, h);\n"
+				+ "\t\tdouble t = ticks * 0.05;\n"
+				+ "\t\tint cx = (int) (w * 0.5 + Math.cos(t) * (w * 0.25));\n"
+				+ "\t\tint cy = (int) (h * 0.5 + Math.sin(t * 1.3) * (h * 0.25));\n"
+				+ "\t\tg.setColor(new Color(0x21E65F));\n"
+				+ "\t\tg.fillOval(cx - 12, cy - 12, 24, 24);\n"
+				+ "\t\tg.setFont(new Font(Font.MONOSPACED, Font.BOLD, 11));\n"
+				+ "\t\tg.setColor(new Color(0xCDD6DF));\n"
+				+ "\t\tg.drawString(UiLayout.WINDOW_TITLE + \"  ticks=\" + ticks + \" pings=\" + pings, 10, 18);\n"
+				+ "\t}\n\n"
+				+ "\t@Override\n"
+				+ "\tpublic String statusLine() {\n"
+				+ "\t\treturn \"" + title.replace("\"", "") + " | ticks=\" + ticks + \" pings=\" + pings;\n"
+				+ "\t}\n\n"
+				+ "\t@Override\n"
+				+ "\tpublic double metric(String key) {\n"
+				+ "\t\tif (\"ticks\".equals(key)) return ticks;\n"
+				+ "\t\tif (\"pings\".equals(key)) return pings;\n"
+				+ "\t\treturn Double.NaN;\n"
+				+ "\t}\n"
+				+ "}\n";
+	}
+}

@@ -1,0 +1,1926 @@
+FORMAT 1
+FEATURE n1
+NAME feature/compactui-framework
+DESC Add%0020CompactUi%0020Swing%0020UI%0020framework
+BASE n0
+COMMIT_BEGIN c-n1 1798088460000 the-moon Add%0020CompactUi%0020Swing%0020UI%0020framework
+PATCH_BEGIN compactui/CompactUi.java
+HUNK_BEGIN 0 0 0 813
+AD package%0020compactui;
+AD ~
+AD import%0020javax.imageio.ImageIO;
+AD import%0020javax.swing.*;
+AD import%0020javax.swing.event.*;
+AD import%0020javax.swing.text.*;
+AD import%0020javax.swing.undo.*;
+AD import%0020java.awt.*;
+AD import%0020java.awt.event.*;
+AD import%0020java.awt.image.BufferedImage;
+AD import%0020java.nio.file.Path;
+AD import%0020java.util.*;
+AD import%0020java.util.List;
+AD import%0020java.util.function.*;
+AD @SuppressWarnings({"serial",%0020"this-escape"})
+AD public%0020final%0020class%0020CompactUi%0020{
+AD %0009private%0020CompactUi()%0020{}
+AD %0009public%0020static%0020final%0020Color%0020BG%0020=%0020c(0x2E333C),%0020BG_HI%0020=%0020c(0x363C46),%0020BG_LO%0020=%0020c(0x1B1E24);
+AD %0009public%0020static%0020final%0020Color%0020EDGE_HI%0020=%0020c(0x626B7A),%0020EDGE_LO%0020=%0020c(0x0D0F13);
+AD %0009public%0020static%0020final%0020Color%0020TITLE_TOP%0020=%0020c(0x33558F),%0020TITLE_BOT%0020=%0020c(0x16294E),%0020TITLE_TEXT%0020=%0020c(0xE2ECFF);
+AD %0009public%0020static%0020final%0020Color%0020TITLE_OFF_TOP%0020=%0020c(0x3C434E),%0020TITLE_OFF_BOT%0020=%0020c(0x262B33);
+AD %0009public%0020static%0020final%0020Color%0020LCD_BG%0020=%0020c(0x050806),%0020LED%0020=%0020c(0x21E65F),%0020LED_DIM%0020=%0020c(0x0C3318);
+AD %0009public%0020static%0020final%0020Color%0020TEXT%0020=%0020c(0xCDD6DF),%0020TEXT_DIM%0020=%0020c(0x8A94A0),%0020ACCENT%0020=%0020c(0xF2C230);
+AD %0009public%0020static%0020final%0020Color%0020THUMB%0020=%0020c(0xA7AFB9),%0020THUMB_DK%0020=%0020c(0x4C535D),%0020FILL%0020=%0020c(0x2F86D6),%0020SEL%0020=%0020c(0x24467A);
+AD %0009public%0020static%0020final%0020Color%0020INK%0020=%0020c(0x0B0D10);
+AD %0009static%0020final%0020List<Window>%0020WINDOWS%0020=%0020new%0020ArrayList<>();
+AD %0009public%0020static%0020Window%0020window(String%0020title,%0020int%0020w,%0020int%0020h)%0020{%0020Window%0020win%0020=%0020new%0020Window(title,%0020w,%0020h);%0020WINDOWS.add(win);%0020return%0020win;%0020}
+AD %0009public%0020static%0020Color%0020c(int%0020rgb)%0020{%0020return%0020new%0020Color(rgb);%0020}
+AD %0009public%0020static%0020Font%0020font(int%0020size,%0020boolean%0020bold)%0020{%0020return%0020new%0020Font(Font.MONOSPACED,%0020bold%0020?%0020Font.BOLD%0020:%0020Font.PLAIN,%0020size);%0020}
+AD %0009public%0020static%0020void%0020bevel(Graphics2D%0020g,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020boolean%0020sunken)%0020{
+AD %0009%0009g.setColor(sunken%0020?%0020EDGE_LO%0020:%0020EDGE_HI);%0020g.drawLine(x,%0020y,%0020x%0020+%0020w%0020-%00201,%0020y);%0020g.drawLine(x,%0020y,%0020x,%0020y%0020+%0020h%0020-%00201);
+AD %0009%0009g.setColor(sunken%0020?%0020EDGE_HI%0020:%0020EDGE_LO);%0020g.drawLine(x,%0020y%0020+%0020h%0020-%00201,%0020x%0020+%0020w%0020-%00201,%0020y%0020+%0020h%0020-%00201);%0020g.drawLine(x%0020+%0020w%0020-%00201,%0020y,%0020x%0020+%0020w%0020-%00201,%0020y%0020+%0020h%0020-%00201);
+AD %0009}
+AD %0009public%0020static%0020Color%0020blend(Color%0020a,%0020Color%0020b,%0020float%0020t)%0020{
+AD %0009%0009t%0020=%0020Math.max(0,%0020Math.min(1,%0020t));
+AD %0009%0009return%0020new%0020Color(Math.round(a.getRed()%0020+%0020(b.getRed()%0020-%0020a.getRed())%0020*%0020t),%0020Math.round(a.getGreen()%0020+%0020(b.getGreen()%0020-%0020a.getGreen())%0020*%0020t),
+AD %0009%0009%0009%0009Math.round(a.getBlue()%0020+%0020(b.getBlue()%0020-%0020a.getBlue())%0020*%0020t));
+AD %0009}
+AD %0009public%0020interface%0020Painter%0020{%0020void%0020paint(Graphics2D%0020g,%0020int%0020w,%0020int%0020h);%0020}
+AD %0009public%0020static%0020final%0020class%0020Window%0020{
+AD %0009%0009static%0020final%0020int%0020TITLE_H%0020=%002014;
+AD %0009%0009final%0020Chrome%0020chrome%0020=%0020new%0020Chrome(this);
+AD %0009%0009final%0020String%0020title;
+AD %0009%0009final%0020int%0020fullW,%0020fullH;
+AD %0009%0009boolean%0020shaded,%0020shown;
+AD %0009%0009int%0020px,%0020py,%0020curH;
+AD %0009%0009JFrame%0020frame;%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020//%0020created%0020lazily%0020by%0020show(),%0020so%0020windows%0020can%0020be%0020built%0020headless
+AD %0009%0009final%0020List<Window>%0020followers%0020=%0020new%0020ArrayList<>();
+AD %0009%0009Window%0020leader;
+AD %0009%0009Window(String%0020title,%0020int%0020w,%0020int%0020h)%0020{%0020this.title%0020=%0020title;%0020fullW%0020=%0020w;%0020fullH%0020=%0020h;%0020curH%0020=%0020h;%0020chrome.setSize(w,%0020h);%0020installDrag();%0020}
+AD %0009%0009public%0020Window%0020show(int%0020x,%0020int%0020y)%0020{%0020setLocation(x,%0020y);%0020frame().setLocation(px,%0020py);%0020frame.setVisible(true);%0020shown%0020=%0020true;%0020return%0020this;%0020}
+AD %0009%0009JFrame%0020frame()%0020{
+AD %0009%0009%0009if%0020(frame%0020==%0020null)%0020{
+AD %0009%0009%0009%0009frame%0020=%0020new%0020JFrame(title);
+AD %0009%0009%0009%0009frame.setUndecorated(true);
+AD %0009%0009%0009%0009frame.setResizable(false);
+AD %0009%0009%0009%0009chrome.setPreferredSize(new%0020Dimension(fullW,%0020curH));
+AD %0009%0009%0009%0009frame.setContentPane(chrome);
+AD %0009%0009%0009%0009frame.pack();
+AD %0009%0009%0009%0009frame.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+AD %0009%0009%0009%0009frame.addWindowFocusListener(new%0020WindowAdapter()%0020{
+AD %0009%0009%0009%0009%0009public%0020void%0020windowGainedFocus(WindowEvent%0020e)%0020{%0020chrome.repaint();%0020}
+AD %0009%0009%0009%0009%0009public%0020void%0020windowLostFocus(WindowEvent%0020e)%0020{%0020chrome.repaint();%0020}
+AD %0009%0009%0009%0009});
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020frame;
+AD %0009%0009}
+AD %0009%0009public%0020JPanel%0020panel()%0020{%0020return%0020chrome;%0020}
+AD %0009%0009public%0020int%0020getX()%0020{%0020return%0020px;%0020}
+AD %0009%0009public%0020int%0020getY()%0020{%0020return%0020py;%0020}
+AD %0009%0009public%0020int%0020getWidth()%0020{%0020return%0020fullW;%0020}
+AD %0009%0009public%0020int%0020getHeight()%0020{%0020return%0020curH;%0020}
+AD %0009%0009public%0020boolean%0020isVisible()%0020{%0020return%0020shown%0020&&%0020frame%0020!=%0020null%0020&&%0020frame.isVisible();%0020}
+AD %0009%0009boolean%0020isActive()%0020{%0020return%0020frame%0020==%0020null%0020||%0020frame.isActive();%0020}
+AD %0009%0009public%0020void%0020setLocation(int%0020x,%0020int%0020y)%0020{
+AD %0009%0009%0009int%0020dx%0020=%0020x%0020-%0020px,%0020dy%0020=%0020y%0020-%0020py;
+AD %0009%0009%0009px%0020=%0020x;%0020py%0020=%0020y;
+AD %0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.setLocation(x,%0020y);
+AD %0009%0009%0009if%0020(dx%0020!=%00200%0020||%0020dy%0020!=%00200)%0020moveFollowers(dx,%0020dy);
+AD %0009%0009}
+AD %0009%0009public%0020void%0020setVisible(boolean%0020v)%0020{
+AD %0009%0009%0009if%0020(v%0020&&%0020frame%0020==%0020null)%0020{%0020show(px,%0020py);%0020return;%0020}
+AD %0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.setVisible(v);
+AD %0009%0009%0009shown%0020=%0020v;
+AD %0009%0009}
+AD %0009%0009public%0020void%0020dispose()%0020{%0020if%0020(frame%0020!=%0020null)%0020frame.dispose();%0020shown%0020=%0020false;%0020}
+AD %0009%0009public%0020void%0020repaint()%0020{%0020chrome.repaint();%0020for%0020(Component%0020k%0020:%0020chrome.getComponents())%0020k.repaint();%0020}
+AD %0009%0009void%0020setSize(int%0020w,%0020int%0020h)%0020{
+AD %0009%0009%0009curH%0020=%0020h;
+AD %0009%0009%0009chrome.setPreferredSize(new%0020Dimension(w,%0020h));
+AD %0009%0009%0009chrome.setSize(w,%0020h);
+AD %0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.setSize(w,%0020h);
+AD %0009%0009%0009chrome.repaint();
+AD %0009%0009}
+AD %0009%0009public%0020Window%0020dockBelow(Window%0020other)%0020{%0020attach(other,%0020other.px,%0020other.py%0020+%0020other.curH);%0020return%0020this;%0020}
+AD %0009%0009public%0020Window%0020dockRight(Window%0020other)%0020{%0020attach(other,%0020other.px%0020+%0020other.fullW,%0020other.py);%0020return%0020this;%0020}
+AD %0009%0009public%0020Window%0020dockLeft(Window%0020other)%0020{%0020attach(other,%0020other.px%0020-%0020fullW,%0020other.py);%0020return%0020this;%0020}
+AD %0009%0009void%0020attach(Window%0020other,%0020int%0020x,%0020int%0020y)%0020{%0020setLocation(x,%0020y);%0020detach();%0020leader%0020=%0020other;%0020other.followers.add(this);%0020}
+AD %0009%0009void%0020detach()%0020{%0020if%0020(leader%0020!=%0020null)%0020leader.followers.remove(this);%0020leader%0020=%0020null;%0020}
+AD %0009%0009public%0020void%0020toggleShade()%0020{%0020shaded%0020=%0020!shaded;%0020setSize(fullW,%0020shaded%0020?%0020TITLE_H%0020:%0020fullH);%0020}
+AD %0009%0009public%0020Button%0020button(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020String%0020text,%0020Runnable%0020onClick)%0020{
+AD %0009%0009%0009Button%0020b%0020=%0020new%0020Button(text,%0020false,%0020null);%0020b.action%0020=%0020onClick;%0020return%0020add(b,%0020x,%0020y,%0020w,%0020h);
+AD %0009%0009}
+AD %0009%0009public%0020Button%0020toggle(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020String%0020text,%0020boolean%0020initial,%0020Consumer<Boolean>%0020onToggle)%0020{
+AD %0009%0009%0009Button%0020b%0020=%0020new%0020Button(text,%0020true,%0020onToggle);%0020b.on%0020=%0020initial;%0020return%0020add(b,%0020x,%0020y,%0020w,%0020h);
+AD %0009%0009}
+AD %0009%0009public%0020Label%0020label(int%0020x,%0020int%0020y,%0020int%0020w,%0020String%0020text)%0020{%0020return%0020label(x,%0020y,%0020w,%0020text,%0020SwingConstants.LEFT);%0020}
+AD %0009%0009public%0020Label%0020label(int%0020x,%0020int%0020y,%0020int%0020w,%0020String%0020text,%0020int%0020align)%0020{%0020return%0020add(new%0020Label(text,%0020align),%0020x,%0020y,%0020w,%00209);%0020}
+AD %0009%0009public%0020Readout%0020readout(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020String%0020text)%0020{%0020return%0020add(new%0020Readout(text),%0020x,%0020y,%0020w,%0020h);%0020}
+AD %0009%0009public%0020Slider%0020slider(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020double%0020value,%0020DoubleConsumer%0020onChange)%0020{%0020return%0020add(new%0020Slider(h%0020>%0020w,%0020value,%0020onChange),%0020x,%0020y,%0020w,%0020h);%0020}
+AD %0009%0009public%0020Canvas%0020canvas(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020Painter%0020painter)%0020{%0020return%0020add(new%0020Canvas(painter),%0020x,%0020y,%0020w,%0020h);%0020}
+AD %0009%0009public%0020TreeView<Integer>%0020list(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020IntConsumer%0020onSelect)%0020{
+AD %0009%0009%0009TreeView<Integer>%0020t%0020=%0020new%0020TreeView<>(null);
+AD %0009%0009%0009if%0020(onSelect%0020!=%0020null)%0020{%0020t.onSelect(n%0020->%0020onSelect.accept(n.value));%0020t.onActivate(n%0020->%0020onSelect.accept(n.value));%0020}
+AD %0009%0009%0009return%0020add(t,%0020x,%0020y,%0020w,%0020h);
+AD %0009%0009}
+AD %0009%0009public%0020<T>%0020TreeView<T>%0020tree(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020Consumer<TreeNode<T>>%0020onSelect)%0020{%0020return%0020add(new%0020TreeView<T>(onSelect),%0020x,%0020y,%0020w,%0020h);%0020}
+AD %0009%0009public%0020TextField%0020textField(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020String%0020placeholder,%0020Consumer<String>%0020onSubmit)%0020{%0020return%0020add(new%0020TextField(placeholder,%0020onSubmit),%0020x,%0020y,%0020w,%0020h);%0020}
+AD %0009%0009public%0020TextArea%0020textArea(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{%0020return%0020add(new%0020TextArea(),%0020x,%0020y,%0020w,%0020h);%0020}
+AD %0009%0009public%0020<T%0020extends%0020JComponent>%0020T%0020component(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020T%0020comp)%0020{%0020return%0020add(comp,%0020x,%0020y,%0020w,%0020h);%0020}
+AD %0009%0009public%0020Row%0020row(int%0020x,%0020int%0020y,%0020int%0020gap)%0020{%0020return%0020new%0020Row(this,%0020x,%0020y,%0020gap);%0020}
+AD %0009%0009private%0020<T%0020extends%0020JComponent>%0020T%0020add(T%0020k,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{%0020k.setBounds(x,%0020y,%0020w,%0020h);%0020chrome.add(k);%0020return%0020k;%0020}
+AD %0009%0009private%0020void%0020installDrag()%0020{
+AD %0009%0009%0009MouseAdapter%0020m%0020=%0020new%0020MouseAdapter()%0020{
+AD %0009%0009%0009%0009Point%0020grab;
+AD %0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009grab%0020=%0020null;
+AD %0009%0009%0009%0009%0009if%0020(e.getButton()%0020!=%0020MouseEvent.BUTTON1%0020||%0020e.getY()%0020>=%0020TITLE_H)%0020return;
+AD %0009%0009%0009%0009%0009int%0020bx%0020=%0020e.getX(),%0020r%0020=%0020fullW;
+AD %0009%0009%0009%0009%0009if%0020(bx%0020>=%0020r%0020-%002011%0020&&%0020bx%0020<%0020r%0020-%00203)%0020{%0020dispose();%0020return;%0020}
+AD %0009%0009%0009%0009%0009if%0020(bx%0020>=%0020r%0020-%002020%0020&&%0020bx%0020<%0020r%0020-%002012)%0020{%0020frame().setExtendedState(Frame.ICONIFIED);%0020return;%0020}
+AD %0009%0009%0009%0009%0009if%0020(bx%0020>=%0020r%0020-%002029%0020&&%0020bx%0020<%0020r%0020-%002021)%0020{%0020toggleShade();%0020return;%0020}
+AD %0009%0009%0009%0009%0009Point%0020p%0020=%0020e.getLocationOnScreen();
+AD %0009%0009%0009%0009%0009grab%0020=%0020new%0020Point(p.x%0020-%0020px,%0020p.y%0020-%0020py);
+AD %0009%0009%0009%0009%0009detach();
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009public%0020void%0020mouseClicked(MouseEvent%0020e)%0020{%0020if%0020(e.getClickCount()%0020==%00202%0020&&%0020e.getY()%0020<%0020TITLE_H%0020&&%0020e.getX()%0020<%0020fullW%0020-%002030)%0020toggleShade();%0020}
+AD %0009%0009%0009%0009public%0020void%0020mouseDragged(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009if%0020(grab%0020==%0020null)%0020return;
+AD %0009%0009%0009%0009%0009Point%0020p%0020=%0020e.getLocationOnScreen();
+AD %0009%0009%0009%0009%0009Point%0020s%0020=%0020snap(p.x%0020-%0020grab.x,%0020p.y%0020-%0020grab.y);
+AD %0009%0009%0009%0009%0009setLocation(s.x,%0020s.y);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009};
+AD %0009%0009%0009chrome.addMouseListener(m);
+AD %0009%0009%0009chrome.addMouseMotionListener(m);
+AD %0009%0009}
+AD %0009%0009private%0020void%0020moveFollowers(int%0020dx,%0020int%0020dy)%0020{%0020for%0020(Window%0020f%0020:%0020followers)%0020{%0020f.setLocation(f.px%0020+%0020dx,%0020f.py%0020+%0020dy);%0020}%0020}
+AD %0009%0009private%0020boolean%0020related(Window%0020o)%0020{
+AD %0009%0009%0009for%0020(Window%0020f%0020:%0020followers)%0020if%0020(f%0020==%0020o%0020||%0020f.related(o))%0020return%0020true;
+AD %0009%0009%0009for%0020(Window%0020l%0020=%0020leader;%0020l%0020!=%0020null;%0020l%0020=%0020l.leader)%0020if%0020(l%0020==%0020o)%0020return%0020true;
+AD %0009%0009%0009return%0020false;
+AD %0009%0009}
+AD %0009%0009private%0020Point%0020snap(int%0020nx,%0020int%0020ny)%0020{
+AD %0009%0009%0009final%0020int%0020D%0020=%002010;
+AD %0009%0009%0009int%0020w%0020=%0020fullW,%0020h%0020=%0020curH;
+AD %0009%0009%0009if%0020(!GraphicsEnvironment.isHeadless())%0020{
+AD %0009%0009%0009%0009Rectangle%0020s%0020=%0020GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+AD %0009%0009%0009%0009if%0020(Math.abs(nx%0020-%0020s.x)%0020<%0020D)%0020nx%0020=%0020s.x;
+AD %0009%0009%0009%0009if%0020(Math.abs(ny%0020-%0020s.y)%0020<%0020D)%0020ny%0020=%0020s.y;
+AD %0009%0009%0009%0009if%0020(Math.abs(nx%0020+%0020w%0020-%0020s.x%0020-%0020s.width)%0020<%0020D)%0020nx%0020=%0020s.x%0020+%0020s.width%0020-%0020w;
+AD %0009%0009%0009%0009if%0020(Math.abs(ny%0020+%0020h%0020-%0020s.y%0020-%0020s.height)%0020<%0020D)%0020ny%0020=%0020s.y%0020+%0020s.height%0020-%0020h;
+AD %0009%0009%0009}
+AD %0009%0009%0009for%0020(Window%0020o%0020:%0020WINDOWS)%0020{
+AD %0009%0009%0009%0009if%0020(o%0020==%0020this%0020||%0020!o.isVisible()%0020||%0020related(o))%0020continue;
+AD %0009%0009%0009%0009boolean%0020xNear%0020=%0020nx%0020<%0020o.px%0020+%0020o.fullW%0020+%0020D%0020&&%0020nx%0020+%0020w%0020>%0020o.px%0020-%0020D,%0020yNear%0020=%0020ny%0020<%0020o.py%0020+%0020o.curH%0020+%0020D%0020&&%0020ny%0020+%0020h%0020>%0020o.py%0020-%0020D;
+AD %0009%0009%0009%0009if%0020(Math.abs(nx%0020-%0020o.px)%0020<%0020D%0020&&%0020xNear)%0020{
+AD %0009%0009%0009%0009%0009if%0020(Math.abs(ny%0020-%0020o.py%0020-%0020o.curH)%0020<%0020D)%0020{%0020attach(o,%0020o.px,%0020o.py%0020+%0020o.curH);%0020return%0020new%0020Point(px,%0020py);%0020}
+AD %0009%0009%0009%0009%0009if%0020(Math.abs(ny%0020+%0020h%0020-%0020o.py)%0020<%0020D)%0020{%0020o.attach(this,%0020nx,%0020ny);%0020return%0020new%0020Point(o.px,%0020ny);%0020}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(Math.abs(ny%0020-%0020o.py)%0020<%0020D%0020&&%0020yNear)%0020{
+AD %0009%0009%0009%0009%0009if%0020(Math.abs(nx%0020-%0020o.px%0020-%0020o.fullW)%0020<%0020D)%0020{%0020attach(o,%0020o.px%0020+%0020o.fullW,%0020o.py);%0020return%0020new%0020Point(px,%0020py);%0020}
+AD %0009%0009%0009%0009%0009if%0020(Math.abs(nx%0020+%0020w%0020-%0020o.px)%0020<%0020D)%0020{%0020o.attach(this,%0020nx,%0020ny);%0020return%0020new%0020Point(nx,%0020o.py);%0020}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020new%0020Point(nx,%0020ny);
+AD %0009%0009}
+AD %0009}
+AD %0009public%0020static%0020final%0020class%0020Row%0020{
+AD %0009%0009private%0020final%0020Window%0020win;%0020private%0020int%0020x;%0020private%0020final%0020int%0020y,%0020gap;
+AD %0009%0009Row(Window%0020win,%0020int%0020x,%0020int%0020y,%0020int%0020gap)%0020{%0020this.win%0020=%0020win;%0020this.x%0020=%0020x;%0020this.y%0020=%0020y;%0020this.gap%0020=%0020gap;%0020}
+AD %0009%0009public%0020Row%0020button(int%0020w,%0020int%0020h,%0020String%0020t,%0020Runnable%0020a)%0020{%0020win.button(x,%0020y,%0020w,%0020h,%0020t,%0020a);%0020x%0020+=%0020w%0020+%0020gap;%0020return%0020this;%0020}
+AD %0009%0009public%0020Row%0020toggle(int%0020w,%0020int%0020h,%0020String%0020t,%0020boolean%0020on,%0020Consumer<Boolean>%0020a)%0020{%0020win.toggle(x,%0020y,%0020w,%0020h,%0020t,%0020on,%0020a);%0020x%0020+=%0020w%0020+%0020gap;%0020return%0020this;%0020}
+AD %0009%0009public%0020Row%0020skip(int%0020dx)%0020{%0020x%0020+=%0020dx;%0020return%0020this;%0020}
+AD %0009%0009public%0020int%0020x()%0020{%0020return%0020x;%0020}
+AD %0009}
+AD %0009static%0020final%0020class%0020Chrome%0020extends%0020JPanel%0020{
+AD %0009%0009final%0020Window%0020win;
+AD %0009%0009Chrome(Window%0020win)%0020{%0020this.win%0020=%0020win;%0020setLayout(null);%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0.create();
+AD %0009%0009%0009int%0020w%0020=%0020getWidth(),%0020h%0020=%0020getHeight();
+AD %0009%0009%0009g.setColor(BG);%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009%0009g.setColor(BG_HI);
+AD %0009%0009%0009for%0020(int%0020y%0020=%0020Window.TITLE_H%0020+%00203;%0020y%0020<%0020h%0020-%00201;%0020y%0020+=%00203)%0020g.drawLine(2,%0020y,%0020w%0020-%00203,%0020y);
+AD %0009%0009%0009boolean%0020active%0020=%0020win.isActive()%0020||%0020!win.shown;
+AD %0009%0009%0009g.setPaint(new%0020GradientPaint(0,%00201,%0020active%0020?%0020TITLE_TOP%0020:%0020TITLE_OFF_TOP,%00200,%0020Window.TITLE_H,%0020active%0020?%0020TITLE_BOT%0020:%0020TITLE_OFF_BOT));
+AD %0009%0009%0009g.fillRect(1,%00201,%0020w%0020-%00202,%0020Window.TITLE_H%0020-%00201);
+AD %0009%0009%0009g.setColor(new%0020Color(255,%0020255,%0020255,%002035));%0020g.drawLine(1,%00201,%0020w%0020-%00202,%00201);
+AD %0009%0009%0009g.setColor(EDGE_LO);%0020g.drawLine(1,%0020Window.TITLE_H,%0020w%0020-%00202,%0020Window.TITLE_H);
+AD %0009%0009%0009g.setFont(font(8,%0020true));
+AD %0009%0009%0009int%0020tw%0020=%0020g.getFontMetrics().stringWidth(win.title),%0020cx%0020=%0020w%0020/%00202;
+AD %0009%0009%0009for%0020(int%0020yy%0020=%00204;%0020yy%0020<=%002010;%0020yy%0020+=%00203)%0020{
+AD %0009%0009%0009%0009grip(g,%00207,%0020cx%0020-%0020tw%0020/%00202%0020-%00207,%0020yy);
+AD %0009%0009%0009%0009grip(g,%0020cx%0020+%0020tw%0020/%00202%0020+%00207,%0020w%0020-%002035,%0020yy);
+AD %0009%0009%0009}
+AD %0009%0009%0009g.setColor(new%0020Color(0,%00200,%00200,%0020140));%0020g.drawString(win.title,%0020cx%0020-%0020tw%0020/%00202%0020+%00201,%002011);
+AD %0009%0009%0009g.setColor(active%0020?%0020TITLE_TEXT%0020:%0020TEXT_DIM);%0020g.drawString(win.title,%0020cx%0020-%0020tw%0020/%00202,%002010);
+AD %0009%0009%0009titleButton(g,%0020w%0020-%002029,%00200);%0020titleButton(g,%0020w%0020-%002020,%00201);%0020titleButton(g,%0020w%0020-%002011,%00202);
+AD %0009%0009%0009g.setColor(EDGE_LO);%0020g.drawRect(0,%00200,%0020w%0020-%00201,%0020h%0020-%00201);
+AD %0009%0009%0009g.setColor(EDGE_HI);%0020g.drawLine(0,%00200,%0020w%0020-%00202,%00200);%0020g.drawLine(0,%00200,%00200,%0020h%0020-%00202);
+AD %0009%0009%0009g.dispose();
+AD %0009%0009}
+AD %0009%0009private%0020void%0020grip(Graphics2D%0020g,%0020int%0020x1,%0020int%0020x2,%0020int%0020yy)%0020{
+AD %0009%0009%0009if%0020(x2%0020<=%0020x1)%0020return;
+AD %0009%0009%0009g.setColor(new%0020Color(0,%00200,%00200,%002090));%0020g.drawLine(x1,%0020yy%0020+%00201,%0020x2,%0020yy%0020+%00201);
+AD %0009%0009%0009g.setColor(new%0020Color(255,%0020255,%0020255,%002055));%0020g.drawLine(x1,%0020yy,%0020x2,%0020yy);
+AD %0009%0009}
+AD %0009%0009private%0020void%0020titleButton(Graphics2D%0020g,%0020int%0020x,%0020int%0020kind)%0020{
+AD %0009%0009%0009int%0020y%0020=%00203;
+AD %0009%0009%0009g.setPaint(new%0020GradientPaint(x,%0020y,%0020THUMB,%0020x,%0020y%0020+%00208,%0020THUMB_DK));%0020g.fillRect(x,%0020y,%00208,%00208);
+AD %0009%0009%0009g.setColor(EDGE_LO);%0020g.drawRect(x,%0020y,%00207,%00207);
+AD %0009%0009%0009g.setColor(INK);
+AD %0009%0009%0009if%0020(kind%0020==%00200)%0020g.drawLine(x%0020+%00202,%0020y%0020+%00203,%0020x%0020+%00205,%0020y%0020+%00203);
+AD %0009%0009%0009if%0020(kind%0020==%00201)%0020g.drawLine(x%0020+%00202,%0020y%0020+%00205,%0020x%0020+%00205,%0020y%0020+%00205);
+AD %0009%0009%0009if%0020(kind%0020==%00202)%0020{%0020g.drawLine(x%0020+%00202,%0020y%0020+%00202,%0020x%0020+%00205,%0020y%0020+%00205);%0020g.drawLine(x%0020+%00205,%0020y%0020+%00202,%0020x%0020+%00202,%0020y%0020+%00205);%0020}
+AD %0009%0009}
+AD %0009}
+AD %0009public%0020static%0020final%0020class%0020Label%0020extends%0020JComponent%0020{
+AD %0009%0009String%0020text;%0020final%0020int%0020align;%0020Color%0020color;
+AD %0009%0009Label(String%0020t,%0020int%0020a)%0020{%0020text%0020=%0020t;%0020align%0020=%0020a;%0020}
+AD %0009%0009public%0020Label%0020text(String%0020t)%0020{%0020text%0020=%0020t;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009public%0020Label%0020color(Color%0020k)%0020{%0020color%0020=%0020k;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;
+AD %0009%0009%0009g.setFont(font(8,%0020true));
+AD %0009%0009%0009g.setColor(color%0020!=%0020null%0020?%0020color%0020:%0020TEXT);
+AD %0009%0009%0009int%0020tw%0020=%0020g.getFontMetrics().stringWidth(text);
+AD %0009%0009%0009int%0020x%0020=%0020align%0020==%0020SwingConstants.RIGHT%0020?%0020getWidth()%0020-%0020tw%0020:%0020align%0020==%0020SwingConstants.CENTER%0020?%0020(getWidth()%0020-%0020tw)%0020/%00202%0020:%00200;
+AD %0009%0009%0009g.drawString(text,%0020x,%00207);
+AD %0009%0009}
+AD %0009}
+AD %0009public%0020static%0020final%0020class%0020Readout%0020extends%0020JComponent%0020{
+AD %0009%0009String%0020text;%0020int%0020align%0020=%0020SwingConstants.LEFT;%0020Color%0020color%0020=%0020LED;
+AD %0009%0009Readout(String%0020t)%0020{%0020text%0020=%0020t;%0020}
+AD %0009%0009public%0020Readout%0020text(String%0020t)%0020{%0020text%0020=%0020t;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009public%0020Readout%0020align(int%0020a)%0020{%0020align%0020=%0020a;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009public%0020Readout%0020color(Color%0020k)%0020{%0020color%0020=%0020k;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009public%0020String%0020text()%0020{%0020return%0020text;%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;
+AD %0009%0009%0009int%0020w%0020=%0020getWidth(),%0020h%0020=%0020getHeight();
+AD %0009%0009%0009g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009%0009bevel(g,%00200,%00200,%0020w,%0020h,%0020true);
+AD %0009%0009%0009g.setFont(font(h%0020>=%002018%0020?%002011%0020:%00209,%0020true));
+AD %0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFontMetrics();
+AD %0009%0009%0009int%0020tw%0020=%0020fm.stringWidth(text);
+AD %0009%0009%0009int%0020x%0020=%0020align%0020==%0020SwingConstants.RIGHT%0020?%0020w%0020-%00204%0020-%0020tw%0020:%0020align%0020==%0020SwingConstants.CENTER%0020?%0020(w%0020-%0020tw)%0020/%00202%0020:%00204;
+AD %0009%0009%0009Shape%0020old%0020=%0020g.getClip();%0020g.clipRect(2,%00201,%0020w%0020-%00204,%0020h%0020-%00202);
+AD %0009%0009%0009g.setColor(color);%0020g.drawString(text,%0020x,%0020(h%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202);
+AD %0009%0009%0009g.setClip(old);
+AD %0009%0009}
+AD %0009}
+AD %0009public%0020static%0020final%0020class%0020Button%0020extends%0020JComponent%0020{
+AD %0009%0009final%0020String%0020text;%0020final%0020boolean%0020toggle;%0020boolean%0020on,%0020pressed;
+AD %0009%0009Runnable%0020action;%0020final%0020Consumer<Boolean>%0020onToggle;
+AD %0009%0009Button(String%0020text,%0020boolean%0020toggle,%0020Consumer<Boolean>%0020cb)%0020{
+AD %0009%0009%0009this.text%0020=%0020text;%0020this.toggle%0020=%0020toggle;%0020this.onToggle%0020=%0020cb;
+AD %0009%0009%0009setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+AD %0009%0009%0009addMouseListener(new%0020MouseAdapter()%0020{
+AD %0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{%0020pressed%0020=%0020true;%0020repaint();%0020}
+AD %0009%0009%0009%0009public%0020void%0020mouseReleased(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009if%0020(pressed%0020&&%0020contains(e.getPoint()))%0020click();
+AD %0009%0009%0009%0009%0009pressed%0020=%0020false;%0020repaint();
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009public%0020void%0020mouseExited(MouseEvent%0020e)%0020{%0020pressed%0020=%0020false;%0020repaint();%0020}
+AD %0009%0009%0009});
+AD %0009%0009}
+AD %0009%0009public%0020void%0020click()%0020{
+AD %0009%0009%0009if%0020(toggle)%0020{%0020on%0020=%0020!on;%0020if%0020(onToggle%0020!=%0020null)%0020onToggle.accept(on);%0020}
+AD %0009%0009%0009else%0020if%0020(action%0020!=%0020null)%0020action.run();
+AD %0009%0009%0009repaint();
+AD %0009%0009}
+AD %0009%0009public%0020boolean%0020on()%0020{%0020return%0020on;%0020}
+AD %0009%0009public%0020Button%0020on(boolean%0020v)%0020{%0020on%0020=%0020v;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;
+AD %0009%0009%0009int%0020w%0020=%0020getWidth(),%0020h%0020=%0020getHeight();
+AD %0009%0009%0009boolean%0020down%0020=%0020pressed%0020||%0020(toggle%0020&&%0020on);
+AD %0009%0009%0009if%0020(toggle)%0020g.setColor(down%0020?%0020BG_LO%0020:%0020blend(BG,%0020BG_HI,%00200.8f));
+AD %0009%0009%0009else%0020g.setPaint(new%0020GradientPaint(0,%00200,%0020down%0020?%0020THUMB_DK%0020:%0020THUMB,%00200,%0020h,%0020down%0020?%0020BG_LO%0020:%0020THUMB_DK));
+AD %0009%0009%0009g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009%0009bevel(g,%00200,%00200,%0020w,%0020h,%0020down);
+AD %0009%0009%0009if%0020(!toggle)%0020{%0020g.setColor(new%0020Color(0,%00200,%00200,%0020120));%0020g.drawRect(0,%00200,%0020w%0020-%00201,%0020h%0020-%00201);%0020bevel(g,%00201,%00201,%0020w%0020-%00202,%0020h%0020-%00202,%0020down);%0020}
+AD %0009%0009%0009int%0020o%0020=%0020down%0020?%00201%0020:%00200;
+AD %0009%0009%0009g.setFont(font(h%0020>=%002016%0020?%00208%0020:%00207,%0020true));
+AD %0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFontMetrics();
+AD %0009%0009%0009g.setColor(toggle%0020?%0020(on%0020?%0020LED%0020:%0020TEXT_DIM)%0020:%0020INK);
+AD %0009%0009%0009g.drawString(text,%0020(w%0020-%0020fm.stringWidth(text))%0020/%00202%0020+%0020o,%0020(h%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202%0020+%0020o);
+AD %0009%0009}
+AD %0009}
+AD %0009public%0020static%0020final%0020class%0020Slider%0020extends%0020JComponent%0020{
+AD %0009%0009final%0020boolean%0020vertical;%0020double%0020value;%0020DoubleConsumer%0020onChange;
+AD %0009%0009Slider(boolean%0020v,%0020double%0020val,%0020DoubleConsumer%0020cb)%0020{
+AD %0009%0009%0009vertical%0020=%0020v;%0020value%0020=%0020clamp(val);%0020onChange%0020=%0020cb;
+AD %0009%0009%0009MouseAdapter%0020m%0020=%0020new%0020MouseAdapter()%0020{
+AD %0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{%0020update(e);%0020}
+AD %0009%0009%0009%0009public%0020void%0020mouseDragged(MouseEvent%0020e)%0020{%0020update(e);%0020}
+AD %0009%0009%0009};
+AD %0009%0009%0009addMouseListener(m);%0020addMouseMotionListener(m);
+AD %0009%0009%0009setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+AD %0009%0009}
+AD %0009%0009static%0020double%0020clamp(double%0020v)%0020{%0020return%0020Math.max(0,%0020Math.min(1,%0020v));%0020}
+AD %0009%0009void%0020update(MouseEvent%0020e)%0020{
+AD %0009%0009%0009value%0020=%0020vertical%0020?%0020clamp(1%0020-%0020(e.getY()%0020-%00205)%0020/%0020(double)%0020(getHeight()%0020-%002010))%0020:%0020clamp((e.getX()%0020-%00205)%0020/%0020(double)%0020(getWidth()%0020-%002010));
+AD %0009%0009%0009set(value,%0020true);
+AD %0009%0009}
+AD %0009%0009void%0020set(double%0020v,%0020boolean%0020fire)%0020{%0020value%0020=%0020clamp(v);%0020if%0020(fire%0020&&%0020onChange%0020!=%0020null)%0020onChange.accept(value);%0020repaint();%0020}
+AD %0009%0009public%0020double%0020value()%0020{%0020return%0020value;%0020}
+AD %0009%0009public%0020Slider%0020value(double%0020v)%0020{%0020set(v,%0020false);%0020return%0020this;%0020}
+AD %0009%0009public%0020Slider%0020change(double%0020v)%0020{%0020set(v,%0020true);%0020return%0020this;%0020}
+AD %0009%0009public%0020Slider%0020onChange(DoubleConsumer%0020cb)%0020{%0020onChange%0020=%0020cb;%0020return%0020this;%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;
+AD %0009%0009%0009int%0020w%0020=%0020getWidth(),%0020h%0020=%0020getHeight();
+AD %0009%0009%0009if%0020(!vertical)%0020{
+AD %0009%0009%0009%0009int%0020ty%0020=%0020h%0020/%00202%0020-%00202;
+AD %0009%0009%0009%0009g.setColor(BG_LO);%0020g.fillRect(0,%0020ty,%0020w,%00204);
+AD %0009%0009%0009%0009bevel(g,%00200,%0020ty,%0020w,%00204,%0020true);
+AD %0009%0009%0009%0009int%0020tx%0020=%0020(int)%0020Math.round(value%0020*%0020(w%0020-%002010));
+AD %0009%0009%0009%0009g.setColor(FILL);%0020g.fillRect(2,%0020ty%0020+%00201,%0020tx%0020+%00204,%00202);
+AD %0009%0009%0009%0009thumb(g,%0020tx,%00200,%002010,%0020h);
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009int%0020tx%0020=%0020w%0020/%00202%0020-%00202;
+AD %0009%0009%0009%0009g.setColor(BG_LO);%0020g.fillRect(tx,%00200,%00204,%0020h);
+AD %0009%0009%0009%0009bevel(g,%0020tx,%00200,%00204,%0020h,%0020true);
+AD %0009%0009%0009%0009g.setColor(EDGE_HI);
+AD %0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<=%002010;%0020i++)%0020{%0020int%0020yy%0020=%00205%0020+%0020Math.round(i%0020*%0020(h%0020-%002010)%0020/%002010f),%0020len%0020=%0020i%0020==%00205%0020?%00203%0020:%00202;%0020g.drawLine(0,%0020yy,%0020len%0020-%00201,%0020yy);%0020g.drawLine(w%0020-%0020len,%0020yy,%0020w%0020-%00201,%0020yy);%0020}
+AD %0009%0009%0009%0009thumb(g,%00200,%0020(int)%0020Math.round((1%0020-%0020value)%0020*%0020(h%0020-%002011)),%0020w,%002011);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009private%0020void%0020thumb(Graphics2D%0020g,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009%0009g.setPaint(new%0020GradientPaint(x,%0020y,%0020THUMB,%0020vertical%0020?%0020x%0020+%0020w%0020:%0020x,%0020vertical%0020?%0020y%0020:%0020y%0020+%0020h,%0020THUMB_DK));
+AD %0009%0009%0009g.fillRect(x%0020+%00201,%0020y%0020+%00201,%0020w%0020-%00202,%0020h%0020-%00202);
+AD %0009%0009%0009bevel(g,%0020x,%0020y,%0020w,%0020h,%0020false);
+AD %0009%0009%0009g.setColor(BG_LO);
+AD %0009%0009%0009if%0020(vertical)%0020g.drawLine(x%0020+%00203,%0020y%0020+%0020h%0020/%00202,%0020x%0020+%0020w%0020-%00204,%0020y%0020+%0020h%0020/%00202);%0020else%0020g.drawLine(x%0020+%0020w%0020/%00202,%0020y%0020+%00202,%0020x%0020+%0020w%0020/%00202,%0020y%0020+%0020h%0020-%00203);
+AD %0009%0009}
+AD %0009}
+AD %0009public%0020static%0020final%0020class%0020Canvas%0020extends%0020JComponent%0020{
+AD %0009%0009Painter%0020painter;
+AD %0009%0009Canvas(Painter%0020p)%0020{%0020painter%0020=%0020p;%0020}
+AD %0009%0009public%0020Canvas%0020painter(Painter%0020p)%0020{%0020painter%0020=%0020p;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;
+AD %0009%0009%0009int%0020w%0020=%0020getWidth(),%0020h%0020=%0020getHeight();
+AD %0009%0009%0009g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009%0009if%0020(painter%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009Graphics2D%0020in%0020=%0020(Graphics2D)%0020g.create(2,%00202,%0020w%0020-%00204,%0020h%0020-%00204);
+AD %0009%0009%0009%0009painter.paint(in,%0020w%0020-%00204,%0020h%0020-%00204);
+AD %0009%0009%0009%0009in.dispose();
+AD %0009%0009%0009}
+AD %0009%0009%0009bevel(g,%00200,%00200,%0020w,%0020h,%0020true);
+AD %0009%0009}
+AD %0009}
+AD %0009static%0020JScrollPane%0020scroll(JComponent%0020view)%0020{
+AD %0009%0009JScrollPane%0020sp%0020=%0020new%0020JScrollPane(view);
+AD %0009%0009sp.setBorder(BorderFactory.createEmptyBorder());
+AD %0009%0009sp.getViewport().setBackground(LCD_BG);
+AD %0009%0009sp.setBackground(LCD_BG);
+AD %0009%0009for%0020(JScrollBar%0020sb%0020:%0020new%0020JScrollBar[]{sp.getVerticalScrollBar(),%0020sp.getHorizontalScrollBar()})%0020{
+AD %0009%0009%0009sb.setUI(new%0020ScrollBarUi());
+AD %0009%0009%0009sb.setPreferredSize(sb.getOrientation()%0020==%0020Adjustable.VERTICAL%0020?%0020new%0020Dimension(9,%00200)%0020:%0020new%0020Dimension(0,%00209));
+AD %0009%0009}
+AD %0009%0009return%0020sp;
+AD %0009}
+AD %0009static%0020final%0020class%0020ScrollBarUi%0020extends%0020javax.swing.plaf.basic.BasicScrollBarUI%0020{
+AD %0009%0009@Override%0020protected%0020void%0020configureScrollBarColors()%0020{%0020thumbColor%0020=%0020THUMB_DK;%0020trackColor%0020=%0020BG_LO;%0020}
+AD %0009%0009@Override%0020protected%0020JButton%0020createDecreaseButton(int%0020o)%0020{%0020return%0020zero();%0020}
+AD %0009%0009@Override%0020protected%0020JButton%0020createIncreaseButton(int%0020o)%0020{%0020return%0020zero();%0020}
+AD %0009%0009private%0020JButton%0020zero()%0020{%0020JButton%0020b%0020=%0020new%0020JButton();%0020b.setPreferredSize(new%0020Dimension(0,%00200));%0020return%0020b;%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintTrack(Graphics%0020g,%0020JComponent%0020c,%0020Rectangle%0020r)%0020{%0020g.setColor(BG_LO);%0020g.fillRect(r.x,%0020r.y,%0020r.width,%0020r.height);%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintThumb(Graphics%0020g,%0020JComponent%0020c,%0020Rectangle%0020r)%0020{
+AD %0009%0009%0009if%0020(r.isEmpty())%0020return;
+AD %0009%0009%0009g.setColor(THUMB_DK);%0020g.fillRect(r.x%0020+%00201,%0020r.y%0020+%00201,%0020r.width%0020-%00202,%0020r.height%0020-%00202);
+AD %0009%0009%0009bevel((Graphics2D)%0020g,%0020r.x,%0020r.y,%0020r.width,%0020r.height,%0020false);
+AD %0009%0009}
+AD %0009}
+AD %0009/**%0020A%0020node%0020in%0020a%0020{@link%0020TreeView}.%0020Children%0020may%0020be%0020supplied%0020eagerly%0020or%0020loaded%0020lazily%0020on%0020first%0020expand.%0020*/
+AD %0009public%0020static%0020final%0020class%0020TreeNode<T>%0020{
+AD %0009%0009public%0020final%0020String%0020label;
+AD %0009%0009public%0020final%0020T%0020value;
+AD %0009%0009final%0020List<TreeNode<T>>%0020children%0020=%0020new%0020ArrayList<>();
+AD %0009%0009Function<TreeNode<T>,%0020List<TreeNode<T>>>%0020lazy;
+AD %0009%0009TreeNode<T>%0020parent;
+AD %0009%0009boolean%0020expanded,%0020loaded,%0020branch;
+AD %0009%0009int%0020depth;
+AD %0009%0009TreeNode(String%0020label,%0020T%0020value)%0020{%0020this.label%0020=%0020label;%0020this.value%0020=%0020value;%0020}
+AD %0009%0009public%0020TreeNode<T>%0020add(TreeNode<T>%0020child)%0020{%0020child.parent%0020=%0020this;%0020children.add(child);%0020branch%0020=%0020true;%0020loaded%0020=%0020true;%0020return%0020this;%0020}
+AD %0009%0009/**%0020Mark%0020as%0020expandable%0020and%0020supply%0020a%0020loader%0020that%0020runs%0020the%0020first%0020time%0020the%0020node%0020is%0020expanded.%0020*/
+AD %0009%0009public%0020TreeNode<T>%0020lazy(Function<TreeNode<T>,%0020List<TreeNode<T>>>%0020loader)%0020{%0020lazy%0020=%0020loader;%0020branch%0020=%0020true;%0020loaded%0020=%0020false;%0020return%0020this;%0020}
+AD %0009%0009public%0020TreeNode<T>%0020branch(boolean%0020b)%0020{%0020branch%0020=%0020b;%0020return%0020this;%0020}
+AD %0009%0009public%0020List<TreeNode<T>>%0020children()%0020{%0020return%0020children;%0020}
+AD %0009%0009public%0020boolean%0020expanded()%0020{%0020return%0020expanded;%0020}
+AD %0009%0009public%0020TreeNode<T>%0020parent()%0020{%0020return%0020parent;%0020}
+AD %0009}
+AD %0009public%0020static%0020<T>%0020TreeNode<T>%0020node(String%0020label,%0020T%0020value)%0020{%0020return%0020new%0020TreeNode<>(label,%0020value);%0020}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Compact%0020retro%0020tree%0020with%0020expand/collapse%0020markers,%0020indent%0020guides,%0020keyboard%0020navigation%0020and%0020a%0020compact%0020scrollbar.
+AD %0009%0020*%0020A%0020flat%0020list%0020is%0020simply%0020a%0020tree%0020whose%0020roots%0020are%0020all%0020leaves%0020(see%0020{@code%0020list(...)}).
+AD %0009%0020*/
+AD %0009public%0020static%0020class%0020TreeView<T>%0020extends%0020JComponent%0020{
+AD %0009%0009final%0020List<TreeNode<T>>%0020roots%0020=%0020new%0020ArrayList<>();
+AD %0009%0009final%0020List<TreeNode<T>>%0020visible%0020=%0020new%0020ArrayList<>();
+AD %0009%0009final%0020JPanel%0020rows%0020=%0020new%0020Rows();
+AD %0009%0009final%0020JScrollPane%0020sp;
+AD %0009%0009TreeNode<T>%0020selected;
+AD %0009%0009Consumer<TreeNode<T>>%0020onSelect,%0020onActivate;
+AD %0009%0009static%0020final%0020int%0020ROW_H%0020=%002013,%0020INDENT%0020=%002011;
+AD ~
+AD %0009%0009TreeView(Consumer<TreeNode<T>>%0020onSelect)%0020{
+AD %0009%0009%0009this.onSelect%0020=%0020onSelect;
+AD %0009%0009%0009setLayout(new%0020BorderLayout());
+AD %0009%0009%0009rows.setBackground(LCD_BG);
+AD %0009%0009%0009sp%0020=%0020scroll(rows);
+AD %0009%0009%0009sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+AD %0009%0009%0009add(sp,%0020BorderLayout.CENTER);
+AD %0009%0009%0009rows.setFocusable(true);
+AD %0009%0009%0009rows.addMouseListener(new%0020MouseAdapter()%0020{
+AD %0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009rows.requestFocusInWindow();
+AD %0009%0009%0009%0009%0009TreeNode<T>%0020n%0020=%0020rowAt(e.getY());
+AD %0009%0009%0009%0009%0009if%0020(n%0020==%0020null)%0020return;
+AD %0009%0009%0009%0009%0009select(n);
+AD %0009%0009%0009%0009%0009int%0020markerX%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;
+AD %0009%0009%0009%0009%0009if%0020(n.branch%0020&&%0020e.getX()%0020>=%0020markerX%0020-%00202%0020&&%0020e.getX()%0020<%0020markerX%0020+%002010)%0020toggle(n);
+AD %0009%0009%0009%0009%0009else%0020if%0020(e.getClickCount()%0020==%00202)%0020activate(n);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009});
+AD %0009%0009%0009rows.addKeyListener(new%0020KeyAdapter()%0020{
+AD %0009%0009%0009%0009public%0020void%0020keyPressed(KeyEvent%0020e)%0020{%0020key(e);%0020}
+AD %0009%0009%0009});
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020----%0020data
+AD %0009%0009public%0020TreeView<T>%0020roots(List<TreeNode<T>>%0020nodes)%0020{
+AD %0009%0009%0009roots.clear();
+AD %0009%0009%0009for%0020(TreeNode<T>%0020n%0020:%0020nodes)%0020{%0020n.parent%0020=%0020null;%0020roots.add(n);%0020}
+AD %0009%0009%0009selected%0020=%0020null;
+AD %0009%0009%0009rebuild();
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD %0009%0009/**%0020Replace%0020contents%0020with%0020flat%0020leaf%0020rows%0020(list%0020mode).%0020*/
+AD %0009%0009public%0020TreeView<T>%0020items(List<String>%0020labels,%0020List<T>%0020values)%0020{
+AD %0009%0009%0009List<TreeNode<T>>%0020nodes%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020labels.size();%0020i++)%0020nodes.add(node(labels.get(i),%0020values.get(i)));
+AD %0009%0009%0009return%0020roots(nodes);
+AD %0009%0009}
+AD %0009%0009public%0020List<TreeNode<T>>%0020roots()%0020{%0020return%0020roots;%0020}
+AD %0009%0009public%0020int%0020visibleCount()%0020{%0020return%0020visible.size();%0020}
+AD %0009%0009public%0020TreeNode<T>%0020visibleAt(int%0020i)%0020{%0020return%0020visible.get(i);%0020}
+AD %0009%0009public%0020TreeNode<T>%0020selected()%0020{%0020return%0020selected;%0020}
+AD %0009%0009public%0020T%0020selectedValue()%0020{%0020return%0020selected%0020==%0020null%0020?%0020null%0020:%0020selected.value;%0020}
+AD ~
+AD %0009%0009public%0020TreeView<T>%0020select(TreeNode<T>%0020n)%0020{
+AD %0009%0009%0009selected%0020=%0020n;
+AD %0009%0009%0009rows.repaint();
+AD %0009%0009%0009if%0020(n%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009int%0020i%0020=%0020visible.indexOf(n);
+AD %0009%0009%0009%0009if%0020(i%0020>=%00200)%0020rows.scrollRectToVisible(new%0020Rectangle(0,%0020i%0020*%0020ROW_H,%00201,%0020ROW_H));
+AD %0009%0009%0009%0009if%0020(onSelect%0020!=%0020null)%0020onSelect.accept(n);
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD %0009%0009/**%0020Select%0020the%0020i-th%0020visible%0020row.%0020*/
+AD %0009%0009public%0020TreeView<T>%0020selectRow(int%0020i)%0020{%0020if%0020(i%0020>=%00200%0020&&%0020i%0020<%0020visible.size())%0020select(visible.get(i));%0020return%0020this;%0020}
+AD %0009%0009public%0020int%0020selectedRow()%0020{%0020return%0020selected%0020==%0020null%0020?%0020-1%0020:%0020visible.indexOf(selected);%0020}
+AD ~
+AD %0009%0009public%0020TreeView<T>%0020expand(TreeNode<T>%0020n)%0020{
+AD %0009%0009%0009if%0020(n%0020==%0020null%0020||%0020!n.branch)%0020return%0020this;
+AD %0009%0009%0009if%0020(!n.loaded)%0020{
+AD %0009%0009%0009%0009n.loaded%0020=%0020true;
+AD %0009%0009%0009%0009if%0020(n.lazy%0020!=%0020null)%0020for%0020(TreeNode<T>%0020c%0020:%0020n.lazy.apply(n))%0020{%0020c.parent%0020=%0020n;%0020n.children.add(c);%0020}
+AD %0009%0009%0009}
+AD %0009%0009%0009n.expanded%0020=%0020true;
+AD %0009%0009%0009rebuild();
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD %0009%0009public%0020TreeView<T>%0020collapse(TreeNode<T>%0020n)%0020{
+AD %0009%0009%0009if%0020(n%0020==%0020null)%0020return%0020this;
+AD %0009%0009%0009n.expanded%0020=%0020false;
+AD %0009%0009%0009if%0020(selected%0020!=%0020null%0020&&%0020isDescendant(selected,%0020n))%0020selected%0020=%0020n;
+AD %0009%0009%0009rebuild();
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD %0009%0009public%0020TreeView<T>%0020toggle(TreeNode<T>%0020n)%0020{%0020return%0020n%0020!=%0020null%0020&&%0020n.expanded%0020?%0020collapse(n)%0020:%0020expand(n);%0020}
+AD %0009%0009public%0020TreeView<T>%0020expandAll()%0020{%0020for%0020(TreeNode<T>%0020n%0020:%0020new%0020ArrayList<>(roots))%0020expandDeep(n);%0020return%0020this;%0020}
+AD %0009%0009private%0020void%0020expandDeep(TreeNode<T>%0020n)%0020{%0020expand(n);%0020for%0020(TreeNode<T>%0020c%0020:%0020n.children)%0020expandDeep(c);%0020}
+AD ~
+AD %0009%0009public%0020TreeView<T>%0020onSelect(Consumer<TreeNode<T>>%0020cb)%0020{%0020onSelect%0020=%0020cb;%0020return%0020this;%0020}
+AD %0009%0009public%0020TreeView<T>%0020onActivate(Consumer<TreeNode<T>>%0020cb)%0020{%0020onActivate%0020=%0020cb;%0020return%0020this;%0020}
+AD %0009%0009void%0020activate(TreeNode<T>%0020n)%0020{%0020if%0020(n.branch)%0020toggle(n);%0020if%0020(onActivate%0020!=%0020null)%0020onActivate.accept(n);%0020}
+AD ~
+AD %0009%0009static%0020<T>%0020boolean%0020isDescendant(TreeNode<T>%0020n,%0020TreeNode<T>%0020of)%0020{%0020for%0020(TreeNode<T>%0020p%0020=%0020n.parent;%0020p%0020!=%0020null;%0020p%0020=%0020p.parent)%0020if%0020(p%0020==%0020of)%0020return%0020true;%0020return%0020false;%0020}
+AD ~
+AD %0009%0009void%0020rebuild()%0020{
+AD %0009%0009%0009visible.clear();
+AD %0009%0009%0009for%0020(TreeNode<T>%0020r%0020:%0020roots)%0020flatten(r,%00200);
+AD %0009%0009%0009rows.revalidate();%0020rows.repaint();
+AD %0009%0009}
+AD %0009%0009void%0020flatten(TreeNode<T>%0020n,%0020int%0020depth)%0020{
+AD %0009%0009%0009n.depth%0020=%0020depth;
+AD %0009%0009%0009visible.add(n);
+AD %0009%0009%0009if%0020(n.expanded)%0020for%0020(TreeNode<T>%0020c%0020:%0020n.children)%0020flatten(c,%0020depth%0020+%00201);
+AD %0009%0009}
+AD %0009%0009TreeNode<T>%0020rowAt(int%0020y)%0020{%0020int%0020i%0020=%0020y%0020/%0020ROW_H;%0020return%0020i%0020>=%00200%0020&&%0020i%0020<%0020visible.size()%0020?%0020visible.get(i)%0020:%0020null;%0020}
+AD ~
+AD %0009%0009void%0020key(KeyEvent%0020e)%0020{
+AD %0009%0009%0009int%0020i%0020=%0020selectedRow();
+AD %0009%0009%0009switch%0020(e.getKeyCode())%0020{
+AD %0009%0009%0009%0009case%0020KeyEvent.VK_DOWN%0020->%0020selectRow(Math.min(visible.size()%0020-%00201,%0020i%0020+%00201));
+AD %0009%0009%0009%0009case%0020KeyEvent.VK_UP%0020->%0020selectRow(Math.max(0,%0020i%0020<%00200%0020?%00200%0020:%0020i%0020-%00201));
+AD %0009%0009%0009%0009case%0020KeyEvent.VK_RIGHT%0020->%0020{%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.branch%0020&&%0020!selected.expanded)%0020expand(selected);%0020else%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.expanded%0020&&%0020!selected.children.isEmpty())%0020select(selected.children.get(0));%0020}
+AD %0009%0009%0009%0009case%0020KeyEvent.VK_LEFT%0020->%0020{%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.expanded)%0020collapse(selected);%0020else%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.parent%0020!=%0020null)%0020select(selected.parent);%0020}
+AD %0009%0009%0009%0009case%0020KeyEvent.VK_ENTER%0020->%0020{%0020if%0020(selected%0020!=%0020null)%0020activate(selected);%0020}
+AD %0009%0009%0009%0009default%0020->%0020{%0020return;%0020}
+AD %0009%0009%0009}
+AD %0009%0009%0009e.consume();
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Programmatic%0020key%0020press,%0020handy%0020for%0020tests.%0020*/
+AD %0009%0009public%0020void%0020pressKey(int%0020keyCode)%0020{%0020key(new%0020KeyEvent(rows,%0020KeyEvent.KEY_PRESSED,%00200,%00200,%0020keyCode,%0020KeyEvent.CHAR_UNDEFINED));%0020}
+AD ~
+AD %0009%0009final%0020class%0020Rows%0020extends%0020JPanel%0020implements%0020Scrollable%0020{
+AD %0009%0009%0009@Override%0020public%0020Dimension%0020getPreferredSize()%0020{%0020return%0020new%0020Dimension(Math.max(10,%0020getParent()%0020==%0020null%0020?%002010%0020:%0020getParent().getWidth()),%0020Math.max(1,%0020visible.size())%0020*%0020ROW_H%0020+%00202);%0020}
+AD %0009%0009%0009@Override%0020public%0020Dimension%0020getPreferredScrollableViewportSize()%0020{%0020return%0020getPreferredSize();%0020}
+AD %0009%0009%0009@Override%0020public%0020int%0020getScrollableUnitIncrement(Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020return%0020ROW_H;%0020}
+AD %0009%0009%0009@Override%0020public%0020int%0020getScrollableBlockIncrement(Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020return%0020Math.max(ROW_H,%0020r.height%0020-%0020ROW_H);%0020}
+AD %0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportWidth()%0020{%0020return%0020true;%0020}
+AD %0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportHeight()%0020{%0020return%0020false;%0020}
+AD ~
+AD %0009%0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;
+AD %0009%0009%0009%0009g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020getHeight());
+AD %0009%0009%0009%0009g.setFont(font(10,%0020false));
+AD %0009%0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFontMetrics();
+AD %0009%0009%0009%0009Rectangle%0020clip%0020=%0020g.getClipBounds();
+AD %0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020visible.size();%0020i++)%0020{
+AD %0009%0009%0009%0009%0009int%0020y%0020=%0020i%0020*%0020ROW_H%0020+%00201;
+AD %0009%0009%0009%0009%0009if%0020(clip%0020!=%0020null%0020&&%0020(y%0020+%0020ROW_H%0020<%0020clip.y%0020||%0020y%0020>%0020clip.y%0020+%0020clip.height))%0020continue;
+AD %0009%0009%0009%0009%0009TreeNode<T>%0020n%0020=%0020visible.get(i);
+AD %0009%0009%0009%0009%0009boolean%0020sel%0020=%0020n%0020==%0020selected;
+AD %0009%0009%0009%0009%0009if%0020(sel)%0020{%0020g.setColor(SEL);%0020g.fillRect(0,%0020y,%0020getWidth(),%0020ROW_H);%0020}
+AD %0009%0009%0009%0009%0009int%0020x%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;
+AD %0009%0009%0009%0009%0009//%0020indent%0020guides
+AD %0009%0009%0009%0009%0009g.setColor(c(0x1E3A28));
+AD %0009%0009%0009%0009%0009for%0020(int%0020d%0020=%00200;%0020d%0020<%0020n.depth;%0020d++)%0020{%0020int%0020gx%0020=%00203%0020+%0020d%0020*%0020INDENT%0020+%00204;%0020g.drawLine(gx,%0020y,%0020gx,%0020y%0020+%0020ROW_H%0020-%00201);%0020}
+AD %0009%0009%0009%0009%0009if%0020(n.branch)%0020{%0020%0020%0020//%0020[+]%0020/%0020[-]%0020marker
+AD %0009%0009%0009%0009%0009%0009g.setColor(ACCENT);
+AD %0009%0009%0009%0009%0009%0009g.drawRect(x,%0020y%0020+%00203,%00207,%00207);
+AD %0009%0009%0009%0009%0009%0009g.drawLine(x%0020+%00202,%0020y%0020+%00206,%0020x%0020+%00205,%0020y%0020+%00206);
+AD %0009%0009%0009%0009%0009%0009if%0020(!n.expanded)%0020g.drawLine(x%0020+%00203,%0020y%0020+%00205,%0020x%0020+%00203,%0020y%0020+%00208);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009g.setColor(sel%0020?%0020Color.WHITE%0020:%0020n.branch%0020?%0020c(0x9BE8FF)%0020:%0020LED);
+AD %0009%0009%0009%0009%0009g.drawString(n.label,%0020x%0020+%002011,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202%0020-%00201);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g)%0020{%0020g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020getHeight());%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintBorder(Graphics%0020g)%0020{%0020bevel((Graphics2D)%0020g,%00200,%00200,%0020getWidth(),%0020getHeight(),%0020true);%0020}
+AD %0009%0009@Override%0020public%0020void%0020doLayout()%0020{%0020super.doLayout();%0020sp.setBounds(2,%00202,%0020getWidth()%0020-%00204,%0020getHeight()%0020-%00204);%0020}
+AD %0009%0009public%0020JComponent%0020widget()%0020{%0020return%0020rows;%0020}
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020TextField%0020extends%0020JComponent%0020{
+AD %0009%0009final%0020JTextField%0020field%0020=%0020new%0020JTextField();
+AD %0009%0009final%0020String%0020placeholder;
+AD %0009%0009TextField(String%0020placeholder,%0020Consumer<String>%0020onSubmit)%0020{
+AD %0009%0009%0009this.placeholder%0020=%0020placeholder%0020==%0020null%0020?%0020""%0020:%0020placeholder;
+AD %0009%0009%0009setLayout(new%0020BorderLayout());
+AD %0009%0009%0009field.setBackground(LCD_BG);%0020field.setForeground(LED);%0020field.setCaretColor(LED);
+AD %0009%0009%0009field.setFont(font(10,%0020false));
+AD %0009%0009%0009field.setBorder(BorderFactory.createEmptyBorder(0,%00203,%00200,%00203));
+AD %0009%0009%0009field.setSelectionColor(SEL);%0020field.setSelectedTextColor(Color.WHITE);
+AD %0009%0009%0009if%0020(onSubmit%0020!=%0020null)%0020field.addActionListener(e%0020->%0020onSubmit.accept(field.getText()));
+AD %0009%0009%0009add(field,%0020BorderLayout.CENTER);
+AD %0009%0009}
+AD %0009%0009@Override%0020public%0020void%0020doLayout()%0020{%0020super.doLayout();%0020field.setBounds(2,%00202,%0020getWidth()%0020-%00204,%0020getHeight()%0020-%00204);%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g)%0020{%0020g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020getHeight());%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintChildren(Graphics%0020g)%0020{
+AD %0009%0009%0009super.paintChildren(g);
+AD %0009%0009%0009if%0020(field.getText().isEmpty()%0020&&%0020!placeholder.isEmpty())%0020{
+AD %0009%0009%0009%0009g.setFont(font(10,%0020false));%0020g.setColor(LED_DIM.brighter());
+AD %0009%0009%0009%0009g.drawString(placeholder,%00205,%0020getHeight()%0020/%00202%0020+%00204);
+AD %0009%0009%0009}
+AD %0009%0009%0009bevel((Graphics2D)%0020g,%00200,%00200,%0020getWidth(),%0020getHeight(),%0020true);
+AD %0009%0009}
+AD %0009%0009public%0020String%0020text()%0020{%0020return%0020field.getText();%0020}
+AD %0009%0009public%0020TextField%0020text(String%0020t)%0020{%0020field.setText(t);%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009public%0020JTextField%0020widget()%0020{%0020return%0020field;%0020}
+AD %0009}
+AD %0009/**%0020A%0020coloured%0020range%0020of%0020text%0020produced%0020by%0020a%0020highlighter%0020tokenizer.%0020*/
+AD %0009public%0020record%0020Span(int%0020start,%0020int%0020end,%0020Color%0020color)%0020{}
+AD ~
+AD %0009/**%0020Scrollable%0020monospace%0020styled%0020editor%0020with%0020undo/redo,%0020wrap%0020toggle,%0020pluggable%0020syntax%0020highlighting,%0020find/highlight%0020and%0020a%0020caret%0020listener.%0020*/
+AD %0009public%0020static%0020final%0020class%0020TextArea%0020extends%0020JComponent%0020{
+AD %0009%0009final%0020EditorPane%0020pane%0020=%0020new%0020EditorPane();
+AD %0009%0009final%0020JScrollPane%0020sp;
+AD %0009%0009boolean%0020wrap%0020=%0020true,%0020loading,%0020styling,%0020restoring,%0020grouping;
+AD %0009%0009final%0020Deque<String>%0020undoStack%0020=%0020new%0020ArrayDeque<>(),%0020redoStack%0020=%0020new%0020ArrayDeque<>();
+AD %0009%0009String%0020lastText%0020=%0020"";
+AD %0009%0009int%0020findFrom%0020=%0020-1;
+AD %0009%0009Function<String,%0020List<Span>>%0020tokenizer;
+AD %0009%0009static%0020final%0020Color%0020FG%0020=%0020c(0xD6E2DA);
+AD ~
+AD %0009%0009TextArea()%0020{
+AD %0009%0009%0009setLayout(new%0020BorderLayout());
+AD %0009%0009%0009pane.setBackground(LCD_BG);%0020pane.setForeground(FG);%0020pane.setCaretColor(LED);
+AD %0009%0009%0009pane.setFont(font(11,%0020false));
+AD %0009%0009%0009pane.setSelectionColor(SEL);%0020pane.setSelectedTextColor(Color.WHITE);
+AD %0009%0009%0009pane.setBorder(BorderFactory.createEmptyBorder(2,%00204,%00202,%00204));
+AD %0009%0009%0009lastText%0020=%0020"";
+AD %0009%0009pane.getDocument().addDocumentListener(new%0020DocumentListener()%0020{
+AD %0009%0009%0009public%0020void%0020insertUpdate(DocumentEvent%0020e)%0020{%0020textChanged();%0020}
+AD %0009%0009%0009public%0020void%0020removeUpdate(DocumentEvent%0020e)%0020{%0020textChanged();%0020}
+AD %0009%0009%0009public%0020void%0020changedUpdate(DocumentEvent%0020e)%0020{%0020}%0020%0020%0020//%0020style-only%0020changes%0020(syntax%0020colouring)%0020are%0020never%0020undo%0020steps
+AD %0009%0009});
+AD %0009%0009sp%0020=%0020scroll(pane);
+AD %0009%0009%0009applyWrap();
+AD %0009%0009%0009add(sp,%0020BorderLayout.CENTER);
+AD %0009%0009}
+AD %0009%0009@Override%0020public%0020void%0020doLayout()%0020{%0020super.doLayout();%0020sp.setBounds(2,%00202,%0020getWidth()%0020-%00204,%0020getHeight()%0020-%00204);%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g)%0020{%0020g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020getHeight());%0020}
+AD %0009%0009@Override%0020protected%0020void%0020paintBorder(Graphics%0020g)%0020{%0020bevel((Graphics2D)%0020g,%00200,%00200,%0020getWidth(),%0020getHeight(),%0020true);%0020}
+AD ~
+AD %0009%0009/**%0020JTextPane%0020that%0020tracks%0020the%0020viewport%0020width%0020only%0020while%0020wrapping,%0020so%0020long%0020lines%0020scroll%0020horizontally%0020when%0020wrap%0020is%0020off.%0020*/
+AD %0009%0009static%0020final%0020class%0020EditorPane%0020extends%0020JTextPane%0020{
+AD %0009%0009%0009boolean%0020wrap%0020=%0020true;
+AD %0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportWidth()%0020{
+AD %0009%0009%0009%0009return%0020wrap%0020?%0020true%0020:%0020getUI().getPreferredSize(this).width%0020<=%0020getParent().getWidth();
+AD %0009%0009%0009}
+AD %0009%0009%0009@Override%0020public%0020void%0020setSize(Dimension%0020d)%0020{
+AD %0009%0009%0009%0009if%0020(!wrap%0020&&%0020getParent()%0020!=%0020null)%0020d.width%0020=%0020Math.max(getParent().getWidth(),%0020getPreferredSize().width);
+AD %0009%0009%0009%0009super.setSize(d);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020JTextPane%0020widget()%0020{%0020return%0020pane;%0020}
+AD %0009%0009public%0020String%0020text()%0020{%0020return%0020pane.getText().replace("\r\n",%0020"\n");%0020}
+AD %0009%0009public%0020TextArea%0020text(String%0020t)%0020{
+AD %0009%0009%0009loading%0020=%0020true;
+AD %0009%0009%0009try%0020{%0020pane.getDocument().remove(0,%0020pane.getDocument().getLength());%0020pane.getDocument().insertString(0,%0020t,%0020null);%0020}%0020catch%0020(BadLocationException%0020ignored)%0020{%0020}
+AD %0009%0009%0009loading%0020=%0020false;
+AD %0009%0009%0009undoStack.clear();%0020redoStack.clear();%0020lastText%0020=%0020text();
+AD %0009%0009%0009pane.setCaretPosition(0);
+AD %0009%0009%0009rehighlight();
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD %0009%0009public%0020TextArea%0020editable(boolean%0020e)%0020{%0020pane.setEditable(e);%0020return%0020this;%0020}
+AD ~
+AD %0009%0009/**%0020Install%0020a%0020tokenizer%0020that%0020colours%0020the%0020text;%0020it%0020is%0020re-run%0020after%0020every%0020text%0020change.%0020*/
+AD %0009%0009public%0020TextArea%0020highlighter(Function<String,%0020List<Span>>%0020t)%0020{%0020tokenizer%0020=%0020t;%0020rehighlight();%0020return%0020this;%0020}
+AD %0009%0009public%0020List<Span>%0020spans()%0020{%0020return%0020tokenizer%0020==%0020null%0020?%0020List.of()%0020:%0020tokenizer.apply(text());%0020}
+AD %0009%0009/**%0020Colour%0020of%0020the%0020character%0020at%0020{@code%0020offset}%0020as%0020currently%0020displayed%0020(for%0020tests).%0020*/
+AD %0009%0009public%0020Color%0020colorAt(int%0020offset)%0020{
+AD %0009%0009%0009AttributeSet%0020a%0020=%0020pane.getStyledDocument().getCharacterElement(offset).getAttributes();
+AD %0009%0009%0009return%0020StyleConstants.getForeground(a);
+AD %0009%0009}
+AD %0009%0009void%0020rehighlight()%0020{
+AD %0009%0009%0009if%0020(tokenizer%0020==%0020null%0020||%0020styling)%0020return;
+AD %0009%0009%0009if%0020(pendingHighlight)%0020return;
+AD %0009%0009%0009pendingHighlight%0020=%0020true;
+AD %0009%0009%0009SwingUtilities.invokeLater(()%0020->%0020{%0020pendingHighlight%0020=%0020false;%0020applyHighlight();%0020});
+AD %0009%0009}
+AD %0009%0009boolean%0020pendingHighlight;
+AD %0009%0009void%0020applyHighlight()%0020{
+AD %0009%0009%0009if%0020(tokenizer%0020==%0020null%0020||%0020styling)%0020return;
+AD %0009%0009%0009styling%0020=%0020true;
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009StyledDocument%0020doc%0020=%0020pane.getStyledDocument();
+AD %0009%0009%0009%0009SimpleAttributeSet%0020base%0020=%0020new%0020SimpleAttributeSet();
+AD %0009%0009%0009%0009StyleConstants.setForeground(base,%0020FG);
+AD %0009%0009%0009%0009doc.setCharacterAttributes(0,%0020doc.getLength(),%0020base,%0020true);
+AD %0009%0009%0009%0009for%0020(Span%0020s%0020:%0020tokenizer.apply(text()))%0020{
+AD %0009%0009%0009%0009%0009int%0020start%0020=%0020Math.max(0,%0020s.start()),%0020end%0020=%0020Math.min(doc.getLength(),%0020s.end());
+AD %0009%0009%0009%0009%0009if%0020(end%0020<=%0020start)%0020continue;
+AD %0009%0009%0009%0009%0009SimpleAttributeSet%0020a%0020=%0020new%0020SimpleAttributeSet();
+AD %0009%0009%0009%0009%0009StyleConstants.setForeground(a,%0020s.color());
+AD %0009%0009%0009%0009%0009doc.setCharacterAttributes(start,%0020end%0020-%0020start,%0020a,%0020true);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}%0020finally%0020{%0020styling%0020=%0020false;%0020}
+AD %0009%0009}
+AD ~
+AD %0009%0009void%0020textChanged()%0020{
+AD %0009%0009%0009String%0020now%0020=%0020text();
+AD %0009%0009%0009if%0020(loading%0020||%0020restoring)%0020{%0020lastText%0020=%0020now;%0020return;%0020}
+AD %0009%0009%0009if%0020(!now.equals(lastText)%0020&&%0020!(grouping%0020&&%0020!undoStack.isEmpty()%0020&&%0020undoStack.peek().equals(groupBase)))%0020{
+AD %0009%0009%0009%0009undoStack.push(lastText);
+AD %0009%0009%0009%0009redoStack.clear();
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(grouping%0020&&%0020undoStack.isEmpty())%0020{%0020undoStack.push(lastText);%0020}
+AD %0009%0009%0009lastText%0020=%0020now;
+AD %0009%0009%0009rehighlight();
+AD %0009%0009}
+AD %0009%0009String%0020groupBase;
+AD %0009%0009void%0020restore(String%0020t)%0020{
+AD %0009%0009%0009restoring%0020=%0020true;
+AD %0009%0009%0009try%0020{%0020((AbstractDocument)%0020pane.getDocument()).replace(0,%0020pane.getDocument().getLength(),%0020t,%0020null);%0020}%0020catch%0020(BadLocationException%0020ignored)%0020{%0020}
+AD %0009%0009%0009restoring%0020=%0020false;
+AD %0009%0009%0009lastText%0020=%0020text();
+AD %0009%0009%0009rehighlight();
+AD %0009%0009}
+AD %0009%0009public%0020void%0020undo()%0020{%0020if%0020(!undoStack.isEmpty())%0020{%0020redoStack.push(text());%0020restore(undoStack.pop());%0020}%0020}
+AD %0009%0009public%0020void%0020redo()%0020{%0020if%0020(!redoStack.isEmpty())%0020{%0020undoStack.push(text());%0020restore(redoStack.pop());%0020}%0020}
+AD %0009%0009public%0020boolean%0020canUndo()%0020{%0020return%0020!undoStack.isEmpty();%0020}
+AD %0009%0009public%0020boolean%0020canRedo()%0020{%0020return%0020!redoStack.isEmpty();%0020}
+AD ~
+AD %0009%0009public%0020boolean%0020wrap()%0020{%0020return%0020wrap;%0020}
+AD %0009%0009public%0020TextArea%0020wrap(boolean%0020w)%0020{%0020wrap%0020=%0020w;%0020applyWrap();%0020return%0020this;%0020}
+AD %0009%0009private%0020void%0020applyWrap()%0020{
+AD %0009%0009%0009pane.wrap%0020=%0020wrap;
+AD %0009%0009%0009sp.setHorizontalScrollBarPolicy(wrap%0020?%0020ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER%0020:%0020ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+AD %0009%0009%0009pane.revalidate();
+AD %0009%0009%0009revalidate();%0020repaint();
+AD %0009%0009}
+AD %0009%0009public%0020TextArea%0020onCaret(Runnable%0020listener)%0020{%0020pane.addCaretListener(e%0020->%0020listener.run());%0020return%0020this;%0020}
+AD %0009%0009public%0020int%0020caret()%0020{%0020return%0020pane.getCaretPosition();%0020}
+AD %0009%0009public%0020int%0020line()%0020{%0020try%0020{%0020return%0020pane.getDocument().getDefaultRootElement().getElementIndex(caret())%0020+%00201;%0020}%0020catch%0020(Exception%0020e)%0020{%0020return%00201;%0020}%0020}
+AD %0009%0009public%0020int%0020column()%0020{%0020Element%0020line%0020=%0020pane.getDocument().getDefaultRootElement().getElement(line()%0020-%00201);%0020return%0020caret()%0020-%0020line.getStartOffset()%0020+%00201;%0020}
+AD %0009%0009static%0020final%0020class%0020Highlight%0020extends%0020DefaultHighlighter.DefaultHighlightPainter%0020{
+AD %0009%0009%0009Highlight(Color%0020k)%0020{%0020super(k);%0020}
+AD %0009%0009}
+AD %0009%0009static%0020final%0020Highlighter.HighlightPainter%0020MATCH%0020=%0020new%0020Highlight(c(0x5A4A10)),%0020CURRENT%0020=%0020new%0020Highlight(c(0x9A7A10));
+AD %0009%0009public%0020int%0020highlight(String%0020q)%0020{
+AD %0009%0009%0009pane.getHighlighter().removeAllHighlights();
+AD %0009%0009%0009if%0020(q%0020==%0020null%0020||%0020q.isEmpty())%0020return%00200;
+AD %0009%0009%0009String%0020t%0020=%0020text().toLowerCase(),%0020s%0020=%0020q.toLowerCase();
+AD %0009%0009%0009int%0020n%0020=%00200;
+AD %0009%0009%0009for%0020(int%0020i%0020=%0020t.indexOf(s);%0020i%0020>=%00200;%0020i%0020=%0020t.indexOf(s,%0020i%0020+%0020s.length()))%0020{
+AD %0009%0009%0009%0009try%0020{%0020pane.getHighlighter().addHighlight(i,%0020i%0020+%0020s.length(),%0020MATCH);%0020}%0020catch%0020(BadLocationException%0020ignored)%0020{%0020}
+AD %0009%0009%0009%0009n++;
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020n;
+AD %0009%0009}
+AD %0009%0009public%0020void%0020clearHighlights()%0020{%0020pane.getHighlighter().removeAllHighlights();%0020findFrom%0020=%0020-1;%0020}
+AD %0009%0009public%0020boolean%0020find(String%0020q)%0020{
+AD %0009%0009%0009highlight(q);
+AD %0009%0009%0009if%0020(q%0020==%0020null%0020||%0020q.isEmpty())%0020return%0020false;
+AD %0009%0009%0009String%0020t%0020=%0020text().toLowerCase(),%0020s%0020=%0020q.toLowerCase();
+AD %0009%0009%0009int%0020start%0020=%0020Math.max(pane.getCaretPosition(),%0020findFrom);
+AD %0009%0009%0009int%0020i%0020=%0020t.indexOf(s,%0020start);
+AD %0009%0009%0009if%0020(i%0020<%00200)%0020i%0020=%0020t.indexOf(s);
+AD %0009%0009%0009if%0020(i%0020<%00200)%0020return%0020false;
+AD %0009%0009%0009pane.select(i,%0020i%0020+%0020s.length());
+AD %0009%0009%0009findFrom%0020=%0020i%0020+%0020s.length();
+AD %0009%0009%0009try%0020{%0020pane.getHighlighter().addHighlight(i,%0020i%0020+%0020s.length(),%0020CURRENT);%0020}%0020catch%0020(BadLocationException%0020ignored)%0020{%0020}
+AD %0009%0009%0009return%0020true;
+AD %0009%0009}
+AD %0009%0009public%0020boolean%0020replace(String%0020q,%0020String%0020with)%0020{
+AD %0009%0009%0009String%0020sel%0020=%0020pane.getSelectedText();
+AD %0009%0009%0009if%0020(sel%0020!=%0020null%0020&&%0020q%0020!=%0020null%0020&&%0020sel.equalsIgnoreCase(q))%0020{
+AD %0009%0009%0009%0009pane.replaceSelection(with);
+AD %0009%0009%0009%0009findFrom%0020=%0020pane.getCaretPosition();
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020find(q);
+AD %0009%0009}
+AD %0009%0009public%0020int%0020replaceAll(String%0020q,%0020String%0020with)%0020{
+AD %0009%0009%0009if%0020(q%0020==%0020null%0020||%0020q.isEmpty())%0020return%00200;
+AD %0009%0009%0009String%0020t%0020=%0020text(),%0020tl%0020=%0020t.toLowerCase(),%0020s%0020=%0020q.toLowerCase();
+AD %0009%0009%0009StringBuilder%0020out%0020=%0020new%0020StringBuilder();
+AD %0009%0009%0009int%0020n%0020=%00200,%0020from%0020=%00200;
+AD %0009%0009%0009for%0020(int%0020i%0020=%0020tl.indexOf(s);%0020i%0020>=%00200;%0020i%0020=%0020tl.indexOf(s,%0020from))%0020{%0020out.append(t,%0020from,%0020i).append(with);%0020from%0020=%0020i%0020+%0020s.length();%0020n++;%0020}
+AD %0009%0009%0009if%0020(n%0020>%00200)%0020{
+AD %0009%0009%0009%0009out.append(t.substring(from));
+AD %0009%0009%0009%0009grouping%0020=%0020true;%0020groupBase%0020=%0020text();
+AD %0009%0009%0009%0009try%0020{%0020((AbstractDocument)%0020pane.getDocument()).replace(0,%0020pane.getDocument().getLength(),%0020out.toString(),%0020null);%0020}%0020catch%0020(BadLocationException%0020ignored)%0020{%0020}
+AD ~
+AD %0009%0009%0009%0009grouping%0020=%0020false;
+AD %0009%0009%0009}
+AD %0009%0009%0009highlight(with);
+AD %0009%0009%0009return%0020n;
+AD %0009%0009}
+AD %0009}
+AD %0009public%0020static%0020void%0020renderPng(Path%0020out,%0020Window...%0020wins)%0020throws%0020Exception%0020{
+AD %0009%0009double%0020scale%0020=%00202;%0020int%0020pad%0020=%002016;
+AD %0009%0009int%0020minX%0020=%0020Integer.MAX_VALUE,%0020minY%0020=%0020Integer.MAX_VALUE,%0020maxX%0020=%0020Integer.MIN_VALUE,%0020maxY%0020=%0020Integer.MIN_VALUE;
+AD %0009%0009for%0020(Window%0020w%0020:%0020wins)%0020{
+AD %0009%0009%0009minX%0020=%0020Math.min(minX,%0020w.px);%0020minY%0020=%0020Math.min(minY,%0020w.py);
+AD %0009%0009%0009maxX%0020=%0020Math.max(maxX,%0020w.px%0020+%0020w.fullW);%0020maxY%0020=%0020Math.max(maxY,%0020w.py%0020+%0020w.curH);
+AD %0009%0009}
+AD %0009%0009int%0020W%0020=%0020maxX%0020-%0020minX%0020+%0020pad%0020*%00202,%0020H%0020=%0020maxY%0020-%0020minY%0020+%0020pad%0020*%00202;
+AD %0009%0009BufferedImage%0020img%0020=%0020new%0020BufferedImage((int)%0020(W%0020*%0020scale),%0020(int)%0020(H%0020*%0020scale),%0020BufferedImage.TYPE_INT_RGB);
+AD %0009%0009Graphics2D%0020g%0020=%0020img.createGraphics();
+AD %0009%0009g.scale(scale,%0020scale);
+AD %0009%0009g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,%0020RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+AD %0009%0009g.setPaint(new%0020GradientPaint(0,%00200,%0020c(0x171A20),%00200,%0020H,%0020c(0x0B0C0F)));
+AD %0009%0009g.fillRect(0,%00200,%0020W,%0020H);
+AD %0009%0009for%0020(Window%0020w%0020:%0020wins)%0020{
+AD %0009%0009%0009Graphics2D%0020gw%0020=%0020(Graphics2D)%0020g.create();
+AD %0009%0009%0009gw.translate(pad%0020+%0020w.px%0020-%0020minX,%0020pad%0020+%0020w.py%0020-%0020minY);
+AD %0009%0009%0009for%0020(int%0020i%0020=%00204;%0020i%0020>=%00201;%0020i--)%0020{%0020gw.setColor(new%0020Color(0,%00200,%00200,%002028));%0020gw.fillRect(i,%0020i,%0020w.fullW,%0020w.curH);%0020}
+AD %0009%0009%0009layoutTree(w.chrome);
+AD %0009%0009%0009w.chrome.printAll(gw);
+AD %0009%0009%0009gw.dispose();
+AD %0009%0009}
+AD %0009%0009g.dispose();
+AD %0009%0009ImageIO.write(img,%0020"png",%0020out.toFile());
+AD %0009}
+AD %0009static%0020void%0020layoutTree(Container%0020c)%0020{%0020c.doLayout();%0020for%0020(Component%0020k%0020:%0020c.getComponents())%0020if%0020(k%0020instanceof%0020Container)%0020layoutTree((Container)%0020k);%0020}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 compactui/CompactUi.java package%0020compactui;%000A%000Aimport%0020javax.ima
+KEY 40 INSERT 36 compactui/CompactUi.java geio.ImageIO;%000Aimport%0020javax.swing.*;%000A
+KEY 60 INSERT 72 compactui/CompactUi.java import%0020javax.swing.event.*;%000Aimport%0020j
+KEY 80 INSERT 108 compactui/CompactUi.java avax.swing.text.*;%000Aimport%0020javax.swin
+KEY 100 INSERT 144 compactui/CompactUi.java g.undo.*;%000Aimport%0020java.awt.*;%000Aimport%0020
+KEY 120 INSERT 180 compactui/CompactUi.java java.awt.event.*;%000Aimport%0020java.awt.im
+KEY 140 INSERT 216 compactui/CompactUi.java age.BufferedImage;%000Aimport%0020java.nio.f
+KEY 160 INSERT 252 compactui/CompactUi.java ile.Path;%000Aimport%0020java.util.*;%000Aimport
+KEY 180 INSERT 288 compactui/CompactUi.java %0020java.util.List;%000Aimport%0020java.util.fu
+KEY 200 INSERT 324 compactui/CompactUi.java nction.*;%000A@SuppressWarnings({"serial
+KEY 220 INSERT 360 compactui/CompactUi.java ",%0020"this-escape"})%000Apublic%0020final%0020clas
+KEY 240 INSERT 396 compactui/CompactUi.java s%0020CompactUi%0020{%000A%0009private%0020CompactUi()%0020{
+KEY 260 INSERT 432 compactui/CompactUi.java }%000A%0009public%0020static%0020final%0020Color%0020BG%0020=%0020c(
+KEY 280 INSERT 468 compactui/CompactUi.java 0x2E333C),%0020BG_HI%0020=%0020c(0x363C46),%0020BG_L
+KEY 300 INSERT 504 compactui/CompactUi.java O%0020=%0020c(0x1B1E24);%000A%0009public%0020static%0020fina
+KEY 320 INSERT 540 compactui/CompactUi.java l%0020Color%0020EDGE_HI%0020=%0020c(0x626B7A),%0020EDGE_
+KEY 340 INSERT 576 compactui/CompactUi.java LO%0020=%0020c(0x0D0F13);%000A%0009public%0020static%0020fin
+KEY 360 INSERT 612 compactui/CompactUi.java al%0020Color%0020TITLE_TOP%0020=%0020c(0x33558F),%0020TI
+KEY 380 INSERT 648 compactui/CompactUi.java TLE_BOT%0020=%0020c(0x16294E),%0020TITLE_TEXT%0020=%0020
+KEY 400 INSERT 684 compactui/CompactUi.java c(0xE2ECFF);%000A%0009public%0020static%0020final%0020Co
+KEY 420 INSERT 720 compactui/CompactUi.java lor%0020TITLE_OFF_TOP%0020=%0020c(0x3C434E),%0020TIT
+KEY 440 INSERT 756 compactui/CompactUi.java LE_OFF_BOT%0020=%0020c(0x262B33);%000A%0009public%0020st
+KEY 460 INSERT 792 compactui/CompactUi.java atic%0020final%0020Color%0020LCD_BG%0020=%0020c(0x050806
+KEY 480 INSERT 828 compactui/CompactUi.java ),%0020LED%0020=%0020c(0x21E65F),%0020LED_DIM%0020=%0020c(0x
+KEY 500 INSERT 864 compactui/CompactUi.java 0C3318);%000A%0009public%0020static%0020final%0020Color%0020
+KEY 520 INSERT 900 compactui/CompactUi.java TEXT%0020=%0020c(0xCDD6DF),%0020TEXT_DIM%0020=%0020c(0x8
+KEY 540 INSERT 936 compactui/CompactUi.java A94A0),%0020ACCENT%0020=%0020c(0xF2C230);%000A%0009publi
+KEY 560 INSERT 972 compactui/CompactUi.java c%0020static%0020final%0020Color%0020THUMB%0020=%0020c(0xA7A
+KEY 580 INSERT 1008 compactui/CompactUi.java FB9),%0020THUMB_DK%0020=%0020c(0x4C535D),%0020FILL%0020=
+KEY 600 INSERT 1044 compactui/CompactUi.java %0020c(0x2F86D6),%0020SEL%0020=%0020c(0x24467A);%000A%0009pu
+KEY 620 INSERT 1080 compactui/CompactUi.java blic%0020static%0020final%0020Color%0020INK%0020=%0020c(0x0B
+KEY 640 INSERT 1116 compactui/CompactUi.java 0D10);%000A%0009static%0020final%0020List<Window>%0020WI
+KEY 660 INSERT 1152 compactui/CompactUi.java NDOWS%0020=%0020new%0020ArrayList<>();%000A%0009public%0020s
+KEY 680 INSERT 1188 compactui/CompactUi.java tatic%0020Window%0020window(String%0020title,%0020in
+KEY 700 INSERT 1224 compactui/CompactUi.java t%0020w,%0020int%0020h)%0020{%0020Window%0020win%0020=%0020new%0020Windo
+KEY 720 INSERT 1260 compactui/CompactUi.java w(title,%0020w,%0020h);%0020WINDOWS.add(win);%0020re
+KEY 740 INSERT 1296 compactui/CompactUi.java turn%0020win;%0020}%000A%0009public%0020static%0020Color%0020c(i
+KEY 760 INSERT 1332 compactui/CompactUi.java nt%0020rgb)%0020{%0020return%0020new%0020Color(rgb);%0020}%000A%0009
+KEY 780 INSERT 1368 compactui/CompactUi.java public%0020static%0020Font%0020font(int%0020size,%0020bo
+KEY 800 INSERT 1404 compactui/CompactUi.java olean%0020bold)%0020{%0020return%0020new%0020Font(Font.M
+KEY 820 INSERT 1440 compactui/CompactUi.java ONOSPACED,%0020bold%0020?%0020Font.BOLD%0020:%0020Font.P
+KEY 840 INSERT 1476 compactui/CompactUi.java LAIN,%0020size);%0020}%000A%0009public%0020static%0020void%0020b
+KEY 860 INSERT 1512 compactui/CompactUi.java evel(Graphics2D%0020g,%0020int%0020x,%0020int%0020y,%0020int
+KEY 880 INSERT 1548 compactui/CompactUi.java %0020w,%0020int%0020h,%0020boolean%0020sunken)%0020{%000A%0009%0009g.set
+KEY 900 INSERT 1584 compactui/CompactUi.java Color(sunken%0020?%0020EDGE_LO%0020:%0020EDGE_HI);%0020g
+KEY 920 INSERT 1620 compactui/CompactUi.java .drawLine(x,%0020y,%0020x%0020+%0020w%0020-%00201,%0020y);%0020g.dra
+KEY 940 INSERT 1656 compactui/CompactUi.java wLine(x,%0020y,%0020x,%0020y%0020+%0020h%0020-%00201);%000A%0009%0009g.setCo
+KEY 960 INSERT 1692 compactui/CompactUi.java lor(sunken%0020?%0020EDGE_HI%0020:%0020EDGE_LO);%0020g.d
+KEY 980 INSERT 1728 compactui/CompactUi.java rawLine(x,%0020y%0020+%0020h%0020-%00201,%0020x%0020+%0020w%0020-%00201,%0020y%0020+
+KEY 1000 INSERT 1764 compactui/CompactUi.java %0020h%0020-%00201);%0020g.drawLine(x%0020+%0020w%0020-%00201,%0020y,%0020x%0020
+KEY 1020 INSERT 1800 compactui/CompactUi.java +%0020w%0020-%00201,%0020y%0020+%0020h%0020-%00201);%000A%0009}%000A%0009public%0020stat
+KEY 1040 INSERT 1836 compactui/CompactUi.java ic%0020Color%0020blend(Color%0020a,%0020Color%0020b,%0020flo
+KEY 1060 INSERT 1872 compactui/CompactUi.java at%0020t)%0020{%000A%0009%0009t%0020=%0020Math.max(0,%0020Math.min(1
+KEY 1080 INSERT 1908 compactui/CompactUi.java ,%0020t));%000A%0009%0009return%0020new%0020Color(Math.round
+KEY 1100 INSERT 1944 compactui/CompactUi.java (a.getRed()%0020+%0020(b.getRed()%0020-%0020a.getRed
+KEY 1120 INSERT 1980 compactui/CompactUi.java ())%0020*%0020t),%0020Math.round(a.getGreen()%0020+%0020
+KEY 1140 INSERT 2016 compactui/CompactUi.java (b.getGreen()%0020-%0020a.getGreen())%0020*%0020t),%000A
+KEY 1160 INSERT 2052 compactui/CompactUi.java %0009%0009%0009%0009Math.round(a.getBlue()%0020+%0020(b.getB
+KEY 1180 INSERT 2088 compactui/CompactUi.java lue()%0020-%0020a.getBlue())%0020*%0020t));%000A%0009}%000A%0009publ
+KEY 1200 INSERT 2124 compactui/CompactUi.java ic%0020interface%0020Painter%0020{%0020void%0020paint(Gr
+KEY 1220 INSERT 2160 compactui/CompactUi.java aphics2D%0020g,%0020int%0020w,%0020int%0020h);%0020}%000A%0009public
+KEY 1240 INSERT 2196 compactui/CompactUi.java %0020static%0020final%0020class%0020Window%0020{%000A%0009%0009stati
+KEY 1260 INSERT 2232 compactui/CompactUi.java c%0020final%0020int%0020TITLE_H%0020=%002014;%000A%0009%0009final%0020Ch
+KEY 1280 INSERT 2268 compactui/CompactUi.java rome%0020chrome%0020=%0020new%0020Chrome(this);%000A%0009%0009fi
+KEY 1300 INSERT 2304 compactui/CompactUi.java nal%0020String%0020title;%000A%0009%0009final%0020int%0020fullW,
+KEY 1320 INSERT 2340 compactui/CompactUi.java %0020fullH;%000A%0009%0009boolean%0020shaded,%0020shown;%000A%0009%0009i
+KEY 1340 INSERT 2376 compactui/CompactUi.java nt%0020px,%0020py,%0020curH;%000A%0009%0009JFrame%0020frame;%0020%0020%0020%0020
+KEY 1360 INSERT 2412 compactui/CompactUi.java %0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020//%0020cr
+KEY 1380 INSERT 2448 compactui/CompactUi.java eated%0020lazily%0020by%0020show(),%0020so%0020windows%0020c
+KEY 1400 INSERT 2484 compactui/CompactUi.java an%0020be%0020built%0020headless%000A%0009%0009final%0020List<Wi
+KEY 1420 INSERT 2520 compactui/CompactUi.java ndow>%0020followers%0020=%0020new%0020ArrayList<>();
+KEY 1440 INSERT 2556 compactui/CompactUi.java %000A%0009%0009Window%0020leader;%000A%0009%0009Window(String%0020ti
+KEY 1460 INSERT 2592 compactui/CompactUi.java tle,%0020int%0020w,%0020int%0020h)%0020{%0020this.title%0020=%0020ti
+KEY 1480 INSERT 2628 compactui/CompactUi.java tle;%0020fullW%0020=%0020w;%0020fullH%0020=%0020h;%0020curH%0020=%0020h;
+KEY 1500 INSERT 2664 compactui/CompactUi.java %0020chrome.setSize(w,%0020h);%0020installDrag()
+KEY 1520 INSERT 2700 compactui/CompactUi.java ;%0020}%000A%0009%0009public%0020Window%0020show(int%0020x,%0020int%0020
+KEY 1540 INSERT 2736 compactui/CompactUi.java y)%0020{%0020setLocation(x,%0020y);%0020frame().setL
+KEY 1560 INSERT 2772 compactui/CompactUi.java ocation(px,%0020py);%0020frame.setVisible(tr
+KEY 1580 INSERT 2808 compactui/CompactUi.java ue);%0020shown%0020=%0020true;%0020return%0020this;%0020}%000A%0009%0009
+KEY 1600 INSERT 2844 compactui/CompactUi.java JFrame%0020frame()%0020{%000A%0009%0009%0009if%0020(frame%0020==%0020nul
+KEY 1620 INSERT 2880 compactui/CompactUi.java l)%0020{%000A%0009%0009%0009%0009frame%0020=%0020new%0020JFrame(title);%000A
+KEY 1640 INSERT 2916 compactui/CompactUi.java %0009%0009%0009%0009frame.setUndecorated(true);%000A%0009%0009%0009%0009
+KEY 1660 INSERT 2952 compactui/CompactUi.java frame.setResizable(false);%000A%0009%0009%0009%0009chrom
+KEY 1680 INSERT 2988 compactui/CompactUi.java e.setPreferredSize(new%0020Dimension(ful
+KEY 1700 INSERT 3024 compactui/CompactUi.java lW,%0020curH));%000A%0009%0009%0009%0009frame.setContentPane
+KEY 1720 INSERT 3060 compactui/CompactUi.java (chrome);%000A%0009%0009%0009%0009frame.pack();%000A%0009%0009%0009%0009fram
+KEY 1740 INSERT 3096 compactui/CompactUi.java e.setDefaultCloseOperation(JFrame.DI
+KEY 1760 INSERT 3132 compactui/CompactUi.java SPOSE_ON_CLOSE);%000A%0009%0009%0009%0009frame.addWindow
+KEY 1780 INSERT 3168 compactui/CompactUi.java FocusListener(new%0020WindowAdapter()%0020{%000A
+KEY 1800 INSERT 3204 compactui/CompactUi.java %0009%0009%0009%0009%0009public%0020void%0020windowGainedFocus(W
+KEY 1820 INSERT 3240 compactui/CompactUi.java indowEvent%0020e)%0020{%0020chrome.repaint();%0020}%000A
+KEY 1840 INSERT 3276 compactui/CompactUi.java %0009%0009%0009%0009%0009public%0020void%0020windowLostFocus(Win
+KEY 1860 INSERT 3312 compactui/CompactUi.java dowEvent%0020e)%0020{%0020chrome.repaint();%0020}%000A%0009%0009
+KEY 1880 INSERT 3348 compactui/CompactUi.java %0009%0009});%000A%0009%0009%0009}%000A%0009%0009%0009return%0020frame;%000A%0009%0009}%000A%0009%0009pu
+KEY 1900 INSERT 3384 compactui/CompactUi.java blic%0020JPanel%0020panel()%0020{%0020return%0020chrome;
+KEY 1920 INSERT 3420 compactui/CompactUi.java %0020}%000A%0009%0009public%0020int%0020getX()%0020{%0020return%0020px;%0020
+KEY 1940 INSERT 3456 compactui/CompactUi.java }%000A%0009%0009public%0020int%0020getY()%0020{%0020return%0020py;%0020}
+KEY 1960 INSERT 3492 compactui/CompactUi.java %000A%0009%0009public%0020int%0020getWidth()%0020{%0020return%0020fu
+KEY 1980 INSERT 3528 compactui/CompactUi.java llW;%0020}%000A%0009%0009public%0020int%0020getHeight()%0020{%0020re
+KEY 2000 INSERT 3564 compactui/CompactUi.java turn%0020curH;%0020}%000A%0009%0009public%0020boolean%0020isVisi
+KEY 2020 INSERT 3600 compactui/CompactUi.java ble()%0020{%0020return%0020shown%0020&&%0020frame%0020!=%0020nul
+KEY 2040 INSERT 3636 compactui/CompactUi.java l%0020&&%0020frame.isVisible();%0020}%000A%0009%0009boolean%0020
+KEY 2060 INSERT 3672 compactui/CompactUi.java isActive()%0020{%0020return%0020frame%0020==%0020null%0020||
+KEY 2080 INSERT 3708 compactui/CompactUi.java %0020frame.isActive();%0020}%000A%0009%0009public%0020void%0020s
+KEY 2100 INSERT 3744 compactui/CompactUi.java etLocation(int%0020x,%0020int%0020y)%0020{%000A%0009%0009%0009int%0020dx
+KEY 2120 INSERT 3780 compactui/CompactUi.java %0020=%0020x%0020-%0020px,%0020dy%0020=%0020y%0020-%0020py;%000A%0009%0009%0009px%0020=%0020x;%0020p
+KEY 2140 INSERT 3816 compactui/CompactUi.java y%0020=%0020y;%000A%0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.s
+KEY 2160 INSERT 3852 compactui/CompactUi.java etLocation(x,%0020y);%000A%0009%0009%0009if%0020(dx%0020!=%00200%0020||%0020
+KEY 2180 INSERT 3888 compactui/CompactUi.java dy%0020!=%00200)%0020moveFollowers(dx,%0020dy);%000A%0009%0009}%000A
+KEY 2200 INSERT 3924 compactui/CompactUi.java %0009%0009public%0020void%0020setVisible(boolean%0020v)%0020
+KEY 2220 INSERT 3960 compactui/CompactUi.java {%000A%0009%0009%0009if%0020(v%0020&&%0020frame%0020==%0020null)%0020{%0020show(
+KEY 2240 INSERT 3996 compactui/CompactUi.java px,%0020py);%0020return;%0020}%000A%0009%0009%0009if%0020(frame%0020!=%0020n
+KEY 2260 INSERT 4032 compactui/CompactUi.java ull)%0020frame.setVisible(v);%000A%0009%0009%0009shown%0020=
+KEY 2280 INSERT 4068 compactui/CompactUi.java %0020v;%000A%0009%0009}%000A%0009%0009public%0020void%0020dispose()%0020{%0020if
+KEY 2300 INSERT 4104 compactui/CompactUi.java %0020(frame%0020!=%0020null)%0020frame.dispose();%0020sh
+KEY 2320 INSERT 4140 compactui/CompactUi.java own%0020=%0020false;%0020}%000A%0009%0009public%0020void%0020repaint
+KEY 2340 INSERT 4176 compactui/CompactUi.java ()%0020{%0020chrome.repaint();%0020for%0020(Componen
+KEY 2360 INSERT 4212 compactui/CompactUi.java t%0020k%0020:%0020chrome.getComponents())%0020k.repa
+KEY 2380 INSERT 4248 compactui/CompactUi.java int();%0020}%000A%0009%0009void%0020setSize(int%0020w,%0020int%0020h
+KEY 2400 INSERT 4284 compactui/CompactUi.java )%0020{%000A%0009%0009%0009curH%0020=%0020h;%000A%0009%0009%0009chrome.setPrefer
+KEY 2420 INSERT 4320 compactui/CompactUi.java redSize(new%0020Dimension(w,%0020h));%000A%0009%0009%0009chr
+KEY 2440 INSERT 4356 compactui/CompactUi.java ome.setSize(w,%0020h);%000A%0009%0009%0009if%0020(frame%0020!=%0020n
+KEY 2460 INSERT 4392 compactui/CompactUi.java ull)%0020frame.setSize(w,%0020h);%000A%0009%0009%0009chrome.
+KEY 2480 INSERT 4428 compactui/CompactUi.java repaint();%000A%0009%0009}%000A%0009%0009public%0020Window%0020dockB
+KEY 2500 INSERT 4464 compactui/CompactUi.java elow(Window%0020other)%0020{%0020attach(other,%0020o
+KEY 2520 INSERT 4500 compactui/CompactUi.java ther.px,%0020other.py%0020+%0020other.curH);%0020ret
+KEY 2540 INSERT 4536 compactui/CompactUi.java urn%0020this;%0020}%000A%0009%0009public%0020Window%0020dockRigh
+KEY 2560 INSERT 4572 compactui/CompactUi.java t(Window%0020other)%0020{%0020attach(other,%0020othe
+KEY 2580 INSERT 4608 compactui/CompactUi.java r.px%0020+%0020other.fullW,%0020other.py);%0020retur
+KEY 2600 INSERT 4644 compactui/CompactUi.java n%0020this;%0020}%000A%0009%0009public%0020Window%0020dockLeft(W
+KEY 2620 INSERT 4680 compactui/CompactUi.java indow%0020other)%0020{%0020attach(other,%0020other.p
+KEY 2640 INSERT 4716 compactui/CompactUi.java x%0020-%0020fullW,%0020other.py);%0020return%0020this;%0020}
+KEY 2660 INSERT 4752 compactui/CompactUi.java %000A%0009%0009void%0020attach(Window%0020other,%0020int%0020x,%0020
+KEY 2680 INSERT 4788 compactui/CompactUi.java int%0020y)%0020{%0020setLocation(x,%0020y);%0020detach()
+KEY 2700 INSERT 4824 compactui/CompactUi.java ;%0020leader%0020=%0020other;%0020other.followers.ad
+KEY 2720 INSERT 4860 compactui/CompactUi.java d(this);%0020}%000A%0009%0009void%0020detach()%0020{%0020if%0020(lea
+KEY 2740 INSERT 4896 compactui/CompactUi.java der%0020!=%0020null)%0020leader.followers.remove
+KEY 2760 INSERT 4932 compactui/CompactUi.java (this);%0020leader%0020=%0020null;%0020}%000A%0009%0009public%0020vo
+KEY 2780 INSERT 4968 compactui/CompactUi.java id%0020toggleShade()%0020{%0020shaded%0020=%0020!shaded;
+KEY 2800 INSERT 5004 compactui/CompactUi.java %0020setSize(fullW,%0020shaded%0020?%0020TITLE_H%0020:%0020f
+KEY 2820 INSERT 5040 compactui/CompactUi.java ullH);%0020}%000A%0009%0009public%0020Button%0020button(int%0020
+KEY 2840 INSERT 5076 compactui/CompactUi.java x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020String%0020text,
+KEY 2860 INSERT 5112 compactui/CompactUi.java %0020Runnable%0020onClick)%0020{%000A%0009%0009%0009Button%0020b%0020=%0020n
+KEY 2880 INSERT 5148 compactui/CompactUi.java ew%0020Button(text,%0020false,%0020null);%0020b.acti
+KEY 2900 INSERT 5184 compactui/CompactUi.java on%0020=%0020onClick;%0020return%0020add(b,%0020x,%0020y,%0020w,
+KEY 2920 INSERT 5220 compactui/CompactUi.java %0020h);%000A%0009%0009}%000A%0009%0009public%0020Button%0020toggle(int%0020
+KEY 2940 INSERT 5256 compactui/CompactUi.java x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020String%0020text,
+KEY 2960 INSERT 5292 compactui/CompactUi.java %0020boolean%0020initial,%0020Consumer<Boolean>%0020
+KEY 2980 INSERT 5328 compactui/CompactUi.java onToggle)%0020{%000A%0009%0009%0009Button%0020b%0020=%0020new%0020Button
+KEY 3000 INSERT 5364 compactui/CompactUi.java (text,%0020true,%0020onToggle);%0020b.on%0020=%0020initi
+KEY 3020 INSERT 5400 compactui/CompactUi.java al;%0020return%0020add(b,%0020x,%0020y,%0020w,%0020h);%000A%0009%0009}%000A%0009
+KEY 3040 INSERT 5436 compactui/CompactUi.java %0009public%0020Label%0020label(int%0020x,%0020int%0020y,%0020in
+KEY 3060 INSERT 5472 compactui/CompactUi.java t%0020w,%0020String%0020text)%0020{%0020return%0020label(x,%0020
+KEY 3080 INSERT 5508 compactui/CompactUi.java y,%0020w,%0020text,%0020SwingConstants.LEFT);%0020}%000A
+KEY 3100 INSERT 5544 compactui/CompactUi.java %0009%0009public%0020Label%0020label(int%0020x,%0020int%0020y,%0020i
+KEY 3120 INSERT 5580 compactui/CompactUi.java nt%0020w,%0020String%0020text,%0020int%0020align)%0020{%0020retu
+KEY 3140 INSERT 5616 compactui/CompactUi.java rn%0020add(new%0020Label(text,%0020align),%0020x,%0020y,
+KEY 3160 INSERT 5652 compactui/CompactUi.java %0020w,%00209);%0020}%000A%0009%0009public%0020Readout%0020readout(i
+KEY 3180 INSERT 5688 compactui/CompactUi.java nt%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020String%0020te
+KEY 3200 INSERT 5724 compactui/CompactUi.java xt)%0020{%0020return%0020add(new%0020Readout(text),%0020
+KEY 3220 INSERT 5760 compactui/CompactUi.java x,%0020y,%0020w,%0020h);%0020}%000A%0009%0009public%0020Slider%0020slide
+KEY 3240 INSERT 5796 compactui/CompactUi.java r(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020double
+KEY 3260 INSERT 5832 compactui/CompactUi.java %0020value,%0020DoubleConsumer%0020onChange)%0020{%0020r
+KEY 3280 INSERT 5868 compactui/CompactUi.java eturn%0020add(new%0020Slider(h%0020>%0020w,%0020value,%0020o
+KEY 3300 INSERT 5904 compactui/CompactUi.java nChange),%0020x,%0020y,%0020w,%0020h);%0020}%000A%0009%0009public%0020Ca
+KEY 3320 INSERT 5940 compactui/CompactUi.java nvas%0020canvas(int%0020x,%0020int%0020y,%0020int%0020w,%0020int
+KEY 3340 INSERT 5976 compactui/CompactUi.java %0020h,%0020Painter%0020painter)%0020{%0020return%0020add(ne
+KEY 3360 INSERT 6012 compactui/CompactUi.java w%0020Canvas(painter),%0020x,%0020y,%0020w,%0020h);%0020}%000A%0009%0009
+KEY 3380 INSERT 6048 compactui/CompactUi.java public%0020TreeView<Integer>%0020list(int%0020x,
+KEY 3400 INSERT 6084 compactui/CompactUi.java %0020int%0020y,%0020int%0020w,%0020int%0020h,%0020IntConsumer%0020on
+KEY 3420 INSERT 6120 compactui/CompactUi.java Select)%0020{%000A%0009%0009%0009TreeView<Integer>%0020t%0020=%0020n
+KEY 3440 INSERT 6156 compactui/CompactUi.java ew%0020TreeView<>(null);%000A%0009%0009%0009if%0020(onSelect
+KEY 3460 INSERT 6192 compactui/CompactUi.java %0020!=%0020null)%0020{%0020t.onSelect(n%0020->%0020onSelect
+KEY 3480 INSERT 6228 compactui/CompactUi.java .accept(n.value));%0020t.onActivate(n%0020->
+KEY 3500 INSERT 6264 compactui/CompactUi.java %0020onSelect.accept(n.value));%0020}%000A%0009%0009%0009ret
+KEY 3520 INSERT 6300 compactui/CompactUi.java urn%0020add(t,%0020x,%0020y,%0020w,%0020h);%000A%0009%0009}%000A%0009%0009public
+KEY 3540 INSERT 6336 compactui/CompactUi.java %0020<T>%0020TreeView<T>%0020tree(int%0020x,%0020int%0020y,%0020
+KEY 3560 INSERT 6372 compactui/CompactUi.java int%0020w,%0020int%0020h,%0020Consumer<TreeNode<T>>%0020
+KEY 3580 INSERT 6408 compactui/CompactUi.java onSelect)%0020{%0020return%0020add(new%0020TreeView<
+KEY 3600 INSERT 6444 compactui/CompactUi.java T>(onSelect),%0020x,%0020y,%0020w,%0020h);%0020}%000A%0009%0009publi
+KEY 3620 INSERT 6480 compactui/CompactUi.java c%0020TextField%0020textField(int%0020x,%0020int%0020y,%0020
+KEY 3640 INSERT 6516 compactui/CompactUi.java int%0020w,%0020int%0020h,%0020String%0020placeholder,%0020Co
+KEY 3660 INSERT 6552 compactui/CompactUi.java nsumer<String>%0020onSubmit)%0020{%0020return%0020ad
+KEY 3680 INSERT 6588 compactui/CompactUi.java d(new%0020TextField(placeholder,%0020onSubmi
+KEY 3700 INSERT 6624 compactui/CompactUi.java t),%0020x,%0020y,%0020w,%0020h);%0020}%000A%0009%0009public%0020TextArea
+KEY 3720 INSERT 6660 compactui/CompactUi.java %0020textArea(int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h
+KEY 3740 INSERT 6696 compactui/CompactUi.java )%0020{%0020return%0020add(new%0020TextArea(),%0020x,%0020y,
+KEY 3760 INSERT 6732 compactui/CompactUi.java %0020w,%0020h);%0020}%000A%0009%0009public%0020<T%0020extends%0020JCompo
+KEY 3780 INSERT 6768 compactui/CompactUi.java nent>%0020T%0020component(int%0020x,%0020int%0020y,%0020int%0020
+KEY 3800 INSERT 6804 compactui/CompactUi.java w,%0020int%0020h,%0020T%0020comp)%0020{%0020return%0020add(comp,
+KEY 3820 INSERT 6840 compactui/CompactUi.java %0020x,%0020y,%0020w,%0020h);%0020}%000A%0009%0009public%0020Row%0020row(int
+KEY 3840 INSERT 6876 compactui/CompactUi.java %0020x,%0020int%0020y,%0020int%0020gap)%0020{%0020return%0020new%0020Row
+KEY 3860 INSERT 6912 compactui/CompactUi.java (this,%0020x,%0020y,%0020gap);%0020}%000A%0009%0009private%0020<T%0020ex
+KEY 3880 INSERT 6948 compactui/CompactUi.java tends%0020JComponent>%0020T%0020add(T%0020k,%0020int%0020x,%0020
+KEY 3900 INSERT 6984 compactui/CompactUi.java int%0020y,%0020int%0020w,%0020int%0020h)%0020{%0020k.setBounds(x
+KEY 3920 INSERT 7020 compactui/CompactUi.java ,%0020y,%0020w,%0020h);%0020chrome.add(k);%0020return%0020k;
+KEY 3940 INSERT 7056 compactui/CompactUi.java %0020}%000A%0009%0009private%0020void%0020installDrag()%0020{%000A%0009%0009
+KEY 3960 INSERT 7092 compactui/CompactUi.java %0009MouseAdapter%0020m%0020=%0020new%0020MouseAdapter()
+KEY 3980 INSERT 7128 compactui/CompactUi.java %0020{%000A%0009%0009%0009%0009Point%0020grab;%000A%0009%0009%0009%0009public%0020void%0020m
+KEY 4000 INSERT 7164 compactui/CompactUi.java ousePressed(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009gra
+KEY 4020 INSERT 7200 compactui/CompactUi.java b%0020=%0020null;%000A%0009%0009%0009%0009%0009if%0020(e.getButton()%0020!=%0020
+KEY 4040 INSERT 7236 compactui/CompactUi.java MouseEvent.BUTTON1%0020||%0020e.getY()%0020>=%0020TI
+KEY 4060 INSERT 7272 compactui/CompactUi.java TLE_H)%0020return;%000A%0009%0009%0009%0009%0009int%0020bx%0020=%0020e.getX(
+KEY 4080 INSERT 7308 compactui/CompactUi.java ),%0020r%0020=%0020fullW;%000A%0009%0009%0009%0009%0009if%0020(bx%0020>=%0020r%0020-%002011%0020
+KEY 4100 INSERT 7344 compactui/CompactUi.java &&%0020bx%0020<%0020r%0020-%00203)%0020{%0020dispose();%0020return;%0020
+KEY 4120 INSERT 7380 compactui/CompactUi.java }%000A%0009%0009%0009%0009%0009if%0020(bx%0020>=%0020r%0020-%002020%0020&&%0020bx%0020<%0020r%0020-%0020
+KEY 4140 INSERT 7416 compactui/CompactUi.java 12)%0020{%0020frame().setExtendedState(Frame
+KEY 4160 INSERT 7452 compactui/CompactUi.java .ICONIFIED);%0020return;%0020}%000A%0009%0009%0009%0009%0009if%0020(bx%0020>
+KEY 4180 INSERT 7488 compactui/CompactUi.java =%0020r%0020-%002029%0020&&%0020bx%0020<%0020r%0020-%002021)%0020{%0020toggleSha
+KEY 4200 INSERT 7524 compactui/CompactUi.java de();%0020return;%0020}%000A%0009%0009%0009%0009%0009Point%0020p%0020=%0020e.get
+KEY 4220 INSERT 7560 compactui/CompactUi.java LocationOnScreen();%000A%0009%0009%0009%0009%0009grab%0020=%0020new%0020
+KEY 4240 INSERT 7596 compactui/CompactUi.java Point(p.x%0020-%0020px,%0020p.y%0020-%0020py);%000A%0009%0009%0009%0009%0009deta
+KEY 4260 INSERT 7632 compactui/CompactUi.java ch();%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009public%0020void%0020mouseCli
+KEY 4280 INSERT 7668 compactui/CompactUi.java cked(MouseEvent%0020e)%0020{%0020if%0020(e.getClickC
+KEY 4300 INSERT 7704 compactui/CompactUi.java ount()%0020==%00202%0020&&%0020e.getY()%0020<%0020TITLE_H%0020&&
+KEY 4320 INSERT 7740 compactui/CompactUi.java %0020e.getX()%0020<%0020fullW%0020-%002030)%0020toggleShade(
+KEY 4340 INSERT 7776 compactui/CompactUi.java );%0020}%000A%0009%0009%0009%0009public%0020void%0020mouseDragged(Mo
+KEY 4360 INSERT 7812 compactui/CompactUi.java useEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009if%0020(grab%0020==%0020null)
+KEY 4380 INSERT 7848 compactui/CompactUi.java %0020return;%000A%0009%0009%0009%0009%0009Point%0020p%0020=%0020e.getLocatio
+KEY 4400 INSERT 7884 compactui/CompactUi.java nOnScreen();%000A%0009%0009%0009%0009%0009Point%0020s%0020=%0020snap(p.x
+KEY 4420 INSERT 7920 compactui/CompactUi.java %0020-%0020grab.x,%0020p.y%0020-%0020grab.y);%000A%0009%0009%0009%0009%0009setLo
+KEY 4440 INSERT 7956 compactui/CompactUi.java cation(s.x,%0020s.y);%000A%0009%0009%0009%0009}%000A%0009%0009%0009};%000A%0009%0009%0009chr
+KEY 4460 INSERT 7992 compactui/CompactUi.java ome.addMouseListener(m);%000A%0009%0009%0009chrome.a
+KEY 4480 INSERT 8028 compactui/CompactUi.java ddMouseMotionListener(m);%000A%0009%0009}%000A%0009%0009priv
+KEY 4500 INSERT 8064 compactui/CompactUi.java ate%0020void%0020moveFollowers(int%0020dx,%0020int%0020d
+KEY 4520 INSERT 8100 compactui/CompactUi.java y)%0020{%0020for%0020(Window%0020f%0020:%0020followers)%0020{%0020f.
+KEY 4540 INSERT 8136 compactui/CompactUi.java setLocation(f.px%0020+%0020dx,%0020f.py%0020+%0020dy);%0020}
+KEY 4560 INSERT 8172 compactui/CompactUi.java %0020}%000A%0009%0009private%0020boolean%0020related(Window%0020
+KEY 4580 INSERT 8208 compactui/CompactUi.java o)%0020{%000A%0009%0009%0009for%0020(Window%0020f%0020:%0020followers)%0020i
+KEY 4600 INSERT 8244 compactui/CompactUi.java f%0020(f%0020==%0020o%0020||%0020f.related(o))%0020return%0020tr
+KEY 4620 INSERT 8280 compactui/CompactUi.java ue;%000A%0009%0009%0009for%0020(Window%0020l%0020=%0020leader;%0020l%0020!=%0020
+KEY 4640 INSERT 8316 compactui/CompactUi.java null;%0020l%0020=%0020l.leader)%0020if%0020(l%0020==%0020o)%0020retu
+KEY 4660 INSERT 8352 compactui/CompactUi.java rn%0020true;%000A%0009%0009%0009return%0020false;%000A%0009%0009}%000A%0009%0009priv
+KEY 4680 INSERT 8388 compactui/CompactUi.java ate%0020Point%0020snap(int%0020nx,%0020int%0020ny)%0020{%000A%0009%0009%0009
+KEY 4700 INSERT 8424 compactui/CompactUi.java final%0020int%0020D%0020=%002010;%000A%0009%0009%0009int%0020w%0020=%0020fullW,%0020
+KEY 4720 INSERT 8460 compactui/CompactUi.java h%0020=%0020curH;%000A%0009%0009%0009if%0020(!GraphicsEnvironmen
+KEY 4740 INSERT 8496 compactui/CompactUi.java t.isHeadless())%0020{%000A%0009%0009%0009%0009Rectangle%0020s%0020=%0020
+KEY 4760 INSERT 8532 compactui/CompactUi.java GraphicsEnvironment.getLocalGraphics
+KEY 4780 INSERT 8568 compactui/CompactUi.java Environment().getMaximumWindowBounds
+KEY 4800 INSERT 8604 compactui/CompactUi.java ();%000A%0009%0009%0009%0009if%0020(Math.abs(nx%0020-%0020s.x)%0020<%0020D)%0020
+KEY 4820 INSERT 8640 compactui/CompactUi.java nx%0020=%0020s.x;%000A%0009%0009%0009%0009if%0020(Math.abs(ny%0020-%0020s.y)
+KEY 4840 INSERT 8676 compactui/CompactUi.java %0020<%0020D)%0020ny%0020=%0020s.y;%000A%0009%0009%0009%0009if%0020(Math.abs(nx%0020
+KEY 4860 INSERT 8712 compactui/CompactUi.java +%0020w%0020-%0020s.x%0020-%0020s.width)%0020<%0020D)%0020nx%0020=%0020s.x%0020+
+KEY 4880 INSERT 8748 compactui/CompactUi.java %0020s.width%0020-%0020w;%000A%0009%0009%0009%0009if%0020(Math.abs(ny%0020+%0020
+KEY 4900 INSERT 8784 compactui/CompactUi.java h%0020-%0020s.y%0020-%0020s.height)%0020<%0020D)%0020ny%0020=%0020s.y%0020+%0020
+KEY 4920 INSERT 8820 compactui/CompactUi.java s.height%0020-%0020h;%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(Window%0020o%0020
+KEY 4940 INSERT 8856 compactui/CompactUi.java :%0020WINDOWS)%0020{%000A%0009%0009%0009%0009if%0020(o%0020==%0020this%0020||%0020!o
+KEY 4960 INSERT 8892 compactui/CompactUi.java .isVisible()%0020||%0020related(o))%0020continue
+KEY 4980 INSERT 8928 compactui/CompactUi.java ;%000A%0009%0009%0009%0009boolean%0020xNear%0020=%0020nx%0020<%0020o.px%0020+%0020o.
+KEY 5000 INSERT 8964 compactui/CompactUi.java fullW%0020+%0020D%0020&&%0020nx%0020+%0020w%0020>%0020o.px%0020-%0020D,%0020yNea
+KEY 5020 INSERT 9000 compactui/CompactUi.java r%0020=%0020ny%0020<%0020o.py%0020+%0020o.curH%0020+%0020D%0020&&%0020ny%0020+%0020h
+KEY 5040 INSERT 9036 compactui/CompactUi.java %0020>%0020o.py%0020-%0020D;%000A%0009%0009%0009%0009if%0020(Math.abs(nx%0020-%0020o
+KEY 5060 INSERT 9072 compactui/CompactUi.java .px)%0020<%0020D%0020&&%0020xNear)%0020{%000A%0009%0009%0009%0009%0009if%0020(Math.a
+KEY 5080 INSERT 9108 compactui/CompactUi.java bs(ny%0020-%0020o.py%0020-%0020o.curH)%0020<%0020D)%0020{%0020attach
+KEY 5100 INSERT 9144 compactui/CompactUi.java (o,%0020o.px,%0020o.py%0020+%0020o.curH);%0020return%0020new
+KEY 5120 INSERT 9180 compactui/CompactUi.java %0020Point(px,%0020py);%0020}%000A%0009%0009%0009%0009%0009if%0020(Math.abs(
+KEY 5140 INSERT 9216 compactui/CompactUi.java ny%0020+%0020h%0020-%0020o.py)%0020<%0020D)%0020{%0020o.attach(this,
+KEY 5160 INSERT 9252 compactui/CompactUi.java %0020nx,%0020ny);%0020return%0020new%0020Point(o.px,%0020ny)
+KEY 5180 INSERT 9288 compactui/CompactUi.java ;%0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(Math.abs(ny%0020-%0020o.py
+KEY 5200 INSERT 9324 compactui/CompactUi.java )%0020<%0020D%0020&&%0020yNear)%0020{%000A%0009%0009%0009%0009%0009if%0020(Math.abs(
+KEY 5220 INSERT 9360 compactui/CompactUi.java nx%0020-%0020o.px%0020-%0020o.fullW)%0020<%0020D)%0020{%0020attach(o
+KEY 5240 INSERT 9396 compactui/CompactUi.java ,%0020o.px%0020+%0020o.fullW,%0020o.py);%0020return%0020new%0020
+KEY 5260 INSERT 9432 compactui/CompactUi.java Point(px,%0020py);%0020}%000A%0009%0009%0009%0009%0009if%0020(Math.abs(n
+KEY 5280 INSERT 9468 compactui/CompactUi.java x%0020+%0020w%0020-%0020o.px)%0020<%0020D)%0020{%0020o.attach(this,%0020
+KEY 5300 INSERT 9504 compactui/CompactUi.java nx,%0020ny);%0020return%0020new%0020Point(nx,%0020o.py);
+KEY 5320 INSERT 9540 compactui/CompactUi.java %0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009return%0020new%0020Point(nx
+KEY 5340 INSERT 9576 compactui/CompactUi.java ,%0020ny);%000A%0009%0009}%000A%0009}%000A%0009public%0020static%0020final%0020c
+KEY 5360 INSERT 9612 compactui/CompactUi.java lass%0020Row%0020{%000A%0009%0009private%0020final%0020Window%0020wi
+KEY 5380 INSERT 9648 compactui/CompactUi.java n;%0020private%0020int%0020x;%0020private%0020final%0020int%0020
+KEY 5400 INSERT 9684 compactui/CompactUi.java y,%0020gap;%000A%0009%0009Row(Window%0020win,%0020int%0020x,%0020int
+KEY 5420 INSERT 9720 compactui/CompactUi.java %0020y,%0020int%0020gap)%0020{%0020this.win%0020=%0020win;%0020this.
+KEY 5440 INSERT 9756 compactui/CompactUi.java x%0020=%0020x;%0020this.y%0020=%0020y;%0020this.gap%0020=%0020gap;%0020}
+KEY 5460 INSERT 9792 compactui/CompactUi.java %000A%0009%0009public%0020Row%0020button(int%0020w,%0020int%0020h,%0020S
+KEY 5480 INSERT 9828 compactui/CompactUi.java tring%0020t,%0020Runnable%0020a)%0020{%0020win.button(x,
+KEY 5500 INSERT 9864 compactui/CompactUi.java %0020y,%0020w,%0020h,%0020t,%0020a);%0020x%0020+=%0020w%0020+%0020gap;%0020retur
+KEY 5520 INSERT 9900 compactui/CompactUi.java n%0020this;%0020}%000A%0009%0009public%0020Row%0020toggle(int%0020w,
+KEY 5540 INSERT 9936 compactui/CompactUi.java %0020int%0020h,%0020String%0020t,%0020boolean%0020on,%0020Consum
+KEY 5560 INSERT 9972 compactui/CompactUi.java er<Boolean>%0020a)%0020{%0020win.toggle(x,%0020y,%0020w,
+KEY 5580 INSERT 10008 compactui/CompactUi.java %0020h,%0020t,%0020on,%0020a);%0020x%0020+=%0020w%0020+%0020gap;%0020return%0020
+KEY 5600 INSERT 10044 compactui/CompactUi.java this;%0020}%000A%0009%0009public%0020Row%0020skip(int%0020dx)%0020{%0020
+KEY 5620 INSERT 10080 compactui/CompactUi.java x%0020+=%0020dx;%0020return%0020this;%0020}%000A%0009%0009public%0020int
+KEY 5640 INSERT 10116 compactui/CompactUi.java %0020x()%0020{%0020return%0020x;%0020}%000A%0009}%000A%0009static%0020final%0020
+KEY 5660 INSERT 10152 compactui/CompactUi.java class%0020Chrome%0020extends%0020JPanel%0020{%000A%0009%0009fina
+KEY 5680 INSERT 10188 compactui/CompactUi.java l%0020Window%0020win;%000A%0009%0009Chrome(Window%0020win)%0020{
+KEY 5700 INSERT 10224 compactui/CompactUi.java %0020this.win%0020=%0020win;%0020setLayout(null);%0020}%000A
+KEY 5720 INSERT 10260 compactui/CompactUi.java %0009%0009@Override%0020protected%0020void%0020paintComp
+KEY 5740 INSERT 10296 compactui/CompactUi.java onent(Graphics%0020g0)%0020{%000A%0009%0009%0009Graphics2D%0020g
+KEY 5760 INSERT 10332 compactui/CompactUi.java %0020=%0020(Graphics2D)%0020g0.create();%000A%0009%0009%0009int%0020
+KEY 5780 INSERT 10368 compactui/CompactUi.java w%0020=%0020getWidth(),%0020h%0020=%0020getHeight();%000A%0009%0009%0009
+KEY 5800 INSERT 10404 compactui/CompactUi.java g.setColor(BG);%0020g.fillRect(0,%00200,%0020w,%0020
+KEY 5820 INSERT 10440 compactui/CompactUi.java h);%000A%0009%0009%0009g.setColor(BG_HI);%000A%0009%0009%0009for%0020(in
+KEY 5840 INSERT 10476 compactui/CompactUi.java t%0020y%0020=%0020Window.TITLE_H%0020+%00203;%0020y%0020<%0020h%0020-%00201;
+KEY 5860 INSERT 10512 compactui/CompactUi.java %0020y%0020+=%00203)%0020g.drawLine(2,%0020y,%0020w%0020-%00203,%0020y);
+KEY 5880 INSERT 10548 compactui/CompactUi.java %000A%0009%0009%0009boolean%0020active%0020=%0020win.isActive()%0020
+KEY 5900 INSERT 10584 compactui/CompactUi.java ||%0020!win.shown;%000A%0009%0009%0009g.setPaint(new%0020Gra
+KEY 5920 INSERT 10620 compactui/CompactUi.java dientPaint(0,%00201,%0020active%0020?%0020TITLE_TOP%0020
+KEY 5940 INSERT 10656 compactui/CompactUi.java :%0020TITLE_OFF_TOP,%00200,%0020Window.TITLE_H,%0020
+KEY 5960 INSERT 10692 compactui/CompactUi.java active%0020?%0020TITLE_BOT%0020:%0020TITLE_OFF_BOT))
+KEY 5980 INSERT 10728 compactui/CompactUi.java ;%000A%0009%0009%0009g.fillRect(1,%00201,%0020w%0020-%00202,%0020Window.
+KEY 6000 INSERT 10764 compactui/CompactUi.java TITLE_H%0020-%00201);%000A%0009%0009%0009g.setColor(new%0020Colo
+KEY 6020 INSERT 10800 compactui/CompactUi.java r(255,%0020255,%0020255,%002035));%0020g.drawLine(1,
+KEY 6040 INSERT 10836 compactui/CompactUi.java %00201,%0020w%0020-%00202,%00201);%000A%0009%0009%0009g.setColor(EDGE_LO
+KEY 6060 INSERT 10872 compactui/CompactUi.java );%0020g.drawLine(1,%0020Window.TITLE_H,%0020w%0020-
+KEY 6080 INSERT 10908 compactui/CompactUi.java %00202,%0020Window.TITLE_H);%000A%0009%0009%0009g.setFont(fo
+KEY 6100 INSERT 10944 compactui/CompactUi.java nt(8,%0020true));%000A%0009%0009%0009int%0020tw%0020=%0020g.getFontM
+KEY 6120 INSERT 10980 compactui/CompactUi.java etrics().stringWidth(win.title),%0020cx%0020
+KEY 6140 INSERT 11016 compactui/CompactUi.java =%0020w%0020/%00202;%000A%0009%0009%0009for%0020(int%0020yy%0020=%00204;%0020yy%0020<=%00201
+KEY 6160 INSERT 11052 compactui/CompactUi.java 0;%0020yy%0020+=%00203)%0020{%000A%0009%0009%0009%0009grip(g,%00207,%0020cx%0020-%0020tw
+KEY 6180 INSERT 11088 compactui/CompactUi.java %0020/%00202%0020-%00207,%0020yy);%000A%0009%0009%0009%0009grip(g,%0020cx%0020+%0020tw%0020/
+KEY 6200 INSERT 11124 compactui/CompactUi.java %00202%0020+%00207,%0020w%0020-%002035,%0020yy);%000A%0009%0009%0009}%000A%0009%0009%0009g.setCo
+KEY 6220 INSERT 11160 compactui/CompactUi.java lor(new%0020Color(0,%00200,%00200,%0020140));%0020g.draw
+KEY 6240 INSERT 11196 compactui/CompactUi.java String(win.title,%0020cx%0020-%0020tw%0020/%00202%0020+%00201,%00201
+KEY 6260 INSERT 11232 compactui/CompactUi.java 1);%000A%0009%0009%0009g.setColor(active%0020?%0020TITLE_TEX
+KEY 6280 INSERT 11268 compactui/CompactUi.java T%0020:%0020TEXT_DIM);%0020g.drawString(win.titl
+KEY 6300 INSERT 11304 compactui/CompactUi.java e,%0020cx%0020-%0020tw%0020/%00202,%002010);%000A%0009%0009%0009titleButton(
+KEY 6320 INSERT 11340 compactui/CompactUi.java g,%0020w%0020-%002029,%00200);%0020titleButton(g,%0020w%0020-%002020
+KEY 6340 INSERT 11376 compactui/CompactUi.java ,%00201);%0020titleButton(g,%0020w%0020-%002011,%00202);%000A%0009%0009%0009
+KEY 6360 INSERT 11412 compactui/CompactUi.java g.setColor(EDGE_LO);%0020g.drawRect(0,%00200
+KEY 6380 INSERT 11448 compactui/CompactUi.java ,%0020w%0020-%00201,%0020h%0020-%00201);%000A%0009%0009%0009g.setColor(EDGE_
+KEY 6400 INSERT 11484 compactui/CompactUi.java HI);%0020g.drawLine(0,%00200,%0020w%0020-%00202,%00200);%0020g.d
+KEY 6420 INSERT 11520 compactui/CompactUi.java rawLine(0,%00200,%00200,%0020h%0020-%00202);%000A%0009%0009%0009g.dispos
+KEY 6440 INSERT 11556 compactui/CompactUi.java e();%000A%0009%0009}%000A%0009%0009private%0020void%0020grip(Graphic
+KEY 6460 INSERT 11592 compactui/CompactUi.java s2D%0020g,%0020int%0020x1,%0020int%0020x2,%0020int%0020yy)%0020{%000A%0009%0009%0009
+KEY 6480 INSERT 11628 compactui/CompactUi.java if%0020(x2%0020<=%0020x1)%0020return;%000A%0009%0009%0009g.setColor(
+KEY 6500 INSERT 11664 compactui/CompactUi.java new%0020Color(0,%00200,%00200,%002090));%0020g.drawLine(
+KEY 6520 INSERT 11700 compactui/CompactUi.java x1,%0020yy%0020+%00201,%0020x2,%0020yy%0020+%00201);%000A%0009%0009%0009g.setCol
+KEY 6540 INSERT 11736 compactui/CompactUi.java or(new%0020Color(255,%0020255,%0020255,%002055));%0020g.
+KEY 6560 INSERT 11772 compactui/CompactUi.java drawLine(x1,%0020yy,%0020x2,%0020yy);%000A%0009%0009}%000A%0009%0009priv
+KEY 6580 INSERT 11808 compactui/CompactUi.java ate%0020void%0020titleButton(Graphics2D%0020g,%0020i
+KEY 6600 INSERT 11844 compactui/CompactUi.java nt%0020x,%0020int%0020kind)%0020{%000A%0009%0009%0009int%0020y%0020=%00203;%000A%0009%0009%0009g
+KEY 6620 INSERT 11880 compactui/CompactUi.java .setPaint(new%0020GradientPaint(x,%0020y,%0020TH
+KEY 6640 INSERT 11916 compactui/CompactUi.java UMB,%0020x,%0020y%0020+%00208,%0020THUMB_DK));%0020g.fillRec
+KEY 6660 INSERT 11952 compactui/CompactUi.java t(x,%0020y,%00208,%00208);%000A%0009%0009%0009g.setColor(EDGE_LO
+KEY 6680 INSERT 11988 compactui/CompactUi.java );%0020g.drawRect(x,%0020y,%00207,%00207);%000A%0009%0009%0009g.setC
+KEY 6700 INSERT 12024 compactui/CompactUi.java olor(INK);%000A%0009%0009%0009if%0020(kind%0020==%00200)%0020g.drawL
+KEY 6720 INSERT 12060 compactui/CompactUi.java ine(x%0020+%00202,%0020y%0020+%00203,%0020x%0020+%00205,%0020y%0020+%00203);%000A%0009%0009%0009
+KEY 6740 INSERT 12096 compactui/CompactUi.java if%0020(kind%0020==%00201)%0020g.drawLine(x%0020+%00202,%0020y%0020+
+KEY 6760 INSERT 12132 compactui/CompactUi.java %00205,%0020x%0020+%00205,%0020y%0020+%00205);%000A%0009%0009%0009if%0020(kind%0020==%00202)
+KEY 6780 INSERT 12168 compactui/CompactUi.java %0020{%0020g.drawLine(x%0020+%00202,%0020y%0020+%00202,%0020x%0020+%00205,%0020y
+KEY 6800 INSERT 12204 compactui/CompactUi.java %0020+%00205);%0020g.drawLine(x%0020+%00205,%0020y%0020+%00202,%0020x%0020+%0020
+KEY 6820 INSERT 12240 compactui/CompactUi.java 2,%0020y%0020+%00205);%0020}%000A%0009%0009}%000A%0009}%000A%0009public%0020static%0020f
+KEY 6840 INSERT 12276 compactui/CompactUi.java inal%0020class%0020Label%0020extends%0020JComponent%0020
+KEY 6860 INSERT 12312 compactui/CompactUi.java {%000A%0009%0009String%0020text;%0020final%0020int%0020align;%0020Co
+KEY 6880 INSERT 12348 compactui/CompactUi.java lor%0020color;%000A%0009%0009Label(String%0020t,%0020int%0020a)%0020
+KEY 6900 INSERT 12384 compactui/CompactUi.java {%0020text%0020=%0020t;%0020align%0020=%0020a;%0020}%000A%0009%0009public%0020La
+KEY 6920 INSERT 12420 compactui/CompactUi.java bel%0020text(String%0020t)%0020{%0020text%0020=%0020t;%0020repai
+KEY 6940 INSERT 12456 compactui/CompactUi.java nt();%0020return%0020this;%0020}%000A%0009%0009public%0020Label%0020
+KEY 6960 INSERT 12492 compactui/CompactUi.java color(Color%0020k)%0020{%0020color%0020=%0020k;%0020repaint(
+KEY 6980 INSERT 12528 compactui/CompactUi.java );%0020return%0020this;%0020}%000A%0009%0009@Override%0020protec
+KEY 7000 INSERT 12564 compactui/CompactUi.java ted%0020void%0020paintComponent(Graphics%0020g0)
+KEY 7020 INSERT 12600 compactui/CompactUi.java %0020{%000A%0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0
+KEY 7040 INSERT 12636 compactui/CompactUi.java ;%000A%0009%0009%0009g.setFont(font(8,%0020true));%000A%0009%0009%0009g.
+KEY 7060 INSERT 12672 compactui/CompactUi.java setColor(color%0020!=%0020null%0020?%0020color%0020:%0020TEX
+KEY 7080 INSERT 12708 compactui/CompactUi.java T);%000A%0009%0009%0009int%0020tw%0020=%0020g.getFontMetrics().s
+KEY 7100 INSERT 12744 compactui/CompactUi.java tringWidth(text);%000A%0009%0009%0009int%0020x%0020=%0020align%0020=
+KEY 7120 INSERT 12780 compactui/CompactUi.java =%0020SwingConstants.RIGHT%0020?%0020getWidth()%0020
+KEY 7140 INSERT 12816 compactui/CompactUi.java -%0020tw%0020:%0020align%0020==%0020SwingConstants.CENTE
+KEY 7160 INSERT 12852 compactui/CompactUi.java R%0020?%0020(getWidth()%0020-%0020tw)%0020/%00202%0020:%00200;%000A%0009%0009%0009g.
+KEY 7180 INSERT 12888 compactui/CompactUi.java drawString(text,%0020x,%00207);%000A%0009%0009}%000A%0009}%000A%0009publ
+KEY 7200 INSERT 12924 compactui/CompactUi.java ic%0020static%0020final%0020class%0020Readout%0020extend
+KEY 7220 INSERT 12960 compactui/CompactUi.java s%0020JComponent%0020{%000A%0009%0009String%0020text;%0020int%0020al
+KEY 7240 INSERT 12996 compactui/CompactUi.java ign%0020=%0020SwingConstants.LEFT;%0020Color%0020col
+KEY 7260 INSERT 13032 compactui/CompactUi.java or%0020=%0020LED;%000A%0009%0009Readout(String%0020t)%0020{%0020text
+KEY 7280 INSERT 13068 compactui/CompactUi.java %0020=%0020t;%0020}%000A%0009%0009public%0020Readout%0020text(String
+KEY 7300 INSERT 13104 compactui/CompactUi.java %0020t)%0020{%0020text%0020=%0020t;%0020repaint();%0020return%0020th
+KEY 7320 INSERT 13140 compactui/CompactUi.java is;%0020}%000A%0009%0009public%0020Readout%0020align(int%0020a)%0020
+KEY 7340 INSERT 13176 compactui/CompactUi.java {%0020align%0020=%0020a;%0020repaint();%0020return%0020this;
+KEY 7360 INSERT 13212 compactui/CompactUi.java %0020}%000A%0009%0009public%0020Readout%0020color(Color%0020k)%0020{
+KEY 7380 INSERT 13248 compactui/CompactUi.java %0020color%0020=%0020k;%0020repaint();%0020return%0020this;%0020
+KEY 7400 INSERT 13284 compactui/CompactUi.java }%000A%0009%0009public%0020String%0020text()%0020{%0020return%0020te
+KEY 7420 INSERT 13320 compactui/CompactUi.java xt;%0020}%000A%0009%0009@Override%0020protected%0020void%0020pai
+KEY 7440 INSERT 13356 compactui/CompactUi.java ntComponent(Graphics%0020g0)%0020{%000A%0009%0009%0009Graphi
+KEY 7460 INSERT 13392 compactui/CompactUi.java cs2D%0020g%0020=%0020(Graphics2D)%0020g0;%000A%0009%0009%0009int%0020w%0020=
+KEY 7480 INSERT 13428 compactui/CompactUi.java %0020getWidth(),%0020h%0020=%0020getHeight();%000A%0009%0009%0009g.s
+KEY 7500 INSERT 13464 compactui/CompactUi.java etColor(LCD_BG);%0020g.fillRect(0,%00200,%0020w,
+KEY 7520 INSERT 13500 compactui/CompactUi.java %0020h);%000A%0009%0009%0009bevel(g,%00200,%00200,%0020w,%0020h,%0020true);%000A
+KEY 7540 INSERT 13536 compactui/CompactUi.java %0009%0009%0009g.setFont(font(h%0020>=%002018%0020?%002011%0020:%00209,%0020
+KEY 7560 INSERT 13572 compactui/CompactUi.java true));%000A%0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFon
+KEY 7580 INSERT 13608 compactui/CompactUi.java tMetrics();%000A%0009%0009%0009int%0020tw%0020=%0020fm.stringWid
+KEY 7600 INSERT 13644 compactui/CompactUi.java th(text);%000A%0009%0009%0009int%0020x%0020=%0020align%0020==%0020SwingC
+KEY 7620 INSERT 13680 compactui/CompactUi.java onstants.RIGHT%0020?%0020w%0020-%00204%0020-%0020tw%0020:%0020align%0020
+KEY 7640 INSERT 13716 compactui/CompactUi.java ==%0020SwingConstants.CENTER%0020?%0020(w%0020-%0020tw)%0020
+KEY 7660 INSERT 13752 compactui/CompactUi.java /%00202%0020:%00204;%000A%0009%0009%0009Shape%0020old%0020=%0020g.getClip();
+KEY 7680 INSERT 13788 compactui/CompactUi.java %0020g.clipRect(2,%00201,%0020w%0020-%00204,%0020h%0020-%00202);%000A%0009%0009%0009
+KEY 7700 INSERT 13824 compactui/CompactUi.java g.setColor(color);%0020g.drawString(text
+KEY 7720 INSERT 13860 compactui/CompactUi.java ,%0020x,%0020(h%0020+%0020fm.getAscent()%0020-%0020fm.getDes
+KEY 7740 INSERT 13896 compactui/CompactUi.java cent())%0020/%00202);%000A%0009%0009%0009g.setClip(old);%000A%0009%0009}
+KEY 7760 INSERT 13932 compactui/CompactUi.java %000A%0009}%000A%0009public%0020static%0020final%0020class%0020Butto
+KEY 7780 INSERT 13968 compactui/CompactUi.java n%0020extends%0020JComponent%0020{%000A%0009%0009final%0020Strin
+KEY 7800 INSERT 14004 compactui/CompactUi.java g%0020text;%0020final%0020boolean%0020toggle;%0020boolea
+KEY 7820 INSERT 14040 compactui/CompactUi.java n%0020on,%0020pressed;%000A%0009%0009Runnable%0020action;%0020fi
+KEY 7840 INSERT 14076 compactui/CompactUi.java nal%0020Consumer<Boolean>%0020onToggle;%000A%0009%0009Bu
+KEY 7860 INSERT 14112 compactui/CompactUi.java tton(String%0020text,%0020boolean%0020toggle,%0020Co
+KEY 7880 INSERT 14148 compactui/CompactUi.java nsumer<Boolean>%0020cb)%0020{%000A%0009%0009%0009this.text%0020=
+KEY 7900 INSERT 14184 compactui/CompactUi.java %0020text;%0020this.toggle%0020=%0020toggle;%0020this.on
+KEY 7920 INSERT 14220 compactui/CompactUi.java Toggle%0020=%0020cb;%000A%0009%0009%0009setCursor(Cursor.get
+KEY 7940 INSERT 14256 compactui/CompactUi.java PredefinedCursor(Cursor.HAND_CURSOR)
+KEY 7960 INSERT 14292 compactui/CompactUi.java );%000A%0009%0009%0009addMouseListener(new%0020MouseAdap
+KEY 7980 INSERT 14328 compactui/CompactUi.java ter()%0020{%000A%0009%0009%0009%0009public%0020void%0020mousePressed
+KEY 8000 INSERT 14364 compactui/CompactUi.java (MouseEvent%0020e)%0020{%0020pressed%0020=%0020true;%0020rep
+KEY 8020 INSERT 14400 compactui/CompactUi.java aint();%0020}%000A%0009%0009%0009%0009public%0020void%0020mouseRelea
+KEY 8040 INSERT 14436 compactui/CompactUi.java sed(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009if%0020(pressed
+KEY 8060 INSERT 14472 compactui/CompactUi.java %0020&&%0020contains(e.getPoint()))%0020click();
+KEY 8080 INSERT 14508 compactui/CompactUi.java %000A%0009%0009%0009%0009%0009pressed%0020=%0020false;%0020repaint();%000A%0009%0009
+KEY 8100 INSERT 14544 compactui/CompactUi.java %0009%0009}%000A%0009%0009%0009%0009public%0020void%0020mouseExited(Mous
+KEY 8120 INSERT 14580 compactui/CompactUi.java eEvent%0020e)%0020{%0020pressed%0020=%0020false;%0020repaint
+KEY 8140 INSERT 14616 compactui/CompactUi.java ();%0020}%000A%0009%0009%0009});%000A%0009%0009}%000A%0009%0009public%0020void%0020click
+KEY 8160 INSERT 14652 compactui/CompactUi.java ()%0020{%000A%0009%0009%0009if%0020(toggle)%0020{%0020on%0020=%0020!on;%0020if%0020(
+KEY 8180 INSERT 14688 compactui/CompactUi.java onToggle%0020!=%0020null)%0020onToggle.accept(on
+KEY 8200 INSERT 14724 compactui/CompactUi.java );%0020}%000A%0009%0009%0009else%0020if%0020(action%0020!=%0020null)%0020act
+KEY 8220 INSERT 14760 compactui/CompactUi.java ion.run();%000A%0009%0009%0009repaint();%000A%0009%0009}%000A%0009%0009publi
+KEY 8240 INSERT 14796 compactui/CompactUi.java c%0020boolean%0020on()%0020{%0020return%0020on;%0020}%000A%0009%0009publ
+KEY 8260 INSERT 14832 compactui/CompactUi.java ic%0020Button%0020on(boolean%0020v)%0020{%0020on%0020=%0020v;%0020re
+KEY 8280 INSERT 14868 compactui/CompactUi.java paint();%0020return%0020this;%0020}%000A%0009%0009@Override%0020
+KEY 8300 INSERT 14904 compactui/CompactUi.java protected%0020void%0020paintComponent(Graphi
+KEY 8320 INSERT 14940 compactui/CompactUi.java cs%0020g0)%0020{%000A%0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics
+KEY 8340 INSERT 14976 compactui/CompactUi.java 2D)%0020g0;%000A%0009%0009%0009int%0020w%0020=%0020getWidth(),%0020h%0020=%0020g
+KEY 8360 INSERT 15012 compactui/CompactUi.java etHeight();%000A%0009%0009%0009boolean%0020down%0020=%0020presse
+KEY 8380 INSERT 15048 compactui/CompactUi.java d%0020||%0020(toggle%0020&&%0020on);%000A%0009%0009%0009if%0020(toggle)%0020
+KEY 8400 INSERT 15084 compactui/CompactUi.java g.setColor(down%0020?%0020BG_LO%0020:%0020blend(BG,%0020
+KEY 8420 INSERT 15120 compactui/CompactUi.java BG_HI,%00200.8f));%000A%0009%0009%0009else%0020g.setPaint(ne
+KEY 8440 INSERT 15156 compactui/CompactUi.java w%0020GradientPaint(0,%00200,%0020down%0020?%0020THUMB_D
+KEY 8460 INSERT 15192 compactui/CompactUi.java K%0020:%0020THUMB,%00200,%0020h,%0020down%0020?%0020BG_LO%0020:%0020THUM
+KEY 8480 INSERT 15228 compactui/CompactUi.java B_DK));%000A%0009%0009%0009g.fillRect(0,%00200,%0020w,%0020h);%000A%0009
+KEY 8500 INSERT 15264 compactui/CompactUi.java %0009%0009bevel(g,%00200,%00200,%0020w,%0020h,%0020down);%000A%0009%0009%0009if%0020
+KEY 8520 INSERT 15300 compactui/CompactUi.java (!toggle)%0020{%0020g.setColor(new%0020Color(0,%0020
+KEY 8540 INSERT 15336 compactui/CompactUi.java 0,%00200,%0020120));%0020g.drawRect(0,%00200,%0020w%0020-%00201,
+KEY 8560 INSERT 15372 compactui/CompactUi.java %0020h%0020-%00201);%0020bevel(g,%00201,%00201,%0020w%0020-%00202,%0020h%0020-%00202
+KEY 8580 INSERT 15408 compactui/CompactUi.java ,%0020down);%0020}%000A%0009%0009%0009int%0020o%0020=%0020down%0020?%00201%0020:%00200;%000A
+KEY 8600 INSERT 15444 compactui/CompactUi.java %0009%0009%0009g.setFont(font(h%0020>=%002016%0020?%00208%0020:%00207,%0020t
+KEY 8620 INSERT 15480 compactui/CompactUi.java rue));%000A%0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFont
+KEY 8640 INSERT 15516 compactui/CompactUi.java Metrics();%000A%0009%0009%0009g.setColor(toggle%0020?%0020(o
+KEY 8660 INSERT 15552 compactui/CompactUi.java n%0020?%0020LED%0020:%0020TEXT_DIM)%0020:%0020INK);%000A%0009%0009%0009g.dra
+KEY 8680 INSERT 15588 compactui/CompactUi.java wString(text,%0020(w%0020-%0020fm.stringWidth(te
+KEY 8700 INSERT 15624 compactui/CompactUi.java xt))%0020/%00202%0020+%0020o,%0020(h%0020+%0020fm.getAscent()%0020-%0020
+KEY 8720 INSERT 15660 compactui/CompactUi.java fm.getDescent())%0020/%00202%0020+%0020o);%000A%0009%0009}%000A%0009}%000A%0009p
+KEY 8740 INSERT 15696 compactui/CompactUi.java ublic%0020static%0020final%0020class%0020Slider%0020exte
+KEY 8760 INSERT 15732 compactui/CompactUi.java nds%0020JComponent%0020{%000A%0009%0009final%0020boolean%0020ver
+KEY 8780 INSERT 15768 compactui/CompactUi.java tical;%0020double%0020value;%0020DoubleConsumer%0020
+KEY 8800 INSERT 15804 compactui/CompactUi.java onChange;%000A%0009%0009Slider(boolean%0020v,%0020double
+KEY 8820 INSERT 15840 compactui/CompactUi.java %0020val,%0020DoubleConsumer%0020cb)%0020{%000A%0009%0009%0009vertic
+KEY 8840 INSERT 15876 compactui/CompactUi.java al%0020=%0020v;%0020value%0020=%0020clamp(val);%0020onChange
+KEY 8860 INSERT 15912 compactui/CompactUi.java %0020=%0020cb;%000A%0009%0009%0009MouseAdapter%0020m%0020=%0020new%0020Mouse
+KEY 8880 INSERT 15948 compactui/CompactUi.java Adapter()%0020{%000A%0009%0009%0009%0009public%0020void%0020mousePre
+KEY 8900 INSERT 15984 compactui/CompactUi.java ssed(MouseEvent%0020e)%0020{%0020update(e);%0020}%000A%0009%0009
+KEY 8920 INSERT 16020 compactui/CompactUi.java %0009%0009public%0020void%0020mouseDragged(MouseEven
+KEY 8940 INSERT 16056 compactui/CompactUi.java t%0020e)%0020{%0020update(e);%0020}%000A%0009%0009%0009};%000A%0009%0009%0009addMous
+KEY 8960 INSERT 16092 compactui/CompactUi.java eListener(m);%0020addMouseMotionListener
+KEY 8980 INSERT 16128 compactui/CompactUi.java (m);%000A%0009%0009%0009setCursor(Cursor.getPredefin
+KEY 9000 INSERT 16164 compactui/CompactUi.java edCursor(Cursor.HAND_CURSOR));%000A%0009%0009}%000A%0009
+KEY 9020 INSERT 16200 compactui/CompactUi.java %0009static%0020double%0020clamp(double%0020v)%0020{%0020ret
+KEY 9040 INSERT 16236 compactui/CompactUi.java urn%0020Math.max(0,%0020Math.min(1,%0020v));%0020}%000A%0009
+KEY 9060 INSERT 16272 compactui/CompactUi.java %0009void%0020update(MouseEvent%0020e)%0020{%000A%0009%0009%0009valu
+KEY 9080 INSERT 16308 compactui/CompactUi.java e%0020=%0020vertical%0020?%0020clamp(1%0020-%0020(e.getY()%0020-
+KEY 9100 INSERT 16344 compactui/CompactUi.java %00205)%0020/%0020(double)%0020(getHeight()%0020-%002010))%0020:
+KEY 9120 INSERT 16380 compactui/CompactUi.java %0020clamp((e.getX()%0020-%00205)%0020/%0020(double)%0020(ge
+KEY 9140 INSERT 16416 compactui/CompactUi.java tWidth()%0020-%002010));%000A%0009%0009%0009set(value,%0020true)
+KEY 9160 INSERT 16452 compactui/CompactUi.java ;%000A%0009%0009}%000A%0009%0009void%0020set(double%0020v,%0020boolean%0020f
+KEY 9180 INSERT 16488 compactui/CompactUi.java ire)%0020{%0020value%0020=%0020clamp(v);%0020if%0020(fire%0020&&
+KEY 9200 INSERT 16524 compactui/CompactUi.java %0020onChange%0020!=%0020null)%0020onChange.accept(v
+KEY 9220 INSERT 16560 compactui/CompactUi.java alue);%0020repaint();%0020}%000A%0009%0009public%0020double%0020
+KEY 9240 INSERT 16596 compactui/CompactUi.java value()%0020{%0020return%0020value;%0020}%000A%0009%0009public%0020S
+KEY 9260 INSERT 16632 compactui/CompactUi.java lider%0020value(double%0020v)%0020{%0020set(v,%0020false
+KEY 9280 INSERT 16668 compactui/CompactUi.java );%0020return%0020this;%0020}%000A%0009%0009public%0020Slider%0020ch
+KEY 9300 INSERT 16704 compactui/CompactUi.java ange(double%0020v)%0020{%0020set(v,%0020true);%0020retur
+KEY 9320 INSERT 16740 compactui/CompactUi.java n%0020this;%0020}%000A%0009%0009public%0020Slider%0020onChange(D
+KEY 9340 INSERT 16776 compactui/CompactUi.java oubleConsumer%0020cb)%0020{%0020onChange%0020=%0020cb;%0020r
+KEY 9360 INSERT 16812 compactui/CompactUi.java eturn%0020this;%0020}%000A%0009%0009@Override%0020protected%0020
+KEY 9380 INSERT 16848 compactui/CompactUi.java void%0020paintComponent(Graphics%0020g0)%0020{%000A%0009
+KEY 9400 INSERT 16884 compactui/CompactUi.java %0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;%000A%0009%0009
+KEY 9420 INSERT 16920 compactui/CompactUi.java %0009int%0020w%0020=%0020getWidth(),%0020h%0020=%0020getHeight()
+KEY 9440 INSERT 16956 compactui/CompactUi.java ;%000A%0009%0009%0009if%0020(!vertical)%0020{%000A%0009%0009%0009%0009int%0020ty%0020=%0020h
+KEY 9460 INSERT 16992 compactui/CompactUi.java %0020/%00202%0020-%00202;%000A%0009%0009%0009%0009g.setColor(BG_LO);%0020g.f
+KEY 9480 INSERT 17028 compactui/CompactUi.java illRect(0,%0020ty,%0020w,%00204);%000A%0009%0009%0009%0009bevel(g,%00200
+KEY 9500 INSERT 17064 compactui/CompactUi.java ,%0020ty,%0020w,%00204,%0020true);%000A%0009%0009%0009%0009int%0020tx%0020=%0020(int
+KEY 9520 INSERT 17100 compactui/CompactUi.java )%0020Math.round(value%0020*%0020(w%0020-%002010));%000A%0009%0009%0009%0009
+KEY 9540 INSERT 17136 compactui/CompactUi.java g.setColor(FILL);%0020g.fillRect(2,%0020ty%0020+
+KEY 9560 INSERT 17172 compactui/CompactUi.java %00201,%0020tx%0020+%00204,%00202);%000A%0009%0009%0009%0009thumb(g,%0020tx,%00200,%0020
+KEY 9580 INSERT 17208 compactui/CompactUi.java 10,%0020h);%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009int%0020tx%0020=%0020w%0020/
+KEY 9600 INSERT 17244 compactui/CompactUi.java %00202%0020-%00202;%000A%0009%0009%0009%0009g.setColor(BG_LO);%0020g.fil
+KEY 9620 INSERT 17280 compactui/CompactUi.java lRect(tx,%00200,%00204,%0020h);%000A%0009%0009%0009%0009bevel(g,%0020tx,
+KEY 9640 INSERT 17316 compactui/CompactUi.java %00200,%00204,%0020h,%0020true);%000A%0009%0009%0009%0009g.setColor(EDGE
+KEY 9660 INSERT 17352 compactui/CompactUi.java _HI);%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<=%002010;%0020i
+KEY 9680 INSERT 17388 compactui/CompactUi.java ++)%0020{%0020int%0020yy%0020=%00205%0020+%0020Math.round(i%0020*%0020(h
+KEY 9700 INSERT 17424 compactui/CompactUi.java %0020-%002010)%0020/%002010f),%0020len%0020=%0020i%0020==%00205%0020?%00203%0020:%00202;
+KEY 9720 INSERT 17460 compactui/CompactUi.java %0020g.drawLine(0,%0020yy,%0020len%0020-%00201,%0020yy);%0020g.d
+KEY 9740 INSERT 17496 compactui/CompactUi.java rawLine(w%0020-%0020len,%0020yy,%0020w%0020-%00201,%0020yy);%0020}%000A%0009
+KEY 9760 INSERT 17532 compactui/CompactUi.java %0009%0009%0009thumb(g,%00200,%0020(int)%0020Math.round((1%0020-
+KEY 9780 INSERT 17568 compactui/CompactUi.java %0020value)%0020*%0020(h%0020-%002011)),%0020w,%002011);%000A%0009%0009%0009}%000A%0009%0009
+KEY 9800 INSERT 17604 compactui/CompactUi.java }%000A%0009%0009private%0020void%0020thumb(Graphics2D%0020g,
+KEY 9820 INSERT 17640 compactui/CompactUi.java %0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009%0009g.
+KEY 9840 INSERT 17676 compactui/CompactUi.java setPaint(new%0020GradientPaint(x,%0020y,%0020THU
+KEY 9860 INSERT 17712 compactui/CompactUi.java MB,%0020vertical%0020?%0020x%0020+%0020w%0020:%0020x,%0020vertical%0020?
+KEY 9880 INSERT 17748 compactui/CompactUi.java %0020y%0020:%0020y%0020+%0020h,%0020THUMB_DK));%000A%0009%0009%0009g.fillRec
+KEY 9900 INSERT 17784 compactui/CompactUi.java t(x%0020+%00201,%0020y%0020+%00201,%0020w%0020-%00202,%0020h%0020-%00202);%000A%0009%0009%0009be
+KEY 9920 INSERT 17820 compactui/CompactUi.java vel(g,%0020x,%0020y,%0020w,%0020h,%0020false);%000A%0009%0009%0009g.setC
+KEY 9940 INSERT 17856 compactui/CompactUi.java olor(BG_LO);%000A%0009%0009%0009if%0020(vertical)%0020g.draw
+KEY 9960 INSERT 17892 compactui/CompactUi.java Line(x%0020+%00203,%0020y%0020+%0020h%0020/%00202,%0020x%0020+%0020w%0020-%00204,%0020y%0020
+KEY 9980 INSERT 17928 compactui/CompactUi.java +%0020h%0020/%00202);%0020else%0020g.drawLine(x%0020+%0020w%0020/%00202,
+KEY 10000 INSERT 17964 compactui/CompactUi.java %0020y%0020+%00202,%0020x%0020+%0020w%0020/%00202,%0020y%0020+%0020h%0020-%00203);%000A%0009%0009}%000A%0009
+KEY 10020 INSERT 18000 compactui/CompactUi.java }%000A%0009public%0020static%0020final%0020class%0020Canvas%0020
+KEY 10040 INSERT 18036 compactui/CompactUi.java extends%0020JComponent%0020{%000A%0009%0009Painter%0020paint
+KEY 10060 INSERT 18072 compactui/CompactUi.java er;%000A%0009%0009Canvas(Painter%0020p)%0020{%0020painter%0020=%0020
+KEY 10080 INSERT 18108 compactui/CompactUi.java p;%0020}%000A%0009%0009public%0020Canvas%0020painter(Painter
+KEY 10100 INSERT 18144 compactui/CompactUi.java %0020p)%0020{%0020painter%0020=%0020p;%0020repaint();%0020return
+KEY 10120 INSERT 18180 compactui/CompactUi.java %0020this;%0020}%000A%0009%0009@Override%0020protected%0020void%0020
+KEY 10140 INSERT 18216 compactui/CompactUi.java paintComponent(Graphics%0020g0)%0020{%000A%0009%0009%0009Gra
+KEY 10160 INSERT 18252 compactui/CompactUi.java phics2D%0020g%0020=%0020(Graphics2D)%0020g0;%000A%0009%0009%0009int%0020
+KEY 10180 INSERT 18288 compactui/CompactUi.java w%0020=%0020getWidth(),%0020h%0020=%0020getHeight();%000A%0009%0009%0009
+KEY 10200 INSERT 18324 compactui/CompactUi.java g.setColor(LCD_BG);%0020g.fillRect(0,%00200,
+KEY 10220 INSERT 18360 compactui/CompactUi.java %0020w,%0020h);%000A%0009%0009%0009if%0020(painter%0020!=%0020null)%0020{%000A%0009%0009
+KEY 10240 INSERT 18396 compactui/CompactUi.java %0009%0009Graphics2D%0020in%0020=%0020(Graphics2D)%0020g.cre
+KEY 10260 INSERT 18432 compactui/CompactUi.java ate(2,%00202,%0020w%0020-%00204,%0020h%0020-%00204);%000A%0009%0009%0009%0009painter
+KEY 10280 INSERT 18468 compactui/CompactUi.java .paint(in,%0020w%0020-%00204,%0020h%0020-%00204);%000A%0009%0009%0009%0009in.dis
+KEY 10300 INSERT 18504 compactui/CompactUi.java pose();%000A%0009%0009%0009}%000A%0009%0009%0009bevel(g,%00200,%00200,%0020w,%0020h,
+KEY 10320 INSERT 18540 compactui/CompactUi.java %0020true);%000A%0009%0009}%000A%0009}%000A%0009static%0020JScrollPane%0020s
+KEY 10340 INSERT 18576 compactui/CompactUi.java croll(JComponent%0020view)%0020{%000A%0009%0009JScrollPa
+KEY 10360 INSERT 18612 compactui/CompactUi.java ne%0020sp%0020=%0020new%0020JScrollPane(view);%000A%0009%0009sp.
+KEY 10380 INSERT 18648 compactui/CompactUi.java setBorder(BorderFactory.createEmptyB
+KEY 10400 INSERT 18684 compactui/CompactUi.java order());%000A%0009%0009sp.getViewport().setBack
+KEY 10420 INSERT 18720 compactui/CompactUi.java ground(LCD_BG);%000A%0009%0009sp.setBackground(L
+KEY 10440 INSERT 18756 compactui/CompactUi.java CD_BG);%000A%0009%0009for%0020(JScrollBar%0020sb%0020:%0020new%0020J
+KEY 10460 INSERT 18792 compactui/CompactUi.java ScrollBar[]{sp.getVerticalScrollBar(
+KEY 10480 INSERT 18828 compactui/CompactUi.java ),%0020sp.getHorizontalScrollBar()})%0020{%000A%0009
+KEY 10500 INSERT 18864 compactui/CompactUi.java %0009%0009sb.setUI(new%0020ScrollBarUi());%000A%0009%0009%0009sb
+KEY 10520 INSERT 18900 compactui/CompactUi.java .setPreferredSize(sb.getOrientation(
+KEY 10540 INSERT 18936 compactui/CompactUi.java )%0020==%0020Adjustable.VERTICAL%0020?%0020new%0020Dimen
+KEY 10560 INSERT 18972 compactui/CompactUi.java sion(9,%00200)%0020:%0020new%0020Dimension(0,%00209));%000A%0009
+KEY 10580 INSERT 19008 compactui/CompactUi.java %0009}%000A%0009%0009return%0020sp;%000A%0009}%000A%0009static%0020final%0020cla
+KEY 10600 INSERT 19044 compactui/CompactUi.java ss%0020ScrollBarUi%0020extends%0020javax.swing.p
+KEY 10620 INSERT 19080 compactui/CompactUi.java laf.basic.BasicScrollBarUI%0020{%000A%0009%0009@Over
+KEY 10640 INSERT 19116 compactui/CompactUi.java ride%0020protected%0020void%0020configureScrollB
+KEY 10660 INSERT 19152 compactui/CompactUi.java arColors()%0020{%0020thumbColor%0020=%0020THUMB_DK;%0020
+KEY 10680 INSERT 19188 compactui/CompactUi.java trackColor%0020=%0020BG_LO;%0020}%000A%0009%0009@Override%0020pr
+KEY 10700 INSERT 19224 compactui/CompactUi.java otected%0020JButton%0020createDecreaseButton
+KEY 10720 INSERT 19260 compactui/CompactUi.java (int%0020o)%0020{%0020return%0020zero();%0020}%000A%0009%0009@Overri
+KEY 10740 INSERT 19296 compactui/CompactUi.java de%0020protected%0020JButton%0020createIncreaseB
+KEY 10760 INSERT 19332 compactui/CompactUi.java utton(int%0020o)%0020{%0020return%0020zero();%0020}%000A%0009%0009pr
+KEY 10780 INSERT 19368 compactui/CompactUi.java ivate%0020JButton%0020zero()%0020{%0020JButton%0020b%0020=%0020n
+KEY 10800 INSERT 19404 compactui/CompactUi.java ew%0020JButton();%0020b.setPreferredSize(new
+KEY 10820 INSERT 19440 compactui/CompactUi.java %0020Dimension(0,%00200));%0020return%0020b;%0020}%000A%0009%0009@Ov
+KEY 10840 INSERT 19476 compactui/CompactUi.java erride%0020protected%0020void%0020paintTrack(Gra
+KEY 10860 INSERT 19512 compactui/CompactUi.java phics%0020g,%0020JComponent%0020c,%0020Rectangle%0020r)%0020
+KEY 10880 INSERT 19548 compactui/CompactUi.java {%0020g.setColor(BG_LO);%0020g.fillRect(r.x,
+KEY 10900 INSERT 19584 compactui/CompactUi.java %0020r.y,%0020r.width,%0020r.height);%0020}%000A%0009%0009@Overr
+KEY 10920 INSERT 19620 compactui/CompactUi.java ide%0020protected%0020void%0020paintThumb(Graphi
+KEY 10940 INSERT 19656 compactui/CompactUi.java cs%0020g,%0020JComponent%0020c,%0020Rectangle%0020r)%0020{%000A%0009
+KEY 10960 INSERT 19692 compactui/CompactUi.java %0009%0009if%0020(r.isEmpty())%0020return;%000A%0009%0009%0009g.setC
+KEY 10980 INSERT 19728 compactui/CompactUi.java olor(THUMB_DK);%0020g.fillRect(r.x%0020+%00201,%0020
+KEY 11000 INSERT 19764 compactui/CompactUi.java r.y%0020+%00201,%0020r.width%0020-%00202,%0020r.height%0020-%00202);
+KEY 11020 INSERT 19800 compactui/CompactUi.java %000A%0009%0009%0009bevel((Graphics2D)%0020g,%0020r.x,%0020r.y,%0020
+KEY 11040 INSERT 19836 compactui/CompactUi.java r.width,%0020r.height,%0020false);%000A%0009%0009}%000A%0009}%000A%0009/
+KEY 11060 INSERT 19872 compactui/CompactUi.java **%0020A%0020node%0020in%0020a%0020{@link%0020TreeView}.%0020Chi
+KEY 11080 INSERT 19908 compactui/CompactUi.java ldren%0020may%0020be%0020supplied%0020eagerly%0020or%0020loa
+KEY 11100 INSERT 19944 compactui/CompactUi.java ded%0020lazily%0020on%0020first%0020expand.%0020*/%000A%0009publ
+KEY 11120 INSERT 19980 compactui/CompactUi.java ic%0020static%0020final%0020class%0020TreeNode<T>%0020{%000A
+KEY 11140 INSERT 20016 compactui/CompactUi.java %0009%0009public%0020final%0020String%0020label;%000A%0009%0009publi
+KEY 11160 INSERT 20052 compactui/CompactUi.java c%0020final%0020T%0020value;%000A%0009%0009final%0020List<TreeNo
+KEY 11180 INSERT 20088 compactui/CompactUi.java de<T>>%0020children%0020=%0020new%0020ArrayList<>();
+KEY 11200 INSERT 20124 compactui/CompactUi.java %000A%0009%0009Function<TreeNode<T>,%0020List<TreeNo
+KEY 11220 INSERT 20160 compactui/CompactUi.java de<T>>>%0020lazy;%000A%0009%0009TreeNode<T>%0020parent;%000A
+KEY 11240 INSERT 20196 compactui/CompactUi.java %0009%0009boolean%0020expanded,%0020loaded,%0020branch;%000A
+KEY 11260 INSERT 20232 compactui/CompactUi.java %0009%0009int%0020depth;%000A%0009%0009TreeNode(String%0020label
+KEY 11280 INSERT 20268 compactui/CompactUi.java ,%0020T%0020value)%0020{%0020this.label%0020=%0020label;%0020thi
+KEY 11300 INSERT 20304 compactui/CompactUi.java s.value%0020=%0020value;%0020}%000A%0009%0009public%0020TreeNode
+KEY 11320 INSERT 20340 compactui/CompactUi.java <T>%0020add(TreeNode<T>%0020child)%0020{%0020child.p
+KEY 11340 INSERT 20376 compactui/CompactUi.java arent%0020=%0020this;%0020children.add(child);%0020b
+KEY 11360 INSERT 20412 compactui/CompactUi.java ranch%0020=%0020true;%0020loaded%0020=%0020true;%0020return%0020
+KEY 11380 INSERT 20448 compactui/CompactUi.java this;%0020}%000A%0009%0009/**%0020Mark%0020as%0020expandable%0020and
+KEY 11400 INSERT 20484 compactui/CompactUi.java %0020supply%0020a%0020loader%0020that%0020runs%0020the%0020first
+KEY 11420 INSERT 20520 compactui/CompactUi.java %0020time%0020the%0020node%0020is%0020expanded.%0020*/%000A%0009%0009pub
+KEY 11440 INSERT 20556 compactui/CompactUi.java lic%0020TreeNode<T>%0020lazy(Function<TreeNo
+KEY 11460 INSERT 20592 compactui/CompactUi.java de<T>,%0020List<TreeNode<T>>>%0020loader)%0020{%0020
+KEY 11480 INSERT 20628 compactui/CompactUi.java lazy%0020=%0020loader;%0020branch%0020=%0020true;%0020loaded
+KEY 11500 INSERT 20664 compactui/CompactUi.java %0020=%0020false;%0020return%0020this;%0020}%000A%0009%0009public%0020Tr
+KEY 11520 INSERT 20700 compactui/CompactUi.java eeNode<T>%0020branch(boolean%0020b)%0020{%0020branch
+KEY 11540 INSERT 20736 compactui/CompactUi.java %0020=%0020b;%0020return%0020this;%0020}%000A%0009%0009public%0020List<T
+KEY 11560 INSERT 20772 compactui/CompactUi.java reeNode<T>>%0020children()%0020{%0020return%0020chil
+KEY 11580 INSERT 20808 compactui/CompactUi.java dren;%0020}%000A%0009%0009public%0020boolean%0020expanded()%0020
+KEY 11600 INSERT 20844 compactui/CompactUi.java {%0020return%0020expanded;%0020}%000A%0009%0009public%0020TreeNo
+KEY 11620 INSERT 20880 compactui/CompactUi.java de<T>%0020parent()%0020{%0020return%0020parent;%0020}%000A%0009}
+KEY 11640 INSERT 20916 compactui/CompactUi.java %000A%0009public%0020static%0020<T>%0020TreeNode<T>%0020node
+KEY 11660 INSERT 20952 compactui/CompactUi.java (String%0020label,%0020T%0020value)%0020{%0020return%0020new
+KEY 11680 INSERT 20988 compactui/CompactUi.java %0020TreeNode<>(label,%0020value);%0020}%000A%000A%0009/**%000A%0009
+KEY 11700 INSERT 21024 compactui/CompactUi.java %0020*%0020Compact%0020retro%0020tree%0020with%0020expand/co
+KEY 11720 INSERT 21060 compactui/CompactUi.java llapse%0020markers,%0020indent%0020guides,%0020keybo
+KEY 11740 INSERT 21096 compactui/CompactUi.java ard%0020navigation%0020and%0020a%0020compact%0020scrollb
+KEY 11760 INSERT 21132 compactui/CompactUi.java ar.%000A%0009%0020*%0020A%0020flat%0020list%0020is%0020simply%0020a%0020tree
+KEY 11780 INSERT 21168 compactui/CompactUi.java %0020whose%0020roots%0020are%0020all%0020leaves%0020(see%0020{@c
+KEY 11800 INSERT 21204 compactui/CompactUi.java ode%0020list(...)}).%000A%0009%0020*/%000A%0009public%0020static
+KEY 11820 INSERT 21240 compactui/CompactUi.java %0020class%0020TreeView<T>%0020extends%0020JComponen
+KEY 11840 INSERT 21276 compactui/CompactUi.java t%0020{%000A%0009%0009final%0020List<TreeNode<T>>%0020roots%0020
+KEY 11860 INSERT 21312 compactui/CompactUi.java =%0020new%0020ArrayList<>();%000A%0009%0009final%0020List<Tr
+KEY 11880 INSERT 21348 compactui/CompactUi.java eeNode<T>>%0020visible%0020=%0020new%0020ArrayList<>
+KEY 11900 INSERT 21384 compactui/CompactUi.java ();%000A%0009%0009final%0020JPanel%0020rows%0020=%0020new%0020Rows()
+KEY 11920 INSERT 21420 compactui/CompactUi.java ;%000A%0009%0009final%0020JScrollPane%0020sp;%000A%0009%0009TreeNode
+KEY 11940 INSERT 21456 compactui/CompactUi.java <T>%0020selected;%000A%0009%0009Consumer<TreeNode<T>
+KEY 11960 INSERT 21492 compactui/CompactUi.java >%0020onSelect,%0020onActivate;%000A%0009%0009static%0020fin
+KEY 11980 INSERT 21528 compactui/CompactUi.java al%0020int%0020ROW_H%0020=%002013,%0020INDENT%0020=%002011;%000A%000A%0009%0009T
+KEY 12000 INSERT 21564 compactui/CompactUi.java reeView(Consumer<TreeNode<T>>%0020onSele
+KEY 12020 INSERT 21600 compactui/CompactUi.java ct)%0020{%000A%0009%0009%0009this.onSelect%0020=%0020onSelect;%000A%0009
+KEY 12040 INSERT 21636 compactui/CompactUi.java %0009%0009setLayout(new%0020BorderLayout());%000A%0009%0009%0009
+KEY 12060 INSERT 21672 compactui/CompactUi.java rows.setBackground(LCD_BG);%000A%0009%0009%0009sp%0020=%0020
+KEY 12080 INSERT 21708 compactui/CompactUi.java scroll(rows);%000A%0009%0009%0009sp.setHorizontalScr
+KEY 12100 INSERT 21744 compactui/CompactUi.java ollBarPolicy(ScrollPaneConstants.HOR
+KEY 12120 INSERT 21780 compactui/CompactUi.java IZONTAL_SCROLLBAR_NEVER);%000A%0009%0009%0009add(sp,
+KEY 12140 INSERT 21816 compactui/CompactUi.java %0020BorderLayout.CENTER);%000A%0009%0009%0009rows.setFo
+KEY 12160 INSERT 21852 compactui/CompactUi.java cusable(true);%000A%0009%0009%0009rows.addMouseListe
+KEY 12180 INSERT 21888 compactui/CompactUi.java ner(new%0020MouseAdapter()%0020{%000A%0009%0009%0009%0009public%0020
+KEY 12200 INSERT 21924 compactui/CompactUi.java void%0020mousePressed(MouseEvent%0020e)%0020{%000A%0009%0009
+KEY 12220 INSERT 21960 compactui/CompactUi.java %0009%0009%0009rows.requestFocusInWindow();%000A%0009%0009%0009%0009
+KEY 12240 INSERT 21996 compactui/CompactUi.java %0009TreeNode<T>%0020n%0020=%0020rowAt(e.getY());%000A%0009%0009
+KEY 12260 INSERT 22032 compactui/CompactUi.java %0009%0009%0009if%0020(n%0020==%0020null)%0020return;%000A%0009%0009%0009%0009%0009selec
+KEY 12280 INSERT 22068 compactui/CompactUi.java t(n);%000A%0009%0009%0009%0009%0009int%0020markerX%0020=%00203%0020+%0020n.depth
+KEY 12300 INSERT 22104 compactui/CompactUi.java %0020*%0020INDENT;%000A%0009%0009%0009%0009%0009if%0020(n.branch%0020&&%0020e.ge
+KEY 12320 INSERT 22140 compactui/CompactUi.java tX()%0020>=%0020markerX%0020-%00202%0020&&%0020e.getX()%0020<%0020ma
+KEY 12340 INSERT 22176 compactui/CompactUi.java rkerX%0020+%002010)%0020toggle(n);%000A%0009%0009%0009%0009%0009else%0020if%0020
+KEY 12360 INSERT 22212 compactui/CompactUi.java (e.getClickCount()%0020==%00202)%0020activate(n)
+KEY 12380 INSERT 22248 compactui/CompactUi.java ;%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009rows.addKeyListene
+KEY 12400 INSERT 22284 compactui/CompactUi.java r(new%0020KeyAdapter()%0020{%000A%0009%0009%0009%0009public%0020void
+KEY 12420 INSERT 22320 compactui/CompactUi.java %0020keyPressed(KeyEvent%0020e)%0020{%0020key(e);%0020}%000A
+KEY 12440 INSERT 22356 compactui/CompactUi.java %0009%0009%0009});%000A%0009%0009}%000A%000A%0009%0009//%0020----%0020data%000A%0009%0009public%0020
+KEY 12460 INSERT 22392 compactui/CompactUi.java TreeView<T>%0020roots(List<TreeNode<T>>%0020
+KEY 12480 INSERT 22428 compactui/CompactUi.java nodes)%0020{%000A%0009%0009%0009roots.clear();%000A%0009%0009%0009for%0020(T
+KEY 12500 INSERT 22464 compactui/CompactUi.java reeNode<T>%0020n%0020:%0020nodes)%0020{%0020n.parent%0020=%0020n
+KEY 12520 INSERT 22500 compactui/CompactUi.java ull;%0020roots.add(n);%0020}%000A%0009%0009%0009selected%0020=%0020n
+KEY 12540 INSERT 22536 compactui/CompactUi.java ull;%000A%0009%0009%0009rebuild();%000A%0009%0009%0009return%0020this;%000A%0009
+KEY 12560 INSERT 22572 compactui/CompactUi.java %0009}%000A%0009%0009/**%0020Replace%0020contents%0020with%0020flat%0020
+KEY 12580 INSERT 22608 compactui/CompactUi.java leaf%0020rows%0020(list%0020mode).%0020*/%000A%0009%0009public%0020T
+KEY 12600 INSERT 22644 compactui/CompactUi.java reeView<T>%0020items(List<String>%0020labels
+KEY 12620 INSERT 22680 compactui/CompactUi.java ,%0020List<T>%0020values)%0020{%000A%0009%0009%0009List<TreeNode
+KEY 12640 INSERT 22716 compactui/CompactUi.java <T>>%0020nodes%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009f
+KEY 12660 INSERT 22752 compactui/CompactUi.java or%0020(int%0020i%0020=%00200;%0020i%0020<%0020labels.size();%0020i+
+KEY 12680 INSERT 22788 compactui/CompactUi.java +)%0020nodes.add(node(labels.get(i),%0020val
+KEY 12700 INSERT 22824 compactui/CompactUi.java ues.get(i)));%000A%0009%0009%0009return%0020roots(nodes)
+KEY 12720 INSERT 22860 compactui/CompactUi.java ;%000A%0009%0009}%000A%0009%0009public%0020List<TreeNode<T>>%0020roo
+KEY 12740 INSERT 22896 compactui/CompactUi.java ts()%0020{%0020return%0020roots;%0020}%000A%0009%0009public%0020int%0020
+KEY 12760 INSERT 22932 compactui/CompactUi.java visibleCount()%0020{%0020return%0020visible.size
+KEY 12780 INSERT 22968 compactui/CompactUi.java ();%0020}%000A%0009%0009public%0020TreeNode<T>%0020visibleAt
+KEY 12800 INSERT 23004 compactui/CompactUi.java (int%0020i)%0020{%0020return%0020visible.get(i);%0020}%000A%0009
+KEY 12820 INSERT 23040 compactui/CompactUi.java %0009public%0020TreeNode<T>%0020selected()%0020{%0020ret
+KEY 12840 INSERT 23076 compactui/CompactUi.java urn%0020selected;%0020}%000A%0009%0009public%0020T%0020selectedV
+KEY 12860 INSERT 23112 compactui/CompactUi.java alue()%0020{%0020return%0020selected%0020==%0020null%0020?%0020n
+KEY 12880 INSERT 23148 compactui/CompactUi.java ull%0020:%0020selected.value;%0020}%000A%000A%0009%0009public%0020Tr
+KEY 12900 INSERT 23184 compactui/CompactUi.java eeView<T>%0020select(TreeNode<T>%0020n)%0020{%000A%0009%0009
+KEY 12920 INSERT 23220 compactui/CompactUi.java %0009selected%0020=%0020n;%000A%0009%0009%0009rows.repaint();%000A%0009%0009
+KEY 12940 INSERT 23256 compactui/CompactUi.java %0009if%0020(n%0020!=%0020null)%0020{%000A%0009%0009%0009%0009int%0020i%0020=%0020visibl
+KEY 12960 INSERT 23292 compactui/CompactUi.java e.indexOf(n);%000A%0009%0009%0009%0009if%0020(i%0020>=%00200)%0020rows.s
+KEY 12980 INSERT 23328 compactui/CompactUi.java crollRectToVisible(new%0020Rectangle(0,%0020
+KEY 13000 INSERT 23364 compactui/CompactUi.java i%0020*%0020ROW_H,%00201,%0020ROW_H));%000A%0009%0009%0009%0009if%0020(onSel
+KEY 13020 INSERT 23400 compactui/CompactUi.java ect%0020!=%0020null)%0020onSelect.accept(n);%000A%0009%0009%0009
+KEY 13040 INSERT 23436 compactui/CompactUi.java }%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009/**%0020Select%0020t
+KEY 13060 INSERT 23472 compactui/CompactUi.java he%0020i-th%0020visible%0020row.%0020*/%000A%0009%0009public%0020Tre
+KEY 13080 INSERT 23508 compactui/CompactUi.java eView<T>%0020selectRow(int%0020i)%0020{%0020if%0020(i%0020>=
+KEY 13100 INSERT 23544 compactui/CompactUi.java %00200%0020&&%0020i%0020<%0020visible.size())%0020select(vis
+KEY 13120 INSERT 23580 compactui/CompactUi.java ible.get(i));%0020return%0020this;%0020}%000A%0009%0009publi
+KEY 13140 INSERT 23616 compactui/CompactUi.java c%0020int%0020selectedRow()%0020{%0020return%0020selecte
+KEY 13160 INSERT 23652 compactui/CompactUi.java d%0020==%0020null%0020?%0020-1%0020:%0020visible.indexOf(sel
+KEY 13180 INSERT 23688 compactui/CompactUi.java ected);%0020}%000A%000A%0009%0009public%0020TreeView<T>%0020expa
+KEY 13200 INSERT 23724 compactui/CompactUi.java nd(TreeNode<T>%0020n)%0020{%000A%0009%0009%0009if%0020(n%0020==%0020null
+KEY 13220 INSERT 23760 compactui/CompactUi.java %0020||%0020!n.branch)%0020return%0020this;%000A%0009%0009%0009if%0020(!
+KEY 13240 INSERT 23796 compactui/CompactUi.java n.loaded)%0020{%000A%0009%0009%0009%0009n.loaded%0020=%0020true;%000A%0009%0009%0009
+KEY 13260 INSERT 23832 compactui/CompactUi.java %0009if%0020(n.lazy%0020!=%0020null)%0020for%0020(TreeNode<T
+KEY 13280 INSERT 23868 compactui/CompactUi.java >%0020c%0020:%0020n.lazy.apply(n))%0020{%0020c.parent%0020=%0020
+KEY 13300 INSERT 23904 compactui/CompactUi.java n;%0020n.children.add(c);%0020}%000A%0009%0009%0009}%000A%0009%0009%0009n.ex
+KEY 13320 INSERT 23940 compactui/CompactUi.java panded%0020=%0020true;%000A%0009%0009%0009rebuild();%000A%0009%0009%0009retu
+KEY 13340 INSERT 23976 compactui/CompactUi.java rn%0020this;%000A%0009%0009}%000A%0009%0009public%0020TreeView<T>%0020co
+KEY 13360 INSERT 24012 compactui/CompactUi.java llapse(TreeNode<T>%0020n)%0020{%000A%0009%0009%0009if%0020(n%0020==%0020
+KEY 13380 INSERT 24048 compactui/CompactUi.java null)%0020return%0020this;%000A%0009%0009%0009n.expanded%0020=%0020f
+KEY 13400 INSERT 24084 compactui/CompactUi.java alse;%000A%0009%0009%0009if%0020(selected%0020!=%0020null%0020&&%0020isD
+KEY 13420 INSERT 24120 compactui/CompactUi.java escendant(selected,%0020n))%0020selected%0020=%0020n
+KEY 13440 INSERT 24156 compactui/CompactUi.java ;%000A%0009%0009%0009rebuild();%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A
+KEY 13460 INSERT 24192 compactui/CompactUi.java %0009%0009public%0020TreeView<T>%0020toggle(TreeNode
+KEY 13480 INSERT 24228 compactui/CompactUi.java <T>%0020n)%0020{%0020return%0020n%0020!=%0020null%0020&&%0020n.expan
+KEY 13500 INSERT 24264 compactui/CompactUi.java ded%0020?%0020collapse(n)%0020:%0020expand(n);%0020}%000A%0009%0009p
+KEY 13520 INSERT 24300 compactui/CompactUi.java ublic%0020TreeView<T>%0020expandAll()%0020{%0020for%0020
+KEY 13540 INSERT 24336 compactui/CompactUi.java (TreeNode<T>%0020n%0020:%0020new%0020ArrayList<>(roo
+KEY 13560 INSERT 24372 compactui/CompactUi.java ts))%0020expandDeep(n);%0020return%0020this;%0020}%000A%0009
+KEY 13580 INSERT 24408 compactui/CompactUi.java %0009private%0020void%0020expandDeep(TreeNode<T>
+KEY 13600 INSERT 24444 compactui/CompactUi.java %0020n)%0020{%0020expand(n);%0020for%0020(TreeNode<T>%0020c%0020
+KEY 13620 INSERT 24480 compactui/CompactUi.java :%0020n.children)%0020expandDeep(c);%0020}%000A%000A%0009%0009pu
+KEY 13640 INSERT 24516 compactui/CompactUi.java blic%0020TreeView<T>%0020onSelect(Consumer<T
+KEY 13660 INSERT 24552 compactui/CompactUi.java reeNode<T>>%0020cb)%0020{%0020onSelect%0020=%0020cb;%0020ret
+KEY 13680 INSERT 24588 compactui/CompactUi.java urn%0020this;%0020}%000A%0009%0009public%0020TreeView<T>%0020onA
+KEY 13700 INSERT 24624 compactui/CompactUi.java ctivate(Consumer<TreeNode<T>>%0020cb)%0020{%0020
+KEY 13720 INSERT 24660 compactui/CompactUi.java onActivate%0020=%0020cb;%0020return%0020this;%0020}%000A%0009%0009vo
+KEY 13740 INSERT 24696 compactui/CompactUi.java id%0020activate(TreeNode<T>%0020n)%0020{%0020if%0020(n.b
+KEY 13760 INSERT 24732 compactui/CompactUi.java ranch)%0020toggle(n);%0020if%0020(onActivate%0020!=%0020
+KEY 13780 INSERT 24768 compactui/CompactUi.java null)%0020onActivate.accept(n);%0020}%000A%000A%0009%0009sta
+KEY 13800 INSERT 24804 compactui/CompactUi.java tic%0020<T>%0020boolean%0020isDescendant(TreeNod
+KEY 13820 INSERT 24840 compactui/CompactUi.java e<T>%0020n,%0020TreeNode<T>%0020of)%0020{%0020for%0020(TreeN
+KEY 13840 INSERT 24876 compactui/CompactUi.java ode<T>%0020p%0020=%0020n.parent;%0020p%0020!=%0020null;%0020p%0020=%0020
+KEY 13860 INSERT 24912 compactui/CompactUi.java p.parent)%0020if%0020(p%0020==%0020of)%0020return%0020true;%0020
+KEY 13880 INSERT 24948 compactui/CompactUi.java return%0020false;%0020}%000A%000A%0009%0009void%0020rebuild()%0020{%000A
+KEY 13900 INSERT 24984 compactui/CompactUi.java %0009%0009%0009visible.clear();%000A%0009%0009%0009for%0020(TreeNode
+KEY 13920 INSERT 25020 compactui/CompactUi.java <T>%0020r%0020:%0020roots)%0020flatten(r,%00200);%000A%0009%0009%0009row
+KEY 13940 INSERT 25056 compactui/CompactUi.java s.revalidate();%0020rows.repaint();%000A%0009%0009}%000A
+KEY 13960 INSERT 25092 compactui/CompactUi.java %0009%0009void%0020flatten(TreeNode<T>%0020n,%0020int%0020de
+KEY 13980 INSERT 25128 compactui/CompactUi.java pth)%0020{%000A%0009%0009%0009n.depth%0020=%0020depth;%000A%0009%0009%0009visibl
+KEY 14000 INSERT 25164 compactui/CompactUi.java e.add(n);%000A%0009%0009%0009if%0020(n.expanded)%0020for%0020(Tr
+KEY 14020 INSERT 25200 compactui/CompactUi.java eeNode<T>%0020c%0020:%0020n.children)%0020flatten(c,
+KEY 14040 INSERT 25236 compactui/CompactUi.java %0020depth%0020+%00201);%000A%0009%0009}%000A%0009%0009TreeNode<T>%0020rowAt
+KEY 14060 INSERT 25272 compactui/CompactUi.java (int%0020y)%0020{%0020int%0020i%0020=%0020y%0020/%0020ROW_H;%0020return%0020
+KEY 14080 INSERT 25308 compactui/CompactUi.java i%0020>=%00200%0020&&%0020i%0020<%0020visible.size()%0020?%0020visib
+KEY 14100 INSERT 25344 compactui/CompactUi.java le.get(i)%0020:%0020null;%0020}%000A%000A%0009%0009void%0020key(KeyE
+KEY 14120 INSERT 25380 compactui/CompactUi.java vent%0020e)%0020{%000A%0009%0009%0009int%0020i%0020=%0020selectedRow();%000A
+KEY 14140 INSERT 25416 compactui/CompactUi.java %0009%0009%0009switch%0020(e.getKeyCode())%0020{%000A%0009%0009%0009%0009cas
+KEY 14160 INSERT 25452 compactui/CompactUi.java e%0020KeyEvent.VK_DOWN%0020->%0020selectRow(Math
+KEY 14180 INSERT 25488 compactui/CompactUi.java .min(visible.size()%0020-%00201,%0020i%0020+%00201));%000A%0009%0009
+KEY 14200 INSERT 25524 compactui/CompactUi.java %0009%0009case%0020KeyEvent.VK_UP%0020->%0020selectRow(M
+KEY 14220 INSERT 25560 compactui/CompactUi.java ath.max(0,%0020i%0020<%00200%0020?%00200%0020:%0020i%0020-%00201));%000A%0009%0009%0009%0009
+KEY 14240 INSERT 25596 compactui/CompactUi.java case%0020KeyEvent.VK_RIGHT%0020->%0020{%0020if%0020(sele
+KEY 14260 INSERT 25632 compactui/CompactUi.java cted%0020!=%0020null%0020&&%0020selected.branch%0020&&%0020!
+KEY 14280 INSERT 25668 compactui/CompactUi.java selected.expanded)%0020expand(selected);
+KEY 14300 INSERT 25704 compactui/CompactUi.java %0020else%0020if%0020(selected%0020!=%0020null%0020&&%0020select
+KEY 14320 INSERT 25740 compactui/CompactUi.java ed.expanded%0020&&%0020!selected.children.is
+KEY 14340 INSERT 25776 compactui/CompactUi.java Empty())%0020select(selected.children.ge
+KEY 14360 INSERT 25812 compactui/CompactUi.java t(0));%0020}%000A%0009%0009%0009%0009case%0020KeyEvent.VK_LEFT%0020-
+KEY 14380 INSERT 25848 compactui/CompactUi.java >%0020{%0020if%0020(selected%0020!=%0020null%0020&&%0020selected
+KEY 14400 INSERT 25884 compactui/CompactUi.java .expanded)%0020collapse(selected);%0020else%0020
+KEY 14420 INSERT 25920 compactui/CompactUi.java if%0020(selected%0020!=%0020null%0020&&%0020selected.par
+KEY 14440 INSERT 25956 compactui/CompactUi.java ent%0020!=%0020null)%0020select(selected.parent)
+KEY 14460 INSERT 25992 compactui/CompactUi.java ;%0020}%000A%0009%0009%0009%0009case%0020KeyEvent.VK_ENTER%0020->%0020{%0020
+KEY 14480 INSERT 26028 compactui/CompactUi.java if%0020(selected%0020!=%0020null)%0020activate(selec
+KEY 14500 INSERT 26064 compactui/CompactUi.java ted);%0020}%000A%0009%0009%0009%0009default%0020->%0020{%0020return;%0020}%000A%0009
+KEY 14520 INSERT 26100 compactui/CompactUi.java %0009%0009}%000A%0009%0009%0009e.consume();%000A%0009%0009}%000A%000A%0009%0009/**%0020Progr
+KEY 14540 INSERT 26136 compactui/CompactUi.java ammatic%0020key%0020press,%0020handy%0020for%0020tests.%0020
+KEY 14560 INSERT 26172 compactui/CompactUi.java */%000A%0009%0009public%0020void%0020pressKey(int%0020keyCod
+KEY 14580 INSERT 26208 compactui/CompactUi.java e)%0020{%0020key(new%0020KeyEvent(rows,%0020KeyEvent
+KEY 14600 INSERT 26244 compactui/CompactUi.java .KEY_PRESSED,%00200,%00200,%0020keyCode,%0020KeyEven
+KEY 14620 INSERT 26280 compactui/CompactUi.java t.CHAR_UNDEFINED));%0020}%000A%000A%0009%0009final%0020class
+KEY 14640 INSERT 26316 compactui/CompactUi.java %0020Rows%0020extends%0020JPanel%0020implements%0020Scro
+KEY 14660 INSERT 26352 compactui/CompactUi.java llable%0020{%000A%0009%0009%0009@Override%0020public%0020Dimensi
+KEY 14680 INSERT 26388 compactui/CompactUi.java on%0020getPreferredSize()%0020{%0020return%0020new%0020D
+KEY 14700 INSERT 26424 compactui/CompactUi.java imension(Math.max(10,%0020getParent()%0020==
+KEY 14720 INSERT 26460 compactui/CompactUi.java %0020null%0020?%002010%0020:%0020getParent().getWidth())
+KEY 14740 INSERT 26496 compactui/CompactUi.java ,%0020Math.max(1,%0020visible.size())%0020*%0020ROW_
+KEY 14760 INSERT 26532 compactui/CompactUi.java H%0020+%00202);%0020}%000A%0009%0009%0009@Override%0020public%0020Dimens
+KEY 14780 INSERT 26568 compactui/CompactUi.java ion%0020getPreferredScrollableViewportSi
+KEY 14800 INSERT 26604 compactui/CompactUi.java ze()%0020{%0020return%0020getPreferredSize();%0020}%000A
+KEY 14820 INSERT 26640 compactui/CompactUi.java %0009%0009%0009@Override%0020public%0020int%0020getScrollabl
+KEY 14840 INSERT 26676 compactui/CompactUi.java eUnitIncrement(Rectangle%0020r,%0020int%0020o,%0020i
+KEY 14860 INSERT 26712 compactui/CompactUi.java nt%0020d)%0020{%0020return%0020ROW_H;%0020}%000A%0009%0009%0009@Override
+KEY 14880 INSERT 26748 compactui/CompactUi.java %0020public%0020int%0020getScrollableBlockIncrem
+KEY 14900 INSERT 26784 compactui/CompactUi.java ent(Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020ret
+KEY 14920 INSERT 26820 compactui/CompactUi.java urn%0020Math.max(ROW_H,%0020r.height%0020-%0020ROW_H
+KEY 14940 INSERT 26856 compactui/CompactUi.java );%0020}%000A%0009%0009%0009@Override%0020public%0020boolean%0020get
+KEY 14960 INSERT 26892 compactui/CompactUi.java ScrollableTracksViewportWidth()%0020{%0020re
+KEY 14980 INSERT 26928 compactui/CompactUi.java turn%0020true;%0020}%000A%0009%0009%0009@Override%0020public%0020boo
+KEY 15000 INSERT 26964 compactui/CompactUi.java lean%0020getScrollableTracksViewportHeig
+KEY 15020 INSERT 27000 compactui/CompactUi.java ht()%0020{%0020return%0020false;%0020}%000A%000A%0009%0009%0009@Override
+KEY 15040 INSERT 27036 compactui/CompactUi.java %0020protected%0020void%0020paintComponent(Graph
+KEY 15060 INSERT 27072 compactui/CompactUi.java ics%0020g0)%0020{%000A%0009%0009%0009%0009Graphics2D%0020g%0020=%0020(Graphi
+KEY 15080 INSERT 27108 compactui/CompactUi.java cs2D)%0020g0;%000A%0009%0009%0009%0009g.setColor(LCD_BG);%0020g.
+KEY 15100 INSERT 27144 compactui/CompactUi.java fillRect(0,%00200,%0020getWidth(),%0020getHeight
+KEY 15120 INSERT 27180 compactui/CompactUi.java ());%000A%0009%0009%0009%0009g.setFont(font(10,%0020false));
+KEY 15140 INSERT 27216 compactui/CompactUi.java %000A%0009%0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFontMetri
+KEY 15160 INSERT 27252 compactui/CompactUi.java cs();%000A%0009%0009%0009%0009Rectangle%0020clip%0020=%0020g.getClip
+KEY 15180 INSERT 27288 compactui/CompactUi.java Bounds();%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020vi
+KEY 15200 INSERT 27324 compactui/CompactUi.java sible.size();%0020i++)%0020{%000A%0009%0009%0009%0009%0009int%0020y%0020=%0020i%0020
+KEY 15220 INSERT 27360 compactui/CompactUi.java *%0020ROW_H%0020+%00201;%000A%0009%0009%0009%0009%0009if%0020(clip%0020!=%0020null%0020&
+KEY 15240 INSERT 27396 compactui/CompactUi.java &%0020(y%0020+%0020ROW_H%0020<%0020clip.y%0020||%0020y%0020>%0020clip.y%0020
+KEY 15260 INSERT 27432 compactui/CompactUi.java +%0020clip.height))%0020continue;%000A%0009%0009%0009%0009%0009TreeN
+KEY 15280 INSERT 27468 compactui/CompactUi.java ode<T>%0020n%0020=%0020visible.get(i);%000A%0009%0009%0009%0009%0009bool
+KEY 15300 INSERT 27504 compactui/CompactUi.java ean%0020sel%0020=%0020n%0020==%0020selected;%000A%0009%0009%0009%0009%0009if%0020(se
+KEY 15320 INSERT 27540 compactui/CompactUi.java l)%0020{%0020g.setColor(SEL);%0020g.fillRect(0,%0020
+KEY 15340 INSERT 27576 compactui/CompactUi.java y,%0020getWidth(),%0020ROW_H);%0020}%000A%0009%0009%0009%0009%0009int%0020x%0020
+KEY 15360 INSERT 27612 compactui/CompactUi.java =%00203%0020+%0020n.depth%0020*%0020INDENT;%000A%0009%0009%0009%0009%0009//%0020inde
+KEY 15380 INSERT 27648 compactui/CompactUi.java nt%0020guides%000A%0009%0009%0009%0009%0009g.setColor(c(0x1E3A28
+KEY 15400 INSERT 27684 compactui/CompactUi.java ));%000A%0009%0009%0009%0009%0009for%0020(int%0020d%0020=%00200;%0020d%0020<%0020n.depth
+KEY 15420 INSERT 27720 compactui/CompactUi.java ;%0020d++)%0020{%0020int%0020gx%0020=%00203%0020+%0020d%0020*%0020INDENT%0020+%00204
+KEY 15440 INSERT 27756 compactui/CompactUi.java ;%0020g.drawLine(gx,%0020y,%0020gx,%0020y%0020+%0020ROW_H%0020-%0020
+KEY 15460 INSERT 27792 compactui/CompactUi.java 1);%0020}%000A%0009%0009%0009%0009%0009if%0020(n.branch)%0020{%0020%0020%0020//%0020[+]%0020
+KEY 15480 INSERT 27828 compactui/CompactUi.java /%0020[-]%0020marker%000A%0009%0009%0009%0009%0009%0009g.setColor(ACCENT
+KEY 15500 INSERT 27864 compactui/CompactUi.java );%000A%0009%0009%0009%0009%0009%0009g.drawRect(x,%0020y%0020+%00203,%00207,%00207);
+KEY 15520 INSERT 27900 compactui/CompactUi.java %000A%0009%0009%0009%0009%0009%0009g.drawLine(x%0020+%00202,%0020y%0020+%00206,%0020x%0020+%0020
+KEY 15540 INSERT 27936 compactui/CompactUi.java 5,%0020y%0020+%00206);%000A%0009%0009%0009%0009%0009%0009if%0020(!n.expanded)%0020g.
+KEY 15560 INSERT 27972 compactui/CompactUi.java drawLine(x%0020+%00203,%0020y%0020+%00205,%0020x%0020+%00203,%0020y%0020+%00208)
+KEY 15580 INSERT 28008 compactui/CompactUi.java ;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009g.setColor(sel%0020?%0020Color
+KEY 15600 INSERT 28044 compactui/CompactUi.java .WHITE%0020:%0020n.branch%0020?%0020c(0x9BE8FF)%0020:%0020LE
+KEY 15620 INSERT 28080 compactui/CompactUi.java D);%000A%0009%0009%0009%0009%0009g.drawString(n.label,%0020x%0020+%00201
+KEY 15640 INSERT 28116 compactui/CompactUi.java 1,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.
+KEY 15660 INSERT 28152 compactui/CompactUi.java getDescent())%0020/%00202%0020-%00201);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009
+KEY 15680 INSERT 28188 compactui/CompactUi.java %0009}%000A%000A%0009%0009@Override%0020protected%0020void%0020paint
+KEY 15700 INSERT 28224 compactui/CompactUi.java Component(Graphics%0020g)%0020{%0020g.setColor(L
+KEY 15720 INSERT 28260 compactui/CompactUi.java CD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),
+KEY 15740 INSERT 28296 compactui/CompactUi.java %0020getHeight());%0020}%000A%0009%0009@Override%0020protect
+KEY 15760 INSERT 28332 compactui/CompactUi.java ed%0020void%0020paintBorder(Graphics%0020g)%0020{%0020be
+KEY 15780 INSERT 28368 compactui/CompactUi.java vel((Graphics2D)%0020g,%00200,%00200,%0020getWidth()
+KEY 15800 INSERT 28404 compactui/CompactUi.java ,%0020getHeight(),%0020true);%0020}%000A%0009%0009@Override%0020
+KEY 15820 INSERT 28440 compactui/CompactUi.java public%0020void%0020doLayout()%0020{%0020super.doLay
+KEY 15840 INSERT 28476 compactui/CompactUi.java out();%0020sp.setBounds(2,%00202,%0020getWidth()
+KEY 15860 INSERT 28512 compactui/CompactUi.java %0020-%00204,%0020getHeight()%0020-%00204);%0020}%000A%0009%0009public%0020J
+KEY 15880 INSERT 28548 compactui/CompactUi.java Component%0020widget()%0020{%0020return%0020rows;%0020}%000A
+KEY 15900 INSERT 28584 compactui/CompactUi.java %0009}%000A%000A%0009public%0020static%0020final%0020class%0020TextF
+KEY 15920 INSERT 28620 compactui/CompactUi.java ield%0020extends%0020JComponent%0020{%000A%0009%0009final%0020JT
+KEY 15940 INSERT 28656 compactui/CompactUi.java extField%0020field%0020=%0020new%0020JTextField();%000A%0009
+KEY 15960 INSERT 28692 compactui/CompactUi.java %0009final%0020String%0020placeholder;%000A%0009%0009TextFie
+KEY 15980 INSERT 28728 compactui/CompactUi.java ld(String%0020placeholder,%0020Consumer<Stri
+KEY 16000 INSERT 28764 compactui/CompactUi.java ng>%0020onSubmit)%0020{%000A%0009%0009%0009this.placeholder%0020
+KEY 16020 INSERT 28800 compactui/CompactUi.java =%0020placeholder%0020==%0020null%0020?%0020""%0020:%0020placeho
+KEY 16040 INSERT 28836 compactui/CompactUi.java lder;%000A%0009%0009%0009setLayout(new%0020BorderLayout(
+KEY 16060 INSERT 28872 compactui/CompactUi.java ));%000A%0009%0009%0009field.setBackground(LCD_BG);%0020
+KEY 16080 INSERT 28908 compactui/CompactUi.java field.setForeground(LED);%0020field.setC
+KEY 16100 INSERT 28944 compactui/CompactUi.java aretColor(LED);%000A%0009%0009%0009field.setFont(fon
+KEY 16120 INSERT 28980 compactui/CompactUi.java t(10,%0020false));%000A%0009%0009%0009field.setBorder(Bo
+KEY 16140 INSERT 29016 compactui/CompactUi.java rderFactory.createEmptyBorder(0,%00203,%0020
+KEY 16160 INSERT 29052 compactui/CompactUi.java 0,%00203));%000A%0009%0009%0009field.setSelectionColor(S
+KEY 16180 INSERT 29088 compactui/CompactUi.java EL);%0020field.setSelectedTextColor(Colo
+KEY 16200 INSERT 29124 compactui/CompactUi.java r.WHITE);%000A%0009%0009%0009if%0020(onSubmit%0020!=%0020null)%0020f
+KEY 16220 INSERT 29160 compactui/CompactUi.java ield.addActionListener(e%0020->%0020onSubmit
+KEY 16240 INSERT 29196 compactui/CompactUi.java .accept(field.getText()));%000A%0009%0009%0009add(fi
+KEY 16260 INSERT 29232 compactui/CompactUi.java eld,%0020BorderLayout.CENTER);%000A%0009%0009}%000A%0009%0009@Ov
+KEY 16280 INSERT 29268 compactui/CompactUi.java erride%0020public%0020void%0020doLayout()%0020{%0020supe
+KEY 16300 INSERT 29304 compactui/CompactUi.java r.doLayout();%0020field.setBounds(2,%00202,%0020
+KEY 16320 INSERT 29340 compactui/CompactUi.java getWidth()%0020-%00204,%0020getHeight()%0020-%00204);%0020}%000A
+KEY 16340 INSERT 29376 compactui/CompactUi.java %0009%0009@Override%0020protected%0020void%0020paintComp
+KEY 16360 INSERT 29412 compactui/CompactUi.java onent(Graphics%0020g)%0020{%0020g.setColor(LCD_B
+KEY 16380 INSERT 29448 compactui/CompactUi.java G);%0020g.fillRect(0,%00200,%0020getWidth(),%0020get
+KEY 16400 INSERT 29484 compactui/CompactUi.java Height());%0020}%000A%0009%0009@Override%0020protected%0020v
+KEY 16420 INSERT 29520 compactui/CompactUi.java oid%0020paintChildren(Graphics%0020g)%0020{%000A%0009%0009%0009s
+KEY 16440 INSERT 29556 compactui/CompactUi.java uper.paintChildren(g);%000A%0009%0009%0009if%0020(field.
+KEY 16460 INSERT 29592 compactui/CompactUi.java getText().isEmpty()%0020&&%0020!placeholder.
+KEY 16480 INSERT 29628 compactui/CompactUi.java isEmpty())%0020{%000A%0009%0009%0009%0009g.setFont(font(10,%0020
+KEY 16500 INSERT 29664 compactui/CompactUi.java false));%0020g.setColor(LED_DIM.brighter
+KEY 16520 INSERT 29700 compactui/CompactUi.java ());%000A%0009%0009%0009%0009g.drawString(placeholder,%00205
+KEY 16540 INSERT 29736 compactui/CompactUi.java ,%0020getHeight()%0020/%00202%0020+%00204);%000A%0009%0009%0009}%000A%0009%0009%0009beve
+KEY 16560 INSERT 29772 compactui/CompactUi.java l((Graphics2D)%0020g,%00200,%00200,%0020getWidth(),%0020
+KEY 16580 INSERT 29808 compactui/CompactUi.java getHeight(),%0020true);%000A%0009%0009}%000A%0009%0009public%0020Str
+KEY 16600 INSERT 29844 compactui/CompactUi.java ing%0020text()%0020{%0020return%0020field.getText();
+KEY 16620 INSERT 29880 compactui/CompactUi.java %0020}%000A%0009%0009public%0020TextField%0020text(String%0020t)
+KEY 16640 INSERT 29916 compactui/CompactUi.java %0020{%0020field.setText(t);%0020repaint();%0020retu
+KEY 16660 INSERT 29952 compactui/CompactUi.java rn%0020this;%0020}%000A%0009%0009public%0020JTextField%0020widge
+KEY 16680 INSERT 29988 compactui/CompactUi.java t()%0020{%0020return%0020field;%0020}%000A%0009}%000A%0009/**%0020A%0020colo
+KEY 16700 INSERT 30024 compactui/CompactUi.java ured%0020range%0020of%0020text%0020produced%0020by%0020a%0020hig
+KEY 16720 INSERT 30060 compactui/CompactUi.java hlighter%0020tokenizer.%0020*/%000A%0009public%0020recor
+KEY 16740 INSERT 30096 compactui/CompactUi.java d%0020Span(int%0020start,%0020int%0020end,%0020Color%0020col
+KEY 16760 INSERT 30132 compactui/CompactUi.java or)%0020{}%000A%000A%0009/**%0020Scrollable%0020monospace%0020st
+KEY 16780 INSERT 30168 compactui/CompactUi.java yled%0020editor%0020with%0020undo/redo,%0020wrap%0020tog
+KEY 16800 INSERT 30204 compactui/CompactUi.java gle,%0020pluggable%0020syntax%0020highlighting,%0020
+KEY 16820 INSERT 30240 compactui/CompactUi.java find/highlight%0020and%0020a%0020caret%0020listener.
+KEY 16840 INSERT 30276 compactui/CompactUi.java %0020*/%000A%0009public%0020static%0020final%0020class%0020TextA
+KEY 16860 INSERT 30312 compactui/CompactUi.java rea%0020extends%0020JComponent%0020{%000A%0009%0009final%0020Edi
+KEY 16880 INSERT 30348 compactui/CompactUi.java torPane%0020pane%0020=%0020new%0020EditorPane();%000A%0009%0009f
+KEY 16900 INSERT 30384 compactui/CompactUi.java inal%0020JScrollPane%0020sp;%000A%0009%0009boolean%0020wrap%0020
+KEY 16920 INSERT 30420 compactui/CompactUi.java =%0020true,%0020loading,%0020styling,%0020restoring,
+KEY 16940 INSERT 30456 compactui/CompactUi.java %0020grouping;%000A%0009%0009final%0020Deque<String>%0020und
+KEY 16960 INSERT 30492 compactui/CompactUi.java oStack%0020=%0020new%0020ArrayDeque<>(),%0020redoSta
+KEY 16980 INSERT 30528 compactui/CompactUi.java ck%0020=%0020new%0020ArrayDeque<>();%000A%0009%0009String%0020la
+KEY 17000 INSERT 30564 compactui/CompactUi.java stText%0020=%0020"";%000A%0009%0009int%0020findFrom%0020=%0020-1;%000A%0009%0009
+KEY 17020 INSERT 30600 compactui/CompactUi.java Function<String,%0020List<Span>>%0020tokeniz
+KEY 17040 INSERT 30636 compactui/CompactUi.java er;%000A%0009%0009static%0020final%0020Color%0020FG%0020=%0020c(0xD6
+KEY 17060 INSERT 30672 compactui/CompactUi.java E2DA);%000A%000A%0009%0009TextArea()%0020{%000A%0009%0009%0009setLayout(
+KEY 17080 INSERT 30708 compactui/CompactUi.java new%0020BorderLayout());%000A%0009%0009%0009pane.setBack
+KEY 17100 INSERT 30744 compactui/CompactUi.java ground(LCD_BG);%0020pane.setForeground(F
+KEY 17120 INSERT 30780 compactui/CompactUi.java G);%0020pane.setCaretColor(LED);%000A%0009%0009%0009pane
+KEY 17140 INSERT 30816 compactui/CompactUi.java .setFont(font(11,%0020false));%000A%0009%0009%0009pane.s
+KEY 17160 INSERT 30852 compactui/CompactUi.java etSelectionColor(SEL);%0020pane.setSelec
+KEY 17180 INSERT 30888 compactui/CompactUi.java tedTextColor(Color.WHITE);%000A%0009%0009%0009pane.s
+KEY 17200 INSERT 30924 compactui/CompactUi.java etBorder(BorderFactory.createEmptyBo
+KEY 17220 INSERT 30960 compactui/CompactUi.java rder(2,%00204,%00202,%00204));%000A%0009%0009%0009lastText%0020=%0020"";
+KEY 17240 INSERT 30996 compactui/CompactUi.java %000A%0009%0009pane.getDocument().addDocumentLis
+KEY 17260 INSERT 31032 compactui/CompactUi.java tener(new%0020DocumentListener()%0020{%000A%0009%0009%0009pu
+KEY 17280 INSERT 31068 compactui/CompactUi.java blic%0020void%0020insertUpdate(DocumentEvent
+KEY 17300 INSERT 31104 compactui/CompactUi.java %0020e)%0020{%0020textChanged();%0020}%000A%0009%0009%0009public%0020voi
+KEY 17320 INSERT 31140 compactui/CompactUi.java d%0020removeUpdate(DocumentEvent%0020e)%0020{%0020te
+KEY 17340 INSERT 31176 compactui/CompactUi.java xtChanged();%0020}%000A%0009%0009%0009public%0020void%0020change
+KEY 17360 INSERT 31212 compactui/CompactUi.java dUpdate(DocumentEvent%0020e)%0020{%0020}%0020%0020%0020//%0020st
+KEY 17380 INSERT 31248 compactui/CompactUi.java yle-only%0020changes%0020(syntax%0020colouring)%0020
+KEY 17400 INSERT 31284 compactui/CompactUi.java are%0020never%0020undo%0020steps%000A%0009%0009});%000A%0009%0009sp%0020=%0020sc
+KEY 17420 INSERT 31320 compactui/CompactUi.java roll(pane);%000A%0009%0009%0009applyWrap();%000A%0009%0009%0009add(s
+KEY 17440 INSERT 31356 compactui/CompactUi.java p,%0020BorderLayout.CENTER);%000A%0009%0009}%000A%0009%0009@Over
+KEY 17460 INSERT 31392 compactui/CompactUi.java ride%0020public%0020void%0020doLayout()%0020{%0020super.
+KEY 17480 INSERT 31428 compactui/CompactUi.java doLayout();%0020sp.setBounds(2,%00202,%0020getWi
+KEY 17500 INSERT 31464 compactui/CompactUi.java dth()%0020-%00204,%0020getHeight()%0020-%00204);%0020}%000A%0009%0009@Ov
+KEY 17520 INSERT 31500 compactui/CompactUi.java erride%0020protected%0020void%0020paintComponent
+KEY 17540 INSERT 31536 compactui/CompactUi.java (Graphics%0020g)%0020{%0020g.setColor(LCD_BG);%0020g
+KEY 17560 INSERT 31572 compactui/CompactUi.java .fillRect(0,%00200,%0020getWidth(),%0020getHeigh
+KEY 17580 INSERT 31608 compactui/CompactUi.java t());%0020}%000A%0009%0009@Override%0020protected%0020void%0020p
+KEY 17600 INSERT 31644 compactui/CompactUi.java aintBorder(Graphics%0020g)%0020{%0020bevel((Grap
+KEY 17620 INSERT 31680 compactui/CompactUi.java hics2D)%0020g,%00200,%00200,%0020getWidth(),%0020getHeig
+KEY 17640 INSERT 31716 compactui/CompactUi.java ht(),%0020true);%0020}%000A%000A%0009%0009/**%0020JTextPane%0020that
+KEY 17660 INSERT 31752 compactui/CompactUi.java %0020tracks%0020the%0020viewport%0020width%0020only%0020whil
+KEY 17680 INSERT 31788 compactui/CompactUi.java e%0020wrapping,%0020so%0020long%0020lines%0020scroll%0020hor
+KEY 17700 INSERT 31824 compactui/CompactUi.java izontally%0020when%0020wrap%0020is%0020off.%0020*/%000A%0009%0009sta
+KEY 17720 INSERT 31860 compactui/CompactUi.java tic%0020final%0020class%0020EditorPane%0020extends%0020J
+KEY 17740 INSERT 31896 compactui/CompactUi.java TextPane%0020{%000A%0009%0009%0009boolean%0020wrap%0020=%0020true;%000A%0009
+KEY 17760 INSERT 31932 compactui/CompactUi.java %0009%0009@Override%0020public%0020boolean%0020getScroll
+KEY 17780 INSERT 31968 compactui/CompactUi.java ableTracksViewportWidth()%0020{%000A%0009%0009%0009%0009retu
+KEY 17800 INSERT 32004 compactui/CompactUi.java rn%0020wrap%0020?%0020true%0020:%0020getUI().getPreferre
+KEY 17820 INSERT 32040 compactui/CompactUi.java dSize(this).width%0020<=%0020getParent().get
+KEY 17840 INSERT 32076 compactui/CompactUi.java Width();%000A%0009%0009%0009}%000A%0009%0009%0009@Override%0020public%0020vo
+KEY 17860 INSERT 32112 compactui/CompactUi.java id%0020setSize(Dimension%0020d)%0020{%000A%0009%0009%0009%0009if%0020(!w
+KEY 17880 INSERT 32148 compactui/CompactUi.java rap%0020&&%0020getParent()%0020!=%0020null)%0020d.width%0020
+KEY 17900 INSERT 32184 compactui/CompactUi.java =%0020Math.max(getParent().getWidth(),%0020g
+KEY 17920 INSERT 32220 compactui/CompactUi.java etPreferredSize().width);%000A%0009%0009%0009%0009super.
+KEY 17940 INSERT 32256 compactui/CompactUi.java setSize(d);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009public%0020JText
+KEY 17960 INSERT 32292 compactui/CompactUi.java Pane%0020widget()%0020{%0020return%0020pane;%0020}%000A%0009%0009pub
+KEY 17980 INSERT 32328 compactui/CompactUi.java lic%0020String%0020text()%0020{%0020return%0020pane.getT
+KEY 18000 INSERT 32364 compactui/CompactUi.java ext().replace("\r\n",%0020"\n");%0020}%000A%0009%0009pub
+KEY 18020 INSERT 32400 compactui/CompactUi.java lic%0020TextArea%0020text(String%0020t)%0020{%000A%0009%0009%0009loa
+KEY 18040 INSERT 32436 compactui/CompactUi.java ding%0020=%0020true;%000A%0009%0009%0009try%0020{%0020pane.getDocume
+KEY 18060 INSERT 32472 compactui/CompactUi.java nt().remove(0,%0020pane.getDocument().ge
+KEY 18080 INSERT 32508 compactui/CompactUi.java tLength());%0020pane.getDocument().inser
+KEY 18100 INSERT 32544 compactui/CompactUi.java tString(0,%0020t,%0020null);%0020}%0020catch%0020(BadLoc
+KEY 18120 INSERT 32580 compactui/CompactUi.java ationException%0020ignored)%0020{%0020}%000A%0009%0009%0009loadi
+KEY 18140 INSERT 32616 compactui/CompactUi.java ng%0020=%0020false;%000A%0009%0009%0009undoStack.clear();%0020re
+KEY 18160 INSERT 32652 compactui/CompactUi.java doStack.clear();%0020lastText%0020=%0020text();%000A
+KEY 18180 INSERT 32688 compactui/CompactUi.java %0009%0009%0009pane.setCaretPosition(0);%000A%0009%0009%0009rehi
+KEY 18200 INSERT 32724 compactui/CompactUi.java ghlight();%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009pub
+KEY 18220 INSERT 32760 compactui/CompactUi.java lic%0020TextArea%0020editable(boolean%0020e)%0020{%0020p
+KEY 18240 INSERT 32796 compactui/CompactUi.java ane.setEditable(e);%0020return%0020this;%0020}%000A%000A
+KEY 18260 INSERT 32832 compactui/CompactUi.java %0009%0009/**%0020Install%0020a%0020tokenizer%0020that%0020colou
+KEY 18280 INSERT 32868 compactui/CompactUi.java rs%0020the%0020text;%0020it%0020is%0020re-run%0020after%0020ever
+KEY 18300 INSERT 32904 compactui/CompactUi.java y%0020text%0020change.%0020*/%000A%0009%0009public%0020TextArea%0020
+KEY 18320 INSERT 32940 compactui/CompactUi.java highlighter(Function<String,%0020List<Sp
+KEY 18340 INSERT 32976 compactui/CompactUi.java an>>%0020t)%0020{%0020tokenizer%0020=%0020t;%0020rehighlight
+KEY 18360 INSERT 33012 compactui/CompactUi.java ();%0020return%0020this;%0020}%000A%0009%0009public%0020List<Spa
+KEY 18380 INSERT 33048 compactui/CompactUi.java n>%0020spans()%0020{%0020return%0020tokenizer%0020==%0020nul
+KEY 18400 INSERT 33084 compactui/CompactUi.java l%0020?%0020List.of()%0020:%0020tokenizer.apply(text
+KEY 18420 INSERT 33120 compactui/CompactUi.java ());%0020}%000A%0009%0009/**%0020Colour%0020of%0020the%0020character
+KEY 18440 INSERT 33156 compactui/CompactUi.java %0020at%0020{@code%0020offset}%0020as%0020currently%0020disp
+KEY 18460 INSERT 33192 compactui/CompactUi.java layed%0020(for%0020tests).%0020*/%000A%0009%0009public%0020Color
+KEY 18480 INSERT 33228 compactui/CompactUi.java %0020colorAt(int%0020offset)%0020{%000A%0009%0009%0009AttributeS
+KEY 18500 INSERT 33264 compactui/CompactUi.java et%0020a%0020=%0020pane.getStyledDocument().getC
+KEY 18520 INSERT 33300 compactui/CompactUi.java haracterElement(offset).getAttribute
+KEY 18540 INSERT 33336 compactui/CompactUi.java s();%000A%0009%0009%0009return%0020StyleConstants.getFor
+KEY 18560 INSERT 33372 compactui/CompactUi.java eground(a);%000A%0009%0009}%000A%0009%0009void%0020rehighlight()
+KEY 18580 INSERT 33408 compactui/CompactUi.java %0020{%000A%0009%0009%0009if%0020(tokenizer%0020==%0020null%0020||%0020styli
+KEY 18600 INSERT 33444 compactui/CompactUi.java ng)%0020return;%000A%0009%0009%0009if%0020(pendingHighlight)
+KEY 18620 INSERT 33480 compactui/CompactUi.java %0020return;%000A%0009%0009%0009pendingHighlight%0020=%0020true;
+KEY 18640 INSERT 33516 compactui/CompactUi.java %000A%0009%0009%0009SwingUtilities.invokeLater(()%0020->
+KEY 18660 INSERT 33552 compactui/CompactUi.java %0020{%0020pendingHighlight%0020=%0020false;%0020applyHi
+KEY 18680 INSERT 33588 compactui/CompactUi.java ghlight();%0020});%000A%0009%0009}%000A%0009%0009boolean%0020pending
+KEY 18700 INSERT 33624 compactui/CompactUi.java Highlight;%000A%0009%0009void%0020applyHighlight()%0020{
+KEY 18720 INSERT 33660 compactui/CompactUi.java %000A%0009%0009%0009if%0020(tokenizer%0020==%0020null%0020||%0020styling
+KEY 18740 INSERT 33696 compactui/CompactUi.java )%0020return;%000A%0009%0009%0009styling%0020=%0020true;%000A%0009%0009%0009try%0020
+KEY 18760 INSERT 33732 compactui/CompactUi.java {%000A%0009%0009%0009%0009StyledDocument%0020doc%0020=%0020pane.getS
+KEY 18780 INSERT 33768 compactui/CompactUi.java tyledDocument();%000A%0009%0009%0009%0009SimpleAttribute
+KEY 18800 INSERT 33804 compactui/CompactUi.java Set%0020base%0020=%0020new%0020SimpleAttributeSet();
+KEY 18820 INSERT 33840 compactui/CompactUi.java %000A%0009%0009%0009%0009StyleConstants.setForeground(ba
+KEY 18840 INSERT 33876 compactui/CompactUi.java se,%0020FG);%000A%0009%0009%0009%0009doc.setCharacterAttribu
+KEY 18860 INSERT 33912 compactui/CompactUi.java tes(0,%0020doc.getLength(),%0020base,%0020true);
+KEY 18880 INSERT 33948 compactui/CompactUi.java %000A%0009%0009%0009%0009for%0020(Span%0020s%0020:%0020tokenizer.apply(t
+KEY 18900 INSERT 33984 compactui/CompactUi.java ext()))%0020{%000A%0009%0009%0009%0009%0009int%0020start%0020=%0020Math.max(
+KEY 18920 INSERT 34020 compactui/CompactUi.java 0,%0020s.start()),%0020end%0020=%0020Math.min(doc.ge
+KEY 18940 INSERT 34056 compactui/CompactUi.java tLength(),%0020s.end());%000A%0009%0009%0009%0009%0009if%0020(end%0020<=
+KEY 18960 INSERT 34092 compactui/CompactUi.java %0020start)%0020continue;%000A%0009%0009%0009%0009%0009SimpleAttribu
+KEY 18980 INSERT 34128 compactui/CompactUi.java teSet%0020a%0020=%0020new%0020SimpleAttributeSet();%000A
+KEY 19000 INSERT 34164 compactui/CompactUi.java %0009%0009%0009%0009%0009StyleConstants.setForeground(a,
+KEY 19020 INSERT 34200 compactui/CompactUi.java %0020s.color());%000A%0009%0009%0009%0009%0009doc.setCharacterAt
+KEY 19040 INSERT 34236 compactui/CompactUi.java tributes(start,%0020end%0020-%0020start,%0020a,%0020true
+KEY 19060 INSERT 34272 compactui/CompactUi.java );%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020finally%0020{%0020styling%0020=%0020fa
+KEY 19080 INSERT 34308 compactui/CompactUi.java lse;%0020}%000A%0009%0009}%000A%000A%0009%0009void%0020textChanged()%0020{%000A%0009
+KEY 19100 INSERT 34344 compactui/CompactUi.java %0009%0009String%0020now%0020=%0020text();%000A%0009%0009%0009if%0020(loadin
+KEY 19120 INSERT 34380 compactui/CompactUi.java g%0020||%0020restoring)%0020{%0020lastText%0020=%0020now;%0020re
+KEY 19140 INSERT 34416 compactui/CompactUi.java turn;%0020}%000A%0009%0009%0009if%0020(!now.equals(lastText)
+KEY 19160 INSERT 34452 compactui/CompactUi.java %0020&&%0020!(grouping%0020&&%0020!undoStack.isEmpty
+KEY 19180 INSERT 34488 compactui/CompactUi.java ()%0020&&%0020undoStack.peek().equals(groupB
+KEY 19200 INSERT 34524 compactui/CompactUi.java ase)))%0020{%000A%0009%0009%0009%0009undoStack.push(lastText
+KEY 19220 INSERT 34560 compactui/CompactUi.java );%000A%0009%0009%0009%0009redoStack.clear();%000A%0009%0009%0009}%000A%0009%0009%0009if
+KEY 19240 INSERT 34596 compactui/CompactUi.java %0020(grouping%0020&&%0020undoStack.isEmpty())%0020{
+KEY 19260 INSERT 34632 compactui/CompactUi.java %0020undoStack.push(lastText);%0020}%000A%0009%0009%0009last
+KEY 19280 INSERT 34668 compactui/CompactUi.java Text%0020=%0020now;%000A%0009%0009%0009rehighlight();%000A%0009%0009}%000A%0009%0009
+KEY 19300 INSERT 34704 compactui/CompactUi.java String%0020groupBase;%000A%0009%0009void%0020restore(Str
+KEY 19320 INSERT 34740 compactui/CompactUi.java ing%0020t)%0020{%000A%0009%0009%0009restoring%0020=%0020true;%000A%0009%0009%0009try
+KEY 19340 INSERT 34776 compactui/CompactUi.java %0020{%0020((AbstractDocument)%0020pane.getDocum
+KEY 19360 INSERT 34812 compactui/CompactUi.java ent()).replace(0,%0020pane.getDocument()
+KEY 19380 INSERT 34848 compactui/CompactUi.java .getLength(),%0020t,%0020null);%0020}%0020catch%0020(Bad
+KEY 19400 INSERT 34884 compactui/CompactUi.java LocationException%0020ignored)%0020{%0020}%000A%0009%0009%0009re
+KEY 19420 INSERT 34920 compactui/CompactUi.java storing%0020=%0020false;%000A%0009%0009%0009lastText%0020=%0020text(
+KEY 19440 INSERT 34956 compactui/CompactUi.java );%000A%0009%0009%0009rehighlight();%000A%0009%0009}%000A%0009%0009public%0020vo
+KEY 19460 INSERT 34992 compactui/CompactUi.java id%0020undo()%0020{%0020if%0020(!undoStack.isEmpty()
+KEY 19480 INSERT 35028 compactui/CompactUi.java )%0020{%0020redoStack.push(text());%0020restore(
+KEY 19500 INSERT 35064 compactui/CompactUi.java undoStack.pop());%0020}%0020}%000A%0009%0009public%0020void%0020
+KEY 19520 INSERT 35100 compactui/CompactUi.java redo()%0020{%0020if%0020(!redoStack.isEmpty())%0020{
+KEY 19540 INSERT 35136 compactui/CompactUi.java %0020undoStack.push(text());%0020restore(red
+KEY 19560 INSERT 35172 compactui/CompactUi.java oStack.pop());%0020}%0020}%000A%0009%0009public%0020boolean%0020
+KEY 19580 INSERT 35208 compactui/CompactUi.java canUndo()%0020{%0020return%0020!undoStack.isEmpt
+KEY 19600 INSERT 35244 compactui/CompactUi.java y();%0020}%000A%0009%0009public%0020boolean%0020canRedo()%0020{%0020
+KEY 19620 INSERT 35280 compactui/CompactUi.java return%0020!redoStack.isEmpty();%0020}%000A%000A%0009%0009pu
+KEY 19640 INSERT 35316 compactui/CompactUi.java blic%0020boolean%0020wrap()%0020{%0020return%0020wrap;%0020}
+KEY 19660 INSERT 35352 compactui/CompactUi.java %000A%0009%0009public%0020TextArea%0020wrap(boolean%0020w)%0020{
+KEY 19680 INSERT 35388 compactui/CompactUi.java %0020wrap%0020=%0020w;%0020applyWrap();%0020return%0020this;
+KEY 19700 INSERT 35424 compactui/CompactUi.java %0020}%000A%0009%0009private%0020void%0020applyWrap()%0020{%000A%0009%0009%0009p
+KEY 19720 INSERT 35460 compactui/CompactUi.java ane.wrap%0020=%0020wrap;%000A%0009%0009%0009sp.setHorizontal
+KEY 19740 INSERT 35496 compactui/CompactUi.java ScrollBarPolicy(wrap%0020?%0020ScrollPaneCon
+KEY 19760 INSERT 35532 compactui/CompactUi.java stants.HORIZONTAL_SCROLLBAR_NEVER%0020:%0020
+KEY 19780 INSERT 35568 compactui/CompactUi.java ScrollPaneConstants.HORIZONTAL_SCROL
+KEY 19800 INSERT 35604 compactui/CompactUi.java LBAR_AS_NEEDED);%000A%0009%0009%0009pane.revalidate(
+KEY 19820 INSERT 35640 compactui/CompactUi.java );%000A%0009%0009%0009revalidate();%0020repaint();%000A%0009%0009}%000A%0009
+KEY 19840 INSERT 35676 compactui/CompactUi.java %0009public%0020TextArea%0020onCaret(Runnable%0020li
+KEY 19860 INSERT 35712 compactui/CompactUi.java stener)%0020{%0020pane.addCaretListener(e%0020->
+KEY 19880 INSERT 35748 compactui/CompactUi.java %0020listener.run());%0020return%0020this;%0020}%000A%0009%0009p
+KEY 19900 INSERT 35784 compactui/CompactUi.java ublic%0020int%0020caret()%0020{%0020return%0020pane.getC
+KEY 19920 INSERT 35820 compactui/CompactUi.java aretPosition();%0020}%000A%0009%0009public%0020int%0020line(
+KEY 19940 INSERT 35856 compactui/CompactUi.java )%0020{%0020try%0020{%0020return%0020pane.getDocument().
+KEY 19960 INSERT 35892 compactui/CompactUi.java getDefaultRootElement().getElementIn
+KEY 19980 INSERT 35928 compactui/CompactUi.java dex(caret())%0020+%00201;%0020}%0020catch%0020(Exception
+KEY 20000 INSERT 35964 compactui/CompactUi.java %0020e)%0020{%0020return%00201;%0020}%0020}%000A%0009%0009public%0020int%0020col
+KEY 20020 INSERT 36000 compactui/CompactUi.java umn()%0020{%0020Element%0020line%0020=%0020pane.getDocum
+KEY 20040 INSERT 36036 compactui/CompactUi.java ent().getDefaultRootElement().getEle
+KEY 20060 INSERT 36072 compactui/CompactUi.java ment(line()%0020-%00201);%0020return%0020caret()%0020-%0020l
+KEY 20080 INSERT 36108 compactui/CompactUi.java ine.getStartOffset()%0020+%00201;%0020}%000A%0009%0009static
+KEY 20100 INSERT 36144 compactui/CompactUi.java %0020final%0020class%0020Highlight%0020extends%0020Defau
+KEY 20120 INSERT 36180 compactui/CompactUi.java ltHighlighter.DefaultHighlightPainte
+KEY 20140 INSERT 36216 compactui/CompactUi.java r%0020{%000A%0009%0009%0009Highlight(Color%0020k)%0020{%0020super(k)
+KEY 20160 INSERT 36252 compactui/CompactUi.java ;%0020}%000A%0009%0009}%000A%0009%0009static%0020final%0020Highlighter.H
+KEY 20180 INSERT 36288 compactui/CompactUi.java ighlightPainter%0020MATCH%0020=%0020new%0020Highligh
+KEY 20200 INSERT 36324 compactui/CompactUi.java t(c(0x5A4A10)),%0020CURRENT%0020=%0020new%0020Highli
+KEY 20220 INSERT 36360 compactui/CompactUi.java ght(c(0x9A7A10));%000A%0009%0009public%0020int%0020highl
+KEY 20240 INSERT 36396 compactui/CompactUi.java ight(String%0020q)%0020{%000A%0009%0009%0009pane.getHighligh
+KEY 20260 INSERT 36432 compactui/CompactUi.java ter().removeAllHighlights();%000A%0009%0009%0009if%0020(
+KEY 20280 INSERT 36468 compactui/CompactUi.java q%0020==%0020null%0020||%0020q.isEmpty())%0020return%00200;%000A
+KEY 20300 INSERT 36504 compactui/CompactUi.java %0009%0009%0009String%0020t%0020=%0020text().toLowerCase(),%0020
+KEY 20320 INSERT 36540 compactui/CompactUi.java s%0020=%0020q.toLowerCase();%000A%0009%0009%0009int%0020n%0020=%00200;%000A%0009
+KEY 20340 INSERT 36576 compactui/CompactUi.java %0009%0009for%0020(int%0020i%0020=%0020t.indexOf(s);%0020i%0020>=%00200;
+KEY 20360 INSERT 36612 compactui/CompactUi.java %0020i%0020=%0020t.indexOf(s,%0020i%0020+%0020s.length()))%0020{
+KEY 20380 INSERT 36648 compactui/CompactUi.java %000A%0009%0009%0009%0009try%0020{%0020pane.getHighlighter().add
+KEY 20400 INSERT 36684 compactui/CompactUi.java Highlight(i,%0020i%0020+%0020s.length(),%0020MATCH);
+KEY 20420 INSERT 36720 compactui/CompactUi.java %0020}%0020catch%0020(BadLocationException%0020ignor
+KEY 20440 INSERT 36756 compactui/CompactUi.java ed)%0020{%0020}%000A%0009%0009%0009%0009n++;%000A%0009%0009%0009}%000A%0009%0009%0009return%0020n;%000A%0009
+KEY 20460 INSERT 36792 compactui/CompactUi.java %0009}%000A%0009%0009public%0020void%0020clearHighlights()%0020{
+KEY 20480 INSERT 36828 compactui/CompactUi.java %0020pane.getHighlighter().removeAllHigh
+KEY 20500 INSERT 36864 compactui/CompactUi.java lights();%0020findFrom%0020=%0020-1;%0020}%000A%0009%0009public%0020
+KEY 20520 INSERT 36900 compactui/CompactUi.java boolean%0020find(String%0020q)%0020{%000A%0009%0009%0009highligh
+KEY 20540 INSERT 36936 compactui/CompactUi.java t(q);%000A%0009%0009%0009if%0020(q%0020==%0020null%0020||%0020q.isEmpty(
+KEY 20560 INSERT 36972 compactui/CompactUi.java ))%0020return%0020false;%000A%0009%0009%0009String%0020t%0020=%0020text(
+KEY 20580 INSERT 37008 compactui/CompactUi.java ).toLowerCase(),%0020s%0020=%0020q.toLowerCase()
+KEY 20600 INSERT 37044 compactui/CompactUi.java ;%000A%0009%0009%0009int%0020start%0020=%0020Math.max(pane.getCa
+KEY 20620 INSERT 37080 compactui/CompactUi.java retPosition(),%0020findFrom);%000A%0009%0009%0009int%0020i%0020=
+KEY 20640 INSERT 37116 compactui/CompactUi.java %0020t.indexOf(s,%0020start);%000A%0009%0009%0009if%0020(i%0020<%00200)%0020
+KEY 20660 INSERT 37152 compactui/CompactUi.java i%0020=%0020t.indexOf(s);%000A%0009%0009%0009if%0020(i%0020<%00200)%0020retu
+KEY 20680 INSERT 37188 compactui/CompactUi.java rn%0020false;%000A%0009%0009%0009pane.select(i,%0020i%0020+%0020s.le
+KEY 20700 INSERT 37224 compactui/CompactUi.java ngth());%000A%0009%0009%0009findFrom%0020=%0020i%0020+%0020s.length(
+KEY 20720 INSERT 37260 compactui/CompactUi.java );%000A%0009%0009%0009try%0020{%0020pane.getHighlighter().ad
+KEY 20740 INSERT 37296 compactui/CompactUi.java dHighlight(i,%0020i%0020+%0020s.length(),%0020CURREN
+KEY 20760 INSERT 37332 compactui/CompactUi.java T);%0020}%0020catch%0020(BadLocationException%0020ig
+KEY 20780 INSERT 37368 compactui/CompactUi.java nored)%0020{%0020}%000A%0009%0009%0009return%0020true;%000A%0009%0009}%000A%0009%0009pub
+KEY 20800 INSERT 37404 compactui/CompactUi.java lic%0020boolean%0020replace(String%0020q,%0020String
+KEY 20820 INSERT 37440 compactui/CompactUi.java %0020with)%0020{%000A%0009%0009%0009String%0020sel%0020=%0020pane.getSel
+KEY 20840 INSERT 37476 compactui/CompactUi.java ectedText();%000A%0009%0009%0009if%0020(sel%0020!=%0020null%0020&&%0020q
+KEY 20860 INSERT 37512 compactui/CompactUi.java %0020!=%0020null%0020&&%0020sel.equalsIgnoreCase(q))
+KEY 20880 INSERT 37548 compactui/CompactUi.java %0020{%000A%0009%0009%0009%0009pane.replaceSelection(with);%000A
+KEY 20900 INSERT 37584 compactui/CompactUi.java %0009%0009%0009%0009findFrom%0020=%0020pane.getCaretPosition
+KEY 20920 INSERT 37620 compactui/CompactUi.java ();%000A%0009%0009%0009}%000A%0009%0009%0009return%0020find(q);%000A%0009%0009}%000A%0009%0009pu
+KEY 20940 INSERT 37656 compactui/CompactUi.java blic%0020int%0020replaceAll(String%0020q,%0020String
+KEY 20960 INSERT 37692 compactui/CompactUi.java %0020with)%0020{%000A%0009%0009%0009if%0020(q%0020==%0020null%0020||%0020q.isEmp
+KEY 20980 INSERT 37728 compactui/CompactUi.java ty())%0020return%00200;%000A%0009%0009%0009String%0020t%0020=%0020text()
+KEY 21000 INSERT 37764 compactui/CompactUi.java ,%0020tl%0020=%0020t.toLowerCase(),%0020s%0020=%0020q.toLowe
+KEY 21020 INSERT 37800 compactui/CompactUi.java rCase();%000A%0009%0009%0009StringBuilder%0020out%0020=%0020new%0020
+KEY 21040 INSERT 37836 compactui/CompactUi.java StringBuilder();%000A%0009%0009%0009int%0020n%0020=%00200,%0020from%0020
+KEY 21060 INSERT 37872 compactui/CompactUi.java =%00200;%000A%0009%0009%0009for%0020(int%0020i%0020=%0020tl.indexOf(s);%0020
+KEY 21080 INSERT 37908 compactui/CompactUi.java i%0020>=%00200;%0020i%0020=%0020tl.indexOf(s,%0020from))%0020{%0020o
+KEY 21100 INSERT 37944 compactui/CompactUi.java ut.append(t,%0020from,%0020i).append(with);%0020
+KEY 21120 INSERT 37980 compactui/CompactUi.java from%0020=%0020i%0020+%0020s.length();%0020n++;%0020}%000A%0009%0009%0009if%0020
+KEY 21140 INSERT 38016 compactui/CompactUi.java (n%0020>%00200)%0020{%000A%0009%0009%0009%0009out.append(t.substring
+KEY 21160 INSERT 38052 compactui/CompactUi.java (from));%000A%0009%0009%0009%0009grouping%0020=%0020true;%0020groupB
+KEY 21180 INSERT 38088 compactui/CompactUi.java ase%0020=%0020text();%000A%0009%0009%0009%0009try%0020{%0020((AbstractDo
+KEY 21200 INSERT 38124 compactui/CompactUi.java cument)%0020pane.getDocument()).replace(
+KEY 21220 INSERT 38160 compactui/CompactUi.java 0,%0020pane.getDocument().getLength(),%0020o
+KEY 21240 INSERT 38196 compactui/CompactUi.java ut.toString(),%0020null);%0020}%0020catch%0020(BadLo
+KEY 21260 INSERT 38232 compactui/CompactUi.java cationException%0020ignored)%0020{%0020}%000A%000A%0009%0009%0009%0009gr
+KEY 21280 INSERT 38268 compactui/CompactUi.java ouping%0020=%0020false;%000A%0009%0009%0009}%000A%0009%0009%0009highlight(wi
+KEY 21300 INSERT 38304 compactui/CompactUi.java th);%000A%0009%0009%0009return%0020n;%000A%0009%0009}%000A%0009}%000A%0009public%0020sta
+KEY 21320 INSERT 38340 compactui/CompactUi.java tic%0020void%0020renderPng(Path%0020out,%0020Window.
+KEY 21340 INSERT 38376 compactui/CompactUi.java ..%0020wins)%0020throws%0020Exception%0020{%000A%0009%0009double
+KEY 21360 INSERT 38412 compactui/CompactUi.java %0020scale%0020=%00202;%0020int%0020pad%0020=%002016;%000A%0009%0009int%0020minX
+KEY 21380 INSERT 38448 compactui/CompactUi.java %0020=%0020Integer.MAX_VALUE,%0020minY%0020=%0020Integer
+KEY 21400 INSERT 38484 compactui/CompactUi.java .MAX_VALUE,%0020maxX%0020=%0020Integer.MIN_VALUE
+KEY 21420 INSERT 38520 compactui/CompactUi.java ,%0020maxY%0020=%0020Integer.MIN_VALUE;%000A%0009%0009for%0020(W
+KEY 21440 INSERT 38556 compactui/CompactUi.java indow%0020w%0020:%0020wins)%0020{%000A%0009%0009%0009minX%0020=%0020Math.min
+KEY 21460 INSERT 38592 compactui/CompactUi.java (minX,%0020w.px);%0020minY%0020=%0020Math.min(minY,%0020
+KEY 21480 INSERT 38628 compactui/CompactUi.java w.py);%000A%0009%0009%0009maxX%0020=%0020Math.max(maxX,%0020w.px
+KEY 21500 INSERT 38664 compactui/CompactUi.java %0020+%0020w.fullW);%0020maxY%0020=%0020Math.max(maxY,%0020w
+KEY 21520 INSERT 38700 compactui/CompactUi.java .py%0020+%0020w.curH);%000A%0009%0009}%000A%0009%0009int%0020W%0020=%0020maxX%0020-%0020
+KEY 21540 INSERT 38736 compactui/CompactUi.java minX%0020+%0020pad%0020*%00202,%0020H%0020=%0020maxY%0020-%0020minY%0020+%0020pa
+KEY 21560 INSERT 38772 compactui/CompactUi.java d%0020*%00202;%000A%0009%0009BufferedImage%0020img%0020=%0020new%0020Buf
+KEY 21580 INSERT 38808 compactui/CompactUi.java feredImage((int)%0020(W%0020*%0020scale),%0020(int)%0020
+KEY 21600 INSERT 38844 compactui/CompactUi.java (H%0020*%0020scale),%0020BufferedImage.TYPE_INT_
+KEY 21620 INSERT 38880 compactui/CompactUi.java RGB);%000A%0009%0009Graphics2D%0020g%0020=%0020img.createGra
+KEY 21640 INSERT 38916 compactui/CompactUi.java phics();%000A%0009%0009g.scale(scale,%0020scale);%000A%0009%0009
+KEY 21660 INSERT 38952 compactui/CompactUi.java g.setRenderingHint(RenderingHints.KE
+KEY 21680 INSERT 38988 compactui/CompactUi.java Y_TEXT_ANTIALIASING,%0020RenderingHints.
+KEY 21700 INSERT 39024 compactui/CompactUi.java VALUE_TEXT_ANTIALIAS_OFF);%000A%0009%0009g.setPa
+KEY 21720 INSERT 39060 compactui/CompactUi.java int(new%0020GradientPaint(0,%00200,%0020c(0x171A
+KEY 21740 INSERT 39096 compactui/CompactUi.java 20),%00200,%0020H,%0020c(0x0B0C0F)));%000A%0009%0009g.fillRe
+KEY 21760 INSERT 39132 compactui/CompactUi.java ct(0,%00200,%0020W,%0020H);%000A%0009%0009for%0020(Window%0020w%0020:%0020wi
+KEY 21780 INSERT 39168 compactui/CompactUi.java ns)%0020{%000A%0009%0009%0009Graphics2D%0020gw%0020=%0020(Graphics2D
+KEY 21800 INSERT 39204 compactui/CompactUi.java )%0020g.create();%000A%0009%0009%0009gw.translate(pad%0020+%0020
+KEY 21820 INSERT 39240 compactui/CompactUi.java w.px%0020-%0020minX,%0020pad%0020+%0020w.py%0020-%0020minY);%000A%0009%0009%0009
+KEY 21840 INSERT 39276 compactui/CompactUi.java for%0020(int%0020i%0020=%00204;%0020i%0020>=%00201;%0020i--)%0020{%0020gw.se
+KEY 21860 INSERT 39312 compactui/CompactUi.java tColor(new%0020Color(0,%00200,%00200,%002028));%0020gw.f
+KEY 21880 INSERT 39348 compactui/CompactUi.java illRect(i,%0020i,%0020w.fullW,%0020w.curH);%0020}%000A%0009%0009
+KEY 21900 INSERT 39384 compactui/CompactUi.java %0009layoutTree(w.chrome);%000A%0009%0009%0009w.chrome.p
+KEY 21920 INSERT 39420 compactui/CompactUi.java rintAll(gw);%000A%0009%0009%0009gw.dispose();%000A%0009%0009}%000A%0009%0009
+KEY 21940 INSERT 39456 compactui/CompactUi.java g.dispose();%000A%0009%0009ImageIO.write(img,%0020"p
+KEY 21960 INSERT 39492 compactui/CompactUi.java ng",%0020out.toFile());%000A%0009}%000A%0009static%0020void%0020
+KEY 21980 INSERT 39528 compactui/CompactUi.java layoutTree(Container%0020c)%0020{%0020c.doLayout
+KEY 22000 INSERT 39564 compactui/CompactUi.java ();%0020for%0020(Component%0020k%0020:%0020c.getComponen
+KEY 22020 INSERT 39600 compactui/CompactUi.java ts())%0020if%0020(k%0020instanceof%0020Container)%0020la
+KEY 22040 INSERT 39636 compactui/CompactUi.java youtTree((Container)%0020k);%0020}%000A}%000A
+COMMIT_END

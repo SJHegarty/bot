@@ -1,0 +1,109 @@
+FORMAT 1
+FEATURE n1
+NAME feature/ui-shell
+DESC Add%0020CompactUi%0020Liero%0020HUD%0020layout
+BASE n0
+COMMIT_BEGIN c-n1 1798092060000 the-moon Add%0020CompactUi%0020Liero%0020HUD%0020layout
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 8 3 8 4
+CB %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+CB %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+RM %0009%0009g.setColor(new%0020Color(0x0B0F14));%0020g.fillRect(0,%00200,%0020w,%0020h);
+RM %0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+RM %0009%0009g.drawString("n0:%0020ROOT%0020SKELETON%0020ticks="%0020+%0020ticks,%002012,%002024);
+AD %0009%0009g.setColor(new%0020Color(0x10141B));%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009g.setColor(new%0020Color(0x33558F));%0020g.fillRect(0,%00200,%0020w,%002018);
+AD %0009%0009g.setColor(Color.WHITE);%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+AD %0009%0009g.drawString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020"]",%00208,%002013);
+CA %0009}
+CA %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+HUNK_END
+PATCH_END
+PATCH_BEGIN UiLayout.java
+HUNK_BEGIN 2 1 2 10
+CB package%0020project;
+CB ~
+RM public%0020final%0020class%0020UiLayout%0020{
+AD import%0020compactui.CompactUi;
+AD import%0020studio.StudioContext;
+AD import%0020java.awt.Color;
+AD import%0020java.util.function.BiConsumer;
+AD ~
+AD /**
+AD %0020*%0020CompactUi%0020layout%0020for%0020Liero%00201.33%0020Mockup.
+AD %0020*/
+AD public%0020final%0020class%0020UiLayout%0020{
+AD ~
+CA %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"LIERO%0020ARENA%00201.33";
+CA %0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;
+HUNK_END
+HUNK_BEGIN 6 1 15 13
+CB %0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;
+CB %0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020232;
+RM %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00201;
+AD %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00208;
+AD ~
+AD %0009public%0020CompactUi.Window%0020buildWindow(StudioContext%0020ctx,%0020CompactUi.Painter%0020canvasPainter,%0020BiConsumer<String,%0020Object>%0020onControl)%0020{
+AD %0009%0009CompactUi.Window%0020win%0020=%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_W,%0020WINDOW_H);
+AD %0009%0009CompactUi.Canvas%0020arena_view%0020=%0020win.canvas(8,%002016,%0020320,%0020168,%0020canvasPainter);
+AD %0009%0009CompactUi.Readout%0020hud_p1%0020=%0020win.readout(8,%0020184,%002080,%002016,%0020"P1%0020100%0025").color(new%0020Color(0x21E65F));
+AD %0009%0009CompactUi.Readout%0020hud_p2%0020=%0020win.readout(96,%0020184,%002080,%002016,%0020"P2%0020100%0025").color(new%0020Color(0xF2C230));
+AD %0009%0009CompactUi.Button%0020tog_ai%0020=%0020win.toggle(184,%0020184,%002064,%002016,%0020"AI%0020P1",%0020true,%0020on%0020->%0020onControl.accept("toggleAi",%0020on));
+AD %0009%0009CompactUi.Button%0020btn_reset%0020=%0020win.button(256,%0020184,%002072,%002016,%0020"RESET",%0020()%0020->%0020onControl.accept("resetRound",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Slider%0020sld_grav%0020=%0020win.slider(8,%0020208,%0020144,%002016,%00200.444,%0020v%0020->%0020onControl.accept("setGravity",%00200.200%0020+%0020v%0020*%00201.800));
+AD %0009%0009CompactUi.Label%0020lbl_weap%0020=%0020win.label(160,%0020208,%0020168,%0020"BAZOOKA%0020/%0020ROPE").color(new%0020Color(0x8A94A0));
+AD %0009%0009return%0020win;
+AD %0009}
+CA }
+CA ~
+HUNK_END
+PATCH_END
+KEY 30 DELETE 324 LieroGame.java 0B0F14));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString("n0:%0020ROOT%0020SKELETON%0020ticks="%0020+%0020ticks,%002012,%002024
+KEY 50 INSERT 324 LieroGame.java 10141B));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009
+KEY 70 INSERT 360 LieroGame.java g.setColor(new%0020Color(0x33558F));%0020g.f
+KEY 90 INSERT 396 LieroGame.java illRect(0,%00200,%0020w,%002018);%000A%0009%0009g.setColor(C
+KEY 110 INSERT 432 LieroGame.java olor.WHITE);%0020g.setFont(new%0020Font(Font
+KEY 130 INSERT 468 LieroGame.java .MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.dr
+KEY 150 INSERT 504 LieroGame.java awString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[
+KEY 170 INSERT 540 LieroGame.java widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020
+KEY 190 INSERT 576 LieroGame.java "]",%00208,%002013
+KEY 220 DELETE 18 UiLayout.java public%0020final%0020class%0020UiLayout%0020{%000A%0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"LIERO%0020ARENA%00201.33";%000A%0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;%000A%0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020232;%000A%0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00201;
+KEY 240 INSERT 18 UiLayout.java import%0020compactui.CompactUi;%000Aimport%0020s
+KEY 260 INSERT 54 UiLayout.java tudio.StudioContext;%000Aimport%0020java.awt
+KEY 280 INSERT 90 UiLayout.java .Color;%000Aimport%0020java.util.function.Bi
+KEY 300 INSERT 126 UiLayout.java Consumer;%000A%000A/**%000A%0020*%0020CompactUi%0020layout%0020f
+KEY 320 INSERT 162 UiLayout.java or%0020Liero%00201.33%0020Mockup.%000A%0020*/%000Apublic%0020fin
+KEY 340 INSERT 198 UiLayout.java al%0020class%0020UiLayout%0020{%000A%000A%0009public%0020static%0020
+KEY 360 INSERT 234 UiLayout.java final%0020String%0020WINDOW_TITLE%0020=%0020"LIERO%0020A
+KEY 380 INSERT 270 UiLayout.java RENA%00201.33";%000A%0009public%0020static%0020final%0020int
+KEY 400 INSERT 306 UiLayout.java %0020WINDOW_W%0020=%0020336;%000A%0009public%0020static%0020fina
+KEY 420 INSERT 342 UiLayout.java l%0020int%0020WINDOW_H%0020=%0020232;%000A%0009public%0020static
+KEY 440 INSERT 378 UiLayout.java %0020final%0020int%0020WIDGET_COUNT%0020=%00208;%000A%000A%0009publi
+KEY 460 INSERT 414 UiLayout.java c%0020CompactUi.Window%0020buildWindow(Studi
+KEY 480 INSERT 450 UiLayout.java oContext%0020ctx,%0020CompactUi.Painter%0020canv
+KEY 500 INSERT 486 UiLayout.java asPainter,%0020BiConsumer<String,%0020Object
+KEY 520 INSERT 522 UiLayout.java >%0020onControl)%0020{%000A%0009%0009CompactUi.Window%0020wi
+KEY 540 INSERT 558 UiLayout.java n%0020=%0020CompactUi.window(WINDOW_TITLE,%0020W
+KEY 560 INSERT 594 UiLayout.java INDOW_W,%0020WINDOW_H);%000A%0009%0009CompactUi.Canv
+KEY 580 INSERT 630 UiLayout.java as%0020arena_view%0020=%0020win.canvas(8,%002016,%002032
+KEY 600 INSERT 666 UiLayout.java 0,%0020168,%0020canvasPainter);%000A%0009%0009CompactUi.
+KEY 620 INSERT 702 UiLayout.java Readout%0020hud_p1%0020=%0020win.readout(8,%0020184,
+KEY 640 INSERT 738 UiLayout.java %002080,%002016,%0020"P1%0020100%0025").color(new%0020Color(
+KEY 660 INSERT 774 UiLayout.java 0x21E65F));%000A%0009%0009CompactUi.Readout%0020hud_
+KEY 680 INSERT 810 UiLayout.java p2%0020=%0020win.readout(96,%0020184,%002080,%002016,%0020"P
+KEY 700 INSERT 846 UiLayout.java 2%0020100%0025").color(new%0020Color(0xF2C230));
+KEY 720 INSERT 882 UiLayout.java %000A%0009%0009CompactUi.Button%0020tog_ai%0020=%0020win.tog
+KEY 740 INSERT 918 UiLayout.java gle(184,%0020184,%002064,%002016,%0020"AI%0020P1",%0020true,
+KEY 760 INSERT 954 UiLayout.java %0020on%0020->%0020onControl.accept("toggleAi",%0020
+KEY 780 INSERT 990 UiLayout.java on));%000A%0009%0009CompactUi.Button%0020btn_reset%0020=
+KEY 800 INSERT 1026 UiLayout.java %0020win.button(256,%0020184,%002072,%002016,%0020"RESET
+KEY 820 INSERT 1062 UiLayout.java ",%0020()%0020->%0020onControl.accept("resetRoun
+KEY 840 INSERT 1098 UiLayout.java d",%0020Boolean.TRUE));%000A%0009%0009CompactUi.Slid
+KEY 860 INSERT 1134 UiLayout.java er%0020sld_grav%0020=%0020win.slider(8,%0020208,%0020144
+KEY 880 INSERT 1170 UiLayout.java ,%002016,%00200.444,%0020v%0020->%0020onControl.accept("
+KEY 900 INSERT 1206 UiLayout.java setGravity",%00200.200%0020+%0020v%0020*%00201.800));%000A%0009%0009
+KEY 920 INSERT 1242 UiLayout.java CompactUi.Label%0020lbl_weap%0020=%0020win.label
+KEY 940 INSERT 1278 UiLayout.java (160,%0020208,%0020168,%0020"BAZOOKA%0020/%0020ROPE").co
+KEY 960 INSERT 1314 UiLayout.java lor(new%0020Color(0x8A94A0));%000A%0009%0009return%0020w
+KEY 980 INSERT 1350 UiLayout.java in;%000A%0009}
+COMMIT_END

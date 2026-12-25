@@ -1,0 +1,50 @@
+FORMAT 1
+FEATURE n4
+NAME feature/playback-hook-dogfooding
+DESC setPlaybackActive%0020pause%0020hook%0020alongside%0020playbackActive,%0020plus%0020DOGFOODING.md%0020gap%0020analysis
+BASE n3
+COMMIT_BEGIN c-n4 1798159612924 the-moon Playback%0020pause%0020hook%0020and%0020dogfooding%0020notes
+PATCH_BEGIN GrooveboxApp.java
+HUNK_BEGIN 367 0 367 12
+CB %0009}
+CB ~
+AD %0009/**
+AD %0009%0020*%0020Explicit%0020playback%0020hook:%0020{@code%0020true}%0020resumes%0020the%0020groove,%0020{@code%0020false}%0020pauses%0020it%0020with%0020the
+AD %0009%0020*%0020engine's%0020smooth%002025%0020ms%0020fade%0020(no%0020click).%0020The%0020studio%0020itself%0020drives%0020this%0020through%0020the%0020generic
+AD %0009%0020*%0020{@code%0020play}%0020/%0020{@code%0020pause}%0020controls%0020and%0020reads%0020{@link%0020#playbackActive()}.
+AD %0009%0020*/
+AD %0009public%0020void%0020setPlaybackActive(boolean%0020active)%0020{
+AD %0009%0009if%0020(audio%0020==%0020null)%0020return;
+AD %0009%0009if%0020(active)%0020audio.play();
+AD %0009%0009else%0020audio.pause();
+AD %0009%0009syncControls();
+AD %0009}
+AD ~
+CA %0009@Override
+CA %0009public%0020boolean%0020playbackActive()%0020{
+HUNK_END
+PATCH_END
+PATCH_BEGIN SynthAudio.java
+HUNK_BEGIN 178 0 178 1
+CB %0009}
+CB %0009public%0020boolean%0020isPlaying()%0020{%0020return%0020playing;%0020}
+AD %0009public%0020void%0020setPlaybackActive(boolean%0020active)%0020{%0020playing%0020=%0020active;%0020}
+CA ~
+CA %0009private%0020void%0020selectPresetQuiet(int%0020idx)%0020{
+HUNK_END
+PATCH_END
+KEY 20 INSERT 13959 GrooveboxApp.java /**%000A%0009%0020*%0020Explicit%0020playback%0020hook:%0020{@co
+KEY 40 INSERT 13995 GrooveboxApp.java de%0020true}%0020resumes%0020the%0020groove,%0020{@code%0020
+KEY 60 INSERT 14031 GrooveboxApp.java false}%0020pauses%0020it%0020with%0020the%000A%0009%0020*%0020engine
+KEY 80 INSERT 14067 GrooveboxApp.java 's%0020smooth%002025%0020ms%0020fade%0020(no%0020click).%0020The
+KEY 100 INSERT 14103 GrooveboxApp.java %0020studio%0020itself%0020drives%0020this%0020through%0020t
+KEY 120 INSERT 14139 GrooveboxApp.java he%0020generic%000A%0009%0020*%0020{@code%0020play}%0020/%0020{@code
+KEY 140 INSERT 14175 GrooveboxApp.java %0020pause}%0020controls%0020and%0020reads%0020{@link%0020#p
+KEY 160 INSERT 14211 GrooveboxApp.java laybackActive()}.%000A%0009%0020*/%000A%0009public%0020void%0020
+KEY 180 INSERT 14247 GrooveboxApp.java setPlaybackActive(boolean%0020active)%0020{%000A
+KEY 200 INSERT 14283 GrooveboxApp.java %0009%0009if%0020(audio%0020==%0020null)%0020return;%000A%0009%0009if%0020(a
+KEY 220 INSERT 14319 GrooveboxApp.java ctive)%0020audio.play();%000A%0009%0009else%0020audio.pa
+KEY 240 INSERT 14355 GrooveboxApp.java use();%000A%0009%0009syncControls();%000A%0009}%000A%000A%0009
+KEY 260 INSERT 6662 SynthAudio.java %0009public%0020void%0020setPlaybackActive(boole
+KEY 280 INSERT 6698 SynthAudio.java an%0020active)%0020{%0020playing%0020=%0020active;%0020}%000A
+COMMIT_END

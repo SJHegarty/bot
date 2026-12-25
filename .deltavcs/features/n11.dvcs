@@ -1,0 +1,147 @@
+FORMAT 1
+FEATURE n11
+NAME feature/audio-fallback-test
+DESC Regression%0020test%0020that%0020audio%0020open%0020falls%0020through%0020to%0020the%0020next%0020mixer%0020candidate
+BASE n10
+COMMIT_BEGIN c-n11 1798151104947 the-moon Add%0020openWithFallback%0020regression%0020test
+PATCH_BEGIN Main.java
+HUNK_BEGIN 23 0 23 1
+CB import%0020java.awt.event.KeyEvent;
+CB import%0020java.lang.reflect.Method;
+AD import%0020java.lang.reflect.Proxy;
+CA import%0020java.awt.image.BufferedImage;
+CA import%0020java.nio.file.Files;
+HUNK_END
+HUNK_BEGIN 372 0 373 1
+CB %0009%0009check(checkedAudioProjects%0020>=%00201,%0020"Verified%0020OS%0020system%0020mixer%0020preference%0020on%0020at%0020least%00201%0020audio%0020project");
+CB %0009%0009System.out.println("[PASS]%0020Audio%0020system-mixer%0020preference%0020(Pulse/PipeWire/default%0020>%0020hw:/DirectAudio)%0020&%0020DockDesktop%0020view%0020verified");
+AD %0009%0009verifyAudioOpenFallback(workspaceRoot);
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 374 0 376 58
+CB %0009}
+CB ~
+AD %0009private%0020static%0020void%0020verifyAudioOpenFallback(Path%0020workspaceRoot)%0020throws%0020Exception%0020{
+AD %0009%0009boolean%0020checked%0020=%0020false;
+AD %0009%0009for%0020(Path%0020projDir%0020:%0020ProjectLoader.discoverProjects(workspaceRoot))%0020{
+AD %0009%0009%0009if%0020(projDir.equals(workspaceRoot))%0020continue;
+AD %0009%0009%0009ProjectLoader.LoadedProject%0020proj%0020=%0020ProjectLoader.load(projDir);
+AD %0009%0009%0009DagEngine.MaterializedState%0020mat%0020=%0020DagEngine.materialize(proj.repo(),%0020proj.repo().headFeatureId(),%0020DagEngine.Mode.FIX_AWARE);
+AD %0009%0009%0009InMemoryJavaCompiler.CompileResult%0020cr%0020=%0020InMemoryJavaCompiler.compile(mat.files());
+AD %0009%0009%0009check(cr.success(),%0020"Audio%0020fallback%0020check%0020compile%0020failed%0020for%0020"%0020+%0020proj.name());
+AD %0009%0009%0009Class<?>%0020audioCls;
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009audioCls%0020=%0020cr.classLoader().loadClass("project.SynthAudio");
+AD %0009%0009%0009}%0020catch%0020(ClassNotFoundException%0020ignored)%0020{
+AD %0009%0009%0009%0009continue;
+AD %0009%0009%0009}
+AD %0009%0009%0009Method%0020fallback;
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009fallback%0020=%0020audioCls.getMethod("openWithFallback",%0020List.class);
+AD %0009%0009%0009}%0020catch%0020(NoSuchMethodException%0020ignored)%0020{
+AD %0009%0009%0009%0009continue;
+AD %0009%0009%0009}
+AD %0009%0009%0009Class<?>%0020openerCls%0020=%0020Class.forName("project.SynthAudio$LineOpener",%0020true,%0020cr.classLoader());
+AD %0009%0009%0009boolean[]%0020secondTried%0020=%0020{false};
+AD %0009%0009%0009Object%0020failing%0020=%0020Proxy.newProxyInstance(cr.classLoader(),%0020new%0020Class<?>[]{openerCls},%0020(proxy,%0020method,%0020args)%0020->%0020{
+AD %0009%0009%0009%0009if%0020(method.getName().equals("open"))%0020{
+AD %0009%0009%0009%0009%0009throw%0020new%0020javax.sound.sampled.LineUnavailableException("candidate%00201%0020busy");
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009return%0020null;
+AD %0009%0009%0009});
+AD %0009%0009%0009javax.sound.sampled.SourceDataLine%0020opened%0020=%0020(javax.sound.sampled.SourceDataLine)%0020Proxy.newProxyInstance(
+AD %0009%0009%0009%0009%0009cr.classLoader(),
+AD %0009%0009%0009%0009%0009new%0020Class<?>[]{javax.sound.sampled.SourceDataLine.class},
+AD %0009%0009%0009%0009%0009(proxy,%0020method,%0020args)%0020->%0020{
+AD %0009%0009%0009%0009%0009%0009if%0020(method.getName().equals("isOpen"))%0020return%0020true;
+AD %0009%0009%0009%0009%0009%0009Class<?>%0020rt%0020=%0020method.getReturnType();
+AD %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020boolean.class)%0020return%0020false;
+AD %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020int.class)%0020return%00200;
+AD %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020long.class)%0020return%00200L;
+AD %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020float.class)%0020return%00200f;
+AD %0009%0009%0009%0009%0009%0009return%0020null;
+AD %0009%0009%0009%0009%0009});
+AD %0009%0009%0009Object%0020succeeding%0020=%0020Proxy.newProxyInstance(cr.classLoader(),%0020new%0020Class<?>[]{openerCls},%0020(proxy,%0020method,%0020args)%0020->%0020{
+AD %0009%0009%0009%0009if%0020(method.getName().equals("open"))%0020{
+AD %0009%0009%0009%0009%0009secondTried[0]%0020=%0020true;
+AD %0009%0009%0009%0009%0009return%0020opened;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009return%0020null;
+AD %0009%0009%0009});
+AD %0009%0009%0009Object%0020result%0020=%0020fallback.invoke(null,%0020List.of(failing,%0020succeeding));
+AD %0009%0009%0009Object%0020line%0020=%0020result.getClass().getMethod("line").invoke(result);
+AD %0009%0009%0009int%0020index%0020=%0020(Integer)%0020result.getClass().getMethod("index").invoke(result);
+AD %0009%0009%0009check(secondTried[0],%0020"openWithFallback%0020must%0020try%0020candidate%0020#2%0020after%0020candidate%0020#1%0020throws%0020LineUnavailableException");
+AD %0009%0009%0009check(line%0020==%0020opened%0020&&%0020index%0020==%00201,%0020"openWithFallback%0020should%0020return%0020candidate%0020#2,%0020index="%0020+%0020index);
+AD %0009%0009%0009checked%0020=%0020true;
+AD %0009%0009}
+AD %0009%0009check(checked,%0020"Verified%0020audio%0020open%0020fallback%0020on%0020at%0020least%00201%0020audio%0020project");
+AD %0009%0009System.out.println("[PASS]%0020Audio%0020open%0020fallback:%0020candidate%0020#1%0020LineUnavailableException%0020falls%0020through%0020to%0020candidate%0020#2");
+AD %0009}
+AD ~
+CA %0009private%0020static%0020void%0020deleteRecursive(Path%0020p)%0020{
+CA %0009%0009try%0020{
+HUNK_END
+PATCH_END
+KEY 40 INSERT 666 Main.java import%0020java.lang.reflect.Proxy;%000A
+KEY 58 INSERT 18530 Main.java %0009%0009verifyAudioOpenFallback(workspaceRoot);%000A
+KEY 76 INSERT 18576 Main.java %0009private%0020static%0020void%0020verifyAudioOpenFallback(Path%0020workspaceRoot)%0020throws%0020Exception%0020{%000A
+KEY 94 INSERT 18660 Main.java %0009%0009boolean%0020checked%0020=%0020false;%000A
+KEY 112 INSERT 18687 Main.java %0009%0009for%0020(Path%0020projDir%0020:%0020ProjectLoader.discoverProjects(workspaceRoot))%0020{%000A
+KEY 130 INSERT 18758 Main.java %0009%0009%0009if%0020(projDir.equals(workspaceRoot))%0020continue;%000A
+KEY 148 INSERT 18806 Main.java %0009%0009%0009ProjectLoader.LoadedProject%0020proj%0020=%0020ProjectLoader.load(projDir);%000A
+KEY 166 INSERT 18873 Main.java %0009%0009%0009DagEngine.MaterializedState%0020mat%0020=%0020DagEngine.materialize(proj.repo(),%0020proj.repo().headFeatureId(),%0020DagEngine.Mode.FIX_AWARE);%000A
+KEY 184 INSERT 19001 Main.java %0009%0009%0009InMemoryJavaCompiler.CompileResult%0020cr%0020=%0020InMemoryJavaCompiler.compile(mat.files());%000A
+KEY 202 INSERT 19087 Main.java %0009%0009%0009check(cr.success(),%0020"Audio%0020fallback%0020check%0020compile%0020failed%0020for%0020"%0020+%0020proj.name());%000A
+KEY 220 INSERT 19169 Main.java %0009%0009%0009Class<?>%0020audioCls;%000A
+KEY 238 INSERT 19191 Main.java %0009%0009%0009try%0020{%000A
+KEY 256 INSERT 19200 Main.java %0009%0009%0009%0009audioCls%0020=%0020cr.classLoader().loadClass("project.SynthAudio");%000A
+KEY 274 INSERT 19265 Main.java %0009%0009%0009}%0020catch%0020(ClassNotFoundException%0020ignored)%0020{%000A
+KEY 292 INSERT 19311 Main.java %0009%0009%0009%0009continue;%000A
+KEY 310 INSERT 19325 Main.java %0009%0009%0009}%000A
+KEY 328 INSERT 19330 Main.java %0009%0009%0009Method%0020fallback;%000A
+KEY 346 INSERT 19350 Main.java %0009%0009%0009try%0020{%000A
+KEY 364 INSERT 19359 Main.java %0009%0009%0009%0009fallback%0020=%0020audioCls.getMethod("openWithFallback",%0020List.class);%000A
+KEY 382 INSERT 19426 Main.java %0009%0009%0009}%0020catch%0020(NoSuchMethodException%0020ignored)%0020{%000A
+KEY 400 INSERT 19471 Main.java %0009%0009%0009%0009continue;%000A
+KEY 418 INSERT 19485 Main.java %0009%0009%0009}%000A
+KEY 436 INSERT 19490 Main.java %0009%0009%0009Class<?>%0020openerCls%0020=%0020Class.forName("project.SynthAudio$LineOpener",%0020true,%0020cr.classLoader());%000A
+KEY 454 INSERT 19586 Main.java %0009%0009%0009boolean[]%0020secondTried%0020=%0020{false};%000A
+KEY 472 INSERT 19622 Main.java %0009%0009%0009Object%0020failing%0020=%0020Proxy.newProxyInstance(cr.classLoader(),%0020new%0020Class<?>[]{openerCls},%0020(proxy,%0020method,%0020args)%0020->%0020{%000A
+KEY 490 INSERT 19737 Main.java %0009%0009%0009%0009if%0020(method.getName().equals("open"))%0020{%000A
+KEY 508 INSERT 19780 Main.java %0009%0009%0009%0009%0009throw%0020new%0020javax.sound.sampled.LineUnavailableException("candidate%00201%0020busy");%000A
+KEY 526 INSERT 19861 Main.java %0009%0009%0009%0009}%000A
+KEY 544 INSERT 19867 Main.java %0009%0009%0009%0009return%0020null;%000A
+KEY 562 INSERT 19884 Main.java %0009%0009%0009});%000A
+KEY 580 INSERT 19891 Main.java %0009%0009%0009javax.sound.sampled.SourceDataLine%0020opened%0020=%0020(javax.sound.sampled.SourceDataLine)%0020Proxy.newProxyInstance(%000A
+KEY 598 INSERT 19999 Main.java %0009%0009%0009%0009%0009cr.classLoader(),%000A
+KEY 616 INSERT 20022 Main.java %0009%0009%0009%0009%0009new%0020Class<?>[]{javax.sound.sampled.SourceDataLine.class},%000A
+KEY 634 INSERT 20085 Main.java %0009%0009%0009%0009%0009(proxy,%0020method,%0020args)%0020->%0020{%000A
+KEY 652 INSERT 20117 Main.java %0009%0009%0009%0009%0009%0009if%0020(method.getName().equals("isOpen"))%0020return%0020true;%000A
+KEY 670 INSERT 20175 Main.java %0009%0009%0009%0009%0009%0009Class<?>%0020rt%0020=%0020method.getReturnType();%000A
+KEY 688 INSERT 20219 Main.java %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020boolean.class)%0020return%0020false;%000A
+KEY 706 INSERT 20264 Main.java %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020int.class)%0020return%00200;%000A
+KEY 724 INSERT 20301 Main.java %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020long.class)%0020return%00200L;%000A
+KEY 742 INSERT 20340 Main.java %0009%0009%0009%0009%0009%0009if%0020(rt%0020==%0020float.class)%0020return%00200f;%000A
+KEY 760 INSERT 20380 Main.java %0009%0009%0009%0009%0009%0009return%0020null;%000A
+KEY 778 INSERT 20399 Main.java %0009%0009%0009%0009%0009});%000A
+KEY 796 INSERT 20408 Main.java %0009%0009%0009Object%0020succeeding%0020=%0020Proxy.newProxyInstance(cr.classLoader(),%0020new%0020Class<?>[]{openerCls},%0020(proxy,%0020method,%0020args)%0020->%0020{%000A
+KEY 814 INSERT 20526 Main.java %0009%0009%0009%0009if%0020(method.getName().equals("open"))%0020{%000A
+KEY 832 INSERT 20569 Main.java %0009%0009%0009%0009%0009secondTried[0]%0020=%0020true;%000A
+KEY 850 INSERT 20597 Main.java %0009%0009%0009%0009%0009return%0020opened;%000A
+KEY 868 INSERT 20617 Main.java %0009%0009%0009%0009}%000A
+KEY 886 INSERT 20623 Main.java %0009%0009%0009%0009return%0020null;%000A
+KEY 904 INSERT 20640 Main.java %0009%0009%0009});%000A
+KEY 922 INSERT 20647 Main.java %0009%0009%0009Object%0020result%0020=%0020fallback.invoke(null,%0020List.of(failing,%0020succeeding));%000A
+KEY 940 INSERT 20719 Main.java %0009%0009%0009Object%0020line%0020=%0020result.getClass().getMethod("line").invoke(result);%000A
+KEY 958 INSERT 20788 Main.java %0009%0009%0009int%0020index%0020=%0020(Integer)%0020result.getClass().getMethod("index").invoke(result);%000A
+KEY 976 INSERT 20866 Main.java %0009%0009%0009check(secondTried[0],%0020"openWithFallback%0020must%0020try%0020candidate%0020#2%0020after%0020candidate%0020#1%0020throws%0020LineUnavailableException");%000A
+KEY 994 INSERT 20985 Main.java %0009%0009%0009check(line%0020==%0020opened%0020&&%0020index%0020==%00201,%0020"openWithFallback%0020should%0020return%0020candidate%0020#2,%0020index="%0020+%0020index);%000A
+KEY 1012 INSERT 21088 Main.java %0009%0009%0009checked%0020=%0020true;%000A
+KEY 1030 INSERT 21107 Main.java %0009%0009}%000A
+KEY 1048 INSERT 21111 Main.java %0009%0009check(checked,%0020"Verified%0020audio%0020open%0020fallback%0020on%0020at%0020least%00201%0020audio%0020project");%000A
+KEY 1066 INSERT 21189 Main.java %0009%0009System.out.println("[PASS]%0020Audio%0020open%0020fallback:%0020candidate%0020#1%0020LineUnavailableException%0020falls%0020through%0020to%0020candidate%0020#2");%000A
+KEY 1084 INSERT 21310 Main.java %0009}%000A
+KEY 1102 INSERT 21313 Main.java %000A
+COMMIT_END

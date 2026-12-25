@@ -1,0 +1,704 @@
+FORMAT 1
+FEATURE n10
+NAME feature/core-regression-tests
+DESC Automated%0020regression%0020tests%0020for%0020TreeView,%0020magnetic%0020docking%0020&%0020system%0020mixer%0020scoring
+BASE n9
+COMMIT_BEGIN c-n10 1798089900000 the-moon Add%0020automated%0020regression%0020tests%0020for%0020TreeView,%0020magnetic%0020docking,%0020and%0020system%0020audio%0020mixer%0020selection
+PATCH_BEGIN Main.java
+HUNK_BEGIN 15 1 15 8
+CB import%0020studio.UiBuilderModel;
+CB ~
+RM import%0020java.awt.Graphics2D;
+AD import%0020compactui.CompactUi;
+AD ~
+AD import%0020javax.swing.JComponent;
+AD import%0020javax.swing.JPanel;
+AD import%0020java.awt.BorderLayout;
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.awt.event.KeyEvent;
+AD import%0020java.lang.reflect.Method;
+CA import%0020java.awt.image.BufferedImage;
+CA import%0020java.nio.file.Files;
+HUNK_END
+HUNK_BEGIN 19 0 26 1
+CB import%0020java.nio.file.Files;
+CB import%0020java.nio.file.Path;
+AD import%0020java.util.ArrayList;
+CA import%0020java.util.LinkedHashMap;
+CA import%0020java.util.List;
+HUNK_END
+HUNK_BEGIN 131 1 139 4
+CB %0009%0009%0009}
+CB %0009%0009%0009for%0020(BugFix%0020fix%0020:%0020repo.fixes().values())%0020{
+RM %0009%0009%0009%0009Map<String,%0020String>%0020base%0020=%0020DagEngine.materialize(repo,%0020fix.targetFeatureId(),%0020DagEngine.Mode.RAW).files();
+AD %0009%0009%0009%0009Map<NodeId,%0020BugFix>%0020withoutThis%0020=%0020new%0020LinkedHashMap<>(repo.fixes());
+AD %0009%0009%0009%0009withoutThis.remove(fix.id());
+AD %0009%0009%0009%0009RepoState%0020beforeFix%0020=%0020new%0020RepoState(repo.features(),%0020withoutThis,%0020repo.headFeatureId());
+AD %0009%0009%0009%0009Map<String,%0020String>%0020base%0020=%0020DagEngine.materialize(beforeFix,%0020fix.targetFeatureId(),%0020DagEngine.Mode.FIX_AWARE).files();
+CA %0009%0009%0009%0009Map<String,%0020String>%0020expected%0020=%0020DagEngine.materialize(repo,%0020fix.targetFeatureId(),%0020DagEngine.Mode.FIX_AWARE).files();
+CA %0009%0009%0009%0009CommitReplayer%0020replayer%0020=%0020new%0020CommitReplayer(base,%0020fix.commit().keystrokes());
+HUNK_END
+HUNK_BEGIN 211 0 222 5
+CB %0009%0009}
+CB ~
+AD %0009%0009//%00205.%0020Core%0020CompactUi%0020regression%0020tests:%0020TreeView%0020selection/scroll/keys%0020&%0020DockDesktop%0020magnetic%0020docking
+AD %0009%0009verifyTreeViewInteractions();
+AD %0009%0009verifyMagneticDocking();
+AD %0009%0009verifyAudioMixerScoring(workspaceRoot);
+AD ~
+CA %0009%0009sg.dispose();
+CA %0009%0009System.out.println("===%0020ALL%0020GENERIC%0020VERIFICATION%0020SUITES%0020PASSED%0020100%0025%0020===");
+HUNK_END
+HUNK_BEGIN 215 0 231 143
+CB %0009}
+CB ~
+AD %0009private%0020static%0020void%0020verifyTreeViewInteractions()%0020{
+AD %0009%0009List<String>%0020activated%0020=%0020new%0020ArrayList<>();
+AD %0009%0009CompactUi.TreeView<String>%0020tv%0020=%0020CompactUi.treeView(null);
+AD %0009%0009tv.onActivate(n%0020->%0020{%0020if%0020(n.value%0020!=%0020null)%0020activated.add(n.value);%0020});
+AD ~
+AD %0009%0009CompactUi.TreeNode<String>%0020f1%0020=%0020CompactUi.node("folderA/",%0020null);
+AD %0009%0009f1.add(CompactUi.node("a1.java",%0020"folderA/a1.java"));
+AD %0009%0009f1.add(CompactUi.node("a2.java",%0020"folderA/a2.java"));
+AD %0009%0009f1.add(CompactUi.node("a3.java",%0020"folderA/a3.java"));
+AD %0009%0009f1.add(CompactUi.node("a4.java",%0020"folderA/a4.java"));
+AD %0009%0009CompactUi.TreeNode<String>%0020f2%0020=%0020CompactUi.node("folderB/",%0020null);
+AD %0009%0009f2.add(CompactUi.node("b1.java",%0020"folderB/b1.java"));
+AD %0009%0009f2.add(CompactUi.node("b2.java",%0020"folderB/b2.java"));
+AD %0009%0009f2.add(CompactUi.node("b3.java",%0020"folderB/b3.java"));
+AD %0009%0009f2.add(CompactUi.node("b4.java",%0020"folderB/b4.java"));
+AD %0009%0009tv.roots(List.of(f1,%0020f2)).expandAll();
+AD ~
+AD %0009%0009JPanel%0020host%0020=%0020new%0020JPanel(new%0020BorderLayout());
+AD %0009%0009host.setSize(200,%002080);
+AD %0009%0009host.add(tv,%0020BorderLayout.CENTER);
+AD %0009%0009CompactUi.layoutTree(host);
+AD ~
+AD %0009%0009check(tv.visibleCount()%0020==%002010,%0020"TreeView%0020should%0020have%002010%0020visible%0020rows");
+AD %0009%0009check(tv.widget().getPreferredSize().height%0020>=%002010%0020*%0020CompactUi.TreeView.ROW_H,%0020"TreeView%0020rows%0020height%0020accommodates%0020all%0020rows");
+AD ~
+AD %0009%0009//%0020Click%0020every%0020single%0020row%00200..9%0020and%0020verify%0020selection%0020changes%0020accurately
+AD %0009%0009for%0020(int%0020row%0020=%00200;%0020row%0020<%002010;%0020row++)%0020{
+AD %0009%0009%0009int%0020y%0020=%0020row%0020*%0020CompactUi.TreeView.ROW_H%0020+%00206;
+AD %0009%0009%0009tv.clickAt(48,%0020y,%00201);
+AD %0009%0009%0009check(tv.selectedRow()%0020==%0020row,%0020"TreeView%0020click%0020row%0020"%0020+%0020row%0020+%0020"%0020selectedRow="%0020+%0020tv.selectedRow());
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020Click%0020collapse%0020marker%0020on%0020folderA%0020(row%00200)
+AD %0009%0009tv.clickAt(6,%00206,%00201);
+AD %0009%0009check(!f1.expanded()%0020&&%0020tv.visibleCount()%0020==%00206,%0020"TreeView%0020folder%0020collapse%0020reduced%0020visible%0020rows%0020to%00206");
+AD ~
+AD %0009%0009//%0020Double-click%0020folderA%0020to%0020re-expand
+AD %0009%0009tv.clickAt(48,%00206,%00202);
+AD %0009%0009check(f1.expanded()%0020&&%0020tv.visibleCount()%0020==%002010,%0020"TreeView%0020folder%0020double-click%0020re-expanded%0020to%002010%0020rows");
+AD ~
+AD %0009%0009//%0020Double-click%0020leaf%0020at%0020row%00203%0020(folderA/a3.java)
+AD %0009%0009tv.clickAt(48,%00203%0020*%0020CompactUi.TreeView.ROW_H%0020+%00206,%00202);
+AD %0009%0009check(activated.contains("folderA/a3.java"),%0020"TreeView%0020double-click%0020activated%0020leaf%0020folderA/a3.java");
+AD ~
+AD %0009%0009//%0020Scroll%0020viewport%0020down%0020and%0020click%0020row%00208%0020(folderB/b3.java)
+AD %0009%0009tv.scrollToY(4%0020*%0020CompactUi.TreeView.ROW_H);
+AD %0009%0009tv.clickAt(48,%00208%0020*%0020CompactUi.TreeView.ROW_H%0020+%00206,%00201);
+AD %0009%0009check(tv.selectedRow()%0020==%00208%0020&&%0020"folderB/b3.java".equals(tv.selectedValue()),%0020"TreeView%0020scrolled%0020click%0020selected%0020row%00208");
+AD ~
+AD %0009%0009//%0020Keyboard%0020navigation:%0020Down%0020->%0020row%00209,%0020Up%0020->%0020row%00208,%0020Enter%0020->%0020activates%0020folderB/b3.java
+AD %0009%0009tv.pressKey(KeyEvent.VK_DOWN);
+AD %0009%0009check(tv.selectedRow()%0020==%00209,%0020"TreeView%0020VK_DOWN%0020moved%0020to%0020row%00209");
+AD %0009%0009tv.pressKey(KeyEvent.VK_UP);
+AD %0009%0009check(tv.selectedRow()%0020==%00208,%0020"TreeView%0020VK_UP%0020moved%0020to%0020row%00208");
+AD %0009%0009tv.pressKey(KeyEvent.VK_ENTER);
+AD %0009%0009check(activated.contains("folderB/b3.java"),%0020"TreeView%0020VK_ENTER%0020activated%0020row%00208");
+AD %0009%0009System.out.println("[PASS]%0020CompactUi.TreeView%0020multi-row%0020selection,%0020folder%0020expand/collapse,%0020scroll-click%0020&%0020keyboard%0020navigation%0020verified");
+AD %0009}
+AD ~
+AD %0009private%0020static%0020void%0020verifyMagneticDocking()%0020{
+AD %0009%0009CompactUi.DockDesktop%0020desktop%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009desktop.setSize(600,%0020400);
+AD %0009%0009CompactUi.DockPanel%0020p1%0020=%0020desktop.addPanel("p1",%0020"PRIMARY",%002040,%002040,%0020200,%0020100,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020p2%0020=%0020desktop.addPanel("p2",%0020"PANEL%00202",%0020300,%0020220,%0020200,%002080,%0020false);
+AD %0009%0009CompactUi.DockPanel%0020p3%0020=%0020desktop.addPanel("p3",%0020"PANEL%00203",%002040,%0020260,%0020160,%0020180,%0020false);
+AD ~
+AD %0009%0009//%0020Drag%0020p2%0020within%0020SNAP_DIST%0020of%0020p1%0020bottom%0020edge%0020(40,%0020140)%0020->%0020snaps%0020flush%0020&%0020docks
+AD %0009%0009desktop.beginDrag(p2,%0020310,%0020228);
+AD %0009%0009desktop.dragTo(p2,%002056,%0020155);%0020//%0020raw%0020target%0020(46,%0020147),%0020within%002012px%0020of%0020(40,%0020140)
+AD %0009%0009desktop.endDrag(p2);
+AD %0009%0009check(p2.panelX()%0020==%002040%0020&&%0020p2.panelY()%0020==%0020140%0020&&%0020p2.leader()%0020==%0020p1,
+AD %0009%0009%0009%0009"p2%0020magnetically%0020snapped%0020below%0020p1:%0020("%0020+%0020p2.panelX()%0020+%0020","%0020+%0020p2.panelY()%0020+%0020")%0020leader="%0020+%0020p2.leader());
+AD ~
+AD %0009%0009//%0020Drag%0020p3%0020within%0020SNAP_DIST%0020of%0020p1%0020right%0020edge%0020(240,%002040)%0020->%0020snaps%0020flush%0020&%0020docks
+AD %0009%0009desktop.beginDrag(p3,%002050,%0020268);
+AD %0009%0009desktop.dragTo(p3,%0020256,%002053);%0020//%0020raw%0020target%0020(246,%002045),%0020within%002012px%0020of%0020(240,%002040)
+AD %0009%0009desktop.endDrag(p3);
+AD %0009%0009check(p3.panelX()%0020==%0020240%0020&&%0020p3.panelY()%0020==%002040%0020&&%0020p3.leader()%0020==%0020p1,
+AD %0009%0009%0009%0009"p3%0020magnetically%0020snapped%0020right%0020of%0020p1:%0020("%0020+%0020p3.panelX()%0020+%0020","%0020+%0020p3.panelY()%0020+%0020")%0020leader="%0020+%0020p3.leader());
+AD ~
+AD %0009%0009//%0020Drag%0020primary%0020panel%0020p1%0020by%0020(+30,%0020+25)%0020->%0020entire%0020docked%0020cluster%0020moves%0020together
+AD %0009%0009desktop.beginDrag(p1,%002050,%002048);
+AD %0009%0009desktop.dragTo(p1,%002080,%002073);
+AD %0009%0009desktop.endDrag(p1);
+AD %0009%0009check(p1.panelX()%0020==%002070%0020&&%0020p1.panelY()%0020==%002065,%0020"Primary%0020p1%0020moved%0020to%0020(70,65)");
+AD %0009%0009check(p2.panelX()%0020==%002070%0020&&%0020p2.panelY()%0020==%0020165,%0020"Docked%0020follower%0020p2%0020moved%0020with%0020p1%0020to%0020(70,165)");
+AD %0009%0009check(p3.panelX()%0020==%0020270%0020&&%0020p3.panelY()%0020==%002065,%0020"Docked%0020follower%0020p3%0020moved%0020with%0020p1%0020to%0020(270,65)");
+AD ~
+AD %0009%0009//%0020Pull%0020secondary%0020panel%0020p2%0020far%0020past%0020SNAP_DIST%0020->%0020detaches%0020cleanly%0020without%0020moving%0020p1%0020or%0020p3
+AD %0009%0009desktop.beginDrag(p2,%002080,%0020173);
+AD %0009%0009desktop.dragTo(p2,%0020180,%0020308);
+AD %0009%0009desktop.endDrag(p2);
+AD %0009%0009check(p2.leader()%0020==%0020null%0020&&%0020p2.panelX()%0020==%0020170%0020&&%0020p2.panelY()%0020==%0020300,
+AD %0009%0009%0009%0009"Secondary%0020p2%0020detached%0020cleanly%0020past%0020snap%0020threshold:%0020("%0020+%0020p2.panelX()%0020+%0020","%0020+%0020p2.panelY()%0020+%0020")%0020leader="%0020+%0020p2.leader());
+AD ~
+AD %0009%0009//%0020Re-dock%0020p2%0020magnetically%0020below%0020p3%0020(bottom%0020edge%0020y=245,%0020left%0020x=270)
+AD %0009%0009desktop.beginDrag(p2,%0020180,%0020308);
+AD %0009%0009desktop.dragTo(p2,%0020284,%0020257);%0020//%0020raw%0020(274,%0020249),%0020within%002012px%0020of%0020(270,%0020245)
+AD %0009%0009desktop.endDrag(p2);
+AD %0009%0009check(p2.panelX()%0020==%0020270%0020&&%0020p2.panelY()%0020==%0020245%0020&&%0020p2.leader()%0020==%0020p1,
+AD %0009%0009%0009%0009"Secondary%0020p2%0020re-docked%0020magnetically%0020below%0020p3:%0020("%0020+%0020p2.panelX()%0020+%0020","%0020+%0020p2.panelY()%0020+%0020")");
+AD %0009%0009check(p1.panelX()%0020==%002070%0020&&%0020p1.panelY()%0020==%002065%0020&&%0020p3.panelX()%0020==%0020270%0020&&%0020p3.panelY()%0020==%002065,%0020"Cluster%0020stayed%0020put%0020when%0020p2%0020detached");
+AD ~
+AD %0009%0009//%0020Visibility%0020toggle
+AD %0009%0009desktop.togglePanel("p2");
+AD %0009%0009check(!p2.isVisible(),%0020"togglePanel%0020hid%0020p2");
+AD %0009%0009desktop.togglePanel("p2");
+AD %0009%0009check(p2.isVisible(),%0020"togglePanel%0020showed%0020p2");
+AD %0009%0009System.out.println("[PASS]%0020CompactUi.DockDesktop%0020magnetic%0020edge%0020snapping,%0020cluster%0020group%0020movement,%0020detach/re-dock%0020&%0020toggle%0020verified");
+AD %0009}
+AD ~
+AD %0009private%0020static%0020void%0020verifyAudioMixerScoring(Path%0020workspaceRoot)%0020throws%0020Exception%0020{
+AD %0009%0009int%0020checkedAudioProjects%0020=%00200;
+AD %0009%0009for%0020(Path%0020projDir%0020:%0020ProjectLoader.discoverProjects(workspaceRoot))%0020{
+AD %0009%0009%0009if%0020(projDir.equals(workspaceRoot))%0020continue;
+AD %0009%0009%0009ProjectLoader.LoadedProject%0020proj%0020=%0020ProjectLoader.load(projDir);
+AD %0009%0009%0009DagEngine.MaterializedState%0020mat%0020=%0020DagEngine.materialize(proj.repo(),%0020proj.repo().headFeatureId(),%0020DagEngine.Mode.FIX_AWARE);
+AD %0009%0009%0009InMemoryJavaCompiler.CompileResult%0020cr%0020=%0020InMemoryJavaCompiler.compile(mat.files());
+AD %0009%0009%0009check(cr.success(),%0020"Audio/view%0020check%0020compile%0020failed%0020for%0020"%0020+%0020proj.name());
+AD %0009%0009%0009StudioApp%0020app%0020=%0020cr.instantiateApp(proj.entryClass());
+AD %0009%0009%0009app.init(new%0020StudioContext(proj.dir(),%00201337L));
+AD %0009%0009%0009JComponent%0020view%0020=%0020app.createView();
+AD %0009%0009%0009if%0020(view%0020instanceof%0020CompactUi.DockDesktop%0020dd)%0020{
+AD %0009%0009%0009%0009check(dd.panels().size()%0020>=%00203,%0020"Dockable%0020app%0020"%0020+%0020proj.name()%0020+%0020"%0020exposes%0020>=%00203%0020dockable%0020panels");
+AD %0009%0009%0009}
+AD %0009%0009%0009app.dispose();
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009Class<?>%0020audioCls%0020=%0020cr.classLoader().loadClass("project.SynthAudio");
+AD %0009%0009%0009%0009Method%0020score%0020=%0020audioCls.getMethod("scoreMixerInfo",%0020String.class,%0020String.class);
+AD %0009%0009%0009%0009int%0020pulseScore%0020=%0020(Integer)%0020score.invoke(null,%0020"PulseAudio%0020Mixer",%0020"PulseAudio%0020Sound%0020Server");
+AD %0009%0009%0009%0009int%0020defScore%0020=%0020(Integer)%0020score.invoke(null,%0020"default%0020[default]",%0020"Direct%0020Audio%0020Device:%0020default");
+AD %0009%0009%0009%0009int%0020hwScore%0020=%0020(Integer)%0020score.invoke(null,%0020"Card0%0020[plughw:0,0]",%0020"Direct%0020Audio%0020Device:%0020HDA%0020Intel");
+AD %0009%0009%0009%0009int%0020portScore%0020=%0020(Integer)%0020score.invoke(null,%0020"Port%0020PCH%0020[hw:0]",%0020"Port%0020Mixer");
+AD %0009%0009%0009%0009check(pulseScore%0020>%0020hwScore%0020&&%0020defScore%0020>%0020hwScore%0020&&%0020hwScore%0020>%0020portScore,
+AD %0009%0009%0009%0009%0009%0009"Mixer%0020scoring%0020must%0020prefer%0020OS%0020software/default%0020mixer%0020over%0020raw%0020hw:%0020device");
+AD %0009%0009%0009%0009checkedAudioProjects++;
+AD %0009%0009%0009}%0020catch%0020(ClassNotFoundException%0020ignored)%0020{
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009check(checkedAudioProjects%0020>=%00201,%0020"Verified%0020OS%0020system%0020mixer%0020preference%0020on%0020at%0020least%00201%0020audio%0020project");
+AD %0009%0009System.out.println("[PASS]%0020Audio%0020system-mixer%0020preference%0020(Pulse/PipeWire/default%0020>%0020hw:/DirectAudio)%0020&%0020DockDesktop%0020view%0020verified");
+AD %0009}
+AD ~
+CA %0009private%0020static%0020void%0020deleteRecursive(Path%0020p)%0020{
+CA %0009%0009try%0020{
+HUNK_END
+PATCH_END
+KEY 1798089900030 DELETE 463 Main.java java.awt.Graphics2D;%000Aimport%0020java.awt.image.BufferedImage;%000Aimport%0020java.nio.file.Files;%000Aimport%0020java.nio.file.Path;%000Aimport%0020java.util.LinkedHashMap;%000Aimport%0020java.util.List;%000Aimport%0020java.util.Map;%000A%000A/**%000A%0020*%0020Generic%0020entry%0020point%0020for%0020CompactUi%0020Studio%0020(Java%002021,%0020zero%0020external%0020dependencies).%000A%0020*%000A%0020*%0020Modes:%000A%0020*%0020%0020%0020java%0020-cp%0020out%0020Main%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020Launch%0020interactive%0020Swing%0020GUI%000A%0020*%0020%0020%0020java%0020-cp%0020out%0020Main%0020--open%0020<projectDir>%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020Open%0020a%0020specific%0020project%0020directory%0020in%0020GUI%000A%0020*%0020%0020%0020java%0020-cp%0020out%0020Main%0020--test%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020Run%0020generic%0020automated%0020verification%0020across%0020all%0020discovered%0020projects%000A%0020*%0020%0020%0020java%0020-cp%0020out%0020Main%0020--render%0020<projectDir>%0020<out.png>%0020Render%0020headless%0020preview%0020PNG%0020of%0020any%0020project%000A%0020*/%000Apublic%0020final%0020class%0020Main%0020{%000A%000A%0009private%0020Main()%0020{}%000A%000A%0009public%0020static%0020void%0020main(String[]%0020args)%0020throws%0020Exception%0020{%000A%0009%0009Path%0020workspaceRoot%0020=%0020Path.of(".").toAbsolutePath().normalize();%000A%000A%0009%0009if%0020(args.length%0020>%00200%0020&&%0020"--test".equals(args[0]))%0020{%000A%0009%0009%0009runGenericTests(workspaceRoot);%000A%0009%0009%0009return;%000A%0009%0009}%000A%000A%0009%0009if%0020(args.length%0020>=%00203%0020&&%0020"--render".equals(args[0]))%0020{%000A%0009%0009%0009Path%0020projDir%0020=%0020Path.of(args[1]).toAbsolutePath().normalize();%000A%0009%0009%0009Path%0020out%0020=%0020Path.of(args[2]);%000A%0009%0009%0009CompactUiStudio%0020studio%0020=%0020new%0020CompactUiStudio(workspaceRoot,%0020projDir);%000A%0009%0009%0009studio.renderPreviewPng(out);%000A%0009%0009%0009System.out.println("Rendered%0020preview%0020for%0020"%0020+%0020studio.project().name()%0020+%0020"%0020->%0020"%0020+%0020out.toAbsolutePath());%000A%0009%0009%0009return;%000A%0009%0009}%000A%000A%0009%0009Path%0020openDir%0020=%0020(args.length%0020>=%00202%0020&&%0020"--open".equals(args[0]))%000A%0009%0009%0009%0009?%0020Path.of(args[1]).toAbsolutePath().normalize()%000A%0009%0009%0009%0009:%0020null;%000A%0009%0009CompactUiStudio%0020studio%0020=%0020new%0020CompactUiStudio(workspaceRoot,%0020openDir);%000A%0009%0009studio.launchGui();%000A%0009}%000A%000A%0009private%0020static%0020void%0020runGenericTests(Path%0020workspaceRoot)%0020throws%0020Exception%0020{%000A%0009%0009System.out.println("===%0020CompactUi%0020Studio%0020(Java%002021)%0020Generic%0020Automated%0020Verification%0020===");%000A%000A%0009%0009List<Path>%0020projects%0020=%0020ProjectLoader.discoverProjects(workspaceRoot);%000A%0009%0009check(projects.size()%0020>=%00203,%0020"Expected%0020at%0020least%00203%0020discovered%0020projects%0020(2%0020projects/*%0020+%0020self-hosted%0020root),%0020found%0020"%0020+%0020projects.size());%000A%0009%0009System.out.println("[PASS]%0020Discovered%0020"%0020+%0020projects.size()%0020+%0020"%0020projects%0020generically%0020(zero%0020hardcoded%0020names)");%000A%000A%0009%0009BufferedImage%0020scratch%0020=%0020new%0020BufferedImage(360,%0020200,%0020BufferedImage.TYPE_INT_RGB);%000A%0009%0009Graphics2D%0020sg%0020=%0020scratch.createGraphics();%000A%000A%0009%0009for%0020(Path%0020projDir%0020:%0020projects)%0020{%000A%0009%0009%0009ProjectLoader.LoadedProject%0020proj%0020=%0020ProjectLoader.load(projDir);%000A%0009%0009%0009boolean%0020isSelfHosted%0020=%0020projDir.equals(workspaceRoot);%000A%0009%0009%0009RepoState%0020repo%0020=%0020proj.repo();%000A%000A%0009%0009%0009//%00201.%0020Verify%0020HEAD%0020compiles%0020in%0020memory%0020and%0020runs%002030+%0020ticks%000A%0009%0009%0009DagEngine.MaterializedState%0020headMat%0020=%0020DagEngine.materialize(repo,%0020repo.headFeatureId(),%0020DagEngine.Mode.FIX_AWARE);%000A%0009%0009%0009for%0020(Map.Entry<String,%0020String>%0020en%0020:%0020headMat.files().entrySet())%0020{%000A%0009%0009%0009%0009check(en.getValue().contains("\t")%0020&&%0020!en.getValue().contains("\n%0020%0020%0020%0020"),%000A%0009%0009%0009%0009%0009%0009"Tab-indentation%0020verified%0020for%0020"%0020+%0020proj.name()%0020+%0020"%0020::%0020"%0020+%0020en.getKey());%000A%0009%0009%0009}%000A%000A%0009%0009%0009int%0020builds%0020=%00200;%000A%0009%0009%0009if%0020(isSelfHosted)%0020{%000A%0009%0009%0009%0009//%0020Self-hosted%0020IDE:%0020verify%0020full%0020DAG%0020materialization%0020+%0020in-memory%0020compile%0020of%0020full%0020source%0020tree%000A%0009%0009%0009%0009InMemoryJavaCompiler.CompileResult%0020cr%0020=%0020InMemoryJavaCompiler.compile(headMat.files());%000A%0009%0009%0009%0009check(cr.success(),%0020"Self-hosted%0020IDE%0020compiled%0020in%0020memory:%0020"%0020+%0020cr.firstErrorSummary());%000A%0009%0009%0009%0009StudioApp%0020app%0020=%0020cr.instantiateApp(proj.entryClass());%000A%0009%0009%0009%0009StudioContext%0020ctx%0020=%0020new%0020StudioContext(proj.dir(),%00201337L);%000A%0009%0009%0009%0009app.init(ctx);%000A%0009%0009%0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002035;%0020t++)%0020app.step(1.0%0020/%002060.0);%000A%0009%0009%0009%0009app.render(sg,%0020360,%0020200);%000A%0009%0009%0009%0009app.onControl("ping",%0020Boolean.TRUE);%000A%0009%0009%0009%0009check(app.metric("ticks")%0020>=%002035.0,%0020"Self-hosted%0020app%0020stepped%002035%0020ticks");%000A%0009%0009%0009%0009app.dispose();%000A%0009%0009%0009%0009builds%0020=%00201;%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009//%0020Standalone%0020project:%0020compile%0020&%0020step%0020EVERY%0020DAG%0020node%0020in%0020both%0020RAW%0020and%0020FIX_AWARE%0020modes%000A%0009%0009%0009%0009for%0020(FeatureNode%0020fn%0020:%0020repo.features().values())%0020{%000A%0009%0009%0009%0009%0009for%0020(DagEngine.Mode%0020mode%0020:%0020List.of(DagEngine.Mode.RAW,%0020DagEngine.Mode.FIX_AWARE))%0020{%000A%0009%0009%0009%0009%0009%0009DagEngine.MaterializedState%0020mat%0020=%0020DagEngine.materialize(repo,%0020fn.id(),%0020mode);%000A%0009%0009%0009%0009%0009%0009InMemoryJavaCompiler.CompileResult%0020cr%0020=%0020InMemoryJavaCompiler.compile(mat.files());%000A%0009%0009%0009%0009%0009%0009check(cr.success(),%0020proj.name()%0020+%0020"%0020"%0020+%0020fn.id().value()%0020+%0020"%0020("%0020+%0020mode%0020+%0020"):%0020"%0020+%0020cr.firstErrorSummary());%000A%0009%0009%0009%0009%0009%0009StudioApp%0020app%0020=%0020cr.instantiateApp(proj.entryClass());%000A%0009%0009%0009%0009%0009%0009StudioContext%0020ctx%0020=%0020new%0020StudioContext(proj.dir(),%00201337L);%000A%0009%0009%0009%0009%0009%0009app.init(ctx);%000A%0009%0009%0009%0009%0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002035;%0020t++)%0020app.step(1.0%0020/%002060.0);%000A%0009%0009%0009%0009%0009%0009app.render(sg,%0020360,%0020200);%000A%0009%0009%0009%0009%0009%0009check(app.metric("ticks")%0020>=%002035.0,%0020"Stepped%002035%0020ticks:%0020"%0020+%0020proj.name()%0020+%0020"%0020"%0020+%0020fn.id().value());%000A%0009%0009%0009%0009%0009%0009app.dispose();%000A%0009%0009%0009%0009%0009%0009builds++;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009//%00202.%0020Verify%0020keystroke%0020replay%0020reproduces%0020every%0020commit%0020byte-for-byte%000A%0009%0009%0009int%0020replayedCommits%0020=%00200;%000A%0009%0009%0009int%0020totalEvents%0020=%00200;%000A%0009%0009%0009for%0020(FeatureNode%0020fn%0020:%0020repo.features().values())%0020{%000A%0009%0009%0009%0009Map<String,%0020String>%0020base%0020=%0020fn.bases().isEmpty()%000A%0009%0009%0009%0009%0009%0009?%0020Map.of()%000A%0009%0009%0009%0009%0009%0009:%0020DagEngine.materialize(repo,%0020fn.bases().get(0),%0020DagEngine.Mode.RAW).files();%000A%0009%0009%0009%0009Map<String,%0020String>%0020expected%0020=%0020DagEngine.materialize(repo,%0020fn.id(),%0020DagEngine.Mode.RAW).files();%000A%0009%0009%0009%0009DeltaCommit%0020commit%0020=%0020fn.commits().get(fn.commits().size()%0020-%00201);%000A%0009%0009%0009%0009CommitReplayer%0020replayer%0020=%0020new%0020CommitReplayer(base,%0020commit.keystrokes());%000A%0009%0009%0009%0009CommitReplayer.ReplayFrame%0020end%0020=%0020replayer.frameAtEvent(replayer.totalEvents());%000A%0009%0009%0009%0009check(expected.equals(end.files()),%0020"Keystroke%0020replay%0020mismatch%0020in%0020"%0020+%0020proj.name()%0020+%0020"%0020@%0020"%0020+%0020fn.id().value());%000A%0009%0009%0009%0009replayedCommits++;%000A%0009%0009%0009%0009totalEvents%0020+=%0020replayer.totalEvents();%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(BugFix%0020fix%0020:%0020repo.fixes().values())%0020{%000A%0009%0009%0009%0009Map<String,%0020String>%0020base%0020=%0020DagEngine.materialize(repo,%0020fix.targetFeatureId(),%0020DagEngine.Mode.RAW).files();%000A%0009%0009%0009%0009Map<String,%0020String>%0020expected%0020=%0020DagEngine.materialize(repo,%0020fix.targetFeatureId(),%0020DagEngine.Mode.FIX_AWARE).files();%000A%0009%0009%0009%0009CommitReplayer%0020replayer%0020=%0020new%0020CommitReplayer(base,%0020fix.commit().keystrokes());%000A%0009%0009%0009%0009CommitReplayer.ReplayFrame%0020end%0020=%0020replayer.frameAtEvent(replayer.totalEvents());%000A%0009%0009%0009%0009check(expected.equals(end.files()),%0020"Keystroke%0020replay%0020mismatch%0020in%0020"%0020+%0020proj.name()%0020+%0020"%0020fix%0020@%0020"%0020+%0020fix.id().value());%000A%0009%0009%0009%0009replayedCommits++;%000A%0009%0009%0009%0009totalEvents%0020+=%0020replayer.totalEvents();%000A%0009%0009%0009}%000A%000A%0009%0009%0009//%00203.%0020Verify%0020generic%0020control%0020dispatch%0020+%0020live%0020Java%0020hot-reload%0020+%0020bisect%0020on%0020standalone%0020projects%000A%0009%0009%0009String%0020extra%0020=%0020"";%000A%0009%0009%0009if%0020(!isSelfHosted)%0020{%000A%0009%0009%0009%0009CompactUiStudio%0020studio%0020=%0020new%0020CompactUiStudio(workspaceRoot,%0020projDir);%000A%0009%0009%0009%0009String%0020bisect%0020=%0020studio.runBisectComparison();%000A%000A%0009%0009%0009%0009//%0020Exercise%0020every%0020declared%0020button/toggle/slider%0020control%0020generically%0020from%0020UiLayout%000A%0009%0009%0009%0009int%0020controlsFired%0020=%00200;%000A%0009%0009%0009%0009for%0020(UiBuilderModel.WidgetDef%0020w%0020:%0020studio.uiBuilderModel().widgets())%0020{%000A%0009%0009%0009%0009%0009String%0020act%0020=%0020w.action.isEmpty()%0020?%0020w.id%0020:%0020w.action;%000A%0009%0009%0009%0009%0009if%0020(w.type%0020==%0020UiBuilderModel.WidgetType.BUTTON)%0020{%000A%0009%0009%0009%0009%0009%0009studio.activeApp().onControl(act,%0020Boolean.TRUE);%000A%0009%0009%0009%0009%0009%0009controlsFired++;%000A%0009%0009%0009%0009%0009}%0020else%0020if%0020(w.type%0020==%0020UiBuilderModel.WidgetType.TOGGLE)%0020{%000A%0009%0009%0009%0009%0009%0009studio.activeApp().onControl(act,%0020Boolean.FALSE);%000A%0009%0009%0009%0009%0009%0009controlsFired++;%000A%0009%0009%0009%0009%0009}%0020else%0020if%0020(w.type%0020==%0020UiBuilderModel.WidgetType.SLIDER)%0020{%000A%0009%0009%0009%0009%0009%0009studio.activeApp().onControl(act,%0020(w.min%0020+%0020w.max)%0020*%00200.5);%000A%0009%0009%0009%0009%0009%0009controlsFired++;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009studio.activeApp().step(1.0%0020/%002060.0);%000A%000A%0009%0009%0009%0009//%0020Live%0020Java%0020edit%0020hot-reload%0020test:%0020append%0020a%0020public%0020constant%0020to%0020UiLayout.java%0020&%0020recompile%000A%0009%0009%0009%0009Map<String,%0020String>%0020edited%0020=%0020new%0020LinkedHashMap<>(headMat.files());%000A%0009%0009%0009%0009String%0020uiSrc%0020=%0020edited.get("UiLayout.java");%000A%0009%0009%0009%0009check(uiSrc%0020!=%0020null,%0020"UiLayout.java%0020present%0020in%0020"%0020+%0020proj.name());%000A%0009%0009%0009%0009edited.put("UiLayout.java",%0020uiSrc.replace("WIDGET_COUNT%0020=",%0020"HOT_RELOAD_TAG%0020=%0020777;\n\tpublic%0020static%0020final%0020int%0020WIDGET_COUNT%0020="));%000A%0009%0009%0009%0009InMemoryJavaCompiler.CompileResult%0020editCr%0020=%0020InMemoryJavaCompiler.compile(edited);%000A%0009%0009%0009%0009check(editCr.success(),%0020"Live%0020edit%0020hot-reload%0020failed%0020for%0020"%0020+%0020proj.name()%0020+%0020":%0020"%0020+%0020editCr.firstErrorSummary());%000A%0009%0009%0009%0009Class<?>%0020uiCls%0020=%0020editCr.classLoader().loadClass("project.UiLayout");%000A%0009%0009%0009%0009check(uiCls.getField("HOT_RELOAD_TAG").getInt(null)%0020==%0020777,%0020"Hot-reloaded%0020field%0020verified%0020for%0020"%0020+%0020proj.name());%000A%000A%0009%0009%0009%0009extra%0020=%0020"%0020|%0020controls="%0020+%0020controlsFired%0020+%0020"%0020|%0020hotReload="%0020+%0020editCr.elapsedMs()%0020+%0020"ms%0020|%0020"%0020+%0020bisect;%000A%0009%0009%0009}%000A%000A%0009%0009%0009System.out.println("[PASS]%0020Project%0020'"%0020+%0020proj.name()%0020+%0020"'%0020("%0020+%0020projDir.getFileName()%0020+%0020"):%0020"%000A%0009%0009%0009%0009%0009+%0020builds%0020+%0020"%0020builds,%0020"%0020+%0020replayedCommits%0020+%0020"%0020commits%0020replayed%0020("%0020+%0020totalEvents%0020+%0020"%0020evts)"%0020+%0020extra);%000A%0009%0009}%000A%000A%0009%0009//%00204.%0020Scaffold%0020&%0020verify%0020a%0020fresh%0020blank%0020project%0020via%0020ProjectLoader.createBlankProject%0020+%0020UiBuilderModel%0020codegen%000A%0009%0009Path%0020tmpDir%0020=%0020Files.createTempDirectory("compactui-blank-test-");%000A%0009%0009try%0020{%000A%0009%0009%0009ProjectLoader.LoadedProject%0020blank%0020=%0020ProjectLoader.createBlankProject(tmpDir,%0020"Fresh%0020Blank%0020App");%000A%0009%0009%0009InMemoryJavaCompiler.CompileResult%0020cr%0020=%0020InMemoryJavaCompiler.compile(blank.sourceFiles());%000A%0009%0009%0009check(cr.success(),%0020"Blank%0020project%0020compiled:%0020"%0020+%0020cr.firstErrorSummary());%000A%0009%0009%0009StudioApp%0020app%0020=%0020cr.instantiateApp(blank.entryClass());%000A%0009%0009%0009StudioContext%0020ctx%0020=%0020new%0020StudioContext(blank.dir(),%002042L);%000A%0009%0009%0009app.init(ctx);%000A%0009%0009%0009app.onControl("ping",%0020Boolean.TRUE);%000A%0009%0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002030;%0020t++)%0020app.step(1.0%0020/%002060.0);%000A%0009%0009%0009app.render(sg,%0020360,%0020200);%000A%0009%0009%0009check(app.metric("pings")%0020==%00201.0%0020&&%0020app.metric("ticks")%0020==%002030.0,%0020"Blank%0020project%0020stepped%0020&%0020handled%0020control");%000A%0009%0009%0009app.dispose();%000A%000A%0009%0009%0009UiBuilderModel%0020ui%0020=%0020new%0020UiBuilderModel();%000A%0009%0009%0009KeystrokeRecorder%0020rec%0020=%0020new%0020KeystrokeRecorder();%000A%0009%0009%0009rec.start();%000A%0009%0009%0009ui.attachRecorder(rec);%000A%0009%0009%0009UiBuilderModel.WidgetDef%0020w%0020=%0020ui.addWidget(UiBuilderModel.WidgetType.BUTTON);%000A%0009%0009%0009ui.moveWidget(w.id,%002032,%002048);%000A%0009%0009%0009ui.resizeWidget(w.id,%002096,%002024);%000A%0009%0009%0009ui.renameWidget(w.id,%0020"btn_go",%0020"GO");%000A%0009%0009%0009String%0020gen%0020=%0020ui.generateJavaSource();%000A%0009%0009%0009check(gen.contains("\tpublic%0020static%0020final%0020String%0020WINDOW_TITLE")%0020&&%0020!gen.contains("\n%0020%0020%0020%0020"),%0020"UiBuilderModel%0020emits%0020tab%0020indentation");%000A%0009%0009%0009check(InMemoryJavaCompiler.compile(Map.of("UiLayout.java",%0020gen)).success(),%0020"UiBuilderModel%0020generated%0020UiLayout.java%0020compiled");%000A%0009%0009%0009System.out.println("[PASS]%0020Blank%0020project%0020scaffold%0020&%0020UiBuilderModel%0020tab-indented%0020codegen%0020verified%0020("%0020+%0020rec.count()%0020+%0020"%0020deltas)");%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009deleteRecursive(tmpDir);%000A%0009%0009}%000A%000A%0009%0009sg.dispose();%000A%0009%0009System.out.println("===%0020ALL%0020GENERIC%0020VERIFICATION%0020SUITES%0020PASSED%0020100%0025%0020===
+KEY 1798089900050 INSERT 463 Main.java compactui.CompactUi;%000A%000Aimport%0020javax.s
+KEY 1798089900070 INSERT 499 Main.java wing.JComponent;%000Aimport%0020javax.swing.
+KEY 1798089900090 INSERT 535 Main.java JPanel;%000Aimport%0020java.awt.BorderLayout
+KEY 1798089900110 INSERT 571 Main.java ;%000Aimport%0020java.awt.Graphics2D;%000Aimport
+KEY 1798089900130 INSERT 607 Main.java %0020java.awt.event.KeyEvent;%000Aimport%0020jav
+KEY 1798089900150 INSERT 643 Main.java a.lang.reflect.Method;%000Aimport%0020java.a
+KEY 1798089900170 INSERT 679 Main.java wt.image.BufferedImage;%000Aimport%0020java.
+KEY 1798089900190 INSERT 715 Main.java nio.file.Files;%000Aimport%0020java.nio.file
+KEY 1798089900210 INSERT 751 Main.java .Path;%000Aimport%0020java.util.ArrayList;%000Ai
+KEY 1798089900230 INSERT 787 Main.java mport%0020java.util.LinkedHashMap;%000Aimpor
+KEY 1798089900250 INSERT 823 Main.java t%0020java.util.List;%000Aimport%0020java.util.M
+KEY 1798089900270 INSERT 859 Main.java ap;%000A%000A/**%000A%0020*%0020Generic%0020entry%0020point%0020for%0020
+KEY 1798089900290 INSERT 895 Main.java CompactUi%0020Studio%0020(Java%002021,%0020zero%0020exte
+KEY 1798089900310 INSERT 931 Main.java rnal%0020dependencies).%000A%0020*%000A%0020*%0020Modes:%000A%0020*%0020
+KEY 1798089900330 INSERT 967 Main.java %0020%0020java%0020-cp%0020out%0020Main%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020
+KEY 1798089900350 INSERT 1003 Main.java %0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020Launch%0020interactive%0020Sw
+KEY 1798089900370 INSERT 1039 Main.java ing%0020GUI%000A%0020*%0020%0020%0020java%0020-cp%0020out%0020Main%0020--ope
+KEY 1798089900390 INSERT 1075 Main.java n%0020<projectDir>%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020Open%0020a%0020spe
+KEY 1798089900410 INSERT 1111 Main.java cific%0020project%0020directory%0020in%0020GUI%000A%0020*%0020%0020%0020
+KEY 1798089900430 INSERT 1147 Main.java java%0020-cp%0020out%0020Main%0020--test%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020
+KEY 1798089900450 INSERT 1183 Main.java %0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020Run%0020generic%0020automated%0020v
+KEY 1798089900470 INSERT 1219 Main.java erification%0020across%0020all%0020discovered%0020pr
+KEY 1798089900490 INSERT 1255 Main.java ojects%000A%0020*%0020%0020%0020java%0020-cp%0020out%0020Main%0020--rend
+KEY 1798089900510 INSERT 1291 Main.java er%0020<projectDir>%0020<out.png>%0020Render%0020hea
+KEY 1798089900530 INSERT 1327 Main.java dless%0020preview%0020PNG%0020of%0020any%0020project%000A%0020*/
+KEY 1798089900550 INSERT 1363 Main.java %000Apublic%0020final%0020class%0020Main%0020{%000A%000A%0009private
+KEY 1798089900570 INSERT 1399 Main.java %0020Main()%0020{}%000A%000A%0009public%0020static%0020void%0020main
+KEY 1798089900590 INSERT 1435 Main.java (String[]%0020args)%0020throws%0020Exception%0020{%000A%0009
+KEY 1798089900610 INSERT 1471 Main.java %0009Path%0020workspaceRoot%0020=%0020Path.of(".").t
+KEY 1798089900630 INSERT 1507 Main.java oAbsolutePath().normalize();%000A%000A%0009%0009if%0020(
+KEY 1798089900650 INSERT 1543 Main.java args.length%0020>%00200%0020&&%0020"--test".equals(a
+KEY 1798089900670 INSERT 1579 Main.java rgs[0]))%0020{%000A%0009%0009%0009runGenericTests(worksp
+KEY 1798089900690 INSERT 1615 Main.java aceRoot);%000A%0009%0009%0009return;%000A%0009%0009}%000A%000A%0009%0009if%0020(args
+KEY 1798089900710 INSERT 1651 Main.java .length%0020>=%00203%0020&&%0020"--render".equals(ar
+KEY 1798089900730 INSERT 1687 Main.java gs[0]))%0020{%000A%0009%0009%0009Path%0020projDir%0020=%0020Path.of(
+KEY 1798089900750 INSERT 1723 Main.java args[1]).toAbsolutePath().normalize(
+KEY 1798089900770 INSERT 1759 Main.java );%000A%0009%0009%0009Path%0020out%0020=%0020Path.of(args[2]);%000A%0009
+KEY 1798089900790 INSERT 1795 Main.java %0009%0009CompactUiStudio%0020studio%0020=%0020new%0020Compa
+KEY 1798089900810 INSERT 1831 Main.java ctUiStudio(workspaceRoot,%0020projDir);%000A
+KEY 1798089900830 INSERT 1867 Main.java %0009%0009%0009studio.renderPreviewPng(out);%000A%0009%0009%0009
+KEY 1798089900850 INSERT 1903 Main.java System.out.println("Rendered%0020preview
+KEY 1798089900870 INSERT 1939 Main.java %0020for%0020"%0020+%0020studio.project().name()%0020+%0020"
+KEY 1798089900890 INSERT 1975 Main.java %0020->%0020"%0020+%0020out.toAbsolutePath());%000A%0009%0009%0009re
+KEY 1798089900910 INSERT 2011 Main.java turn;%000A%0009%0009}%000A%000A%0009%0009Path%0020openDir%0020=%0020(args.le
+KEY 1798089900930 INSERT 2047 Main.java ngth%0020>=%00202%0020&&%0020"--open".equals(args[0]
+KEY 1798089900950 INSERT 2083 Main.java ))%000A%0009%0009%0009%0009?%0020Path.of(args[1]).toAbsolute
+KEY 1798089900970 INSERT 2119 Main.java Path().normalize()%000A%0009%0009%0009%0009:%0020null;%000A%0009%0009Com
+KEY 1798089900990 INSERT 2155 Main.java pactUiStudio%0020studio%0020=%0020new%0020CompactUiS
+KEY 1798089901010 INSERT 2191 Main.java tudio(workspaceRoot,%0020openDir);%000A%0009%0009stu
+KEY 1798089901030 INSERT 2227 Main.java dio.launchGui();%000A%0009}%000A%000A%0009private%0020static
+KEY 1798089901050 INSERT 2263 Main.java %0020void%0020runGenericTests(Path%0020workspace
+KEY 1798089901070 INSERT 2299 Main.java Root)%0020throws%0020Exception%0020{%000A%0009%0009System.ou
+KEY 1798089901090 INSERT 2335 Main.java t.println("===%0020CompactUi%0020Studio%0020(Jav
+KEY 1798089901110 INSERT 2371 Main.java a%002021)%0020Generic%0020Automated%0020Verification
+KEY 1798089901130 INSERT 2407 Main.java %0020===");%000A%000A%0009%0009List<Path>%0020projects%0020=%0020Pro
+KEY 1798089901150 INSERT 2443 Main.java jectLoader.discoverProjects(workspac
+KEY 1798089901170 INSERT 2479 Main.java eRoot);%000A%0009%0009check(projects.size()%0020>=%00203
+KEY 1798089901190 INSERT 2515 Main.java ,%0020"Expected%0020at%0020least%00203%0020discovered%0020pr
+KEY 1798089901210 INSERT 2551 Main.java ojects%0020(2%0020projects/*%0020+%0020self-hosted%0020r
+KEY 1798089901230 INSERT 2587 Main.java oot),%0020found%0020"%0020+%0020projects.size());%000A%0009%0009
+KEY 1798089901250 INSERT 2623 Main.java System.out.println("[PASS]%0020Discovere
+KEY 1798089901270 INSERT 2659 Main.java d%0020"%0020+%0020projects.size()%0020+%0020"%0020projects%0020g
+KEY 1798089901290 INSERT 2695 Main.java enerically%0020(zero%0020hardcoded%0020names)");
+KEY 1798089901310 INSERT 2731 Main.java %000A%000A%0009%0009BufferedImage%0020scratch%0020=%0020new%0020Buff
+KEY 1798089901330 INSERT 2767 Main.java eredImage(360,%0020200,%0020BufferedImage.TY
+KEY 1798089901350 INSERT 2803 Main.java PE_INT_RGB);%000A%0009%0009Graphics2D%0020sg%0020=%0020scrat
+KEY 1798089901370 INSERT 2839 Main.java ch.createGraphics();%000A%000A%0009%0009for%0020(Path%0020pr
+KEY 1798089901390 INSERT 2875 Main.java ojDir%0020:%0020projects)%0020{%000A%0009%0009%0009ProjectLoader
+KEY 1798089901410 INSERT 2911 Main.java .LoadedProject%0020proj%0020=%0020ProjectLoader.
+KEY 1798089901430 INSERT 2947 Main.java load(projDir);%000A%0009%0009%0009boolean%0020isSelfHost
+KEY 1798089901450 INSERT 2983 Main.java ed%0020=%0020projDir.equals(workspaceRoot);%000A
+KEY 1798089901470 INSERT 3019 Main.java %0009%0009%0009RepoState%0020repo%0020=%0020proj.repo();%000A%000A%0009%0009
+KEY 1798089901490 INSERT 3055 Main.java %0009//%00201.%0020Verify%0020HEAD%0020compiles%0020in%0020memor
+KEY 1798089901510 INSERT 3091 Main.java y%0020and%0020runs%002030+%0020ticks%000A%0009%0009%0009DagEngine.Ma
+KEY 1798089901530 INSERT 3127 Main.java terializedState%0020headMat%0020=%0020DagEngine.
+KEY 1798089901550 INSERT 3163 Main.java materialize(repo,%0020repo.headFeatureId
+KEY 1798089901570 INSERT 3199 Main.java (),%0020DagEngine.Mode.FIX_AWARE);%000A%0009%0009%0009fo
+KEY 1798089901590 INSERT 3235 Main.java r%0020(Map.Entry<String,%0020String>%0020en%0020:%0020he
+KEY 1798089901610 INSERT 3271 Main.java adMat.files().entrySet())%0020{%000A%0009%0009%0009%0009chec
+KEY 1798089901630 INSERT 3307 Main.java k(en.getValue().contains("\t")%0020&&%0020!e
+KEY 1798089901650 INSERT 3343 Main.java n.getValue().contains("\n%0020%0020%0020%0020"),%000A%0009%0009%0009
+KEY 1798089901670 INSERT 3379 Main.java %0009%0009%0009"Tab-indentation%0020verified%0020for%0020"%0020+
+KEY 1798089901690 INSERT 3415 Main.java %0020proj.name()%0020+%0020"%0020::%0020"%0020+%0020en.getKey())
+KEY 1798089901710 INSERT 3451 Main.java ;%000A%0009%0009%0009}%000A%000A%0009%0009%0009int%0020builds%0020=%00200;%000A%0009%0009%0009if%0020(is
+KEY 1798089901730 INSERT 3487 Main.java SelfHosted)%0020{%000A%0009%0009%0009%0009//%0020Self-hosted%0020IDE
+KEY 1798089901750 INSERT 3523 Main.java :%0020verify%0020full%0020DAG%0020materialization%0020+%0020
+KEY 1798089901770 INSERT 3559 Main.java in-memory%0020compile%0020of%0020full%0020source%0020tre
+KEY 1798089901790 INSERT 3595 Main.java e%000A%0009%0009%0009%0009InMemoryJavaCompiler.CompileRe
+KEY 1798089901810 INSERT 3631 Main.java sult%0020cr%0020=%0020InMemoryJavaCompiler.compi
+KEY 1798089901830 INSERT 3667 Main.java le(headMat.files());%000A%0009%0009%0009%0009check(cr.su
+KEY 1798089901850 INSERT 3703 Main.java ccess(),%0020"Self-hosted%0020IDE%0020compiled%0020i
+KEY 1798089901870 INSERT 3739 Main.java n%0020memory:%0020"%0020+%0020cr.firstErrorSummary()
+KEY 1798089901890 INSERT 3775 Main.java );%000A%0009%0009%0009%0009StudioApp%0020app%0020=%0020cr.instantiat
+KEY 1798089901910 INSERT 3811 Main.java eApp(proj.entryClass());%000A%0009%0009%0009%0009StudioC
+KEY 1798089901930 INSERT 3847 Main.java ontext%0020ctx%0020=%0020new%0020StudioContext(proj.
+KEY 1798089901950 INSERT 3883 Main.java dir(),%00201337L);%000A%0009%0009%0009%0009app.init(ctx);%000A%0009%0009
+KEY 1798089901970 INSERT 3919 Main.java %0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002035;%0020t++)%0020app.s
+KEY 1798089901990 INSERT 3955 Main.java tep(1.0%0020/%002060.0);%000A%0009%0009%0009%0009app.render(sg,%0020
+KEY 1798089902010 INSERT 3991 Main.java 360,%0020200);%000A%0009%0009%0009%0009app.onControl("ping",
+KEY 1798089902030 INSERT 4027 Main.java %0020Boolean.TRUE);%000A%0009%0009%0009%0009check(app.metric
+KEY 1798089902050 INSERT 4063 Main.java ("ticks")%0020>=%002035.0,%0020"Self-hosted%0020app%0020
+KEY 1798089902070 INSERT 4099 Main.java stepped%002035%0020ticks");%000A%0009%0009%0009%0009app.dispose(
+KEY 1798089902090 INSERT 4135 Main.java );%000A%0009%0009%0009%0009builds%0020=%00201;%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009/
+KEY 1798089902110 INSERT 4171 Main.java /%0020Standalone%0020project:%0020compile%0020&%0020step
+KEY 1798089902130 INSERT 4207 Main.java %0020EVERY%0020DAG%0020node%0020in%0020both%0020RAW%0020and%0020FIX_
+KEY 1798089902150 INSERT 4243 Main.java AWARE%0020modes%000A%0009%0009%0009%0009for%0020(FeatureNode%0020fn%0020
+KEY 1798089902170 INSERT 4279 Main.java :%0020repo.features().values())%0020{%000A%0009%0009%0009%0009%0009f
+KEY 1798089902190 INSERT 4315 Main.java or%0020(DagEngine.Mode%0020mode%0020:%0020List.of(Da
+KEY 1798089902210 INSERT 4351 Main.java gEngine.Mode.RAW,%0020DagEngine.Mode.FIX
+KEY 1798089902230 INSERT 4387 Main.java _AWARE))%0020{%000A%0009%0009%0009%0009%0009%0009DagEngine.Materiali
+KEY 1798089902250 INSERT 4423 Main.java zedState%0020mat%0020=%0020DagEngine.materialize
+KEY 1798089902270 INSERT 4459 Main.java (repo,%0020fn.id(),%0020mode);%000A%0009%0009%0009%0009%0009%0009InMemor
+KEY 1798089902290 INSERT 4495 Main.java yJavaCompiler.CompileResult%0020cr%0020=%0020InM
+KEY 1798089902310 INSERT 4531 Main.java emoryJavaCompiler.compile(mat.files(
+KEY 1798089902330 INSERT 4567 Main.java ));%000A%0009%0009%0009%0009%0009%0009check(cr.success(),%0020proj.n
+KEY 1798089902350 INSERT 4603 Main.java ame()%0020+%0020"%0020"%0020+%0020fn.id().value()%0020+%0020"%0020("
+KEY 1798089902370 INSERT 4639 Main.java %0020+%0020mode%0020+%0020"):%0020"%0020+%0020cr.firstErrorSumma
+KEY 1798089902390 INSERT 4675 Main.java ry());%000A%0009%0009%0009%0009%0009%0009StudioApp%0020app%0020=%0020cr.inst
+KEY 1798089902410 INSERT 4711 Main.java antiateApp(proj.entryClass());%000A%0009%0009%0009%0009%0009
+KEY 1798089902430 INSERT 4747 Main.java %0009StudioContext%0020ctx%0020=%0020new%0020StudioConte
+KEY 1798089902450 INSERT 4783 Main.java xt(proj.dir(),%00201337L);%000A%0009%0009%0009%0009%0009%0009app.ini
+KEY 1798089902470 INSERT 4819 Main.java t(ctx);%000A%0009%0009%0009%0009%0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002035
+KEY 1798089902490 INSERT 4855 Main.java ;%0020t++)%0020app.step(1.0%0020/%002060.0);%000A%0009%0009%0009%0009%0009%0009a
+KEY 1798089902510 INSERT 4891 Main.java pp.render(sg,%0020360,%0020200);%000A%0009%0009%0009%0009%0009%0009check
+KEY 1798089902530 INSERT 4927 Main.java (app.metric("ticks")%0020>=%002035.0,%0020"Stepp
+KEY 1798089902550 INSERT 4963 Main.java ed%002035%0020ticks:%0020"%0020+%0020proj.name()%0020+%0020"%0020"%0020+
+KEY 1798089902570 INSERT 4999 Main.java %0020fn.id().value());%000A%0009%0009%0009%0009%0009%0009app.dispose
+KEY 1798089902590 INSERT 5035 Main.java ();%000A%0009%0009%0009%0009%0009%0009builds++;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009
+KEY 1798089902610 INSERT 5071 Main.java }%000A%000A%0009%0009%0009//%00202.%0020Verify%0020keystroke%0020replay%0020
+KEY 1798089902630 INSERT 5107 Main.java reproduces%0020every%0020commit%0020byte-for-byt
+KEY 1798089902650 INSERT 5143 Main.java e%000A%0009%0009%0009int%0020replayedCommits%0020=%00200;%000A%0009%0009%0009int
+KEY 1798089902670 INSERT 5179 Main.java %0020totalEvents%0020=%00200;%000A%0009%0009%0009for%0020(FeatureNod
+KEY 1798089902690 INSERT 5215 Main.java e%0020fn%0020:%0020repo.features().values())%0020{%000A%0009
+KEY 1798089902710 INSERT 5251 Main.java %0009%0009%0009Map<String,%0020String>%0020base%0020=%0020fn.bas
+KEY 1798089902730 INSERT 5287 Main.java es().isEmpty()%000A%0009%0009%0009%0009%0009%0009?%0020Map.of()%000A%0009%0009%0009%0009
+KEY 1798089902750 INSERT 5323 Main.java %0009%0009:%0020DagEngine.materialize(repo,%0020fn.b
+KEY 1798089902770 INSERT 5359 Main.java ases().get(0),%0020DagEngine.Mode.RAW).f
+KEY 1798089902790 INSERT 5395 Main.java iles();%000A%0009%0009%0009%0009Map<String,%0020String>%0020expe
+KEY 1798089902810 INSERT 5431 Main.java cted%0020=%0020DagEngine.materialize(repo,%0020f
+KEY 1798089902830 INSERT 5467 Main.java n.id(),%0020DagEngine.Mode.RAW).files();
+KEY 1798089902850 INSERT 5503 Main.java %000A%0009%0009%0009%0009DeltaCommit%0020commit%0020=%0020fn.commits
+KEY 1798089902870 INSERT 5539 Main.java ().get(fn.commits().size()%0020-%00201);%000A%0009%0009%0009
+KEY 1798089902890 INSERT 5575 Main.java %0009CommitReplayer%0020replayer%0020=%0020new%0020Commi
+KEY 1798089902910 INSERT 5611 Main.java tReplayer(base,%0020commit.keystrokes())
+KEY 1798089902930 INSERT 5647 Main.java ;%000A%0009%0009%0009%0009CommitReplayer.ReplayFrame%0020end
+KEY 1798089902950 INSERT 5683 Main.java %0020=%0020replayer.frameAtEvent(replayer.to
+KEY 1798089902970 INSERT 5719 Main.java talEvents());%000A%0009%0009%0009%0009check(expected.equ
+KEY 1798089902990 INSERT 5755 Main.java als(end.files()),%0020"Keystroke%0020replay%0020
+KEY 1798089903010 INSERT 5791 Main.java mismatch%0020in%0020"%0020+%0020proj.name()%0020+%0020"%0020@%0020"%0020
+KEY 1798089903030 INSERT 5827 Main.java +%0020fn.id().value());%000A%0009%0009%0009%0009replayedComm
+KEY 1798089903050 INSERT 5863 Main.java its++;%000A%0009%0009%0009%0009totalEvents%0020+=%0020replayer.t
+KEY 1798089903070 INSERT 5899 Main.java otalEvents();%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(BugFix%0020fi
+KEY 1798089903090 INSERT 5935 Main.java x%0020:%0020repo.fixes().values())%0020{%000A%0009%0009%0009%0009Map
+KEY 1798089903110 INSERT 5971 Main.java <NodeId,%0020BugFix>%0020withoutThis%0020=%0020new%0020L
+KEY 1798089903130 INSERT 6007 Main.java inkedHashMap<>(repo.fixes());%000A%0009%0009%0009%0009wi
+KEY 1798089903150 INSERT 6043 Main.java thoutThis.remove(fix.id());%000A%0009%0009%0009%0009Repo
+KEY 1798089903170 INSERT 6079 Main.java State%0020beforeFix%0020=%0020new%0020RepoState(repo
+KEY 1798089903190 INSERT 6115 Main.java .features(),%0020withoutThis,%0020repo.headF
+KEY 1798089903210 INSERT 6151 Main.java eatureId());%000A%0009%0009%0009%0009Map<String,%0020String>
+KEY 1798089903230 INSERT 6187 Main.java %0020base%0020=%0020DagEngine.materialize(before
+KEY 1798089903250 INSERT 6223 Main.java Fix,%0020fix.targetFeatureId(),%0020DagEngin
+KEY 1798089903270 INSERT 6259 Main.java e.Mode.FIX_AWARE).files();%000A%0009%0009%0009%0009Map<S
+KEY 1798089903290 INSERT 6295 Main.java tring,%0020String>%0020expected%0020=%0020DagEngine.
+KEY 1798089903310 INSERT 6331 Main.java materialize(repo,%0020fix.targetFeatureI
+KEY 1798089903330 INSERT 6367 Main.java d(),%0020DagEngine.Mode.FIX_AWARE).files
+KEY 1798089903350 INSERT 6403 Main.java ();%000A%0009%0009%0009%0009CommitReplayer%0020replayer%0020=%0020ne
+KEY 1798089903370 INSERT 6439 Main.java w%0020CommitReplayer(base,%0020fix.commit().
+KEY 1798089903390 INSERT 6475 Main.java keystrokes());%000A%0009%0009%0009%0009CommitReplayer.Re
+KEY 1798089903410 INSERT 6511 Main.java playFrame%0020end%0020=%0020replayer.frameAtEven
+KEY 1798089903430 INSERT 6547 Main.java t(replayer.totalEvents());%000A%0009%0009%0009%0009check
+KEY 1798089903450 INSERT 6583 Main.java (expected.equals(end.files()),%0020"Keys
+KEY 1798089903470 INSERT 6619 Main.java troke%0020replay%0020mismatch%0020in%0020"%0020+%0020proj.na
+KEY 1798089903490 INSERT 6655 Main.java me()%0020+%0020"%0020fix%0020@%0020"%0020+%0020fix.id().value())
+KEY 1798089903510 INSERT 6691 Main.java ;%000A%0009%0009%0009%0009replayedCommits++;%000A%0009%0009%0009%0009totalEv
+KEY 1798089903530 INSERT 6727 Main.java ents%0020+=%0020replayer.totalEvents();%000A%0009%0009%0009}
+KEY 1798089903550 INSERT 6763 Main.java %000A%000A%0009%0009%0009//%00203.%0020Verify%0020generic%0020control%0020di
+KEY 1798089903570 INSERT 6799 Main.java spatch%0020+%0020live%0020Java%0020hot-reload%0020+%0020bise
+KEY 1798089903590 INSERT 6835 Main.java ct%0020on%0020standalone%0020projects%000A%0009%0009%0009String%0020
+KEY 1798089903610 INSERT 6871 Main.java extra%0020=%0020"";%000A%0009%0009%0009if%0020(!isSelfHosted)%0020{%000A
+KEY 1798089903630 INSERT 6907 Main.java %0009%0009%0009%0009CompactUiStudio%0020studio%0020=%0020new%0020Com
+KEY 1798089903650 INSERT 6943 Main.java pactUiStudio(workspaceRoot,%0020projDir)
+KEY 1798089903670 INSERT 6979 Main.java ;%000A%0009%0009%0009%0009String%0020bisect%0020=%0020studio.runBise
+KEY 1798089903690 INSERT 7015 Main.java ctComparison();%000A%000A%0009%0009%0009%0009//%0020Exercise%0020eve
+KEY 1798089903710 INSERT 7051 Main.java ry%0020declared%0020button/toggle/slider%0020con
+KEY 1798089903730 INSERT 7087 Main.java trol%0020generically%0020from%0020UiLayout%000A%0009%0009%0009%0009i
+KEY 1798089903750 INSERT 7123 Main.java nt%0020controlsFired%0020=%00200;%000A%0009%0009%0009%0009for%0020(UiBui
+KEY 1798089903770 INSERT 7159 Main.java lderModel.WidgetDef%0020w%0020:%0020studio.uiBui
+KEY 1798089903790 INSERT 7195 Main.java lderModel().widgets())%0020{%000A%0009%0009%0009%0009%0009String
+KEY 1798089903810 INSERT 7231 Main.java %0020act%0020=%0020w.action.isEmpty()%0020?%0020w.id%0020:%0020w
+KEY 1798089903830 INSERT 7267 Main.java .action;%000A%0009%0009%0009%0009%0009if%0020(w.type%0020==%0020UiBuilde
+KEY 1798089903850 INSERT 7303 Main.java rModel.WidgetType.BUTTON)%0020{%000A%0009%0009%0009%0009%0009%0009st
+KEY 1798089903870 INSERT 7339 Main.java udio.activeApp().onControl(act,%0020Bool
+KEY 1798089903890 INSERT 7375 Main.java ean.TRUE);%000A%0009%0009%0009%0009%0009%0009controlsFired++;%000A%0009%0009
+KEY 1798089903910 INSERT 7411 Main.java %0009%0009%0009}%0020else%0020if%0020(w.type%0020==%0020UiBuilderMod
+KEY 1798089903930 INSERT 7447 Main.java el.WidgetType.TOGGLE)%0020{%000A%0009%0009%0009%0009%0009%0009studio
+KEY 1798089903950 INSERT 7483 Main.java .activeApp().onControl(act,%0020Boolean.
+KEY 1798089903970 INSERT 7519 Main.java FALSE);%000A%0009%0009%0009%0009%0009%0009controlsFired++;%000A%0009%0009%0009%0009%0009
+KEY 1798089903990 INSERT 7555 Main.java }%0020else%0020if%0020(w.type%0020==%0020UiBuilderModel.
+KEY 1798089904010 INSERT 7591 Main.java WidgetType.SLIDER)%0020{%000A%0009%0009%0009%0009%0009%0009studio.ac
+KEY 1798089904030 INSERT 7627 Main.java tiveApp().onControl(act,%0020(w.min%0020+%0020w.
+KEY 1798089904050 INSERT 7663 Main.java max)%0020*%00200.5);%000A%0009%0009%0009%0009%0009%0009controlsFired++;%000A
+KEY 1798089904070 INSERT 7699 Main.java %0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009studio.activeApp().
+KEY 1798089904090 INSERT 7735 Main.java step(1.0%0020/%002060.0);%000A%000A%0009%0009%0009%0009//%0020Live%0020Java%0020
+KEY 1798089904110 INSERT 7771 Main.java edit%0020hot-reload%0020test:%0020append%0020a%0020publi
+KEY 1798089904130 INSERT 7807 Main.java c%0020constant%0020to%0020UiLayout.java%0020&%0020recomp
+KEY 1798089904150 INSERT 7843 Main.java ile%000A%0009%0009%0009%0009Map<String,%0020String>%0020edited%0020=
+KEY 1798089904170 INSERT 7879 Main.java %0020new%0020LinkedHashMap<>(headMat.files()
+KEY 1798089904190 INSERT 7915 Main.java );%000A%0009%0009%0009%0009String%0020uiSrc%0020=%0020edited.get("Ui
+KEY 1798089904210 INSERT 7951 Main.java Layout.java");%000A%0009%0009%0009%0009check(uiSrc%0020!=%0020nu
+KEY 1798089904230 INSERT 7987 Main.java ll,%0020"UiLayout.java%0020present%0020in%0020"%0020+%0020pr
+KEY 1798089904250 INSERT 8023 Main.java oj.name());%000A%0009%0009%0009%0009edited.put("UiLayout
+KEY 1798089904270 INSERT 8059 Main.java .java",%0020uiSrc.replace("WIDGET_COUNT%0020
+KEY 1798089904290 INSERT 8095 Main.java =",%0020"HOT_RELOAD_TAG%0020=%0020777;\n\tpublic
+KEY 1798089904310 INSERT 8131 Main.java %0020static%0020final%0020int%0020WIDGET_COUNT%0020="));
+KEY 1798089904330 INSERT 8167 Main.java %000A%0009%0009%0009%0009InMemoryJavaCompiler.CompileRes
+KEY 1798089904350 INSERT 8203 Main.java ult%0020editCr%0020=%0020InMemoryJavaCompiler.co
+KEY 1798089904370 INSERT 8239 Main.java mpile(edited);%000A%0009%0009%0009%0009check(editCr.succ
+KEY 1798089904390 INSERT 8275 Main.java ess(),%0020"Live%0020edit%0020hot-reload%0020failed%0020
+KEY 1798089904410 INSERT 8311 Main.java for%0020"%0020+%0020proj.name()%0020+%0020":%0020"%0020+%0020editCr.
+KEY 1798089904430 INSERT 8347 Main.java firstErrorSummary());%000A%0009%0009%0009%0009Class<?>%0020u
+KEY 1798089904450 INSERT 8383 Main.java iCls%0020=%0020editCr.classLoader().loadClas
+KEY 1798089904470 INSERT 8419 Main.java s("project.UiLayout");%000A%0009%0009%0009%0009check(uiC
+KEY 1798089904490 INSERT 8455 Main.java ls.getField("HOT_RELOAD_TAG").getInt
+KEY 1798089904510 INSERT 8491 Main.java (null)%0020==%0020777,%0020"Hot-reloaded%0020field%0020v
+KEY 1798089904530 INSERT 8527 Main.java erified%0020for%0020"%0020+%0020proj.name());%000A%000A%0009%0009%0009%0009e
+KEY 1798089904550 INSERT 8563 Main.java xtra%0020=%0020"%0020|%0020controls="%0020+%0020controlsFire
+KEY 1798089904570 INSERT 8599 Main.java d%0020+%0020"%0020|%0020hotReload="%0020+%0020editCr.elapsed
+KEY 1798089904590 INSERT 8635 Main.java Ms()%0020+%0020"ms%0020|%0020"%0020+%0020bisect;%000A%0009%0009%0009}%000A%000A%0009%0009%0009Sy
+KEY 1798089904610 INSERT 8671 Main.java stem.out.println("[PASS]%0020Project%0020'"%0020
+KEY 1798089904630 INSERT 8707 Main.java +%0020proj.name()%0020+%0020"'%0020("%0020+%0020projDir.getF
+KEY 1798089904650 INSERT 8743 Main.java ileName()%0020+%0020"):%0020"%000A%0009%0009%0009%0009%0009+%0020builds%0020+%0020"%0020
+KEY 1798089904670 INSERT 8779 Main.java builds,%0020"%0020+%0020replayedCommits%0020+%0020"%0020comm
+KEY 1798089904690 INSERT 8815 Main.java its%0020replayed%0020("%0020+%0020totalEvents%0020+%0020"%0020ev
+KEY 1798089904710 INSERT 8851 Main.java ts)"%0020+%0020extra);%000A%0009%0009}%000A%000A%0009%0009//%00204.%0020Scaffold
+KEY 1798089904730 INSERT 8887 Main.java %0020&%0020verify%0020a%0020fresh%0020blank%0020project%0020via%0020
+KEY 1798089904750 INSERT 8923 Main.java ProjectLoader.createBlankProject%0020+%0020U
+KEY 1798089904770 INSERT 8959 Main.java iBuilderModel%0020codegen%000A%0009%0009Path%0020tmpDir%0020
+KEY 1798089904790 INSERT 8995 Main.java =%0020Files.createTempDirectory("compact
+KEY 1798089904810 INSERT 9031 Main.java ui-blank-test-");%000A%0009%0009try%0020{%000A%0009%0009%0009Project
+KEY 1798089904830 INSERT 9067 Main.java Loader.LoadedProject%0020blank%0020=%0020Project
+KEY 1798089904850 INSERT 9103 Main.java Loader.createBlankProject(tmpDir,%0020"F
+KEY 1798089904870 INSERT 9139 Main.java resh%0020Blank%0020App");%000A%0009%0009%0009InMemoryJavaCom
+KEY 1798089904890 INSERT 9175 Main.java piler.CompileResult%0020cr%0020=%0020InMemoryJav
+KEY 1798089904910 INSERT 9211 Main.java aCompiler.compile(blank.sourceFiles(
+KEY 1798089904930 INSERT 9247 Main.java ));%000A%0009%0009%0009check(cr.success(),%0020"Blank%0020pr
+KEY 1798089904950 INSERT 9283 Main.java oject%0020compiled:%0020"%0020+%0020cr.firstErrorSum
+KEY 1798089904970 INSERT 9319 Main.java mary());%000A%0009%0009%0009StudioApp%0020app%0020=%0020cr.insta
+KEY 1798089904990 INSERT 9355 Main.java ntiateApp(blank.entryClass());%000A%0009%0009%0009St
+KEY 1798089905010 INSERT 9391 Main.java udioContext%0020ctx%0020=%0020new%0020StudioContext(
+KEY 1798089905030 INSERT 9427 Main.java blank.dir(),%002042L);%000A%0009%0009%0009app.init(ctx);
+KEY 1798089905050 INSERT 9463 Main.java %000A%0009%0009%0009app.onControl("ping",%0020Boolean.TR
+KEY 1798089905070 INSERT 9499 Main.java UE);%000A%0009%0009%0009for%0020(int%0020t%0020=%00200;%0020t%0020<%002030;%0020t++)
+KEY 1798089905090 INSERT 9535 Main.java %0020app.step(1.0%0020/%002060.0);%000A%0009%0009%0009app.render
+KEY 1798089905110 INSERT 9571 Main.java (sg,%0020360,%0020200);%000A%0009%0009%0009check(app.metric(
+KEY 1798089905130 INSERT 9607 Main.java "pings")%0020==%00201.0%0020&&%0020app.metric("ticks
+KEY 1798089905150 INSERT 9643 Main.java ")%0020==%002030.0,%0020"Blank%0020project%0020stepped%0020&
+KEY 1798089905170 INSERT 9679 Main.java %0020handled%0020control");%000A%0009%0009%0009app.dispose()
+KEY 1798089905190 INSERT 9715 Main.java ;%000A%000A%0009%0009%0009UiBuilderModel%0020ui%0020=%0020new%0020UiBuil
+KEY 1798089905210 INSERT 9751 Main.java derModel();%000A%0009%0009%0009KeystrokeRecorder%0020rec
+KEY 1798089905230 INSERT 9787 Main.java %0020=%0020new%0020KeystrokeRecorder();%000A%0009%0009%0009rec.s
+KEY 1798089905250 INSERT 9823 Main.java tart();%000A%0009%0009%0009ui.attachRecorder(rec);%000A%0009
+KEY 1798089905270 INSERT 9859 Main.java %0009%0009UiBuilderModel.WidgetDef%0020w%0020=%0020ui.ad
+KEY 1798089905290 INSERT 9895 Main.java dWidget(UiBuilderModel.WidgetType.BU
+KEY 1798089905310 INSERT 9931 Main.java TTON);%000A%0009%0009%0009ui.moveWidget(w.id,%002032,%002048
+KEY 1798089905330 INSERT 9967 Main.java );%000A%0009%0009%0009ui.resizeWidget(w.id,%002096,%002024);
+KEY 1798089905350 INSERT 10003 Main.java %000A%0009%0009%0009ui.renameWidget(w.id,%0020"btn_go",%0020
+KEY 1798089905370 INSERT 10039 Main.java "GO");%000A%0009%0009%0009String%0020gen%0020=%0020ui.generateJa
+KEY 1798089905390 INSERT 10075 Main.java vaSource();%000A%0009%0009%0009check(gen.contains("\
+KEY 1798089905410 INSERT 10111 Main.java tpublic%0020static%0020final%0020String%0020WINDOW_T
+KEY 1798089905430 INSERT 10147 Main.java ITLE")%0020&&%0020!gen.contains("\n%0020%0020%0020%0020"),%0020"
+KEY 1798089905450 INSERT 10183 Main.java UiBuilderModel%0020emits%0020tab%0020indentation
+KEY 1798089905470 INSERT 10219 Main.java ");%000A%0009%0009%0009check(InMemoryJavaCompiler.co
+KEY 1798089905490 INSERT 10255 Main.java mpile(Map.of("UiLayout.java",%0020gen)).
+KEY 1798089905510 INSERT 10291 Main.java success(),%0020"UiBuilderModel%0020generated
+KEY 1798089905530 INSERT 10327 Main.java %0020UiLayout.java%0020compiled");%000A%0009%0009%0009System
+KEY 1798089905550 INSERT 10363 Main.java .out.println("[PASS]%0020Blank%0020project%0020s
+KEY 1798089905570 INSERT 10399 Main.java caffold%0020&%0020UiBuilderModel%0020tab-indente
+KEY 1798089905590 INSERT 10435 Main.java d%0020codegen%0020verified%0020("%0020+%0020rec.count()%0020
+KEY 1798089905610 INSERT 10471 Main.java +%0020"%0020deltas)");%000A%0009%0009}%0020finally%0020{%000A%0009%0009%0009dele
+KEY 1798089905630 INSERT 10507 Main.java teRecursive(tmpDir);%000A%0009%0009}%000A%000A%0009%0009//%00205.%0020Co
+KEY 1798089905650 INSERT 10543 Main.java re%0020CompactUi%0020regression%0020tests:%0020TreeV
+KEY 1798089905670 INSERT 10579 Main.java iew%0020selection/scroll/keys%0020&%0020DockDesk
+KEY 1798089905690 INSERT 10615 Main.java top%0020magnetic%0020docking%000A%0009%0009verifyTreeVie
+KEY 1798089905710 INSERT 10651 Main.java wInteractions();%000A%0009%0009verifyMagneticDoc
+KEY 1798089905730 INSERT 10687 Main.java king();%000A%0009%0009verifyAudioMixerScoring(wo
+KEY 1798089905750 INSERT 10723 Main.java rkspaceRoot);%000A%000A%0009%0009sg.dispose();%000A%0009%0009Sys
+KEY 1798089905770 INSERT 10759 Main.java tem.out.println("===%0020ALL%0020GENERIC%0020VER
+KEY 1798089905790 INSERT 10795 Main.java IFICATION%0020SUITES%0020PASSED%0020100%0025%0020===");%000A
+KEY 1798089905810 INSERT 10831 Main.java %0009}%000A%000A%0009private%0020static%0020void%0020verifyTreeV
+KEY 1798089905830 INSERT 10867 Main.java iewInteractions()%0020{%000A%0009%0009List<String>%0020a
+KEY 1798089905850 INSERT 10903 Main.java ctivated%0020=%0020new%0020ArrayList<>();%000A%0009%0009Comp
+KEY 1798089905870 INSERT 10939 Main.java actUi.TreeView<String>%0020tv%0020=%0020CompactU
+KEY 1798089905890 INSERT 10975 Main.java i.treeView(null);%000A%0009%0009tv.onActivate(n%0020
+KEY 1798089905910 INSERT 11011 Main.java ->%0020{%0020if%0020(n.value%0020!=%0020null)%0020activated.
+KEY 1798089905930 INSERT 11047 Main.java add(n.value);%0020});%000A%000A%0009%0009CompactUi.TreeN
+KEY 1798089905950 INSERT 11083 Main.java ode<String>%0020f1%0020=%0020CompactUi.node("fol
+KEY 1798089905970 INSERT 11119 Main.java derA/",%0020null);%000A%0009%0009f1.add(CompactUi.no
+KEY 1798089905990 INSERT 11155 Main.java de("a1.java",%0020"folderA/a1.java"));%000A%0009
+KEY 1798089906010 INSERT 11191 Main.java %0009f1.add(CompactUi.node("a2.java",%0020"f
+KEY 1798089906030 INSERT 11227 Main.java olderA/a2.java"));%000A%0009%0009f1.add(CompactU
+KEY 1798089906050 INSERT 11263 Main.java i.node("a3.java",%0020"folderA/a3.java")
+KEY 1798089906070 INSERT 11299 Main.java );%000A%0009%0009f1.add(CompactUi.node("a4.java"
+KEY 1798089906090 INSERT 11335 Main.java ,%0020"folderA/a4.java"));%000A%0009%0009CompactUi.T
+KEY 1798089906110 INSERT 11371 Main.java reeNode<String>%0020f2%0020=%0020CompactUi.node(
+KEY 1798089906130 INSERT 11407 Main.java "folderB/",%0020null);%000A%0009%0009f2.add(CompactU
+KEY 1798089906150 INSERT 11443 Main.java i.node("b1.java",%0020"folderB/b1.java")
+KEY 1798089906170 INSERT 11479 Main.java );%000A%0009%0009f2.add(CompactUi.node("b2.java"
+KEY 1798089906190 INSERT 11515 Main.java ,%0020"folderB/b2.java"));%000A%0009%0009f2.add(Comp
+KEY 1798089906210 INSERT 11551 Main.java actUi.node("b3.java",%0020"folderB/b3.ja
+KEY 1798089906230 INSERT 11587 Main.java va"));%000A%0009%0009f2.add(CompactUi.node("b4.j
+KEY 1798089906250 INSERT 11623 Main.java ava",%0020"folderB/b4.java"));%000A%0009%0009tv.root
+KEY 1798089906270 INSERT 11659 Main.java s(List.of(f1,%0020f2)).expandAll();%000A%000A%0009%0009J
+KEY 1798089906290 INSERT 11695 Main.java Panel%0020host%0020=%0020new%0020JPanel(new%0020BorderLa
+KEY 1798089906310 INSERT 11731 Main.java yout());%000A%0009%0009host.setSize(200,%002080);%000A%0009%0009
+KEY 1798089906330 INSERT 11767 Main.java host.add(tv,%0020BorderLayout.CENTER);%000A%0009
+KEY 1798089906350 INSERT 11803 Main.java %0009CompactUi.layoutTree(host);%000A%000A%0009%0009chec
+KEY 1798089906370 INSERT 11839 Main.java k(tv.visibleCount()%0020==%002010,%0020"TreeView
+KEY 1798089906390 INSERT 11875 Main.java %0020should%0020have%002010%0020visible%0020rows");%000A%0009%0009ch
+KEY 1798089906410 INSERT 11911 Main.java eck(tv.widget().getPreferredSize().h
+KEY 1798089906430 INSERT 11947 Main.java eight%0020>=%002010%0020*%0020CompactUi.TreeView.ROW
+KEY 1798089906450 INSERT 11983 Main.java _H,%0020"TreeView%0020rows%0020height%0020accommodat
+KEY 1798089906470 INSERT 12019 Main.java es%0020all%0020rows");%000A%000A%0009%0009//%0020Click%0020every%0020sin
+KEY 1798089906490 INSERT 12055 Main.java gle%0020row%00200..9%0020and%0020verify%0020selection%0020ch
+KEY 1798089906510 INSERT 12091 Main.java anges%0020accurately%000A%0009%0009for%0020(int%0020row%0020=%00200;
+KEY 1798089906530 INSERT 12127 Main.java %0020row%0020<%002010;%0020row++)%0020{%000A%0009%0009%0009int%0020y%0020=%0020row%0020*
+KEY 1798089906550 INSERT 12163 Main.java %0020CompactUi.TreeView.ROW_H%0020+%00206;%000A%0009%0009%0009tv
+KEY 1798089906570 INSERT 12199 Main.java .clickAt(48,%0020y,%00201);%000A%0009%0009%0009check(tv.sele
+KEY 1798089906590 INSERT 12235 Main.java ctedRow()%0020==%0020row,%0020"TreeView%0020click%0020ro
+KEY 1798089906610 INSERT 12271 Main.java w%0020"%0020+%0020row%0020+%0020"%0020selectedRow="%0020+%0020tv.sel
+KEY 1798089906630 INSERT 12307 Main.java ectedRow());%000A%0009%0009}%000A%000A%0009%0009//%0020Click%0020collaps
+KEY 1798089906650 INSERT 12343 Main.java e%0020marker%0020on%0020folderA%0020(row%00200)%000A%0009%0009tv.cli
+KEY 1798089906670 INSERT 12379 Main.java ckAt(6,%00206,%00201);%000A%0009%0009check(!f1.expanded(
+KEY 1798089906690 INSERT 12415 Main.java )%0020&&%0020tv.visibleCount()%0020==%00206,%0020"TreeVi
+KEY 1798089906710 INSERT 12451 Main.java ew%0020folder%0020collapse%0020reduced%0020visible%0020r
+KEY 1798089906730 INSERT 12487 Main.java ows%0020to%00206");%000A%000A%0009%0009//%0020Double-click%0020folde
+KEY 1798089906750 INSERT 12523 Main.java rA%0020to%0020re-expand%000A%0009%0009tv.clickAt(48,%00206,%0020
+KEY 1798089906770 INSERT 12559 Main.java 2);%000A%0009%0009check(f1.expanded()%0020&&%0020tv.visi
+KEY 1798089906790 INSERT 12595 Main.java bleCount()%0020==%002010,%0020"TreeView%0020folder%0020d
+KEY 1798089906810 INSERT 12631 Main.java ouble-click%0020re-expanded%0020to%002010%0020rows")
+KEY 1798089906830 INSERT 12667 Main.java ;%000A%000A%0009%0009//%0020Double-click%0020leaf%0020at%0020row%00203%0020(
+KEY 1798089906850 INSERT 12703 Main.java folderA/a3.java)%000A%0009%0009tv.clickAt(48,%00203%0020
+KEY 1798089906870 INSERT 12739 Main.java *%0020CompactUi.TreeView.ROW_H%0020+%00206,%00202);%000A
+KEY 1798089906890 INSERT 12775 Main.java %0009%0009check(activated.contains("folderA/
+KEY 1798089906910 INSERT 12811 Main.java a3.java"),%0020"TreeView%0020double-click%0020ac
+KEY 1798089906930 INSERT 12847 Main.java tivated%0020leaf%0020folderA/a3.java");%000A%000A%0009%0009/
+KEY 1798089906950 INSERT 12883 Main.java /%0020Scroll%0020viewport%0020down%0020and%0020click%0020row
+KEY 1798089906970 INSERT 12919 Main.java %00208%0020(folderB/b3.java)%000A%0009%0009tv.scrollToY(
+KEY 1798089906990 INSERT 12955 Main.java 4%0020*%0020CompactUi.TreeView.ROW_H);%000A%0009%0009tv.
+KEY 1798089907010 INSERT 12991 Main.java clickAt(48,%00208%0020*%0020CompactUi.TreeView.R
+KEY 1798089907030 INSERT 13027 Main.java OW_H%0020+%00206,%00201);%000A%0009%0009check(tv.selectedRow
+KEY 1798089907050 INSERT 13063 Main.java ()%0020==%00208%0020&&%0020"folderB/b3.java".equals(
+KEY 1798089907070 INSERT 13099 Main.java tv.selectedValue()),%0020"TreeView%0020scrol
+KEY 1798089907090 INSERT 13135 Main.java led%0020click%0020selected%0020row%00208");%000A%000A%0009%0009//%0020Ke
+KEY 1798089907110 INSERT 13171 Main.java yboard%0020navigation:%0020Down%0020->%0020row%00209,%0020Up
+KEY 1798089907130 INSERT 13207 Main.java %0020->%0020row%00208,%0020Enter%0020->%0020activates%0020folder
+KEY 1798089907150 INSERT 13243 Main.java B/b3.java%000A%0009%0009tv.pressKey(KeyEvent.VK_
+KEY 1798089907170 INSERT 13279 Main.java DOWN);%000A%0009%0009check(tv.selectedRow()%0020==%00209
+KEY 1798089907190 INSERT 13315 Main.java ,%0020"TreeView%0020VK_DOWN%0020moved%0020to%0020row%00209")
+KEY 1798089907210 INSERT 13351 Main.java ;%000A%0009%0009tv.pressKey(KeyEvent.VK_UP);%000A%0009%0009c
+KEY 1798089907230 INSERT 13387 Main.java heck(tv.selectedRow()%0020==%00208,%0020"TreeVie
+KEY 1798089907250 INSERT 13423 Main.java w%0020VK_UP%0020moved%0020to%0020row%00208");%000A%0009%0009tv.press
+KEY 1798089907270 INSERT 13459 Main.java Key(KeyEvent.VK_ENTER);%000A%0009%0009check(acti
+KEY 1798089907290 INSERT 13495 Main.java vated.contains("folderB/b3.java"),%0020"
+KEY 1798089907310 INSERT 13531 Main.java TreeView%0020VK_ENTER%0020activated%0020row%00208");
+KEY 1798089907330 INSERT 13567 Main.java %000A%0009%0009System.out.println("[PASS]%0020Compac
+KEY 1798089907350 INSERT 13603 Main.java tUi.TreeView%0020multi-row%0020selection,%0020fo
+KEY 1798089907370 INSERT 13639 Main.java lder%0020expand/collapse,%0020scroll-click%0020&
+KEY 1798089907390 INSERT 13675 Main.java %0020keyboard%0020navigation%0020verified");%000A%0009}%000A
+KEY 1798089907410 INSERT 13711 Main.java %000A%0009private%0020static%0020void%0020verifyMagnetic
+KEY 1798089907430 INSERT 13747 Main.java Docking()%0020{%000A%0009%0009CompactUi.DockDesktop%0020
+KEY 1798089907450 INSERT 13783 Main.java desktop%0020=%0020CompactUi.dockDesktop();%000A%0009
+KEY 1798089907470 INSERT 13819 Main.java %0009desktop.setSize(600,%0020400);%000A%0009%0009Compac
+KEY 1798089907490 INSERT 13855 Main.java tUi.DockPanel%0020p1%0020=%0020desktop.addPanel(
+KEY 1798089907510 INSERT 13891 Main.java "p1",%0020"PRIMARY",%002040,%002040,%0020200,%0020100,%0020t
+KEY 1798089907530 INSERT 13927 Main.java rue);%000A%0009%0009CompactUi.DockPanel%0020p2%0020=%0020des
+KEY 1798089907550 INSERT 13963 Main.java ktop.addPanel("p2",%0020"PANEL%00202",%0020300,%0020
+KEY 1798089907570 INSERT 13999 Main.java 220,%0020200,%002080,%0020false);%000A%0009%0009CompactUi.Do
+KEY 1798089907590 INSERT 14035 Main.java ckPanel%0020p3%0020=%0020desktop.addPanel("p3",%0020
+KEY 1798089907610 INSERT 14071 Main.java "PANEL%00203",%002040,%0020260,%0020160,%0020180,%0020false)
+KEY 1798089907630 INSERT 14107 Main.java ;%000A%000A%0009%0009//%0020Drag%0020p2%0020within%0020SNAP_DIST%0020of%0020
+KEY 1798089907650 INSERT 14143 Main.java p1%0020bottom%0020edge%0020(40,%0020140)%0020->%0020snaps%0020fl
+KEY 1798089907670 INSERT 14179 Main.java ush%0020&%0020docks%000A%0009%0009desktop.beginDrag(p2,%0020
+KEY 1798089907690 INSERT 14215 Main.java 310,%0020228);%000A%0009%0009desktop.dragTo(p2,%002056,%0020
+KEY 1798089907710 INSERT 14251 Main.java 155);%0020//%0020raw%0020target%0020(46,%0020147),%0020withi
+KEY 1798089907730 INSERT 14287 Main.java n%002012px%0020of%0020(40,%0020140)%000A%0009%0009desktop.endDra
+KEY 1798089907750 INSERT 14323 Main.java g(p2);%000A%0009%0009check(p2.panelX()%0020==%002040%0020&&%0020
+KEY 1798089907770 INSERT 14359 Main.java p2.panelY()%0020==%0020140%0020&&%0020p2.leader()%0020==
+KEY 1798089907790 INSERT 14395 Main.java %0020p1,%000A%0009%0009%0009%0009"p2%0020magnetically%0020snapped%0020be
+KEY 1798089907810 INSERT 14431 Main.java low%0020p1:%0020("%0020+%0020p2.panelX()%0020+%0020","%0020+%0020p2.
+KEY 1798089907830 INSERT 14467 Main.java panelY()%0020+%0020")%0020leader="%0020+%0020p2.leader()
+KEY 1798089907850 INSERT 14503 Main.java );%000A%000A%0009%0009//%0020Drag%0020p3%0020within%0020SNAP_DIST%0020of
+KEY 1798089907870 INSERT 14539 Main.java %0020p1%0020right%0020edge%0020(240,%002040)%0020->%0020snaps%0020fl
+KEY 1798089907890 INSERT 14575 Main.java ush%0020&%0020docks%000A%0009%0009desktop.beginDrag(p3,%0020
+KEY 1798089907910 INSERT 14611 Main.java 50,%0020268);%000A%0009%0009desktop.dragTo(p3,%0020256,%0020
+KEY 1798089907930 INSERT 14647 Main.java 53);%0020//%0020raw%0020target%0020(246,%002045),%0020within
+KEY 1798089907950 INSERT 14683 Main.java %002012px%0020of%0020(240,%002040)%000A%0009%0009desktop.endDrag
+KEY 1798089907970 INSERT 14719 Main.java (p3);%000A%0009%0009check(p3.panelX()%0020==%0020240%0020&&%0020
+KEY 1798089907990 INSERT 14755 Main.java p3.panelY()%0020==%002040%0020&&%0020p3.leader()%0020==%0020
+KEY 1798089908010 INSERT 14791 Main.java p1,%000A%0009%0009%0009%0009"p3%0020magnetically%0020snapped%0020rig
+KEY 1798089908030 INSERT 14827 Main.java ht%0020of%0020p1:%0020("%0020+%0020p3.panelX()%0020+%0020","%0020+%0020p
+KEY 1798089908050 INSERT 14863 Main.java 3.panelY()%0020+%0020")%0020leader="%0020+%0020p3.leader
+KEY 1798089908070 INSERT 14899 Main.java ());%000A%000A%0009%0009//%0020Drag%0020primary%0020panel%0020p1%0020by%0020
+KEY 1798089908090 INSERT 14935 Main.java (+30,%0020+25)%0020->%0020entire%0020docked%0020cluster%0020
+KEY 1798089908110 INSERT 14971 Main.java moves%0020together%000A%0009%0009desktop.beginDrag(p
+KEY 1798089908130 INSERT 15007 Main.java 1,%002050,%002048);%000A%0009%0009desktop.dragTo(p1,%002080,
+KEY 1798089908150 INSERT 15043 Main.java %002073);%000A%0009%0009desktop.endDrag(p1);%000A%0009%0009check
+KEY 1798089908170 INSERT 15079 Main.java (p1.panelX()%0020==%002070%0020&&%0020p1.panelY()%0020==
+KEY 1798089908190 INSERT 15115 Main.java %002065,%0020"Primary%0020p1%0020moved%0020to%0020(70,65)");
+KEY 1798089908210 INSERT 15151 Main.java %000A%0009%0009check(p2.panelX()%0020==%002070%0020&&%0020p2.pan
+KEY 1798089908230 INSERT 15187 Main.java elY()%0020==%0020165,%0020"Docked%0020follower%0020p2%0020mo
+KEY 1798089908250 INSERT 15223 Main.java ved%0020with%0020p1%0020to%0020(70,165)");%000A%0009%0009check(p
+KEY 1798089908270 INSERT 15259 Main.java 3.panelX()%0020==%0020270%0020&&%0020p3.panelY()%0020==%0020
+KEY 1798089908290 INSERT 15295 Main.java 65,%0020"Docked%0020follower%0020p3%0020moved%0020with%0020p
+KEY 1798089908310 INSERT 15331 Main.java 1%0020to%0020(270,65)");%000A%000A%0009%0009//%0020Pull%0020secondar
+KEY 1798089908330 INSERT 15367 Main.java y%0020panel%0020p2%0020far%0020past%0020SNAP_DIST%0020->%0020det
+KEY 1798089908350 INSERT 15403 Main.java aches%0020cleanly%0020without%0020moving%0020p1%0020or%0020p
+KEY 1798089908370 INSERT 15439 Main.java 3%000A%0009%0009desktop.beginDrag(p2,%002080,%0020173);%000A
+KEY 1798089908390 INSERT 15475 Main.java %0009%0009desktop.dragTo(p2,%0020180,%0020308);%000A%0009%0009de
+KEY 1798089908410 INSERT 15511 Main.java sktop.endDrag(p2);%000A%0009%0009check(p2.leader
+KEY 1798089908430 INSERT 15547 Main.java ()%0020==%0020null%0020&&%0020p2.panelX()%0020==%0020170%0020&&%0020
+KEY 1798089908450 INSERT 15583 Main.java p2.panelY()%0020==%0020300,%000A%0009%0009%0009%0009"Secondary%0020p
+KEY 1798089908470 INSERT 15619 Main.java 2%0020detached%0020cleanly%0020past%0020snap%0020thresho
+KEY 1798089908490 INSERT 15655 Main.java ld:%0020("%0020+%0020p2.panelX()%0020+%0020","%0020+%0020p2.pane
+KEY 1798089908510 INSERT 15691 Main.java lY()%0020+%0020")%0020leader="%0020+%0020p2.leader());%000A%000A
+KEY 1798089908530 INSERT 15727 Main.java %0009%0009//%0020Re-dock%0020p2%0020magnetically%0020below%0020p
+KEY 1798089908550 INSERT 15763 Main.java 3%0020(bottom%0020edge%0020y=245,%0020left%0020x=270)%000A%0009%0009
+KEY 1798089908570 INSERT 15799 Main.java desktop.beginDrag(p2,%0020180,%0020308);%000A%0009%0009d
+KEY 1798089908590 INSERT 15835 Main.java esktop.dragTo(p2,%0020284,%0020257);%0020//%0020raw%0020
+KEY 1798089908610 INSERT 15871 Main.java (274,%0020249),%0020within%002012px%0020of%0020(270,%0020245
+KEY 1798089908630 INSERT 15907 Main.java )%000A%0009%0009desktop.endDrag(p2);%000A%0009%0009check(p2.
+KEY 1798089908650 INSERT 15943 Main.java panelX()%0020==%0020270%0020&&%0020p2.panelY()%0020==%002024
+KEY 1798089908670 INSERT 15979 Main.java 5%0020&&%0020p2.leader()%0020==%0020p1,%000A%0009%0009%0009%0009"Seconda
+KEY 1798089908690 INSERT 16015 Main.java ry%0020p2%0020re-docked%0020magnetically%0020below%0020p
+KEY 1798089908710 INSERT 16051 Main.java 3:%0020("%0020+%0020p2.panelX()%0020+%0020","%0020+%0020p2.panel
+KEY 1798089908730 INSERT 16087 Main.java Y()%0020+%0020")");%000A%0009%0009check(p1.panelX()%0020==%00207
+KEY 1798089908750 INSERT 16123 Main.java 0%0020&&%0020p1.panelY()%0020==%002065%0020&&%0020p3.panelX(
+KEY 1798089908770 INSERT 16159 Main.java )%0020==%0020270%0020&&%0020p3.panelY()%0020==%002065,%0020"Clus
+KEY 1798089908790 INSERT 16195 Main.java ter%0020stayed%0020put%0020when%0020p2%0020detached");%000A%000A
+KEY 1798089908810 INSERT 16231 Main.java %0009%0009//%0020Visibility%0020toggle%000A%0009%0009desktop.tog
+KEY 1798089908830 INSERT 16267 Main.java glePanel("p2");%000A%0009%0009check(!p2.isVisibl
+KEY 1798089908850 INSERT 16303 Main.java e(),%0020"togglePanel%0020hid%0020p2");%000A%0009%0009deskto
+KEY 1798089908870 INSERT 16339 Main.java p.togglePanel("p2");%000A%0009%0009check(p2.isVi
+KEY 1798089908890 INSERT 16375 Main.java sible(),%0020"togglePanel%0020showed%0020p2");%000A%0009
+KEY 1798089908910 INSERT 16411 Main.java %0009System.out.println("[PASS]%0020CompactU
+KEY 1798089908930 INSERT 16447 Main.java i.DockDesktop%0020magnetic%0020edge%0020snapping
+KEY 1798089908950 INSERT 16483 Main.java ,%0020cluster%0020group%0020movement,%0020detach/re-
+KEY 1798089908970 INSERT 16519 Main.java dock%0020&%0020toggle%0020verified");%000A%0009}%000A%000A%0009priva
+KEY 1798089908990 INSERT 16555 Main.java te%0020static%0020void%0020verifyAudioMixerScori
+KEY 1798089909010 INSERT 16591 Main.java ng(Path%0020workspaceRoot)%0020throws%0020Except
+KEY 1798089909030 INSERT 16627 Main.java ion%0020{%000A%0009%0009int%0020checkedAudioProjects%0020=%00200
+KEY 1798089909050 INSERT 16663 Main.java ;%000A%0009%0009for%0020(Path%0020projDir%0020:%0020ProjectLoade
+KEY 1798089909070 INSERT 16699 Main.java r.discoverProjects(workspaceRoot))%0020{
+KEY 1798089909090 INSERT 16735 Main.java %000A%0009%0009%0009if%0020(projDir.equals(workspaceRoot
+KEY 1798089909110 INSERT 16771 Main.java ))%0020continue;%000A%0009%0009%0009ProjectLoader.Loaded
+KEY 1798089909130 INSERT 16807 Main.java Project%0020proj%0020=%0020ProjectLoader.load(pr
+KEY 1798089909150 INSERT 16843 Main.java ojDir);%000A%0009%0009%0009DagEngine.MaterializedSta
+KEY 1798089909170 INSERT 16879 Main.java te%0020mat%0020=%0020DagEngine.materialize(proj.
+KEY 1798089909190 INSERT 16915 Main.java repo(),%0020proj.repo().headFeatureId(),
+KEY 1798089909210 INSERT 16951 Main.java %0020DagEngine.Mode.FIX_AWARE);%000A%0009%0009%0009InMem
+KEY 1798089909230 INSERT 16987 Main.java oryJavaCompiler.CompileResult%0020cr%0020=%0020I
+KEY 1798089909250 INSERT 17023 Main.java nMemoryJavaCompiler.compile(mat.file
+KEY 1798089909270 INSERT 17059 Main.java s());%000A%0009%0009%0009check(cr.success(),%0020"Audio/
+KEY 1798089909290 INSERT 17095 Main.java view%0020check%0020compile%0020failed%0020for%0020"%0020+%0020pr
+KEY 1798089909310 INSERT 17131 Main.java oj.name());%000A%0009%0009%0009StudioApp%0020app%0020=%0020cr.in
+KEY 1798089909330 INSERT 17167 Main.java stantiateApp(proj.entryClass());%000A%0009%0009%0009
+KEY 1798089909350 INSERT 17203 Main.java app.init(new%0020StudioContext(proj.dir(
+KEY 1798089909370 INSERT 17239 Main.java ),%00201337L));%000A%0009%0009%0009JComponent%0020view%0020=%0020app
+KEY 1798089909390 INSERT 17275 Main.java .createView();%000A%0009%0009%0009if%0020(view%0020instanceo
+KEY 1798089909410 INSERT 17311 Main.java f%0020CompactUi.DockDesktop%0020dd)%0020{%000A%0009%0009%0009%0009ch
+KEY 1798089909430 INSERT 17347 Main.java eck(dd.panels().size()%0020>=%00203,%0020"Dockab
+KEY 1798089909450 INSERT 17383 Main.java le%0020app%0020"%0020+%0020proj.name()%0020+%0020"%0020exposes%0020>
+KEY 1798089909470 INSERT 17419 Main.java =%00203%0020dockable%0020panels");%000A%0009%0009%0009}%000A%0009%0009%0009app.d
+KEY 1798089909490 INSERT 17455 Main.java ispose();%000A%0009%0009%0009try%0020{%000A%0009%0009%0009%0009Class<?>%0020audi
+KEY 1798089909510 INSERT 17491 Main.java oCls%0020=%0020cr.classLoader().loadClass("p
+KEY 1798089909530 INSERT 17527 Main.java roject.SynthAudio");%000A%0009%0009%0009%0009Method%0020scor
+KEY 1798089909550 INSERT 17563 Main.java e%0020=%0020audioCls.getMethod("scoreMixerIn
+KEY 1798089909570 INSERT 17599 Main.java fo",%0020String.class,%0020String.class);%000A%0009%0009
+KEY 1798089909590 INSERT 17635 Main.java %0009%0009int%0020pulseScore%0020=%0020(Integer)%0020score.i
+KEY 1798089909610 INSERT 17671 Main.java nvoke(null,%0020"PulseAudio%0020Mixer",%0020"Pul
+KEY 1798089909630 INSERT 17707 Main.java seAudio%0020Sound%0020Server");%000A%0009%0009%0009%0009int%0020defS
+KEY 1798089909650 INSERT 17743 Main.java core%0020=%0020(Integer)%0020score.invoke(null,%0020
+KEY 1798089909670 INSERT 17779 Main.java "default%0020[default]",%0020"Direct%0020Audio%0020D
+KEY 1798089909690 INSERT 17815 Main.java evice:%0020default");%000A%0009%0009%0009%0009int%0020hwScore%0020=%0020
+KEY 1798089909710 INSERT 17851 Main.java (Integer)%0020score.invoke(null,%0020"Card0%0020
+KEY 1798089909730 INSERT 17887 Main.java [plughw:0,0]",%0020"Direct%0020Audio%0020Device:
+KEY 1798089909750 INSERT 17923 Main.java %0020HDA%0020Intel");%000A%0009%0009%0009%0009int%0020portScore%0020=%0020(I
+KEY 1798089909770 INSERT 17959 Main.java nteger)%0020score.invoke(null,%0020"Port%0020PCH
+KEY 1798089909790 INSERT 17995 Main.java %0020[hw:0]",%0020"Port%0020Mixer");%000A%0009%0009%0009%0009check(p
+KEY 1798089909810 INSERT 18031 Main.java ulseScore%0020>%0020hwScore%0020&&%0020defScore%0020>%0020hw
+KEY 1798089909830 INSERT 18067 Main.java Score%0020&&%0020hwScore%0020>%0020portScore,%000A%0009%0009%0009%0009%0009%0009
+KEY 1798089909850 INSERT 18103 Main.java "Mixer%0020scoring%0020must%0020prefer%0020OS%0020softwa
+KEY 1798089909870 INSERT 18139 Main.java re/default%0020mixer%0020over%0020raw%0020hw:%0020device
+KEY 1798089909890 INSERT 18175 Main.java ");%000A%0009%0009%0009%0009checkedAudioProjects++;%000A%0009%0009%0009}
+KEY 1798089909910 INSERT 18211 Main.java %0020catch%0020(ClassNotFoundException%0020ignor
+KEY 1798089909930 INSERT 18247 Main.java ed)%0020{%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009check(checkedAudioP
+KEY 1798089909950 INSERT 18283 Main.java rojects%0020>=%00201,%0020"Verified%0020OS%0020system%0020mi
+KEY 1798089909970 INSERT 18319 Main.java xer%0020preference%0020on%0020at%0020least%00201%0020audio%0020p
+KEY 1798089909990 INSERT 18355 Main.java roject");%000A%0009%0009System.out.println("[PAS
+KEY 1798089910010 INSERT 18391 Main.java S]%0020Audio%0020system-mixer%0020preference%0020(Pu
+KEY 1798089910030 INSERT 18427 Main.java lse/PipeWire/default%0020>%0020hw:/DirectAud
+KEY 1798089910050 INSERT 18463 Main.java io)%0020&%0020DockDesktop%0020view%0020verified
+COMMIT_END

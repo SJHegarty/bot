@@ -1,0 +1,54 @@
+FORMAT 1
+FIX n20
+TARGET n18
+SUMMARY fix/studio-dock-test-determinism
+CREATED 1798166326080
+COMMIT_BEGIN c-n20 1798166326080 the-moon Single-target-set%0020DockDesktop%0020dispatch:%0020mouse%0020press%0020locks%0020exactly%0020one%0020interaction%0020(interactive%0020child%0020control,%0020docked%0020wall%0020/%0020free%0020edge%0020resize,%0020or%0020title-bar%0020cluster%0020move);%0020child%0020controls%0020keep%0020their%0020drags,%0020docked%0020walls%0020resize%0020as%0020one%0020seam%0020from%0020press-time%0020snapshots,%0020and%0020cluster%0020moves%0020translate%0020only%0020the%0020locked%0020set
+PATCH_BEGIN Main.java
+HUNK_BEGIN 772 2 772 6
+CB %0009%0009javax.swing.SwingUtilities.invokeAndWait(studio::buildStudioUi);
+CB %0009%0009JPanel%0020root%0020=%0020studio.buildStudioUi();
+RM %0009%0009root.setSize(1300,%0020800);
+RM %0009%0009CompactUi.layoutTree(root);
+AD %0009%0009//%0020Lay%0020out%0020on%0020the%0020EDT%0020and%0020drain%0020pending%0020resize%0020events%0020so%0020the%0020arrangement%0020is%0020settled%0020deterministically.
+AD %0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{
+AD %0009%0009%0009root.setSize(1300,%0020800);
+AD %0009%0009%0009CompactUi.layoutTree(root);
+AD %0009%0009});
+AD %0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{%0020});
+CA ~
+CA %0009%0009//%00201.%0020The%0020shell%0020is%0020a%0020CompactUi.DockDesktop%0020hosting%0020the%0020studio%0020panes%0020as%0020DockPanels.
+HUNK_END
+HUNK_BEGIN 879 2 883 6
+CB ~
+CB %0009%0009//%00205.%0020Desktop%0020resize%0020keeps%0020the%0020arrangement%0020filling%0020the%0020window.
+RM %0009%0009root.setSize(1500,%0020900);
+RM %0009%0009CompactUi.layoutTree(root);
+AD %0009%0009int%0020explorerBeforeScale%0020=%0020explorer.panelW();
+AD %0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{
+AD %0009%0009%0009root.setSize(1500,%0020900);
+AD %0009%0009%0009CompactUi.layoutTree(root);
+AD %0009%0009});
+AD %0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{%0020});
+CA %0009%0009check(desktop.getWidth()%0020==%00201500%0020&&%0020desktop.getHeight()%0020==%0020900,%0020"DockDesktop%0020follows%0020the%0020studio%0020root%0020size");
+CA %0009%0009check(toolbar.panelW()%0020==%00201500,%0020"Toolbar%0020follows%0020the%0020desktop%0020width%0020after%0020resize");
+HUNK_END
+HUNK_BEGIN 883 2 891 3
+CB %0009%0009check(desktop.getWidth()%0020==%00201500%0020&&%0020desktop.getHeight()%0020==%0020900,%0020"DockDesktop%0020follows%0020the%0020studio%0020root%0020size");
+CB %0009%0009check(toolbar.panelW()%0020==%00201500,%0020"Toolbar%0020follows%0020the%0020desktop%0020width%0020after%0020resize");
+RM %0009%0009check(Math.abs(explorer.panelW()%0020-%0020Math.round(268%0020*%00201500%0020/%00201300.0))%0020<=%00202,
+RM %0009%0009%0009%0009"Explorer%0020width%0020scales%0020proportionally%0020with%0020the%0020desktop:%0020"%0020+%0020explorer.panelW());
+AD %0009%0009//%0020Coupled%0020docked-wall%0020resizing%0020means%0020the%0020explorer%0020width%0020before%0020scaling%0020is%0020whatever%0020the%0020wall%0020drags%0020left%0020it%0020at.
+AD %0009%0009check(Math.abs(explorer.panelW()%0020-%0020Math.round(explorerBeforeScale%0020*%00201500%0020/%00201300.0))%0020<=%00202,
+AD %0009%0009%0009%0009"Explorer%0020width%0020scales%0020proportionally%0020with%0020the%0020desktop:%0020"%0020+%0020explorerBeforeScale%0020+%0020"%0020->%0020"%0020+%0020explorer.panelW());
+CA %0009%0009check(explorer.panelX()%0020==%00200%0020&&%0020explorer.panelY()%0020==%0020toolbar.panelH(),%0020"Explorer%0020stays%0020flush%0020under%0020the%0020toolbar%0020after%0020resize");
+CA %0009%0009check(Math.abs(runtime.panelX()%0020+%0020runtime.panelW()%0020-%00201500)%0020<=%00202,
+HUNK_END
+PATCH_END
+KEY 1798166326080 DELETE 48860 Main.java %0009%0009check(Math.abs(explorer.panelW()%0020-%0020Math.round(268%0020*%00201500%0020/%00201300.0))%0020<=%00202,%000A%0009%0009%0009%0009"Explorer%0020width%0020scales%0020proportionally%0020with%0020the%0020desktop:%0020"%0020+%0020explorer.panelW());%000A
+KEY 1798166326100 INSERT 48860 Main.java %0009%0009//%0020Coupled%0020docked-wall%0020resizing%0020means%0020the%0020explorer%0020width%0020before%0020scaling%0020is%0020whatever%0020the%0020wall%0020drags%0020left%0020it%0020at.%000A%0009%0009check(Math.abs(explorer.panelW()%0020-%0020Math.round(explorerBeforeScale%0020*%00201500%0020/%00201300.0))%0020<=%00202,%000A%0009%0009%0009%0009"Explorer%0020width%0020scales%0020proportionally%0020with%0020the%0020desktop:%0020"%0020+%0020explorerBeforeScale%0020+%0020"%0020->%0020"%0020+%0020explorer.panelW());%000A
+KEY 1798166326120 DELETE 48607 Main.java %0009%0009root.setSize(1500,%0020900);%000A%0009%0009CompactUi.layoutTree(root);%000A
+KEY 1798166326140 INSERT 48607 Main.java %0009%0009int%0020explorerBeforeScale%0020=%0020explorer.panelW();%000A%0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{%000A%0009%0009%0009root.setSize(1500,%0020900);%000A%0009%0009%0009CompactUi.layoutTree(root);%000A%0009%0009});%000A%0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{%0020});%000A
+KEY 1798166326160 DELETE 41646 Main.java %0009%0009root.setSize(1300,%0020800);%000A%0009%0009CompactUi.layoutTree(root);%000A
+KEY 1798166326180 INSERT 41646 Main.java %0009%0009//%0020Lay%0020out%0020on%0020the%0020EDT%0020and%0020drain%0020pending%0020resize%0020events%0020so%0020the%0020arrangement%0020is%0020settled%0020deterministically.%000A%0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{%000A%0009%0009%0009root.setSize(1300,%0020800);%000A%0009%0009%0009CompactUi.layoutTree(root);%000A%0009%0009});%000A%0009%0009javax.swing.SwingUtilities.invokeAndWait(()%0020->%0020{%0020});%000A
+COMMIT_END

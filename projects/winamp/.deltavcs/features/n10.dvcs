@@ -1,0 +1,23 @@
+FORMAT 1
+FEATURE n10
+NAME feature/playback-active-hook
+DESC Report%0020whether%0020playback%0020is%0020active%0020so%0020the%0020Studio%0020history%0020screen%0020can%0020pause%0020and%0020restore%0020it
+BASE n8
+COMMIT_BEGIN c-n10 1798153429399 the-moon Add%0020playbackActive()%0020so%0020the%0020Studio%0020can%0020pause%0020playback%0020on%0020the%0020DELTA-DAG%0020screen%0020and%0020restore%0020the%0020prior%0020state
+PATCH_BEGIN WinampApp.java
+HUNK_BEGIN 295 0 295 5
+CB ~
+CB %0009@Override
+AD %0009public%0020boolean%0020playbackActive()%0020{
+AD %0009%0009return%0020audio%0020!=%0020null%0020&&%0020audio.isPlaying();
+AD %0009}
+AD ~
+AD %0009@Override
+CA %0009public%0020double%0020metric(String%0020key)%0020{
+CA %0009%0009return%0020switch%0020(key)%0020{
+HUNK_END
+PATCH_END
+KEY 20 INSERT 10959 WinampApp.java boolean%0020playbackActive()%0020{%000A%0009%0009return%0020
+KEY 40 INSERT 10995 WinampApp.java audio%0020!=%0020null%0020&&%0020audio.isPlaying();%000A
+KEY 60 INSERT 11031 WinampApp.java %0009}%000A%000A%0009@Override%000A%0009public%0020
+COMMIT_END

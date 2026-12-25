@@ -1,0 +1,863 @@
+FORMAT 1
+FEATURE n5
+NAME feature/dag-panel
+DESC Add%0020interactive%0020Delta-DAG,%0020Replay%0020&%0020Bisect%0020panel
+BASE n4
+COMMIT_BEGIN c-n5 1798088700000 the-moon Add%0020interactive%0020Delta-DAG,%0020Replay%0020&%0020Bisect%0020panel
+PATCH_BEGIN studio/DagPanel.java
+HUNK_BEGIN 0 0 0 445
+AD package%0020studio;
+AD ~
+AD import%0020compactui.CompactUi;
+AD import%0020deltavcs.bisect.BisectEngine;
+AD import%0020deltavcs.dag.DagEngine;
+AD import%0020deltavcs.model.BugFix;
+AD import%0020deltavcs.model.DeltaCommit;
+AD import%0020deltavcs.model.FeatureNode;
+AD import%0020deltavcs.model.NodeId;
+AD import%0020deltavcs.model.RepoState;
+AD import%0020deltavcs.replay.CommitReplayer;
+AD ~
+AD import%0020javax.swing.JButton;
+AD import%0020javax.swing.JLabel;
+AD import%0020javax.swing.JPanel;
+AD import%0020javax.swing.JSlider;
+AD import%0020javax.swing.Timer;
+AD import%0020java.awt.BasicStroke;
+AD import%0020java.awt.BorderLayout;
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Dimension;
+AD import%0020java.awt.FlowLayout;
+AD import%0020java.awt.Graphics;
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.awt.Insets;
+AD import%0020java.awt.Point;
+AD import%0020java.awt.Rectangle;
+AD import%0020java.awt.RenderingHints;
+AD import%0020java.awt.Stroke;
+AD import%0020java.awt.event.MouseAdapter;
+AD import%0020java.awt.event.MouseEvent;
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.LinkedHashMap;
+AD import%0020java.util.List;
+AD import%0020java.util.Map;
+AD import%0020java.util.function.BiConsumer;
+AD import%0020java.util.function.Consumer;
+AD import%0020java.util.function.Supplier;
+AD ~
+AD /**
+AD %0020*%0020Interactive%0020Swing%0020Delta-DAG%0020panel:
+AD %0020*%0020renders%0020feature%0020nodes,%0020attached%0020bug-fix%0020nodes,%0020parent/fix%0020edges,
+AD %0020*%0020checkout%0020(Fix-Aware%0020/%0020Raw),%0020Commit%0020Feature,%0020Attach%0020Fix,%0020live%0020Keystroke%0020Replay,
+AD %0020*%0020and%0020Classic%0020vs%0020Fix-Aware%0020Bisect.
+AD %0020*/
+AD @SuppressWarnings({"serial",%0020"this-escape"})
+AD public%0020final%0020class%0020DagPanel%0020extends%0020JPanel%0020{
+AD ~
+AD %0009public%0020interface%0020Actions%0020{
+AD %0009%0009RepoState%0020repo();
+AD %0009%0009NodeId%0020checkedOutNode();
+AD %0009%0009DagEngine.Mode%0020checkoutMode();
+AD %0009%0009void%0020onCheckout(NodeId%0020nodeId,%0020DagEngine.Mode%0020mode);
+AD %0009%0009void%0020onCommitFeature();
+AD %0009%0009void%0020onAttachFix(NodeId%0020targetFeatureId);
+AD %0009%0009void%0020onReplayFrame(CommitReplayer.ReplayFrame%0020frame);
+AD %0009%0009String%0020onRunBisectComparison();
+AD %0009}
+AD ~
+AD %0009private%0020final%0020Actions%0020actions;
+AD %0009private%0020final%0020GraphCanvas%0020graphCanvas;
+AD %0009private%0020final%0020JLabel%0020statusLabel%0020=%0020new%0020JLabel("Select%0020a%0020DAG%0020node%0020to%0020checkout%0020or%0020replay.");
+AD %0009private%0020final%0020JSlider%0020replayScrubber%0020=%0020new%0020JSlider(0,%0020100,%00200);
+AD %0009private%0020final%0020JButton%0020playBtn;
+AD %0009private%0020final%0020JButton%0020speedBtn;
+AD ~
+AD %0009private%0020NodeId%0020selectedFeatureId;
+AD %0009private%0020NodeId%0020selectedFixId;
+AD %0009private%0020CommitReplayer%0020activeReplayer;
+AD %0009private%0020int%0020replayEventIdx%0020=%00200;
+AD %0009private%0020int%0020replaySpeed%0020=%00204;
+AD %0009private%0020boolean%0020playing%0020=%0020false;
+AD %0009private%0020final%0020Timer%0020replayTimer;
+AD ~
+AD %0009public%0020DagPanel(Actions%0020actions)%0020{
+AD %0009%0009this.actions%0020=%0020actions;
+AD %0009%0009this.selectedFeatureId%0020=%0020actions.checkedOutNode();
+AD ~
+AD %0009%0009setLayout(new%0020BorderLayout(4,%00204));
+AD %0009%0009setBackground(CompactUi.BG);
+AD ~
+AD %0009%0009//%0020Top%0020toolbar
+AD %0009%0009JPanel%0020top%0020=%0020new%0020JPanel(new%0020FlowLayout(FlowLayout.LEFT,%00204,%00203));
+AD %0009%0009top.setBackground(CompactUi.BG_LO);
+AD ~
+AD %0009%0009JButton%0020btnCommit%0020=%0020btn("COMMIT%0020FEATURE");
+AD %0009%0009btnCommit.addActionListener(e%0020->%0020{
+AD %0009%0009%0009actions.onCommitFeature();
+AD %0009%0009%0009selectedFeatureId%0020=%0020actions.checkedOutNode();
+AD %0009%0009%0009selectedFixId%0020=%0020null;
+AD %0009%0009%0009refresh();
+AD %0009%0009});
+AD ~
+AD %0009%0009JButton%0020btnFix%0020=%0020btn("ATTACH%0020FIX");
+AD %0009%0009btnFix.setForeground(CompactUi.ACCENT);
+AD %0009%0009btnFix.addActionListener(e%0020->%0020{
+AD %0009%0009%0009NodeId%0020target%0020=%0020selectedFeatureId%0020!=%0020null%0020?%0020selectedFeatureId%0020:%0020actions.checkedOutNode();
+AD %0009%0009%0009actions.onAttachFix(target);
+AD %0009%0009%0009refresh();
+AD %0009%0009});
+AD ~
+AD %0009%0009JButton%0020btnCheckoutFix%0020=%0020btn("CHECKOUT%0020(FIX-AWARE)");
+AD %0009%0009btnCheckoutFix.setForeground(CompactUi.LED);
+AD %0009%0009btnCheckoutFix.addActionListener(e%0020->%0020{
+AD %0009%0009%0009NodeId%0020target%0020=%0020selectedFeatureId%0020!=%0020null%0020?%0020selectedFeatureId%0020:%0020actions.checkedOutNode();
+AD %0009%0009%0009actions.onCheckout(target,%0020DagEngine.Mode.FIX_AWARE);
+AD %0009%0009%0009refresh();
+AD %0009%0009});
+AD ~
+AD %0009%0009JButton%0020btnCheckoutRaw%0020=%0020btn("CHECKOUT%0020(RAW)");
+AD %0009%0009btnCheckoutRaw.addActionListener(e%0020->%0020{
+AD %0009%0009%0009NodeId%0020target%0020=%0020selectedFeatureId%0020!=%0020null%0020?%0020selectedFeatureId%0020:%0020actions.checkedOutNode();
+AD %0009%0009%0009actions.onCheckout(target,%0020DagEngine.Mode.RAW);
+AD %0009%0009%0009refresh();
+AD %0009%0009});
+AD ~
+AD %0009%0009JButton%0020btnBisect%0020=%0020btn("CLASSIC%0020vs%0020FIX-AWARE%0020BISECT");
+AD %0009%0009btnBisect.setForeground(new%0020Color(0x63B3FF));
+AD %0009%0009btnBisect.addActionListener(e%0020->%0020{
+AD %0009%0009%0009String%0020summary%0020=%0020actions.onRunBisectComparison();
+AD %0009%0009%0009statusLabel.setText(summary);
+AD %0009%0009});
+AD ~
+AD %0009%0009top.add(btnCommit);
+AD %0009%0009top.add(btnFix);
+AD %0009%0009top.add(btnCheckoutFix);
+AD %0009%0009top.add(btnCheckoutRaw);
+AD %0009%0009top.add(btnBisect);
+AD %0009%0009add(top,%0020BorderLayout.NORTH);
+AD ~
+AD %0009%0009//%0020Center%0020DAG%0020graph%0020canvas
+AD %0009%0009graphCanvas%0020=%0020new%0020GraphCanvas();
+AD %0009%0009add(graphCanvas,%0020BorderLayout.CENTER);
+AD ~
+AD %0009%0009//%0020Bottom%0020Replay%0020+%0020Status%0020bar
+AD %0009%0009JPanel%0020bottom%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00202));
+AD %0009%0009bottom.setBackground(CompactUi.BG_LO);
+AD ~
+AD %0009%0009JPanel%0020replayBar%0020=%0020new%0020JPanel(new%0020FlowLayout(FlowLayout.LEFT,%00204,%00202));
+AD %0009%0009replayBar.setBackground(CompactUi.BG_LO);
+AD ~
+AD %0009%0009playBtn%0020=%0020btn("PLAY%0020REPLAY");
+AD %0009%0009playBtn.setForeground(CompactUi.LED);
+AD %0009%0009playBtn.addActionListener(e%0020->%0020toggleReplay());
+AD ~
+AD %0009%0009speedBtn%0020=%0020btn("4x");
+AD %0009%0009speedBtn.addActionListener(e%0020->%0020{
+AD %0009%0009%0009replaySpeed%0020=%0020switch%0020(replaySpeed)%0020{
+AD %0009%0009%0009%0009case%00201%0020->%00204;
+AD %0009%0009%0009%0009case%00204%0020->%002016;
+AD %0009%0009%0009%0009default%0020->%00201;
+AD %0009%0009%0009};
+AD %0009%0009%0009speedBtn.setText(replaySpeed%0020+%0020"x");
+AD %0009%0009});
+AD ~
+AD %0009%0009replayScrubber.setPreferredSize(new%0020Dimension(220,%002018));
+AD %0009%0009replayScrubber.setBackground(CompactUi.BG_LO);
+AD %0009%0009replayScrubber.addChangeListener(e%0020->%0020{
+AD %0009%0009%0009if%0020(activeReplayer%0020!=%0020null%0020&&%0020!playing)%0020{
+AD %0009%0009%0009%0009replayEventIdx%0020=%0020Math.min(activeReplayer.totalEvents(),%0020replayScrubber.getValue());
+AD %0009%0009%0009%0009applyReplayStep();
+AD %0009%0009%0009}
+AD %0009%0009});
+AD ~
+AD %0009%0009JLabel%0020repLbl%0020=%0020new%0020JLabel("KEYSTROKE%0020REPLAY:");
+AD %0009%0009repLbl.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009repLbl.setForeground(CompactUi.TEXT_DIM);
+AD ~
+AD %0009%0009replayBar.add(repLbl);
+AD %0009%0009replayBar.add(playBtn);
+AD %0009%0009replayBar.add(speedBtn);
+AD %0009%0009replayBar.add(replayScrubber);
+AD ~
+AD %0009%0009statusLabel.setFont(CompactUi.font(9,%0020false));
+AD %0009%0009statusLabel.setForeground(CompactUi.TEXT);
+AD %0009%0009statusLabel.setBorder(javax.swing.BorderFactory.createEmptyBorder(2,%00206,%00204,%00206));
+AD ~
+AD %0009%0009bottom.add(replayBar,%0020BorderLayout.NORTH);
+AD %0009%0009bottom.add(statusLabel,%0020BorderLayout.SOUTH);
+AD %0009%0009add(bottom,%0020BorderLayout.SOUTH);
+AD ~
+AD %0009%0009replayTimer%0020=%0020new%0020Timer(45,%0020e%0020->%0020tickReplay());
+AD %0009%0009refresh();
+AD %0009}
+AD ~
+AD %0009public%0020void%0020refresh()%0020{
+AD %0009%0009graphCanvas.repaint();
+AD %0009%0009NodeId%0020cur%0020=%0020actions.checkedOutNode();
+AD %0009%0009if%0020(selectedFeatureId%0020==%0020null%0020&&%0020selectedFixId%0020==%0020null)%0020{
+AD %0009%0009%0009selectedFeatureId%0020=%0020cur;
+AD %0009%0009}
+AD %0009%0009statusLabel.setText("HEAD="%0020+%0020cur.value()
+AD %0009%0009%0009%0009+%0020"%0020|%0020MODE="%0020+%0020actions.checkoutMode()
+AD %0009%0009%0009%0009+%0020"%0020|%0020FEATURES="%0020+%0020actions.repo().features().size()
+AD %0009%0009%0009%0009+%0020"%0020|%0020FIXES="%0020+%0020actions.repo().fixes().size());
+AD %0009}
+AD ~
+AD %0009public%0020void%0020setStatus(String%0020text)%0020{
+AD %0009%0009statusLabel.setText(text);
+AD %0009}
+AD ~
+AD %0009private%0020void%0020prepareReplayer()%0020{
+AD %0009%0009RepoState%0020repo%0020=%0020actions.repo();
+AD %0009%0009if%0020(selectedFixId%0020!=%0020null)%0020{
+AD %0009%0009%0009BugFix%0020fix%0020=%0020repo.fixes().get(selectedFixId);
+AD %0009%0009%0009if%0020(fix%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009Map<String,%0020String>%0020base%0020=%0020DagEngine.materialize(repo,%0020fix.targetFeatureId(),%0020DagEngine.Mode.RAW).files();
+AD %0009%0009%0009%0009activeReplayer%0020=%0020new%0020CommitReplayer(base,%0020fix.commit().keystrokes());
+AD %0009%0009%0009}
+AD %0009%0009}%0020else%0020{
+AD %0009%0009%0009NodeId%0020fid%0020=%0020selectedFeatureId%0020!=%0020null%0020?%0020selectedFeatureId%0020:%0020actions.checkedOutNode();
+AD %0009%0009%0009FeatureNode%0020fn%0020=%0020repo.feature(fid);
+AD %0009%0009%0009Map<String,%0020String>%0020base%0020=%0020fn.bases().isEmpty()
+AD %0009%0009%0009%0009%0009?%0020Map.of()
+AD %0009%0009%0009%0009%0009:%0020DagEngine.materialize(repo,%0020fn.bases().get(0),%0020DagEngine.Mode.RAW).files();
+AD %0009%0009%0009DeltaCommit%0020last%0020=%0020fn.commits().get(fn.commits().size()%0020-%00201);
+AD %0009%0009%0009activeReplayer%0020=%0020new%0020CommitReplayer(base,%0020last.keystrokes());
+AD %0009%0009}
+AD %0009%0009if%0020(activeReplayer%0020!=%0020null)%0020{
+AD %0009%0009%0009replayScrubber.setMinimum(0);
+AD %0009%0009%0009replayScrubber.setMaximum(Math.max(1,%0020activeReplayer.totalEvents()));
+AD %0009%0009%0009replayEventIdx%0020=%00200;
+AD %0009%0009%0009replayScrubber.setValue(0);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020void%0020toggleReplay()%0020{
+AD %0009%0009if%0020(playing)%0020{
+AD %0009%0009%0009playing%0020=%0020false;
+AD %0009%0009%0009replayTimer.stop();
+AD %0009%0009%0009playBtn.setText("PLAY%0020REPLAY");
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009prepareReplayer();
+AD %0009%0009if%0020(activeReplayer%0020==%0020null%0020||%0020activeReplayer.totalEvents()%0020==%00200)%0020{
+AD %0009%0009%0009statusLabel.setText("No%0020keystroke%0020events%0020recorded%0020for%0020selected%0020node.");
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009playing%0020=%0020true;
+AD %0009%0009playBtn.setText("PAUSE");
+AD %0009%0009replayTimer.start();
+AD %0009}
+AD ~
+AD %0009private%0020void%0020tickReplay()%0020{
+AD %0009%0009if%0020(activeReplayer%0020==%0020null)%0020{
+AD %0009%0009%0009toggleReplay();
+AD %0009%0009%0009return;
+AD %0009%0009}
+AD %0009%0009replayEventIdx%0020=%0020Math.min(activeReplayer.totalEvents(),%0020replayEventIdx%0020+%0020replaySpeed);
+AD %0009%0009replayScrubber.setValue(replayEventIdx);
+AD %0009%0009applyReplayStep();
+AD %0009%0009if%0020(replayEventIdx%0020>=%0020activeReplayer.totalEvents())%0020{
+AD %0009%0009%0009playing%0020=%0020false;
+AD %0009%0009%0009replayTimer.stop();
+AD %0009%0009%0009playBtn.setText("PLAY%0020REPLAY");
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020void%0020applyReplayStep()%0020{
+AD %0009%0009if%0020(activeReplayer%0020==%0020null)%0020return;
+AD %0009%0009CommitReplayer.ReplayFrame%0020frame%0020=%0020activeReplayer.frameAtEvent(replayEventIdx);
+AD %0009%0009actions.onReplayFrame(frame);
+AD %0009%0009statusLabel.setText("REPLAY%0020event%0020"%0020+%0020replayEventIdx%0020+%0020"/"%0020+%0020activeReplayer.totalEvents()
+AD %0009%0009%0009%0009+%0020"%0020("%0020+%0020frame.timestampMs()%0020+%0020"ms)%0020file="%0020+%0020frame.activeFile());
+AD %0009}
+AD ~
+AD %0009private%0020static%0020JButton%0020btn(String%0020text)%0020{
+AD %0009%0009JButton%0020b%0020=%0020new%0020JButton(text);
+AD %0009%0009b.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009b.setBackground(CompactUi.BG_HI);
+AD %0009%0009b.setForeground(CompactUi.TEXT);
+AD %0009%0009b.setFocusPainted(false);
+AD %0009%0009b.setMargin(new%0020Insets(1,%00205,%00201,%00205));
+AD %0009%0009return%0020b;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Reusable%0020static%0020renderer%0020so%0020headless%0020preview%0020PNG%0020can%0020draw%0020the%0020exact%0020same%0020crisp%0020DAG.
+AD %0009%0020*/
+AD %0009public%0020static%0020void%0020paintDag(
+AD %0009%0009%0009Graphics2D%0020g,
+AD %0009%0009%0009int%0020w,
+AD %0009%0009%0009int%0020h,
+AD %0009%0009%0009RepoState%0020repo,
+AD %0009%0009%0009NodeId%0020checkedOut,
+AD %0009%0009%0009DagEngine.Mode%0020mode,
+AD %0009%0009%0009NodeId%0020selectedFeature,
+AD %0009%0009%0009NodeId%0020selectedFix,
+AD %0009%0009%0009Map<NodeId,%0020Rectangle>%0020featureHitboxes,
+AD %0009%0009%0009Map<NodeId,%0020Rectangle>%0020fixHitboxes
+AD %0009)%0020{
+AD %0009%0009g.setColor(CompactUi.LCD_BG);
+AD %0009%0009g.fillRect(0,%00200,%0020w,%0020h);
+AD ~
+AD %0009%0009//%0020Subtle%0020grid
+AD %0009%0009g.setColor(new%0020Color(0x111A14));
+AD %0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%0020w;%0020x%0020+=%002024)%0020g.drawLine(x,%00200,%0020x,%0020h);
+AD %0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020h;%0020y%0020+=%002024)%0020g.drawLine(0,%0020y,%0020w,%0020y);
+AD ~
+AD %0009%0009List<FeatureNode>%0020nodes%0020=%0020new%0020ArrayList<>(repo.features().values());
+AD %0009%0009int%0020count%0020=%0020Math.max(1,%0020nodes.size());
+AD %0009%0009int%0020marginX%0020=%002016;
+AD %0009%0009int%0020boxW%0020=%0020Math.min(108,%0020Math.max(76,%0020(w%0020-%0020marginX%0020*%00202%0020-%0020(count%0020-%00201)%0020*%002014)%0020/%0020count));
+AD %0009%0009int%0020boxH%0020=%002042;
+AD %0009%0009int%0020gapX%0020=%0020count%0020>%00201%0020?%0020Math.max(10,%0020(w%0020-%0020marginX%0020*%00202%0020-%0020boxW%0020*%0020count)%0020/%0020(count%0020-%00201))%0020:%00200;
+AD %0009%0009int%0020rowY%0020=%0020Math.max(20,%0020(h%0020-%0020110)%0020/%00202);
+AD ~
+AD %0009%0009Map<NodeId,%0020Point>%0020centers%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020nodes.size();%0020i++)%0020{
+AD %0009%0009%0009FeatureNode%0020fn%0020=%0020nodes.get(i);
+AD %0009%0009%0009int%0020x%0020=%0020marginX%0020+%0020i%0020*%0020(boxW%0020+%0020gapX);
+AD %0009%0009%0009int%0020y%0020=%0020rowY;
+AD %0009%0009%0009Rectangle%0020rect%0020=%0020new%0020Rectangle(x,%0020y,%0020boxW,%0020boxH);
+AD %0009%0009%0009if%0020(featureHitboxes%0020!=%0020null)%0020featureHitboxes.put(fn.id(),%0020rect);
+AD %0009%0009%0009centers.put(fn.id(),%0020new%0020Point(x%0020+%0020boxW%0020/%00202,%0020y%0020+%0020boxH%0020/%00202));
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020Parent%0020edges
+AD %0009%0009g.setStroke(new%0020BasicStroke(1.6f));
+AD %0009%0009for%0020(FeatureNode%0020fn%0020:%0020nodes)%0020{
+AD %0009%0009%0009Point%0020to%0020=%0020centers.get(fn.id());
+AD %0009%0009%0009for%0020(NodeId%0020base%0020:%0020fn.bases())%0020{
+AD %0009%0009%0009%0009Point%0020from%0020=%0020centers.get(base);
+AD %0009%0009%0009%0009if%0020(from%0020!=%0020null%0020&&%0020to%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009g.setColor(new%0020Color(0x4A72B0));
+AD %0009%0009%0009%0009%0009g.drawLine(from.x%0020+%0020boxW%0020/%00202,%0020from.y,%0020to.x%0020-%0020boxW%0020/%00202,%0020to.y);
+AD %0009%0009%0009%0009%0009//%0020Arrowhead
+AD %0009%0009%0009%0009%0009int%0020ax%0020=%0020to.x%0020-%0020boxW%0020/%00202;
+AD %0009%0009%0009%0009%0009g.fillPolygon(new%0020int[]{ax,%0020ax%0020-%00205,%0020ax%0020-%00205},%0020new%0020int[]{to.y,%0020to.y%0020-%00203,%0020to.y%0020+%00203},%00203);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020Attached%0020BugFix%0020nodes%0020&%0020dashed%0020edges
+AD %0009%0009Stroke%0020oldStroke%0020=%0020g.getStroke();
+AD %0009%0009Stroke%0020dashed%0020=%0020new%0020BasicStroke(1.4f,%0020BasicStroke.CAP_BUTT,%0020BasicStroke.JOIN_MITER,%00204f,%0020new%0020float[]{4f,%00203f},%00200f);
+AD %0009%0009int%0020fixIdx%0020=%00200;
+AD %0009%0009for%0020(BugFix%0020fix%0020:%0020repo.fixes().values())%0020{
+AD %0009%0009%0009Point%0020target%0020=%0020centers.get(fix.targetFeatureId());
+AD %0009%0009%0009if%0020(target%0020==%0020null)%0020continue;
+AD %0009%0009%0009int%0020fx%0020=%0020Math.max(10,%0020Math.min(w%0020-%0020122,%0020target.x%0020-%002056%0020+%0020fixIdx%0020*%002018));
+AD %0009%0009%0009int%0020fy%0020=%0020rowY%0020+%0020boxH%0020+%002028;
+AD %0009%0009%0009Rectangle%0020rect%0020=%0020new%0020Rectangle(fx,%0020fy,%0020114,%002034);
+AD %0009%0009%0009if%0020(fixHitboxes%0020!=%0020null)%0020fixHitboxes.put(fix.id(),%0020rect);
+AD ~
+AD %0009%0009%0009g.setStroke(dashed);
+AD %0009%0009%0009g.setColor(mode%0020==%0020DagEngine.Mode.FIX_AWARE%0020?%0020CompactUi.LED%0020:%0020CompactUi.ACCENT);
+AD %0009%0009%0009g.drawLine(fx%0020+%002057,%0020fy,%0020target.x,%0020target.y%0020+%0020boxH%0020/%00202);
+AD %0009%0009%0009g.setStroke(oldStroke);
+AD ~
+AD %0009%0009%0009boolean%0020isSel%0020=%0020fix.id().equals(selectedFix);
+AD %0009%0009%0009g.setColor(mode%0020==%0020DagEngine.Mode.FIX_AWARE%0020?%0020new%0020Color(0x10341C)%0020:%0020new%0020Color(0x302612));
+AD %0009%0009%0009g.fillRect(rect.x,%0020rect.y,%0020rect.width,%0020rect.height);
+AD %0009%0009%0009g.setColor(isSel%0020?%0020CompactUi.ACCENT%0020:%0020CompactUi.LED);
+AD %0009%0009%0009g.drawRect(rect.x,%0020rect.y,%0020rect.width,%0020rect.height);
+AD ~
+AD %0009%0009%0009g.setFont(CompactUi.font(8,%0020true));
+AD %0009%0009%0009g.setColor(CompactUi.LED);
+AD %0009%0009%0009g.drawString(fix.id().value()%0020+%0020"%0020[FIX%0020->%0020"%0020+%0020fix.targetFeatureId().value()%0020+%0020"]",%0020rect.x%0020+%00205,%0020rect.y%0020+%002012);
+AD %0009%0009%0009g.setFont(CompactUi.font(8,%0020false));
+AD %0009%0009%0009g.setColor(CompactUi.TEXT);
+AD %0009%0009%0009g.drawString(truncate(fix.summary(),%002017),%0020rect.x%0020+%00205,%0020rect.y%0020+%002025);
+AD %0009%0009%0009fixIdx++;
+AD %0009%0009}
+AD ~
+AD %0009%0009//%0020Feature%0020boxes
+AD %0009%0009for%0020(FeatureNode%0020fn%0020:%0020nodes)%0020{
+AD %0009%0009%0009Rectangle%0020rect%0020=%0020featureHitboxes%0020!=%0020null%0020?%0020featureHitboxes.get(fn.id())%0020:%0020null;
+AD %0009%0009%0009if%0020(rect%0020==%0020null)%0020{
+AD %0009%0009%0009%0009Point%0020c%0020=%0020centers.get(fn.id());
+AD %0009%0009%0009%0009rect%0020=%0020new%0020Rectangle(c.x%0020-%0020boxW%0020/%00202,%0020c.y%0020-%0020boxH%0020/%00202,%0020boxW,%0020boxH);
+AD %0009%0009%0009}
+AD %0009%0009%0009boolean%0020isHead%0020=%0020fn.id().equals(checkedOut);
+AD %0009%0009%0009boolean%0020isSel%0020=%0020fn.id().equals(selectedFeature);
+AD ~
+AD %0009%0009%0009g.setColor(isHead%0020?%0020new%0020Color(0x1E3557)%0020:%0020CompactUi.BG);
+AD %0009%0009%0009g.fillRect(rect.x,%0020rect.y,%0020rect.width,%0020rect.height);
+AD %0009%0009%0009g.setColor(isSel%0020?%0020CompactUi.ACCENT%0020:%0020(isHead%0020?%0020new%0020Color(0x63B3FF)%0020:%0020CompactUi.EDGE_HI));
+AD %0009%0009%0009g.drawRect(rect.x,%0020rect.y,%0020rect.width,%0020rect.height);
+AD ~
+AD %0009%0009%0009g.setFont(CompactUi.font(8,%0020true));
+AD %0009%0009%0009g.setColor(isHead%0020?%0020CompactUi.LED%0020:%0020CompactUi.TITLE_TEXT);
+AD %0009%0009%0009g.drawString(fn.id().value()%0020+%0020(isHead%0020?%0020"%0020*HEAD"%0020:%0020""),%0020rect.x%0020+%00205,%0020rect.y%0020+%002013);
+AD ~
+AD %0009%0009%0009g.setFont(CompactUi.font(8,%0020false));
+AD %0009%0009%0009g.setColor(CompactUi.TEXT);
+AD %0009%0009%0009g.drawString(truncate(fn.name().replace("feature/",%0020""),%002012),%0020rect.x%0020+%00205,%0020rect.y%0020+%002025);
+AD ~
+AD %0009%0009%0009int%0020ks%0020=%0020fn.commits().stream().mapToInt(c%0020->%0020c.keystrokes().size()).sum();
+AD %0009%0009%0009g.setColor(CompactUi.TEXT_DIM);
+AD %0009%0009%0009g.drawString(ks%0020+%0020"%0020evts",%0020rect.x%0020+%00205,%0020rect.y%0020+%002036);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020static%0020String%0020truncate(String%0020s,%0020int%0020max)%0020{
+AD %0009%0009if%0020(s%0020==%0020null)%0020return%0020"";
+AD %0009%0009return%0020s.length()%0020<=%0020max%0020?%0020s%0020:%0020s.substring(0,%0020max%0020-%00201)%0020+%0020"%007E";
+AD %0009}
+AD ~
+AD %0009private%0020final%0020class%0020GraphCanvas%0020extends%0020JPanel%0020{
+AD %0009%0009private%0020final%0020Map<NodeId,%0020Rectangle>%0020featureBoxes%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009private%0020final%0020Map<NodeId,%0020Rectangle>%0020fixBoxes%0020=%0020new%0020LinkedHashMap<>();
+AD ~
+AD %0009%0009GraphCanvas()%0020{
+AD %0009%0009%0009setBackground(CompactUi.LCD_BG);
+AD %0009%0009%0009addMouseListener(new%0020MouseAdapter()%0020{
+AD %0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009for%0020(Map.Entry<NodeId,%0020Rectangle>%0020en%0020:%0020fixBoxes.entrySet())%0020{
+AD %0009%0009%0009%0009%0009%0009if%0020(en.getValue().contains(e.getPoint()))%0020{
+AD %0009%0009%0009%0009%0009%0009%0009selectedFixId%0020=%0020en.getKey();
+AD %0009%0009%0009%0009%0009%0009%0009selectedFeatureId%0020=%0020null;
+AD %0009%0009%0009%0009%0009%0009%0009statusLabel.setText("Selected%0020FIX%0020"%0020+%0020selectedFixId.value()%0020+%0020"%0020%2014%0020click%0020PLAY%0020REPLAY%0020to%0020watch%0020keystrokes.");
+AD %0009%0009%0009%0009%0009%0009%0009repaint();
+AD %0009%0009%0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009for%0020(Map.Entry<NodeId,%0020Rectangle>%0020en%0020:%0020featureBoxes.entrySet())%0020{
+AD %0009%0009%0009%0009%0009%0009if%0020(en.getValue().contains(e.getPoint()))%0020{
+AD %0009%0009%0009%0009%0009%0009%0009selectedFeatureId%0020=%0020en.getKey();
+AD %0009%0009%0009%0009%0009%0009%0009selectedFixId%0020=%0020null;
+AD %0009%0009%0009%0009%0009%0009%0009statusLabel.setText("Selected%0020FEATURE%0020"%0020+%0020selectedFeatureId.value()%0020+%0020"%0020%2014%0020click%0020CHECKOUT%0020or%0020PLAY%0020REPLAY.");
+AD %0009%0009%0009%0009%0009%0009%0009repaint();
+AD %0009%0009%0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009});
+AD %0009%0009}
+AD ~
+AD %0009%0009@Override
+AD %0009%0009protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009super.paintComponent(g0);
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0.create();
+AD %0009%0009%0009g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,%0020RenderingHints.VALUE_ANTIALIAS_ON);
+AD %0009%0009%0009g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,%0020RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+AD %0009%0009%0009featureBoxes.clear();
+AD %0009%0009%0009fixBoxes.clear();
+AD %0009%0009%0009paintDag(g,%0020getWidth(),%0020getHeight(),%0020actions.repo(),%0020actions.checkedOutNode(),%0020actions.checkoutMode(),
+AD %0009%0009%0009%0009%0009selectedFeatureId,%0020selectedFixId,%0020featureBoxes,%0020fixBoxes);
+AD %0009%0009%0009g.dispose();
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 studio/DagPanel.java package%0020studio;%000A%000Aimport%0020compactui.Co
+KEY 40 INSERT 36 studio/DagPanel.java mpactUi;%000Aimport%0020deltavcs.bisect.Bise
+KEY 60 INSERT 72 studio/DagPanel.java ctEngine;%000Aimport%0020deltavcs.dag.DagEng
+KEY 80 INSERT 108 studio/DagPanel.java ine;%000Aimport%0020deltavcs.model.BugFix;%000Ai
+KEY 100 INSERT 144 studio/DagPanel.java mport%0020deltavcs.model.DeltaCommit;%000Aim
+KEY 120 INSERT 180 studio/DagPanel.java port%0020deltavcs.model.FeatureNode;%000Aimp
+KEY 140 INSERT 216 studio/DagPanel.java ort%0020deltavcs.model.NodeId;%000Aimport%0020de
+KEY 160 INSERT 252 studio/DagPanel.java ltavcs.model.RepoState;%000Aimport%0020delta
+KEY 180 INSERT 288 studio/DagPanel.java vcs.replay.CommitReplayer;%000A%000Aimport%0020j
+KEY 200 INSERT 324 studio/DagPanel.java avax.swing.JButton;%000Aimport%0020javax.swi
+KEY 220 INSERT 360 studio/DagPanel.java ng.JLabel;%000Aimport%0020javax.swing.JPanel
+KEY 240 INSERT 396 studio/DagPanel.java ;%000Aimport%0020javax.swing.JSlider;%000Aimport
+KEY 260 INSERT 432 studio/DagPanel.java %0020javax.swing.Timer;%000Aimport%0020java.awt.
+KEY 280 INSERT 468 studio/DagPanel.java BasicStroke;%000Aimport%0020java.awt.BorderL
+KEY 300 INSERT 504 studio/DagPanel.java ayout;%000Aimport%0020java.awt.Color;%000Aimport
+KEY 320 INSERT 540 studio/DagPanel.java %0020java.awt.Dimension;%000Aimport%0020java.awt
+KEY 340 INSERT 576 studio/DagPanel.java .FlowLayout;%000Aimport%0020java.awt.Graphic
+KEY 360 INSERT 612 studio/DagPanel.java s;%000Aimport%0020java.awt.Graphics2D;%000Aimpor
+KEY 380 INSERT 648 studio/DagPanel.java t%0020java.awt.Insets;%000Aimport%0020java.awt.P
+KEY 400 INSERT 684 studio/DagPanel.java oint;%000Aimport%0020java.awt.Rectangle;%000Aimp
+KEY 420 INSERT 720 studio/DagPanel.java ort%0020java.awt.RenderingHints;%000Aimport%0020
+KEY 440 INSERT 756 studio/DagPanel.java java.awt.Stroke;%000Aimport%0020java.awt.eve
+KEY 460 INSERT 792 studio/DagPanel.java nt.MouseAdapter;%000Aimport%0020java.awt.eve
+KEY 480 INSERT 828 studio/DagPanel.java nt.MouseEvent;%000Aimport%0020java.util.Arra
+KEY 500 INSERT 864 studio/DagPanel.java yList;%000Aimport%0020java.util.LinkedHashMa
+KEY 520 INSERT 900 studio/DagPanel.java p;%000Aimport%0020java.util.List;%000Aimport%0020jav
+KEY 540 INSERT 936 studio/DagPanel.java a.util.Map;%000Aimport%0020java.util.functio
+KEY 560 INSERT 972 studio/DagPanel.java n.BiConsumer;%000Aimport%0020java.util.funct
+KEY 580 INSERT 1008 studio/DagPanel.java ion.Consumer;%000Aimport%0020java.util.funct
+KEY 600 INSERT 1044 studio/DagPanel.java ion.Supplier;%000A%000A/**%000A%0020*%0020Interactive%0020Sw
+KEY 620 INSERT 1080 studio/DagPanel.java ing%0020Delta-DAG%0020panel:%000A%0020*%0020renders%0020feat
+KEY 640 INSERT 1116 studio/DagPanel.java ure%0020nodes,%0020attached%0020bug-fix%0020nodes,%0020p
+KEY 660 INSERT 1152 studio/DagPanel.java arent/fix%0020edges,%000A%0020*%0020checkout%0020(Fix-Aw
+KEY 680 INSERT 1188 studio/DagPanel.java are%0020/%0020Raw),%0020Commit%0020Feature,%0020Attach%0020F
+KEY 700 INSERT 1224 studio/DagPanel.java ix,%0020live%0020Keystroke%0020Replay,%000A%0020*%0020and%0020Cl
+KEY 720 INSERT 1260 studio/DagPanel.java assic%0020vs%0020Fix-Aware%0020Bisect.%000A%0020*/%000A@Supp
+KEY 740 INSERT 1296 studio/DagPanel.java ressWarnings({"serial",%0020"this-escape
+KEY 760 INSERT 1332 studio/DagPanel.java "})%000Apublic%0020final%0020class%0020DagPanel%0020exte
+KEY 780 INSERT 1368 studio/DagPanel.java nds%0020JPanel%0020{%000A%000A%0009public%0020interface%0020Acti
+KEY 800 INSERT 1404 studio/DagPanel.java ons%0020{%000A%0009%0009RepoState%0020repo();%000A%0009%0009NodeId%0020c
+KEY 820 INSERT 1440 studio/DagPanel.java heckedOutNode();%000A%0009%0009DagEngine.Mode%0020ch
+KEY 840 INSERT 1476 studio/DagPanel.java eckoutMode();%000A%0009%0009void%0020onCheckout(Node
+KEY 860 INSERT 1512 studio/DagPanel.java Id%0020nodeId,%0020DagEngine.Mode%0020mode);%000A%0009%0009v
+KEY 880 INSERT 1548 studio/DagPanel.java oid%0020onCommitFeature();%000A%0009%0009void%0020onAtta
+KEY 900 INSERT 1584 studio/DagPanel.java chFix(NodeId%0020targetFeatureId);%000A%0009%0009voi
+KEY 920 INSERT 1620 studio/DagPanel.java d%0020onReplayFrame(CommitReplayer.Repla
+KEY 940 INSERT 1656 studio/DagPanel.java yFrame%0020frame);%000A%0009%0009String%0020onRunBisectC
+KEY 960 INSERT 1692 studio/DagPanel.java omparison();%000A%0009}%000A%000A%0009private%0020final%0020Acti
+KEY 980 INSERT 1728 studio/DagPanel.java ons%0020actions;%000A%0009private%0020final%0020GraphCan
+KEY 1000 INSERT 1764 studio/DagPanel.java vas%0020graphCanvas;%000A%0009private%0020final%0020JLab
+KEY 1020 INSERT 1800 studio/DagPanel.java el%0020statusLabel%0020=%0020new%0020JLabel("Select%0020
+KEY 1040 INSERT 1836 studio/DagPanel.java a%0020DAG%0020node%0020to%0020checkout%0020or%0020replay.");
+KEY 1060 INSERT 1872 studio/DagPanel.java %000A%0009private%0020final%0020JSlider%0020replayScrubb
+KEY 1080 INSERT 1908 studio/DagPanel.java er%0020=%0020new%0020JSlider(0,%0020100,%00200);%000A%0009privat
+KEY 1100 INSERT 1944 studio/DagPanel.java e%0020final%0020JButton%0020playBtn;%000A%0009private%0020fi
+KEY 1120 INSERT 1980 studio/DagPanel.java nal%0020JButton%0020speedBtn;%000A%000A%0009private%0020Node
+KEY 1140 INSERT 2016 studio/DagPanel.java Id%0020selectedFeatureId;%000A%0009private%0020NodeI
+KEY 1160 INSERT 2052 studio/DagPanel.java d%0020selectedFixId;%000A%0009private%0020CommitRepl
+KEY 1180 INSERT 2088 studio/DagPanel.java ayer%0020activeReplayer;%000A%0009private%0020int%0020re
+KEY 1200 INSERT 2124 studio/DagPanel.java playEventIdx%0020=%00200;%000A%0009private%0020int%0020repla
+KEY 1220 INSERT 2160 studio/DagPanel.java ySpeed%0020=%00204;%000A%0009private%0020boolean%0020playing
+KEY 1240 INSERT 2196 studio/DagPanel.java %0020=%0020false;%000A%0009private%0020final%0020Timer%0020repla
+KEY 1260 INSERT 2232 studio/DagPanel.java yTimer;%000A%000A%0009public%0020DagPanel(Actions%0020ac
+KEY 1280 INSERT 2268 studio/DagPanel.java tions)%0020{%000A%0009%0009this.actions%0020=%0020actions;%000A%0009
+KEY 1300 INSERT 2304 studio/DagPanel.java %0009this.selectedFeatureId%0020=%0020actions.ch
+KEY 1320 INSERT 2340 studio/DagPanel.java eckedOutNode();%000A%000A%0009%0009setLayout(new%0020Bor
+KEY 1340 INSERT 2376 studio/DagPanel.java derLayout(4,%00204));%000A%0009%0009setBackground(Co
+KEY 1360 INSERT 2412 studio/DagPanel.java mpactUi.BG);%000A%000A%0009%0009//%0020Top%0020toolbar%000A%0009%0009JPa
+KEY 1380 INSERT 2448 studio/DagPanel.java nel%0020top%0020=%0020new%0020JPanel(new%0020FlowLayout(
+KEY 1400 INSERT 2484 studio/DagPanel.java FlowLayout.LEFT,%00204,%00203));%000A%0009%0009top.setBa
+KEY 1420 INSERT 2520 studio/DagPanel.java ckground(CompactUi.BG_LO);%000A%000A%0009%0009JButto
+KEY 1440 INSERT 2556 studio/DagPanel.java n%0020btnCommit%0020=%0020btn("COMMIT%0020FEATURE");
+KEY 1460 INSERT 2592 studio/DagPanel.java %000A%0009%0009btnCommit.addActionListener(e%0020->%0020
+KEY 1480 INSERT 2628 studio/DagPanel.java {%000A%0009%0009%0009actions.onCommitFeature();%000A%0009%0009%0009s
+KEY 1500 INSERT 2664 studio/DagPanel.java electedFeatureId%0020=%0020actions.checkedOu
+KEY 1520 INSERT 2700 studio/DagPanel.java tNode();%000A%0009%0009%0009selectedFixId%0020=%0020null;%000A%0009%0009
+KEY 1540 INSERT 2736 studio/DagPanel.java %0009refresh();%000A%0009%0009});%000A%000A%0009%0009JButton%0020btnFix%0020
+KEY 1560 INSERT 2772 studio/DagPanel.java =%0020btn("ATTACH%0020FIX");%000A%0009%0009btnFix.setFor
+KEY 1580 INSERT 2808 studio/DagPanel.java eground(CompactUi.ACCENT);%000A%0009%0009btnFix.
+KEY 1600 INSERT 2844 studio/DagPanel.java addActionListener(e%0020->%0020{%000A%0009%0009%0009NodeId%0020t
+KEY 1620 INSERT 2880 studio/DagPanel.java arget%0020=%0020selectedFeatureId%0020!=%0020null%0020?%0020
+KEY 1640 INSERT 2916 studio/DagPanel.java selectedFeatureId%0020:%0020actions.checkedO
+KEY 1660 INSERT 2952 studio/DagPanel.java utNode();%000A%0009%0009%0009actions.onAttachFix(tar
+KEY 1680 INSERT 2988 studio/DagPanel.java get);%000A%0009%0009%0009refresh();%000A%0009%0009});%000A%000A%0009%0009JButton
+KEY 1700 INSERT 3024 studio/DagPanel.java %0020btnCheckoutFix%0020=%0020btn("CHECKOUT%0020(FIX
+KEY 1720 INSERT 3060 studio/DagPanel.java -AWARE)");%000A%0009%0009btnCheckoutFix.setForeg
+KEY 1740 INSERT 3096 studio/DagPanel.java round(CompactUi.LED);%000A%0009%0009btnCheckoutF
+KEY 1760 INSERT 3132 studio/DagPanel.java ix.addActionListener(e%0020->%0020{%000A%0009%0009%0009NodeI
+KEY 1780 INSERT 3168 studio/DagPanel.java d%0020target%0020=%0020selectedFeatureId%0020!=%0020null
+KEY 1800 INSERT 3204 studio/DagPanel.java %0020?%0020selectedFeatureId%0020:%0020actions.check
+KEY 1820 INSERT 3240 studio/DagPanel.java edOutNode();%000A%0009%0009%0009actions.onCheckout(t
+KEY 1840 INSERT 3276 studio/DagPanel.java arget,%0020DagEngine.Mode.FIX_AWARE);%000A%0009%0009
+KEY 1860 INSERT 3312 studio/DagPanel.java %0009refresh();%000A%0009%0009});%000A%000A%0009%0009JButton%0020btnChec
+KEY 1880 INSERT 3348 studio/DagPanel.java koutRaw%0020=%0020btn("CHECKOUT%0020(RAW)");%000A%0009%0009b
+KEY 1900 INSERT 3384 studio/DagPanel.java tnCheckoutRaw.addActionListener(e%0020->
+KEY 1920 INSERT 3420 studio/DagPanel.java %0020{%000A%0009%0009%0009NodeId%0020target%0020=%0020selectedFeatur
+KEY 1940 INSERT 3456 studio/DagPanel.java eId%0020!=%0020null%0020?%0020selectedFeatureId%0020:%0020ac
+KEY 1960 INSERT 3492 studio/DagPanel.java tions.checkedOutNode();%000A%0009%0009%0009actions.o
+KEY 1980 INSERT 3528 studio/DagPanel.java nCheckout(target,%0020DagEngine.Mode.RAW
+KEY 2000 INSERT 3564 studio/DagPanel.java );%000A%0009%0009%0009refresh();%000A%0009%0009});%000A%000A%0009%0009JButton%0020bt
+KEY 2020 INSERT 3600 studio/DagPanel.java nBisect%0020=%0020btn("CLASSIC%0020vs%0020FIX-AWARE%0020
+KEY 2040 INSERT 3636 studio/DagPanel.java BISECT");%000A%0009%0009btnBisect.setForeground(
+KEY 2060 INSERT 3672 studio/DagPanel.java new%0020Color(0x63B3FF));%000A%0009%0009btnBisect.ad
+KEY 2080 INSERT 3708 studio/DagPanel.java dActionListener(e%0020->%0020{%000A%0009%0009%0009String%0020sum
+KEY 2100 INSERT 3744 studio/DagPanel.java mary%0020=%0020actions.onRunBisectComparison
+KEY 2120 INSERT 3780 studio/DagPanel.java ();%000A%0009%0009%0009statusLabel.setText(summary);
+KEY 2140 INSERT 3816 studio/DagPanel.java %000A%0009%0009});%000A%000A%0009%0009top.add(btnCommit);%000A%0009%0009top.
+KEY 2160 INSERT 3852 studio/DagPanel.java add(btnFix);%000A%0009%0009top.add(btnCheckoutFi
+KEY 2180 INSERT 3888 studio/DagPanel.java x);%000A%0009%0009top.add(btnCheckoutRaw);%000A%0009%0009top
+KEY 2200 INSERT 3924 studio/DagPanel.java .add(btnBisect);%000A%0009%0009add(top,%0020BorderLa
+KEY 2220 INSERT 3960 studio/DagPanel.java yout.NORTH);%000A%000A%0009%0009//%0020Center%0020DAG%0020graph%0020
+KEY 2240 INSERT 3996 studio/DagPanel.java canvas%000A%0009%0009graphCanvas%0020=%0020new%0020GraphCanv
+KEY 2260 INSERT 4032 studio/DagPanel.java as();%000A%0009%0009add(graphCanvas,%0020BorderLayou
+KEY 2280 INSERT 4068 studio/DagPanel.java t.CENTER);%000A%000A%0009%0009//%0020Bottom%0020Replay%0020+%0020Sta
+KEY 2300 INSERT 4104 studio/DagPanel.java tus%0020bar%000A%0009%0009JPanel%0020bottom%0020=%0020new%0020JPanel
+KEY 2320 INSERT 4140 studio/DagPanel.java (new%0020BorderLayout(4,%00202));%000A%0009%0009bottom.s
+KEY 2340 INSERT 4176 studio/DagPanel.java etBackground(CompactUi.BG_LO);%000A%000A%0009%0009JP
+KEY 2360 INSERT 4212 studio/DagPanel.java anel%0020replayBar%0020=%0020new%0020JPanel(new%0020Flow
+KEY 2380 INSERT 4248 studio/DagPanel.java Layout(FlowLayout.LEFT,%00204,%00202));%000A%0009%0009re
+KEY 2400 INSERT 4284 studio/DagPanel.java playBar.setBackground(CompactUi.BG_L
+KEY 2420 INSERT 4320 studio/DagPanel.java O);%000A%000A%0009%0009playBtn%0020=%0020btn("PLAY%0020REPLAY");
+KEY 2440 INSERT 4356 studio/DagPanel.java %000A%0009%0009playBtn.setForeground(CompactUi.L
+KEY 2460 INSERT 4392 studio/DagPanel.java ED);%000A%0009%0009playBtn.addActionListener(e%0020-
+KEY 2480 INSERT 4428 studio/DagPanel.java >%0020toggleReplay());%000A%000A%0009%0009speedBtn%0020=%0020btn
+KEY 2500 INSERT 4464 studio/DagPanel.java ("4x");%000A%0009%0009speedBtn.addActionListener
+KEY 2520 INSERT 4500 studio/DagPanel.java (e%0020->%0020{%000A%0009%0009%0009replaySpeed%0020=%0020switch%0020(rep
+KEY 2540 INSERT 4536 studio/DagPanel.java laySpeed)%0020{%000A%0009%0009%0009%0009case%00201%0020->%00204;%000A%0009%0009%0009%0009cas
+KEY 2560 INSERT 4572 studio/DagPanel.java e%00204%0020->%002016;%000A%0009%0009%0009%0009default%0020->%00201;%000A%0009%0009%0009};%000A%0009
+KEY 2580 INSERT 4608 studio/DagPanel.java %0009%0009speedBtn.setText(replaySpeed%0020+%0020"x"
+KEY 2600 INSERT 4644 studio/DagPanel.java );%000A%0009%0009});%000A%000A%0009%0009replayScrubber.setPrefer
+KEY 2620 INSERT 4680 studio/DagPanel.java redSize(new%0020Dimension(220,%002018));%000A%0009%0009r
+KEY 2640 INSERT 4716 studio/DagPanel.java eplayScrubber.setBackground(CompactU
+KEY 2660 INSERT 4752 studio/DagPanel.java i.BG_LO);%000A%0009%0009replayScrubber.addChange
+KEY 2680 INSERT 4788 studio/DagPanel.java Listener(e%0020->%0020{%000A%0009%0009%0009if%0020(activeReplaye
+KEY 2700 INSERT 4824 studio/DagPanel.java r%0020!=%0020null%0020&&%0020!playing)%0020{%000A%0009%0009%0009%0009replayE
+KEY 2720 INSERT 4860 studio/DagPanel.java ventIdx%0020=%0020Math.min(activeReplayer.to
+KEY 2740 INSERT 4896 studio/DagPanel.java talEvents(),%0020replayScrubber.getValue
+KEY 2760 INSERT 4932 studio/DagPanel.java ());%000A%0009%0009%0009%0009applyReplayStep();%000A%0009%0009%0009}%000A%0009%0009}
+KEY 2780 INSERT 4968 studio/DagPanel.java );%000A%000A%0009%0009JLabel%0020repLbl%0020=%0020new%0020JLabel("KE
+KEY 2800 INSERT 5004 studio/DagPanel.java YSTROKE%0020REPLAY:");%000A%0009%0009repLbl.setFont(
+KEY 2820 INSERT 5040 studio/DagPanel.java CompactUi.font(9,%0020true));%000A%0009%0009repLbl.s
+KEY 2840 INSERT 5076 studio/DagPanel.java etForeground(CompactUi.TEXT_DIM);%000A%000A%0009
+KEY 2860 INSERT 5112 studio/DagPanel.java %0009replayBar.add(repLbl);%000A%0009%0009replayBar.
+KEY 2880 INSERT 5148 studio/DagPanel.java add(playBtn);%000A%0009%0009replayBar.add(speedB
+KEY 2900 INSERT 5184 studio/DagPanel.java tn);%000A%0009%0009replayBar.add(replayScrubber)
+KEY 2920 INSERT 5220 studio/DagPanel.java ;%000A%000A%0009%0009statusLabel.setFont(CompactUi.f
+KEY 2940 INSERT 5256 studio/DagPanel.java ont(9,%0020false));%000A%0009%0009statusLabel.setFor
+KEY 2960 INSERT 5292 studio/DagPanel.java eground(CompactUi.TEXT);%000A%0009%0009statusLab
+KEY 2980 INSERT 5328 studio/DagPanel.java el.setBorder(javax.swing.BorderFacto
+KEY 3000 INSERT 5364 studio/DagPanel.java ry.createEmptyBorder(2,%00206,%00204,%00206));%000A%000A
+KEY 3020 INSERT 5400 studio/DagPanel.java %0009%0009bottom.add(replayBar,%0020BorderLayout
+KEY 3040 INSERT 5436 studio/DagPanel.java .NORTH);%000A%0009%0009bottom.add(statusLabel,%0020B
+KEY 3060 INSERT 5472 studio/DagPanel.java orderLayout.SOUTH);%000A%0009%0009add(bottom,%0020Bo
+KEY 3080 INSERT 5508 studio/DagPanel.java rderLayout.SOUTH);%000A%000A%0009%0009replayTimer%0020=%0020
+KEY 3100 INSERT 5544 studio/DagPanel.java new%0020Timer(45,%0020e%0020->%0020tickReplay());%000A%0009%0009
+KEY 3120 INSERT 5580 studio/DagPanel.java refresh();%000A%0009}%000A%000A%0009public%0020void%0020refresh(
+KEY 3140 INSERT 5616 studio/DagPanel.java )%0020{%000A%0009%0009graphCanvas.repaint();%000A%0009%0009NodeI
+KEY 3160 INSERT 5652 studio/DagPanel.java d%0020cur%0020=%0020actions.checkedOutNode();%000A%0009%0009
+KEY 3180 INSERT 5688 studio/DagPanel.java if%0020(selectedFeatureId%0020==%0020null%0020&&%0020sel
+KEY 3200 INSERT 5724 studio/DagPanel.java ectedFixId%0020==%0020null)%0020{%000A%0009%0009%0009selectedFea
+KEY 3220 INSERT 5760 studio/DagPanel.java tureId%0020=%0020cur;%000A%0009%0009}%000A%0009%0009statusLabel.setT
+KEY 3240 INSERT 5796 studio/DagPanel.java ext("HEAD="%0020+%0020cur.value()%000A%0009%0009%0009%0009+%0020"%0020|%0020
+KEY 3260 INSERT 5832 studio/DagPanel.java MODE="%0020+%0020actions.checkoutMode()%000A%0009%0009%0009%0009
+KEY 3280 INSERT 5868 studio/DagPanel.java +%0020"%0020|%0020FEATURES="%0020+%0020actions.repo().fe
+KEY 3300 INSERT 5904 studio/DagPanel.java atures().size()%000A%0009%0009%0009%0009+%0020"%0020|%0020FIXES="%0020+%0020
+KEY 3320 INSERT 5940 studio/DagPanel.java actions.repo().fixes().size());%000A%0009}%000A%000A
+KEY 3340 INSERT 5976 studio/DagPanel.java %0009public%0020void%0020setStatus(String%0020text)%0020
+KEY 3360 INSERT 6012 studio/DagPanel.java {%000A%0009%0009statusLabel.setText(text);%000A%0009}%000A%000A%0009
+KEY 3380 INSERT 6048 studio/DagPanel.java private%0020void%0020prepareReplayer()%0020{%000A%0009%0009R
+KEY 3400 INSERT 6084 studio/DagPanel.java epoState%0020repo%0020=%0020actions.repo();%000A%0009%0009if
+KEY 3420 INSERT 6120 studio/DagPanel.java %0020(selectedFixId%0020!=%0020null)%0020{%000A%0009%0009%0009BugFix
+KEY 3440 INSERT 6156 studio/DagPanel.java %0020fix%0020=%0020repo.fixes().get(selectedFixI
+KEY 3460 INSERT 6192 studio/DagPanel.java d);%000A%0009%0009%0009if%0020(fix%0020!=%0020null)%0020{%000A%0009%0009%0009%0009Map<St
+KEY 3480 INSERT 6228 studio/DagPanel.java ring,%0020String>%0020base%0020=%0020DagEngine.mater
+KEY 3500 INSERT 6264 studio/DagPanel.java ialize(repo,%0020fix.targetFeatureId(),%0020
+KEY 3520 INSERT 6300 studio/DagPanel.java DagEngine.Mode.RAW).files();%000A%0009%0009%0009%0009act
+KEY 3540 INSERT 6336 studio/DagPanel.java iveReplayer%0020=%0020new%0020CommitReplayer(bas
+KEY 3560 INSERT 6372 studio/DagPanel.java e,%0020fix.commit().keystrokes());%000A%0009%0009%0009}%000A
+KEY 3580 INSERT 6408 studio/DagPanel.java %0009%0009}%0020else%0020{%000A%0009%0009%0009NodeId%0020fid%0020=%0020selectedF
+KEY 3600 INSERT 6444 studio/DagPanel.java eatureId%0020!=%0020null%0020?%0020selectedFeatureId
+KEY 3620 INSERT 6480 studio/DagPanel.java %0020:%0020actions.checkedOutNode();%000A%0009%0009%0009Feat
+KEY 3640 INSERT 6516 studio/DagPanel.java ureNode%0020fn%0020=%0020repo.feature(fid);%000A%0009%0009%0009M
+KEY 3660 INSERT 6552 studio/DagPanel.java ap<String,%0020String>%0020base%0020=%0020fn.bases()
+KEY 3680 INSERT 6588 studio/DagPanel.java .isEmpty()%000A%0009%0009%0009%0009%0009?%0020Map.of()%000A%0009%0009%0009%0009%0009:%0020Da
+KEY 3700 INSERT 6624 studio/DagPanel.java gEngine.materialize(repo,%0020fn.bases()
+KEY 3720 INSERT 6660 studio/DagPanel.java .get(0),%0020DagEngine.Mode.RAW).files()
+KEY 3740 INSERT 6696 studio/DagPanel.java ;%000A%0009%0009%0009DeltaCommit%0020last%0020=%0020fn.commits()
+KEY 3760 INSERT 6732 studio/DagPanel.java .get(fn.commits().size()%0020-%00201);%000A%0009%0009%0009ac
+KEY 3780 INSERT 6768 studio/DagPanel.java tiveReplayer%0020=%0020new%0020CommitReplayer(ba
+KEY 3800 INSERT 6804 studio/DagPanel.java se,%0020last.keystrokes());%000A%0009%0009}%000A%0009%0009if%0020(ac
+KEY 3820 INSERT 6840 studio/DagPanel.java tiveReplayer%0020!=%0020null)%0020{%000A%0009%0009%0009replayScr
+KEY 3840 INSERT 6876 studio/DagPanel.java ubber.setMinimum(0);%000A%0009%0009%0009replayScrubb
+KEY 3860 INSERT 6912 studio/DagPanel.java er.setMaximum(Math.max(1,%0020activeRepl
+KEY 3880 INSERT 6948 studio/DagPanel.java ayer.totalEvents()));%000A%0009%0009%0009replayEvent
+KEY 3900 INSERT 6984 studio/DagPanel.java Idx%0020=%00200;%000A%0009%0009%0009replayScrubber.setValue(
+KEY 3920 INSERT 7020 studio/DagPanel.java 0);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020toggleRepl
+KEY 3940 INSERT 7056 studio/DagPanel.java ay()%0020{%000A%0009%0009if%0020(playing)%0020{%000A%0009%0009%0009playing%0020=
+KEY 3960 INSERT 7092 studio/DagPanel.java %0020false;%000A%0009%0009%0009replayTimer.stop();%000A%0009%0009%0009pl
+KEY 3980 INSERT 7128 studio/DagPanel.java ayBtn.setText("PLAY%0020REPLAY");%000A%0009%0009%0009ret
+KEY 4000 INSERT 7164 studio/DagPanel.java urn;%000A%0009%0009}%000A%0009%0009prepareReplayer();%000A%0009%0009if%0020(
+KEY 4020 INSERT 7200 studio/DagPanel.java activeReplayer%0020==%0020null%0020||%0020activeRepl
+KEY 4040 INSERT 7236 studio/DagPanel.java ayer.totalEvents()%0020==%00200)%0020{%000A%0009%0009%0009status
+KEY 4060 INSERT 7272 studio/DagPanel.java Label.setText("No%0020keystroke%0020events%0020r
+KEY 4080 INSERT 7308 studio/DagPanel.java ecorded%0020for%0020selected%0020node.");%000A%0009%0009%0009ret
+KEY 4100 INSERT 7344 studio/DagPanel.java urn;%000A%0009%0009}%000A%0009%0009playing%0020=%0020true;%000A%0009%0009playBtn
+KEY 4120 INSERT 7380 studio/DagPanel.java .setText("PAUSE");%000A%0009%0009replayTimer.sta
+KEY 4140 INSERT 7416 studio/DagPanel.java rt();%000A%0009}%000A%000A%0009private%0020void%0020tickReplay()
+KEY 4160 INSERT 7452 studio/DagPanel.java %0020{%000A%0009%0009if%0020(activeReplayer%0020==%0020null)%0020{%000A%0009
+KEY 4180 INSERT 7488 studio/DagPanel.java %0009%0009toggleReplay();%000A%0009%0009%0009return;%000A%0009%0009}%000A%0009%0009r
+KEY 4200 INSERT 7524 studio/DagPanel.java eplayEventIdx%0020=%0020Math.min(activeRepla
+KEY 4220 INSERT 7560 studio/DagPanel.java yer.totalEvents(),%0020replayEventIdx%0020+%0020
+KEY 4240 INSERT 7596 studio/DagPanel.java replaySpeed);%000A%0009%0009replayScrubber.setVa
+KEY 4260 INSERT 7632 studio/DagPanel.java lue(replayEventIdx);%000A%0009%0009applyReplaySt
+KEY 4280 INSERT 7668 studio/DagPanel.java ep();%000A%0009%0009if%0020(replayEventIdx%0020>=%0020active
+KEY 4300 INSERT 7704 studio/DagPanel.java Replayer.totalEvents())%0020{%000A%0009%0009%0009playing
+KEY 4320 INSERT 7740 studio/DagPanel.java %0020=%0020false;%000A%0009%0009%0009replayTimer.stop();%000A%0009%0009%0009
+KEY 4340 INSERT 7776 studio/DagPanel.java playBtn.setText("PLAY%0020REPLAY");%000A%0009%0009}%000A
+KEY 4360 INSERT 7812 studio/DagPanel.java %0009}%000A%000A%0009private%0020void%0020applyReplayStep()%0020
+KEY 4380 INSERT 7848 studio/DagPanel.java {%000A%0009%0009if%0020(activeReplayer%0020==%0020null)%0020retu
+KEY 4400 INSERT 7884 studio/DagPanel.java rn;%000A%0009%0009CommitReplayer.ReplayFrame%0020fra
+KEY 4420 INSERT 7920 studio/DagPanel.java me%0020=%0020activeReplayer.frameAtEvent(rep
+KEY 4440 INSERT 7956 studio/DagPanel.java layEventIdx);%000A%0009%0009actions.onReplayFram
+KEY 4460 INSERT 7992 studio/DagPanel.java e(frame);%000A%0009%0009statusLabel.setText("REP
+KEY 4480 INSERT 8028 studio/DagPanel.java LAY%0020event%0020"%0020+%0020replayEventIdx%0020+%0020"/"%0020+
+KEY 4500 INSERT 8064 studio/DagPanel.java %0020activeReplayer.totalEvents()%000A%0009%0009%0009%0009+%0020
+KEY 4520 INSERT 8100 studio/DagPanel.java "%0020("%0020+%0020frame.timestampMs()%0020+%0020"ms)%0020fi
+KEY 4540 INSERT 8136 studio/DagPanel.java le="%0020+%0020frame.activeFile());%000A%0009}%000A%000A%0009pri
+KEY 4560 INSERT 8172 studio/DagPanel.java vate%0020static%0020JButton%0020btn(String%0020text)
+KEY 4580 INSERT 8208 studio/DagPanel.java %0020{%000A%0009%0009JButton%0020b%0020=%0020new%0020JButton(text);%000A
+KEY 4600 INSERT 8244 studio/DagPanel.java %0009%0009b.setFont(CompactUi.font(9,%0020true))
+KEY 4620 INSERT 8280 studio/DagPanel.java ;%000A%0009%0009b.setBackground(CompactUi.BG_HI)
+KEY 4640 INSERT 8316 studio/DagPanel.java ;%000A%0009%0009b.setForeground(CompactUi.TEXT);
+KEY 4660 INSERT 8352 studio/DagPanel.java %000A%0009%0009b.setFocusPainted(false);%000A%0009%0009b.set
+KEY 4680 INSERT 8388 studio/DagPanel.java Margin(new%0020Insets(1,%00205,%00201,%00205));%000A%0009%0009re
+KEY 4700 INSERT 8424 studio/DagPanel.java turn%0020b;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Reusable%0020static
+KEY 4720 INSERT 8460 studio/DagPanel.java %0020renderer%0020so%0020headless%0020preview%0020PNG%0020ca
+KEY 4740 INSERT 8496 studio/DagPanel.java n%0020draw%0020the%0020exact%0020same%0020crisp%0020DAG.%000A%0009%0020*
+KEY 4760 INSERT 8532 studio/DagPanel.java /%000A%0009public%0020static%0020void%0020paintDag(%000A%0009%0009%0009G
+KEY 4780 INSERT 8568 studio/DagPanel.java raphics2D%0020g,%000A%0009%0009%0009int%0020w,%000A%0009%0009%0009int%0020h,%000A%0009%0009%0009
+KEY 4800 INSERT 8604 studio/DagPanel.java RepoState%0020repo,%000A%0009%0009%0009NodeId%0020checkedOut
+KEY 4820 INSERT 8640 studio/DagPanel.java ,%000A%0009%0009%0009DagEngine.Mode%0020mode,%000A%0009%0009%0009NodeId%0020
+KEY 4840 INSERT 8676 studio/DagPanel.java selectedFeature,%000A%0009%0009%0009NodeId%0020selectedF
+KEY 4860 INSERT 8712 studio/DagPanel.java ix,%000A%0009%0009%0009Map<NodeId,%0020Rectangle>%0020featur
+KEY 4880 INSERT 8748 studio/DagPanel.java eHitboxes,%000A%0009%0009%0009Map<NodeId,%0020Rectangle>
+KEY 4900 INSERT 8784 studio/DagPanel.java %0020fixHitboxes%000A%0009)%0020{%000A%0009%0009g.setColor(Compa
+KEY 4920 INSERT 8820 studio/DagPanel.java ctUi.LCD_BG);%000A%0009%0009g.fillRect(0,%00200,%0020w,%0020
+KEY 4940 INSERT 8856 studio/DagPanel.java h);%000A%000A%0009%0009//%0020Subtle%0020grid%000A%0009%0009g.setColor(n
+KEY 4960 INSERT 8892 studio/DagPanel.java ew%0020Color(0x111A14));%000A%0009%0009for%0020(int%0020x%0020=%0020
+KEY 4980 INSERT 8928 studio/DagPanel.java 0;%0020x%0020<%0020w;%0020x%0020+=%002024)%0020g.drawLine(x,%00200,%0020
+KEY 5000 INSERT 8964 studio/DagPanel.java x,%0020h);%000A%0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020h;%0020y%0020+=
+KEY 5020 INSERT 9000 studio/DagPanel.java %002024)%0020g.drawLine(0,%0020y,%0020w,%0020y);%000A%000A%0009%0009List
+KEY 5040 INSERT 9036 studio/DagPanel.java <FeatureNode>%0020nodes%0020=%0020new%0020ArrayList<
+KEY 5060 INSERT 9072 studio/DagPanel.java >(repo.features().values());%000A%0009%0009int%0020c
+KEY 5080 INSERT 9108 studio/DagPanel.java ount%0020=%0020Math.max(1,%0020nodes.size());%000A%0009%0009
+KEY 5100 INSERT 9144 studio/DagPanel.java int%0020marginX%0020=%002016;%000A%0009%0009int%0020boxW%0020=%0020Math.
+KEY 5120 INSERT 9180 studio/DagPanel.java min(108,%0020Math.max(76,%0020(w%0020-%0020marginX%0020*
+KEY 5140 INSERT 9216 studio/DagPanel.java %00202%0020-%0020(count%0020-%00201)%0020*%002014)%0020/%0020count));%000A%0009%0009
+KEY 5160 INSERT 9252 studio/DagPanel.java int%0020boxH%0020=%002042;%000A%0009%0009int%0020gapX%0020=%0020count%0020>%0020
+KEY 5180 INSERT 9288 studio/DagPanel.java 1%0020?%0020Math.max(10,%0020(w%0020-%0020marginX%0020*%00202%0020-%0020
+KEY 5200 INSERT 9324 studio/DagPanel.java boxW%0020*%0020count)%0020/%0020(count%0020-%00201))%0020:%00200;%000A%0009%0009
+KEY 5220 INSERT 9360 studio/DagPanel.java int%0020rowY%0020=%0020Math.max(20,%0020(h%0020-%0020110)%0020/%0020
+KEY 5240 INSERT 9396 studio/DagPanel.java 2);%000A%000A%0009%0009Map<NodeId,%0020Point>%0020centers%0020=%0020
+KEY 5260 INSERT 9432 studio/DagPanel.java new%0020LinkedHashMap<>();%000A%0009%0009for%0020(int%0020i%0020
+KEY 5280 INSERT 9468 studio/DagPanel.java =%00200;%0020i%0020<%0020nodes.size();%0020i++)%0020{%000A%0009%0009%0009Fea
+KEY 5300 INSERT 9504 studio/DagPanel.java tureNode%0020fn%0020=%0020nodes.get(i);%000A%0009%0009%0009int%0020x
+KEY 5320 INSERT 9540 studio/DagPanel.java %0020=%0020marginX%0020+%0020i%0020*%0020(boxW%0020+%0020gapX);%000A%0009%0009%0009i
+KEY 5340 INSERT 9576 studio/DagPanel.java nt%0020y%0020=%0020rowY;%000A%0009%0009%0009Rectangle%0020rect%0020=%0020new
+KEY 5360 INSERT 9612 studio/DagPanel.java %0020Rectangle(x,%0020y,%0020boxW,%0020boxH);%000A%0009%0009%0009if%0020
+KEY 5380 INSERT 9648 studio/DagPanel.java (featureHitboxes%0020!=%0020null)%0020featureHit
+KEY 5400 INSERT 9684 studio/DagPanel.java boxes.put(fn.id(),%0020rect);%000A%0009%0009%0009centers
+KEY 5420 INSERT 9720 studio/DagPanel.java .put(fn.id(),%0020new%0020Point(x%0020+%0020boxW%0020/%00202
+KEY 5440 INSERT 9756 studio/DagPanel.java ,%0020y%0020+%0020boxH%0020/%00202));%000A%0009%0009}%000A%000A%0009%0009//%0020Parent%0020e
+KEY 5460 INSERT 9792 studio/DagPanel.java dges%000A%0009%0009g.setStroke(new%0020BasicStroke(1
+KEY 5480 INSERT 9828 studio/DagPanel.java .6f));%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020nodes
+KEY 5500 INSERT 9864 studio/DagPanel.java )%0020{%000A%0009%0009%0009Point%0020to%0020=%0020centers.get(fn.id(
+KEY 5520 INSERT 9900 studio/DagPanel.java ));%000A%0009%0009%0009for%0020(NodeId%0020base%0020:%0020fn.bases()
+KEY 5540 INSERT 9936 studio/DagPanel.java )%0020{%000A%0009%0009%0009%0009Point%0020from%0020=%0020centers.get(bas
+KEY 5560 INSERT 9972 studio/DagPanel.java e);%000A%0009%0009%0009%0009if%0020(from%0020!=%0020null%0020&&%0020to%0020!=%0020nu
+KEY 5580 INSERT 10008 studio/DagPanel.java ll)%0020{%000A%0009%0009%0009%0009%0009g.setColor(new%0020Color(0x4A
+KEY 5600 INSERT 10044 studio/DagPanel.java 72B0));%000A%0009%0009%0009%0009%0009g.drawLine(from.x%0020+%0020box
+KEY 5620 INSERT 10080 studio/DagPanel.java W%0020/%00202,%0020from.y,%0020to.x%0020-%0020boxW%0020/%00202,%0020to.y
+KEY 5640 INSERT 10116 studio/DagPanel.java );%000A%0009%0009%0009%0009%0009//%0020Arrowhead%000A%0009%0009%0009%0009%0009int%0020ax%0020=%0020t
+KEY 5660 INSERT 10152 studio/DagPanel.java o.x%0020-%0020boxW%0020/%00202;%000A%0009%0009%0009%0009%0009g.fillPolygon(n
+KEY 5680 INSERT 10188 studio/DagPanel.java ew%0020int[]{ax,%0020ax%0020-%00205,%0020ax%0020-%00205},%0020new%0020in
+KEY 5700 INSERT 10224 studio/DagPanel.java t[]{to.y,%0020to.y%0020-%00203,%0020to.y%0020+%00203},%00203);%000A%0009
+KEY 5720 INSERT 10260 studio/DagPanel.java %0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009//%0020Attached%0020BugFix%0020
+KEY 5740 INSERT 10296 studio/DagPanel.java nodes%0020&%0020dashed%0020edges%000A%0009%0009Stroke%0020oldStr
+KEY 5760 INSERT 10332 studio/DagPanel.java oke%0020=%0020g.getStroke();%000A%0009%0009Stroke%0020dashed
+KEY 5780 INSERT 10368 studio/DagPanel.java %0020=%0020new%0020BasicStroke(1.4f,%0020BasicStroke
+KEY 5800 INSERT 10404 studio/DagPanel.java .CAP_BUTT,%0020BasicStroke.JOIN_MITER,%00204
+KEY 5820 INSERT 10440 studio/DagPanel.java f,%0020new%0020float[]{4f,%00203f},%00200f);%000A%0009%0009int%0020f
+KEY 5840 INSERT 10476 studio/DagPanel.java ixIdx%0020=%00200;%000A%0009%0009for%0020(BugFix%0020fix%0020:%0020repo.
+KEY 5860 INSERT 10512 studio/DagPanel.java fixes().values())%0020{%000A%0009%0009%0009Point%0020target%0020
+KEY 5880 INSERT 10548 studio/DagPanel.java =%0020centers.get(fix.targetFeatureId())
+KEY 5900 INSERT 10584 studio/DagPanel.java ;%000A%0009%0009%0009if%0020(target%0020==%0020null)%0020continue;%000A%0009
+KEY 5920 INSERT 10620 studio/DagPanel.java %0009%0009int%0020fx%0020=%0020Math.max(10,%0020Math.min(w%0020-
+KEY 5940 INSERT 10656 studio/DagPanel.java %0020122,%0020target.x%0020-%002056%0020+%0020fixIdx%0020*%002018));
+KEY 5960 INSERT 10692 studio/DagPanel.java %000A%0009%0009%0009int%0020fy%0020=%0020rowY%0020+%0020boxH%0020+%002028;%000A%0009%0009%0009Re
+KEY 5980 INSERT 10728 studio/DagPanel.java ctangle%0020rect%0020=%0020new%0020Rectangle(fx,%0020fy,
+KEY 6000 INSERT 10764 studio/DagPanel.java %0020114,%002034);%000A%0009%0009%0009if%0020(fixHitboxes%0020!=%0020nul
+KEY 6020 INSERT 10800 studio/DagPanel.java l)%0020fixHitboxes.put(fix.id(),%0020rect);%000A
+KEY 6040 INSERT 10836 studio/DagPanel.java %000A%0009%0009%0009g.setStroke(dashed);%000A%0009%0009%0009g.setCol
+KEY 6060 INSERT 10872 studio/DagPanel.java or(mode%0020==%0020DagEngine.Mode.FIX_AWARE%0020
+KEY 6080 INSERT 10908 studio/DagPanel.java ?%0020CompactUi.LED%0020:%0020CompactUi.ACCENT);
+KEY 6100 INSERT 10944 studio/DagPanel.java %000A%0009%0009%0009g.drawLine(fx%0020+%002057,%0020fy,%0020target.x
+KEY 6120 INSERT 10980 studio/DagPanel.java ,%0020target.y%0020+%0020boxH%0020/%00202);%000A%0009%0009%0009g.setStro
+KEY 6140 INSERT 11016 studio/DagPanel.java ke(oldStroke);%000A%000A%0009%0009%0009boolean%0020isSel%0020=%0020f
+KEY 6160 INSERT 11052 studio/DagPanel.java ix.id().equals(selectedFix);%000A%0009%0009%0009g.se
+KEY 6180 INSERT 11088 studio/DagPanel.java tColor(mode%0020==%0020DagEngine.Mode.FIX_AW
+KEY 6200 INSERT 11124 studio/DagPanel.java ARE%0020?%0020new%0020Color(0x10341C)%0020:%0020new%0020Colo
+KEY 6220 INSERT 11160 studio/DagPanel.java r(0x302612));%000A%0009%0009%0009g.fillRect(rect.x,%0020
+KEY 6240 INSERT 11196 studio/DagPanel.java rect.y,%0020rect.width,%0020rect.height);%000A%0009%0009
+KEY 6260 INSERT 11232 studio/DagPanel.java %0009g.setColor(isSel%0020?%0020CompactUi.ACCENT
+KEY 6280 INSERT 11268 studio/DagPanel.java %0020:%0020CompactUi.LED);%000A%0009%0009%0009g.drawRect(rec
+KEY 6300 INSERT 11304 studio/DagPanel.java t.x,%0020rect.y,%0020rect.width,%0020rect.height
+KEY 6320 INSERT 11340 studio/DagPanel.java );%000A%000A%0009%0009%0009g.setFont(CompactUi.font(8,%0020t
+KEY 6340 INSERT 11376 studio/DagPanel.java rue));%000A%0009%0009%0009g.setColor(CompactUi.LED);
+KEY 6360 INSERT 11412 studio/DagPanel.java %000A%0009%0009%0009g.drawString(fix.id().value()%0020+%0020
+KEY 6380 INSERT 11448 studio/DagPanel.java "%0020[FIX%0020->%0020"%0020+%0020fix.targetFeatureId().
+KEY 6400 INSERT 11484 studio/DagPanel.java value()%0020+%0020"]",%0020rect.x%0020+%00205,%0020rect.y%0020+%0020
+KEY 6420 INSERT 11520 studio/DagPanel.java 12);%000A%0009%0009%0009g.setFont(CompactUi.font(8,%0020
+KEY 6440 INSERT 11556 studio/DagPanel.java false));%000A%0009%0009%0009g.setColor(CompactUi.TEX
+KEY 6460 INSERT 11592 studio/DagPanel.java T);%000A%0009%0009%0009g.drawString(truncate(fix.sum
+KEY 6480 INSERT 11628 studio/DagPanel.java mary(),%002017),%0020rect.x%0020+%00205,%0020rect.y%0020+%002025
+KEY 6500 INSERT 11664 studio/DagPanel.java );%000A%0009%0009%0009fixIdx++;%000A%0009%0009}%000A%000A%0009%0009//%0020Feature%0020bo
+KEY 6520 INSERT 11700 studio/DagPanel.java xes%000A%0009%0009for%0020(FeatureNode%0020fn%0020:%0020nodes)%0020{
+KEY 6540 INSERT 11736 studio/DagPanel.java %000A%0009%0009%0009Rectangle%0020rect%0020=%0020featureHitboxes
+KEY 6560 INSERT 11772 studio/DagPanel.java %0020!=%0020null%0020?%0020featureHitboxes.get(fn.id
+KEY 6580 INSERT 11808 studio/DagPanel.java ())%0020:%0020null;%000A%0009%0009%0009if%0020(rect%0020==%0020null)%0020{%000A%0009
+KEY 6600 INSERT 11844 studio/DagPanel.java %0009%0009%0009Point%0020c%0020=%0020centers.get(fn.id());%000A%0009
+KEY 6620 INSERT 11880 studio/DagPanel.java %0009%0009%0009rect%0020=%0020new%0020Rectangle(c.x%0020-%0020boxW%0020/
+KEY 6640 INSERT 11916 studio/DagPanel.java %00202,%0020c.y%0020-%0020boxH%0020/%00202,%0020boxW,%0020boxH);%000A%0009%0009%0009
+KEY 6660 INSERT 11952 studio/DagPanel.java }%000A%0009%0009%0009boolean%0020isHead%0020=%0020fn.id().equals
+KEY 6680 INSERT 11988 studio/DagPanel.java (checkedOut);%000A%0009%0009%0009boolean%0020isSel%0020=%0020fn.
+KEY 6700 INSERT 12024 studio/DagPanel.java id().equals(selectedFeature);%000A%000A%0009%0009%0009g.
+KEY 6720 INSERT 12060 studio/DagPanel.java setColor(isHead%0020?%0020new%0020Color(0x1E3557
+KEY 6740 INSERT 12096 studio/DagPanel.java )%0020:%0020CompactUi.BG);%000A%0009%0009%0009g.fillRect(rec
+KEY 6760 INSERT 12132 studio/DagPanel.java t.x,%0020rect.y,%0020rect.width,%0020rect.height
+KEY 6780 INSERT 12168 studio/DagPanel.java );%000A%0009%0009%0009g.setColor(isSel%0020?%0020CompactUi.A
+KEY 6800 INSERT 12204 studio/DagPanel.java CCENT%0020:%0020(isHead%0020?%0020new%0020Color(0x63B3FF
+KEY 6820 INSERT 12240 studio/DagPanel.java )%0020:%0020CompactUi.EDGE_HI));%000A%0009%0009%0009g.drawRe
+KEY 6840 INSERT 12276 studio/DagPanel.java ct(rect.x,%0020rect.y,%0020rect.width,%0020rect.
+KEY 6860 INSERT 12312 studio/DagPanel.java height);%000A%000A%0009%0009%0009g.setFont(CompactUi.fon
+KEY 6880 INSERT 12348 studio/DagPanel.java t(8,%0020true));%000A%0009%0009%0009g.setColor(isHead%0020?%0020
+KEY 6900 INSERT 12384 studio/DagPanel.java CompactUi.LED%0020:%0020CompactUi.TITLE_TEXT
+KEY 6920 INSERT 12420 studio/DagPanel.java );%000A%0009%0009%0009g.drawString(fn.id().value()%0020+
+KEY 6940 INSERT 12456 studio/DagPanel.java %0020(isHead%0020?%0020"%0020*HEAD"%0020:%0020""),%0020rect.x%0020+%0020
+KEY 6960 INSERT 12492 studio/DagPanel.java 5,%0020rect.y%0020+%002013);%000A%000A%0009%0009%0009g.setFont(Compa
+KEY 6980 INSERT 12528 studio/DagPanel.java ctUi.font(8,%0020false));%000A%0009%0009%0009g.setColor(
+KEY 7000 INSERT 12564 studio/DagPanel.java CompactUi.TEXT);%000A%0009%0009%0009g.drawString(tru
+KEY 7020 INSERT 12600 studio/DagPanel.java ncate(fn.name().replace("feature/",%0020
+KEY 7040 INSERT 12636 studio/DagPanel.java ""),%002012),%0020rect.x%0020+%00205,%0020rect.y%0020+%002025);%000A
+KEY 7060 INSERT 12672 studio/DagPanel.java %000A%0009%0009%0009int%0020ks%0020=%0020fn.commits().stream().m
+KEY 7080 INSERT 12708 studio/DagPanel.java apToInt(c%0020->%0020c.keystrokes().size()).
+KEY 7100 INSERT 12744 studio/DagPanel.java sum();%000A%0009%0009%0009g.setColor(CompactUi.TEXT_
+KEY 7120 INSERT 12780 studio/DagPanel.java DIM);%000A%0009%0009%0009g.drawString(ks%0020+%0020"%0020evts",%0020
+KEY 7140 INSERT 12816 studio/DagPanel.java rect.x%0020+%00205,%0020rect.y%0020+%002036);%000A%0009%0009}%000A%0009}%000A%000A%0009p
+KEY 7160 INSERT 12852 studio/DagPanel.java rivate%0020static%0020String%0020truncate(String
+KEY 7180 INSERT 12888 studio/DagPanel.java %0020s,%0020int%0020max)%0020{%000A%0009%0009if%0020(s%0020==%0020null)%0020retu
+KEY 7200 INSERT 12924 studio/DagPanel.java rn%0020"";%000A%0009%0009return%0020s.length()%0020<=%0020max%0020?%0020
+KEY 7220 INSERT 12960 studio/DagPanel.java s%0020:%0020s.substring(0,%0020max%0020-%00201)%0020+%0020"%007E";%000A%0009
+KEY 7240 INSERT 12996 studio/DagPanel.java }%000A%000A%0009private%0020final%0020class%0020GraphCanvas%0020
+KEY 7260 INSERT 13032 studio/DagPanel.java extends%0020JPanel%0020{%000A%0009%0009private%0020final%0020Map
+KEY 7280 INSERT 13068 studio/DagPanel.java <NodeId,%0020Rectangle>%0020featureBoxes%0020=%0020n
+KEY 7300 INSERT 13104 studio/DagPanel.java ew%0020LinkedHashMap<>();%000A%0009%0009private%0020fina
+KEY 7320 INSERT 13140 studio/DagPanel.java l%0020Map<NodeId,%0020Rectangle>%0020fixBoxes%0020=%0020
+KEY 7340 INSERT 13176 studio/DagPanel.java new%0020LinkedHashMap<>();%000A%000A%0009%0009GraphCanva
+KEY 7360 INSERT 13212 studio/DagPanel.java s()%0020{%000A%0009%0009%0009setBackground(CompactUi.LCD
+KEY 7380 INSERT 13248 studio/DagPanel.java _BG);%000A%0009%0009%0009addMouseListener(new%0020MouseA
+KEY 7400 INSERT 13284 studio/DagPanel.java dapter()%0020{%000A%0009%0009%0009%0009@Override%000A%0009%0009%0009%0009public%0020
+KEY 7420 INSERT 13320 studio/DagPanel.java void%0020mousePressed(MouseEvent%0020e)%0020{%000A%0009%0009
+KEY 7440 INSERT 13356 studio/DagPanel.java %0009%0009%0009for%0020(Map.Entry<NodeId,%0020Rectangle>
+KEY 7460 INSERT 13392 studio/DagPanel.java %0020en%0020:%0020fixBoxes.entrySet())%0020{%000A%0009%0009%0009%0009%0009%0009i
+KEY 7480 INSERT 13428 studio/DagPanel.java f%0020(en.getValue().contains(e.getPoint
+KEY 7500 INSERT 13464 studio/DagPanel.java ()))%0020{%000A%0009%0009%0009%0009%0009%0009%0009selectedFixId%0020=%0020en.get
+KEY 7520 INSERT 13500 studio/DagPanel.java Key();%000A%0009%0009%0009%0009%0009%0009%0009selectedFeatureId%0020=%0020nu
+KEY 7540 INSERT 13536 studio/DagPanel.java ll;%000A%0009%0009%0009%0009%0009%0009%0009statusLabel.setText("Sele
+KEY 7560 INSERT 13572 studio/DagPanel.java cted%0020FIX%0020"%0020+%0020selectedFixId.value()%0020+
+KEY 7580 INSERT 13608 studio/DagPanel.java %0020"%0020%2014%0020click%0020PLAY%0020REPLAY%0020to%0020watch%0020keys
+KEY 7600 INSERT 13644 studio/DagPanel.java trokes.");%000A%0009%0009%0009%0009%0009%0009%0009repaint();%000A%0009%0009%0009%0009%0009%0009%0009
+KEY 7620 INSERT 13680 studio/DagPanel.java return;%000A%0009%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009for%0020(Map
+KEY 7640 INSERT 13716 studio/DagPanel.java .Entry<NodeId,%0020Rectangle>%0020en%0020:%0020featu
+KEY 7660 INSERT 13752 studio/DagPanel.java reBoxes.entrySet())%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(en.g
+KEY 7680 INSERT 13788 studio/DagPanel.java etValue().contains(e.getPoint()))%0020{%000A
+KEY 7700 INSERT 13824 studio/DagPanel.java %0009%0009%0009%0009%0009%0009%0009selectedFeatureId%0020=%0020en.getKey
+KEY 7720 INSERT 13860 studio/DagPanel.java ();%000A%0009%0009%0009%0009%0009%0009%0009selectedFixId%0020=%0020null;%000A%0009%0009%0009
+KEY 7740 INSERT 13896 studio/DagPanel.java %0009%0009%0009%0009statusLabel.setText("Selected%0020FE
+KEY 7760 INSERT 13932 studio/DagPanel.java ATURE%0020"%0020+%0020selectedFeatureId.value()%0020
+KEY 7780 INSERT 13968 studio/DagPanel.java +%0020"%0020%2014%0020click%0020CHECKOUT%0020or%0020PLAY%0020REPLAY.
+KEY 7800 INSERT 14004 studio/DagPanel.java ");%000A%0009%0009%0009%0009%0009%0009%0009repaint();%000A%0009%0009%0009%0009%0009%0009%0009return;
+KEY 7820 INSERT 14040 studio/DagPanel.java %000A%0009%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009}%000A%000A%0009%0009
+KEY 7840 INSERT 14076 studio/DagPanel.java @Override%000A%0009%0009protected%0020void%0020paintComp
+KEY 7860 INSERT 14112 studio/DagPanel.java onent(Graphics%0020g0)%0020{%000A%0009%0009%0009super.paintC
+KEY 7880 INSERT 14148 studio/DagPanel.java omponent(g0);%000A%0009%0009%0009Graphics2D%0020g%0020=%0020(Gra
+KEY 7900 INSERT 14184 studio/DagPanel.java phics2D)%0020g0.create();%000A%0009%0009%0009g.setRender
+KEY 7920 INSERT 14220 studio/DagPanel.java ingHint(RenderingHints.KEY_ANTIALIAS
+KEY 7940 INSERT 14256 studio/DagPanel.java ING,%0020RenderingHints.VALUE_ANTIALIAS_
+KEY 7960 INSERT 14292 studio/DagPanel.java ON);%000A%0009%0009%0009g.setRenderingHint(Rendering
+KEY 7980 INSERT 14328 studio/DagPanel.java Hints.KEY_TEXT_ANTIALIASING,%0020Renderi
+KEY 8000 INSERT 14364 studio/DagPanel.java ngHints.VALUE_TEXT_ANTIALIAS_OFF);%000A%0009
+KEY 8020 INSERT 14400 studio/DagPanel.java %0009%0009featureBoxes.clear();%000A%0009%0009%0009fixBoxes.
+KEY 8040 INSERT 14436 studio/DagPanel.java clear();%000A%0009%0009%0009paintDag(g,%0020getWidth(),%0020
+KEY 8060 INSERT 14472 studio/DagPanel.java getHeight(),%0020actions.repo(),%0020actions
+KEY 8080 INSERT 14508 studio/DagPanel.java .checkedOutNode(),%0020actions.checkoutM
+KEY 8100 INSERT 14544 studio/DagPanel.java ode(),%000A%0009%0009%0009%0009%0009selectedFeatureId,%0020selec
+KEY 8120 INSERT 14580 studio/DagPanel.java tedFixId,%0020featureBoxes,%0020fixBoxes);%000A%0009
+KEY 8140 INSERT 14616 studio/DagPanel.java %0009%0009g.dispose();%000A%0009%0009}%000A%0009}%000A}%000A
+COMMIT_END

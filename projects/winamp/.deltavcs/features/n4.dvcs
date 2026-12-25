@@ -1,0 +1,99 @@
+FORMAT 1
+FEATURE n4
+NAME feature/playlist
+DESC Add%0020multi-track%0020playlist%0020&%0020prev/next%0020controls
+BASE n2
+COMMIT_BEGIN c-n4 1798095780000 the-moon Add%0020multi-track%0020playlist%0020&%0020prev/next%0020controls
+PATCH_BEGIN Playlist.java
+HUNK_BEGIN 0 0 0 25
+AD package%0020project;
+AD ~
+AD import%0020java.util.List;
+AD ~
+AD public%0020final%0020class%0020Playlist%0020{
+AD %0009public%0020record%0020Track(String%0020title,%0020String%0020artist,%0020int%0020bpm,%0020double%0020durationSec)%0020{
+AD %0009%0009public%0020String%0020display(int%0020index)%0020{
+AD %0009%0009%0009return%0020String.format("%002502d.%0020%0025s%0020-%0020%0025s%0020(%0025d%0020BPM)",%0020index%0020+%00201,%0020title,%0020artist,%0020bpm);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020final%0020List<Track>%0020tracks%0020=%0020List.of(
+AD %0009%0009%0009new%0020Track("NEON%0020PULSE",%0020"CHIPWAVE",%0020128,%002048.0),
+AD %0009%0009%0009new%0020Track("PHOSPHOR%0020DRIFT",%0020"MODTRACK",%0020140,%002054.0),
+AD %0009%0009%0009new%0020Track("MIDNIGHT%00208-BIT",%0020"KEYGEN",%0020118,%002062.0)
+AD %0009);
+AD %0009private%0020int%0020index%0020=%00200;
+AD ~
+AD %0009public%0020Track%0020current()%0020{%0020return%0020tracks.get(index);%0020}
+AD %0009public%0020int%0020index()%0020{%0020return%0020index;%0020}
+AD %0009public%0020List<Track>%0020all()%0020{%0020return%0020tracks;%0020}
+AD %0009public%0020Track%0020next()%0020{%0020index%0020=%0020(index%0020+%00201)%0020%0025%0020tracks.size();%0020return%0020current();%0020}
+AD %0009public%0020Track%0020prev()%0020{%0020index%0020=%0020(index%0020-%00201%0020+%0020tracks.size())%0020%0025%0020tracks.size();%0020return%0020current();%0020}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN WinampApp.java
+HUNK_BEGIN 4 2 4 5
+CB import%0020java.awt.*;
+CB public%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{
+RM %0009private%0020SynthAudio%0020audio;%0020private%0020int%0020ticks;
+RM %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020audio%0020=%0020new%0020SynthAudio();%0020ticks%0020=%00200;%0020}
+AD %0009private%0020SynthAudio%0020audio;%0020private%0020Playlist%0020playlist;%0020private%0020int%0020ticks;
+AD %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{
+AD %0009%0009audio%0020=%0020new%0020SynthAudio();%0020playlist%0020=%0020new%0020Playlist();
+AD %0009%0009audio.selectTrack(0,%0020playlist.current().durationSec());%0020ticks%0020=%00200;
+AD %0009}
+CA %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020audio.step(dt);%0020}
+CA %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+HUNK_END
+HUNK_BEGIN 10 1 13 1
+CB %0009%0009g.setColor(new%0020Color(0x0A0E12));%0020g.fillRect(0,%00200,%0020w,%0020h);
+CB %0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+RM %0009%0009g.drawString(String.format("n2:%0020SYNTH%0020AUDIO%0020pos=%0025.1fs",%0020audio.positionSec()),%002012,%002026);
+AD %0009%0009g.drawString(playlist.current().display(playlist.index()),%002012,%002026);
+CA %0009}
+CA %0009@Override%0020public%0020String%0020selfCheck()%0020{
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 Playlist.java package%0020project;%000A%000Aimport%0020java.util.L
+KEY 40 INSERT 36 Playlist.java ist;%000A%000Apublic%0020final%0020class%0020Playlist%0020{%000A
+KEY 60 INSERT 72 Playlist.java %0009public%0020record%0020Track(String%0020title,%0020S
+KEY 80 INSERT 108 Playlist.java tring%0020artist,%0020int%0020bpm,%0020double%0020durati
+KEY 100 INSERT 144 Playlist.java onSec)%0020{%000A%0009%0009public%0020String%0020display(int
+KEY 120 INSERT 180 Playlist.java %0020index)%0020{%000A%0009%0009%0009return%0020String.format("%0025
+KEY 140 INSERT 216 Playlist.java 02d.%0020%0025s%0020-%0020%0025s%0020(%0025d%0020BPM)",%0020index%0020+%00201,%0020t
+KEY 160 INSERT 252 Playlist.java itle,%0020artist,%0020bpm);%000A%0009%0009}%000A%0009}%000A%000A%0009private
+KEY 180 INSERT 288 Playlist.java %0020final%0020List<Track>%0020tracks%0020=%0020List.of(
+KEY 200 INSERT 324 Playlist.java %000A%0009%0009%0009new%0020Track("NEON%0020PULSE",%0020"CHIPWAV
+KEY 220 INSERT 360 Playlist.java E",%0020128,%002048.0),%000A%0009%0009%0009new%0020Track("PHOSPH
+KEY 240 INSERT 396 Playlist.java OR%0020DRIFT",%0020"MODTRACK",%0020140,%002054.0),%000A%0009
+KEY 260 INSERT 432 Playlist.java %0009%0009new%0020Track("MIDNIGHT%00208-BIT",%0020"KEYGE
+KEY 280 INSERT 468 Playlist.java N",%0020118,%002062.0)%000A%0009);%000A%0009private%0020int%0020inde
+KEY 300 INSERT 504 Playlist.java x%0020=%00200;%000A%000A%0009public%0020Track%0020current()%0020{%0020re
+KEY 320 INSERT 540 Playlist.java turn%0020tracks.get(index);%0020}%000A%0009public%0020in
+KEY 340 INSERT 576 Playlist.java t%0020index()%0020{%0020return%0020index;%0020}%000A%0009public%0020
+KEY 360 INSERT 612 Playlist.java List<Track>%0020all()%0020{%0020return%0020tracks;%0020}
+KEY 380 INSERT 648 Playlist.java %000A%0009public%0020Track%0020next()%0020{%0020index%0020=%0020(ind
+KEY 400 INSERT 684 Playlist.java ex%0020+%00201)%0020%0025%0020tracks.size();%0020return%0020curr
+KEY 420 INSERT 720 Playlist.java ent();%0020}%000A%0009public%0020Track%0020prev()%0020{%0020inde
+KEY 440 INSERT 756 Playlist.java x%0020=%0020(index%0020-%00201%0020+%0020tracks.size())%0020%0025%0020tr
+KEY 460 INSERT 792 Playlist.java acks.size();%0020return%0020current();%0020}%000A}%000A
+KEY 490 DELETE 140 WinampApp.java int%0020ticks;%000A%0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020audio%0020=%0020new%0020SynthAudio();%0020ticks%0020=%00200;%0020}%000A%0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020audio.step(dt);%0020}%000A%0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Color(0x0A0E12));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString(String.format("n2:%0020SYNTH%0020AUDIO%0020pos=%0025.1fs",%0020audio.positionSec
+KEY 510 INSERT 140 WinampApp.java Playlist%0020playlist;%0020private%0020int%0020ticks
+KEY 530 INSERT 176 WinampApp.java ;%000A%0009@Override%0020public%0020void%0020init(Studio
+KEY 550 INSERT 212 WinampApp.java Context%0020ctx)%0020{%000A%0009%0009audio%0020=%0020new%0020SynthAu
+KEY 570 INSERT 248 WinampApp.java dio();%0020playlist%0020=%0020new%0020Playlist();%000A%0009%0009
+KEY 590 INSERT 284 WinampApp.java audio.selectTrack(0,%0020playlist.curren
+KEY 610 INSERT 320 WinampApp.java t().durationSec());%0020ticks%0020=%00200;%000A%0009}%000A%0009@
+KEY 630 INSERT 356 WinampApp.java Override%0020public%0020void%0020step(double%0020dt)
+KEY 650 INSERT 392 WinampApp.java %0020{%0020ticks++;%0020audio.step(dt);%0020}%000A%0009@Over
+KEY 670 INSERT 428 WinampApp.java ride%0020public%0020void%0020render(Graphics2D%0020g
+KEY 690 INSERT 464 WinampApp.java ,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020C
+KEY 710 INSERT 500 WinampApp.java olor(0x0A0E12));%0020g.fillRect(0,%00200,%0020w,
+KEY 730 INSERT 536 WinampApp.java %0020h);%000A%0009%0009g.setColor(new%0020Color(0x21E65F
+KEY 750 INSERT 572 WinampApp.java ));%0020g.setFont(new%0020Font(Font.MONOSPAC
+KEY 770 INSERT 608 WinampApp.java ED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString(
+KEY 790 INSERT 644 WinampApp.java playlist.current().display(playlist.
+KEY 810 INSERT 680 WinampApp.java index
+COMMIT_END

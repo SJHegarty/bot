@@ -1,0 +1,1088 @@
+FORMAT 1
+FIX n19
+TARGET n17
+SUMMARY fix/dockdesktop-single-target-dispatch
+CREATED 1798166427341
+COMMIT_BEGIN c-n19 1798166427341 the-moon Single-target-set%0020DockDesktop%0020dispatch:%0020mouse%0020press%0020locks%0020exactly%0020one%0020interaction%0020(interactive%0020child%0020control,%0020docked%0020wall%0020/%0020free%0020edge%0020resize,%0020or%0020title-bar%0020cluster%0020move);%0020child%0020controls%0020keep%0020their%0020drags,%0020docked%0020walls%0020resize%0020as%0020one%0020seam%0020from%0020press-time%0020snapshots,%0020and%0020cluster%0020moves%0020translate%0020only%0020the%0020locked%0020set
+PATCH_BEGIN Main.java
+HUNK_BEGIN 50 2 50 9
+CB ~
+CB %0009%0009if%0020(args.length%0020>%00200%0020&&%0020"--test".equals(args[0]))%0020{
+RM %0009%0009%0009runGenericTests(workspaceRoot);
+RM %0009%0009%0009return;
+AD %0009%0009%0009//%0020Swing%0020timers%0020(studio%0020app%0020loop,%0020DAG%0020replay)%0020keep%0020non-daemon%0020threads%0020alive,%0020so%0020exit%0020explicitly.
+AD %0009%0009%0009int%0020code%0020=%00200;
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009runGenericTests(workspaceRoot);
+AD %0009%0009%0009}%0020catch%0020(Throwable%0020t)%0020{
+AD %0009%0009%0009%0009t.printStackTrace();
+AD %0009%0009%0009%0009code%0020=%00201;
+AD %0009%0009%0009}
+AD %0009%0009%0009System.exit(code);
+CA %0009%0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 236 0 243 2
+CB %0009%0009sg.dispose();
+CB %0009%0009System.out.println("===%0020ALL%0020GENERIC%0020VERIFICATION%0020SUITES%0020PASSED%0020100%0025%0020===");
+AD %0009%0009verifyDockedEdgeCoupledResize();
+AD %0009%0009verifySingleTargetDispatch();
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 852 0 861 239
+CB %0009}
+CB ~
+AD %0009private%0020static%0020String%0020boundsOf(CompactUi.DockPanel%0020p)%0020{
+AD %0009%0009return%0020p.panelX()%0020+%0020","%0020+%0020p.panelY()%0020+%0020"%0020"%0020+%0020p.panelW()%0020+%0020"x"%0020+%0020p.panelH();
+AD %0009}
+AD ~
+AD %0009/**%0020Sends%0020a%0020mouse%0020event%0020to%0020whichever%0020component%0020Swing%0020would%0020pick%0020at%0020a%0020desktop%0020point.%0020*/
+AD %0009private%0020static%0020java.awt.Component%0020routeMouse(CompactUi.DockDesktop%0020d,%0020int%0020id,%0020int%0020dx,%0020int%0020dy,%0020int%0020mods)%0020{
+AD %0009%0009java.awt.Component%0020target%0020=%0020javax.swing.SwingUtilities.getDeepestComponentAt(d,%0020dx,%0020dy);
+AD %0009%0009if%0020(target%0020==%0020null)%0020target%0020=%0020d;
+AD %0009%0009java.awt.Point%0020pt%0020=%0020javax.swing.SwingUtilities.convertPoint(d,%0020new%0020java.awt.Point(dx,%0020dy),%0020target);
+AD %0009%0009int%0020button%0020=%0020id%0020==%0020java.awt.event.MouseEvent.MOUSE_MOVED%0020?%0020java.awt.event.MouseEvent.NOBUTTON%0020:%0020java.awt.event.MouseEvent.BUTTON1;
+AD %0009%0009target.dispatchEvent(new%0020java.awt.event.MouseEvent(target,%0020id,%0020System.currentTimeMillis(),%0020mods,%0020pt.x,%0020pt.y,%0020dx,%0020dy,%00201,%0020false,%0020button));
+AD %0009%0009return%0020target;
+AD %0009}
+AD ~
+AD %0009/**%0020Like%0020Swing,%0020drags%0020and%0020the%0020release%0020go%0020to%0020the%0020component%0020that%0020received%0020the%0020press.%0020*/
+AD %0009private%0020static%0020void%0020sendTo(CompactUi.DockDesktop%0020d,%0020java.awt.Component%0020target,%0020int%0020id,%0020int%0020dx,%0020int%0020dy,%0020int%0020mods)%0020{
+AD %0009%0009java.awt.Point%0020pt%0020=%0020javax.swing.SwingUtilities.convertPoint(d,%0020new%0020java.awt.Point(dx,%0020dy),%0020target);
+AD %0009%0009int%0020button%0020=%0020id%0020==%0020java.awt.event.MouseEvent.MOUSE_RELEASED%0020?%0020java.awt.event.MouseEvent.BUTTON1%0020:%0020java.awt.event.MouseEvent.BUTTON1;
+AD %0009%0009target.dispatchEvent(new%0020java.awt.event.MouseEvent(target,%0020id,%0020System.currentTimeMillis(),%0020mods,%0020pt.x,%0020pt.y,%0020dx,%0020dy,%00201,%0020false,%0020button));
+AD %0009}
+AD ~
+AD %0009private%0020static%0020void%0020dragGesture(CompactUi.DockDesktop%0020d,%0020int%0020x0,%0020int%0020y0,%0020int[][]%0020path)%0020{
+AD %0009%0009java.awt.Component%0020pressed%0020=%0020routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_PRESSED,%0020x0,%0020y0,%0020java.awt.event.MouseEvent.BUTTON1_DOWN_MASK);
+AD %0009%0009for%0020(int[]%0020pt%0020:%0020path)%0020sendTo(d,%0020pressed,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020pt[0],%0020pt[1],%0020java.awt.event.MouseEvent.BUTTON1_DOWN_MASK);
+AD %0009%0009int[]%0020last%0020=%0020path[path.length%0020-%00201];
+AD %0009%0009sendTo(d,%0020pressed,%0020java.awt.event.MouseEvent.MOUSE_RELEASED,%0020last[0],%0020last[1],%00200);
+AD %0009}
+AD ~
+AD %0009private%0020static%0020void%0020verifyDockedEdgeCoupledResize()%0020{
+AD %0009%0009final%0020int%0020L%0020=%0020CompactUi.DockPanel.EDGE_LEFT,%0020R%0020=%0020CompactUi.DockPanel.EDGE_RIGHT;
+AD %0009%0009final%0020int%0020T%0020=%0020CompactUi.DockPanel.EDGE_TOP,%0020B%0020=%0020CompactUi.DockPanel.EDGE_BOTTOM;
+AD ~
+AD %0009%0009//%00201.%0020Shared%0020vertical%0020seam%0020between%0020two%0020side-by-side%0020docked%0020panels.
+AD %0009%0009CompactUi.DockDesktop%0020d%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009d.setSize(800,%0020600);
+AD %0009%0009CompactUi.DockPanel%0020a%0020=%0020d.addPanel("a",%0020"LEFT",%0020100,%0020100,%0020200,%0020200,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020b%0020=%0020d.addPanel("b",%0020"RIGHT",%0020300,%0020100,%0020200,%0020200,%0020false);
+AD %0009%0009a.minSize(80,%002050);
+AD %0009%0009b.minSize(90,%002050);
+AD %0009%0009a.beginResize(R,%0020299,%0020200);
+AD %0009%0009check(a.resizeTargets().size()%0020==%00202%0020&&%0020a.resizeTargets().contains(a)%0020&&%0020a.resizeTargets().contains(b),
+AD %0009%0009%0009"Press%0020on%0020a%0020docked%0020vertical%0020wall%0020locks%0020exactly%0020the%0020two%0020panels%0020on%0020that%0020wall,%0020got%0020"%0020+%0020a.resizeTargets().size());
+AD %0009%0009a.resizeTo(339,%0020200);
+AD %0009%0009a.endResize();
+AD %0009%0009check(d.activeInteraction()%0020==%0020null,%0020"Mouse%0020release%0020clears%0020the%0020locked%0020resize%0020target%0020set");
+AD %0009%0009check(a.panelW()%0020==%0020240%0020&&%0020b.panelX()%0020==%0020340%0020&&%0020b.panelW()%0020==%0020160%0020&&%0020b.panelX()%0020+%0020b.panelW()%0020==%0020500,
+AD %0009%0009%0009"Dragging%0020the%0020left%0020panel's%0020right%0020edge%0020moves%0020the%0020shared%0020vertical%0020seam:%0020both%0020panels%0020resize%0020together%0020(a.w="
+AD %0009%0009%0009%0009+%0020a.panelW()%0020+%0020"%0020b.x="%0020+%0020b.panelX()%0020+%0020"%0020b.w="%0020+%0020b.panelW()%0020+%0020")");
+AD %0009%0009check(a.panelX()%0020+%0020a.panelW()%0020==%0020b.panelX(),%0020"Shared%0020vertical%0020seam%0020stays%0020flush%0020with%0020zero%0020gap%0020and%0020zero%0020overlap");
+AD %0009%0009b.beginResize(L,%0020341,%0020200);
+AD %0009%0009b.resizeTo(311,%0020200);
+AD %0009%0009b.endResize();
+AD %0009%0009check(a.panelX()%0020+%0020a.panelW()%0020==%0020310%0020&&%0020b.panelX()%0020==%0020310%0020&&%0020a.panelW()%0020==%0020210%0020&&%0020b.panelW()%0020==%0020190,
+AD %0009%0009%0009"Dragging%0020the%0020right%0020panel's%0020left%0020edge%0020moves%0020the%0020shared%0020vertical%0020seam%0020back:%0020a.w="%0020+%0020a.panelW()
+AD %0009%0009%0009%0009+%0020"%0020b.x="%0020+%0020b.panelX()%0020+%0020"%0020b.w="%0020+%0020b.panelW());
+AD %0009%0009//%0020Repeated%0020drag%0020frames%0020at%0020the%0020same%0020pointer%0020never%0020drift%0020(no%0020iterative%0020mutation,%0020no%0020jumpiness).
+AD %0009%0009a.beginResize(R,%0020309,%0020200);
+AD %0009%0009String%0020prev%0020=%0020null;
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00206;%0020i++)%0020{
+AD %0009%0009%0009a.resizeTo(329,%0020200);
+AD %0009%0009%0009String%0020now%0020=%0020boundsOf(a)%0020+%0020"%0020|%0020"%0020+%0020boundsOf(b);
+AD %0009%0009%0009if%0020(prev%0020!=%0020null)%0020check(prev.equals(now),%0020"Repeated%0020identical%0020drag%0020frames%0020keep%0020identical%0020bounds:%0020"%0020+%0020prev%0020+%0020"%0020vs%0020"%0020+%0020now);
+AD %0009%0009%0009prev%0020=%0020now;
+AD %0009%0009}
+AD %0009%0009//%0020Back%0020and%0020forth%0020through%0020the%0020same%0020pointer%0020positions%0020reproduces%0020the%0020same%0020bounds.
+AD %0009%0009a.resizeTo(289,%0020200);
+AD %0009%0009String%0020back%0020=%0020boundsOf(a)%0020+%0020"%0020|%0020"%0020+%0020boundsOf(b);
+AD %0009%0009a.resizeTo(329,%0020200);
+AD %0009%0009a.resizeTo(289,%0020200);
+AD %0009%0009check(back.equals(boundsOf(a)%0020+%0020"%0020|%0020"%0020+%0020boundsOf(b)),%0020"Returning%0020to%0020a%0020pointer%0020position%0020reproduces%0020the%0020same%0020wall%0020position");
+AD %0009%0009a.resizeTo(309,%0020200);
+AD %0009%0009a.endResize();
+AD %0009%0009check(a.panelW()%0020==%0020210%0020&&%0020b.panelX()%0020==%0020310%0020&&%0020b.panelW()%0020==%0020190,%0020"Wall%0020returns%0020to%0020its%0020press%0020position%0020when%0020the%0020pointer%0020returns:%0020"%0020+%0020boundsOf(a));
+AD %0009%0009//%0020Minimum%0020widths%0020on%0020both%0020sides%0020stop%0020the%0020seam%0020cleanly.
+AD %0009%0009a.beginResize(R,%0020309,%0020200);
+AD %0009%0009a.resizeTo(309%0020+%00201000,%0020200);
+AD %0009%0009a.resizeTo(309%0020+%00201200,%0020200);
+AD %0009%0009a.endResize();
+AD %0009%0009check(b.panelW()%0020==%002090%0020&&%0020a.panelX()%0020+%0020a.panelW()%0020==%0020b.panelX()%0020&&%0020b.panelX()%0020+%0020b.panelW()%0020==%0020500,
+AD %0009%0009%0009"Shared%0020seam%0020stops%0020when%0020the%0020right%0020panel%0020reaches%0020its%0020minimum%0020width:%0020b.w="%0020+%0020b.panelW());
+AD %0009%0009b.beginResize(L,%0020b.panelX()%0020+%00201,%0020200);
+AD %0009%0009b.resizeTo(b.panelX()%0020+%00201%0020-%00201000,%0020200);
+AD %0009%0009b.endResize();
+AD %0009%0009check(a.panelW()%0020==%002080%0020&&%0020b.panelX()%0020==%0020180%0020&&%0020a.panelX()%0020+%0020a.panelW()%0020==%0020b.panelX()%0020&&%0020b.panelX()%0020+%0020b.panelW()%0020==%0020500,
+AD %0009%0009%0009"Shared%0020seam%0020stops%0020when%0020the%0020left%0020panel%0020reaches%0020its%0020minimum%0020width:%0020a.w="%0020+%0020a.panelW()%0020+%0020"%0020b.x="%0020+%0020b.panelX());
+AD ~
+AD %0009%0009//%00202.%0020Shared%0020horizontal%0020seam%0020between%0020stacked%0020docked%0020panels.
+AD %0009%0009CompactUi.DockDesktop%0020d2%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009d2.setSize(800,%0020600);
+AD %0009%0009CompactUi.DockPanel%0020top%0020=%0020d2.addPanel("top",%0020"TOP",%002050,%002050,%0020300,%0020200,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020bot%0020=%0020d2.addPanel("bot",%0020"BOTTOM",%002050,%0020250,%0020300,%0020200,%0020false);
+AD %0009%0009top.beginResize(B,%0020200,%0020249);
+AD %0009%0009top.resizeTo(200,%0020289);
+AD %0009%0009top.endResize();
+AD %0009%0009check(top.panelH()%0020==%0020240%0020&&%0020bot.panelY()%0020==%0020290%0020&&%0020bot.panelH()%0020==%0020160%0020&&%0020bot.panelY()%0020+%0020bot.panelH()%0020==%0020450,
+AD %0009%0009%0009"Dragging%0020the%0020top%0020panel's%0020bottom%0020edge%0020moves%0020the%0020shared%0020horizontal%0020seam:%0020top.h="%0020+%0020top.panelH()
+AD %0009%0009%0009%0009+%0020"%0020bot.y="%0020+%0020bot.panelY()%0020+%0020"%0020bot.h="%0020+%0020bot.panelH());
+AD %0009%0009bot.beginResize(T,%0020200,%0020291);
+AD %0009%0009bot.resizeTo(200,%0020261);
+AD %0009%0009bot.endResize();
+AD %0009%0009check(top.panelY()%0020+%0020top.panelH()%0020==%0020260%0020&&%0020bot.panelY()%0020==%0020260%0020&&%0020bot.panelH()%0020==%0020190,
+AD %0009%0009%0009"Dragging%0020the%0020bottom%0020panel's%0020top%0020edge%0020moves%0020the%0020shared%0020horizontal%0020seam%0020back:%0020bot.y="%0020+%0020bot.panelY());
+AD ~
+AD %0009%0009//%00203.%0020T-junction:%0020two%0020side-by-side%0020panes%0020above%0020one%0020wide%0020bottom%0020console%0020pane.
+AD %0009%0009CompactUi.DockDesktop%0020d3%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009d3.setSize(1000,%0020700);
+AD %0009%0009CompactUi.DockPanel%0020ed%0020=%0020d3.addPanel("ed",%0020"EDITOR",%00200,%00200,%0020600,%0020500,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020rt%0020=%0020d3.addPanel("rt",%0020"RUNTIME",%0020600,%00200,%0020400,%0020500,%0020false);
+AD %0009%0009CompactUi.DockPanel%0020co%0020=%0020d3.addPanel("co",%0020"CONSOLE",%00200,%0020500,%00201000,%0020200,%0020false);
+AD %0009%0009ed.beginResize(B,%0020300,%0020499);
+AD %0009%0009check(ed.resizeTargets().size()%0020==%00203,%0020"T-junction%0020press%0020locks%0020all%0020three%0020panels%0020on%0020the%0020horizontal%0020wall,%0020got%0020"%0020+%0020ed.resizeTargets().size());
+AD %0009%0009ed.resizeTo(300,%0020459);
+AD %0009%0009ed.endResize();
+AD %0009%0009check(ed.panelH()%0020==%0020460%0020&&%0020rt.panelH()%0020==%0020460%0020&&%0020co.panelY()%0020==%0020460%0020&&%0020co.panelH()%0020==%0020240,
+AD %0009%0009%0009"T-junction:%0020dragging%0020the%0020editor%0020bottom%0020edge%0020moves%0020the%0020runtime%0020bottom%0020and%0020console%0020top%0020together:%0020ed.h="
+AD %0009%0009%0009%0009+%0020ed.panelH()%0020+%0020"%0020rt.h="%0020+%0020rt.panelH()%0020+%0020"%0020co.y="%0020+%0020co.panelY()%0020+%0020"%0020co.h="%0020+%0020co.panelH());
+AD %0009%0009co.beginResize(T,%0020800,%0020461);
+AD %0009%0009co.resizeTo(800,%0020491);
+AD %0009%0009co.endResize();
+AD %0009%0009check(ed.panelH()%0020==%0020490%0020&&%0020rt.panelH()%0020==%0020490%0020&&%0020co.panelY()%0020==%0020490%0020&&%0020co.panelH()%0020==%0020210,
+AD %0009%0009%0009"T-junction:%0020dragging%0020the%0020console%0020top%0020edge%0020moves%0020both%0020panes%0020above%0020it:%0020ed.h="%0020+%0020ed.panelH()
+AD %0009%0009%0009%0009+%0020"%0020rt.h="%0020+%0020rt.panelH()%0020+%0020"%0020co.y="%0020+%0020co.panelY());
+AD %0009%0009rt.beginResize(B,%0020800,%0020489);
+AD %0009%0009rt.resizeTo(800,%0020509);
+AD %0009%0009rt.endResize();
+AD %0009%0009check(ed.panelY()%0020+%0020ed.panelH()%0020==%0020510%0020&&%0020rt.panelY()%0020+%0020rt.panelH()%0020==%0020510%0020&&%0020co.panelY()%0020==%0020510,
+AD %0009%0009%0009"T-junction:%0020dragging%0020the%0020runtime%0020bottom%0020edge%0020keeps%0020the%0020whole%0020seam%0020flush:%0020rt.bottom="
+AD %0009%0009%0009%0009+%0020(rt.panelY()%0020+%0020rt.panelH())%0020+%0020"%0020co.y="%0020+%0020co.panelY());
+AD %0009%0009//%0020Vertical%0020seam%0020of%0020the%0020T:%0020editor%0020right%0020/%0020runtime%0020left,%0020above%0020the%0020console.
+AD %0009%0009ed.beginResize(R,%0020599,%0020200);
+AD %0009%0009check(ed.resizeTargets().size()%0020==%00202%0020&&%0020!ed.resizeTargets().contains(co),
+AD %0009%0009%0009"Vertical%0020wall%0020press%0020locks%0020editor%0020+%0020runtime%0020only,%0020got%0020"%0020+%0020ed.resizeTargets().size());
+AD %0009%0009ed.resizeTo(649,%0020200);
+AD %0009%0009ed.endResize();
+AD %0009%0009check(ed.panelW()%0020==%0020650%0020&&%0020rt.panelX()%0020==%0020650%0020&&%0020rt.panelW()%0020==%0020350%0020&&%0020co.panelX()%0020==%00200%0020&&%0020co.panelW()%0020==%00201000,
+AD %0009%0009%0009"Vertical%0020seam%0020between%0020editor%0020and%0020runtime%0020moves%0020both,%0020console%0020unchanged:%0020ed.w="%0020+%0020ed.panelW()%0020+%0020"%0020rt.x="%0020+%0020rt.panelX());
+AD %0009%0009//%0020Corner%0020drag:%0020vertical%0020seam%0020coupled,%0020horizontal%0020seam%0020coupled,%0020both%0020move%0020together.
+AD %0009%0009ed.beginResize(R%0020|%0020B,%0020649,%0020509);
+AD %0009%0009ed.resizeTo(629,%0020489);
+AD %0009%0009ed.resizeTo(629,%0020489);
+AD %0009%0009ed.endResize();
+AD %0009%0009check(ed.panelW()%0020==%0020630%0020&&%0020rt.panelX()%0020==%0020630%0020&&%0020ed.panelH()%0020==%0020490%0020&&%0020rt.panelH()%0020==%0020490%0020&&%0020co.panelY()%0020==%0020490,
+AD %0009%0009%0009"Corner%0020drag%0020moves%0020the%0020coupled%0020vertical%0020and%0020horizontal%0020seams%0020together:%0020ed="%0020+%0020ed.panelW()%0020+%0020"x"%0020+%0020ed.panelH()
+AD %0009%0009%0009%0009+%0020"%0020rt.x="%0020+%0020rt.panelX()%0020+%0020"%0020co.y="%0020+%0020co.panelY());
+AD %0009%0009check(ed.panelX()%0020+%0020ed.panelW()%0020==%0020rt.panelX()%0020&&%0020ed.panelY()%0020+%0020ed.panelH()%0020==%0020co.panelY()%0020&&%0020rt.panelY()%0020+%0020rt.panelH()%0020==%0020co.panelY(),
+AD %0009%0009%0009"Corner%0020drag%0020leaves%0020zero%0020gaps%0020and%0020zero%0020overlaps%0020at%0020the%0020T-junction");
+AD ~
+AD %0009%0009//%00204.%0020Free%0020(undocked)%0020edge:%0020only%0020that%0020panel%0020resizes,%0020and%0020it%0020still%0020snaps%0020magnetically.
+AD %0009%0009CompactUi.DockDesktop%0020d4%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009d4.setSize(800,%0020600);
+AD %0009%0009CompactUi.DockPanel%0020p%0020=%0020d4.addPanel("p",%0020"FREE",%0020100,%0020100,%0020200,%0020120,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020n%0020=%0020d4.addPanel("n",%0020"NEAR",%0020400,%0020100,%0020150,%0020120,%0020false);
+AD %0009%0009p.beginResize(R,%0020300,%0020160);
+AD %0009%0009check(p.resizeTargets().size()%0020==%00201%0020&&%0020p.resizeTargets().contains(p),%0020"Free%0020edge%0020press%0020locks%0020only%0020the%0020dragged%0020panel");
+AD %0009%0009p.resizeTo(330,%0020160);
+AD %0009%0009p.endResize();
+AD %0009%0009check(p.panelW()%0020==%0020230%0020&&%0020n.panelX()%0020==%0020400%0020&&%0020n.panelW()%0020==%0020150,
+AD %0009%0009%0009"Free%0020edge%0020drag%0020resizes%0020only%0020the%0020dragged%0020panel:%0020p.w="%0020+%0020p.panelW());
+AD %0009%0009p.beginResize(R,%0020330,%0020160);
+AD %0009%0009p.resizeTo(396,%0020160);
+AD %0009%0009p.endResize();
+AD %0009%0009check(p.panelX()%0020+%0020p.panelW()%0020==%0020400%0020&&%0020n.panelX()%0020==%0020400%0020&&%0020n.panelW()%0020==%0020150,
+AD %0009%0009%0009"Free%0020edge%0020still%0020snaps%0020magnetically%0020to%0020the%0020neighbour%0020without%0020moving%0020it:%0020right="%0020+%0020(p.panelX()%0020+%0020p.panelW()));
+AD %0009%0009//%0020Panels%00203px%0020apart%0020are%0020not%0020docked%0020flush:%0020dragging%0020one%0020edge%0020leaves%0020the%0020other%0020alone.
+AD %0009%0009CompactUi.DockDesktop%0020d5%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009d5.setSize(800,%0020600);
+AD %0009%0009CompactUi.DockPanel%0020g1%0020=%0020d5.addPanel("g1",%0020"G1",%0020100,%0020100,%0020200,%0020120,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020g2%0020=%0020d5.addPanel("g2",%0020"G2",%0020303,%0020100,%0020150,%0020120,%0020false);
+AD %0009%0009g1.beginResize(R,%0020300,%0020160);
+AD %0009%0009g1.resizeTo(320,%0020160);
+AD %0009%0009g1.endResize();
+AD %0009%0009check(g1.panelW()%0020==%0020220%0020&&%0020g2.panelX()%0020==%0020303%0020&&%0020g2.panelW()%0020==%0020150,
+AD %0009%0009%0009"Panels%0020separated%0020by%0020a%00203px%0020gap%0020are%0020not%0020coupled:%0020g1.w="%0020+%0020g1.panelW()%0020+%0020"%0020g2.x="%0020+%0020g2.panelX());
+AD %0009%0009System.out.println("[PASS]%0020Docked-edge%0020coupled%0020resize:%0020shared%0020vertical/horizontal%0020seams%0020(incl.%0020T-junctions%0020and%0020corner%0020drags)%0020move%0020every%0020connected%0020panel%0020together%0020with%0020zero%0020gap/overlap,%0020stop%0020at%0020minimum%0020sizes,%0020never%0020drift%0020across%0020repeated%0020drag%0020frames,%0020and%0020free%0020edges%0020keep%0020single-panel%0020resize%0020+%0020magnetic%0020snapping");
+AD %0009}
+AD ~
+AD %0009private%0020static%0020void%0020verifySingleTargetDispatch()%0020{
+AD %0009%0009final%0020int%0020DOWN%0020=%0020java.awt.event.MouseEvent.BUTTON1_DOWN_MASK;
+AD ~
+AD %0009%0009//%00201.%0020Dragging%0020a%0020child%0020slider%0020near%0020the%0020panel's%0020right%0020edge%0020only%0020changes%0020the%0020slider.
+AD %0009%0009CompactUi.DockDesktop%0020d%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009d.setSize(800,%0020600);
+AD %0009%0009CompactUi.DockPanel%0020p%0020=%0020d.addPanel("p",%0020"CONTROLS",%0020100,%0020100,%0020200,%0020160,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020q%0020=%0020d.addPanel("q",%0020"SIDE",%0020300,%0020100,%0020200,%0020160,%0020false);
+AD %0009%0009CompactUi.Slider%0020vol%0020=%0020p.slider(200%0020-%002016,%002040,%002016,%0020100,%00200.5,%0020null);
+AD %0009%0009String%0020pBefore%0020=%0020boundsOf(p),%0020qBefore%0020=%0020boundsOf(q);
+AD %0009%0009//%0020Slider%0020spans%0020panel%0020x%0020184..200,%0020inside%0020the%00207px%0020right%0020resize%0020grip.
+AD %0009%0009check(p.getComponentAt(196,%002090)%0020!=%0020p,%0020"Slider%0020near%0020the%0020panel%0020edge%0020keeps%0020its%0020own%0020mouse%0020events%0020(grip%0020does%0020not%0020steal%0020them)");
+AD %0009%0009check(p.getComponentAt(196,%002030)%0020==%0020p,%0020"Empty%0020grip%0020area%0020still%0020belongs%0020to%0020the%0020panel%0020for%0020resizing");
+AD %0009%0009java.awt.Component%0020hit%0020=%0020routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_PRESSED,%0020100%0020+%0020192,%0020100%0020+%002090,%0020DOWN);
+AD %0009%0009check(hit%0020==%0020vol,%0020"Press%0020on%0020the%0020edge%0020slider%0020is%0020delivered%0020to%0020the%0020slider,%0020got%0020"%0020+%0020hit.getClass().getSimpleName());
+AD %0009%0009double%0020v0%0020=%0020vol.value();
+AD %0009%0009routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020100%0020+%0020192,%0020100%0020+%002060,%0020DOWN);
+AD %0009%0009routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020100%0020+%0020192,%0020100%0020+%002050,%0020DOWN);
+AD %0009%0009routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_RELEASED,%0020100%0020+%0020192,%0020100%0020+%002050,%00200);
+AD %0009%0009check(vol.value()%0020!=%0020v0,%0020"Dragging%0020the%0020slider%0020changes%0020its%0020value:%0020"%0020+%0020v0%0020+%0020"%0020->%0020"%0020+%0020vol.value());
+AD %0009%0009check(pBefore.equals(boundsOf(p))%0020&&%0020qBefore.equals(boundsOf(q)),
+AD %0009%0009%0009"Dragging%0020a%0020slider%0020near%0020the%0020panel%0020edge%0020leaves%0020every%0020panel's%0020X/Y/W/H%0020untouched:%0020"%0020+%0020pBefore%0020+%0020"%0020->%0020"%0020+%0020boundsOf(p));
+AD %0009%0009check(!p.isResizing()%0020&&%0020d.activeInteraction()%0020==%0020null,%0020"No%0020panel%0020resize/move%0020session%0020remains%0020after%0020a%0020control%0020drag");
+AD ~
+AD %0009%0009//%0020Button%0020near%0020the%0020left%0020edge:%0020pressing/dragging%0020it%0020must%0020not%0020move%0020the%0020panel.
+AD %0009%0009p.button(0,%0020100,%002030,%002018,%0020"EDGE",%0020null);
+AD %0009%0009pBefore%0020=%0020boundsOf(p);
+AD %0009%0009dragGesture(d,%0020100%0020+%00203,%0020100%0020+%0020108,%0020new%0020int[][]{{100%0020+%002020,%0020100%0020+%0020120},%0020{100%0020+%002040,%0020100%0020+%0020130}});
+AD %0009%0009check(pBefore.equals(boundsOf(p)),%0020"Dragging%0020a%0020button%0020on%0020the%0020left%0020grip%0020leaves%0020the%0020panel%0020untouched:%0020"%0020+%0020boundsOf(p));
+AD ~
+AD %0009%0009//%00202.%0020Real%0020mouse%0020gesture%0020on%0020a%0020docked%0020wall%0020resizes%0020the%0020whole%0020wall.
+AD %0009%0009//%0020Right%0020edge%0020of%0020p%0020at%0020desktop%0020x=300%0020(grip),%0020y%0020away%0020from%0020the%0020slider.
+AD %0009%0009dragGesture(d,%0020299,%0020100%0020+%002020,%0020new%0020int[][]{{309,%0020120},%0020{319,%0020120},%0020{319,%0020120}});
+AD %0009%0009check(p.panelW()%0020==%0020220%0020&&%0020q.panelX()%0020==%0020320%0020&&%0020q.panelW()%0020==%0020180,
+AD %0009%0009%0009"Mouse%0020drag%0020on%0020the%0020docked%0020wall%0020between%0020p%0020and%0020q%0020moves%0020both%0020panels:%0020p="%0020+%0020boundsOf(p)%0020+%0020"%0020q="%0020+%0020boundsOf(q));
+AD %0009%0009check(p.panelX()%0020+%0020p.panelW()%0020==%0020q.panelX(),%0020"Docked%0020wall%0020stays%0020flush%0020after%0020mouse%0020drag");
+AD ~
+AD %0009%0009//%00203.%0020Title-bar%0020drag%0020moves%0020the%0020single%0020cluster;%0020panels%0020outside%0020stay%0020put.
+AD %0009%0009CompactUi.DockDesktop%0020d2%0020=%0020CompactUi.dockDesktop();
+AD %0009%0009d2.setSize(800,%0020600);
+AD %0009%0009CompactUi.DockPanel%0020m1%0020=%0020d2.addPanel("m1",%0020"ANCHOR",%002040,%002040,%0020200,%0020100,%0020true);
+AD %0009%0009CompactUi.DockPanel%0020m2%0020=%0020d2.addPanel("m2",%0020"DOCKED",%0020240,%002040,%0020150,%0020100,%0020false);
+AD %0009%0009CompactUi.DockPanel%0020lone%0020=%0020d2.addPanel("lone",%0020"LONE",%0020500,%0020400,%0020120,%002080,%0020false);
+AD %0009%0009m2.dockRight(m1);
+AD %0009%0009String%0020loneBefore%0020=%0020boundsOf(lone);
+AD %0009%0009routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_PRESSED,%0020100,%002048,%0020DOWN);
+AD %0009%0009CompactUi.DockDesktop.InteractionSession%0020s%0020=%0020d2.activeInteraction();
+AD %0009%0009check(s%0020!=%0020null%0020&&%0020s.kind()%0020==%0020CompactUi.DockDesktop.InteractionKind.MOVE%0020&&%0020s.targets().contains(m1)%0020&&%0020s.targets().contains(m2)%0020&&%0020!s.targets().contains(lone),
+AD %0009%0009%0009"Title-bar%0020press%0020locks%0020exactly%0020the%0020docked%0020cluster%0020{m1,%0020m2}");
+AD %0009%0009for%0020(int%0020i%0020=%00201;%0020i%0020<=%00205;%0020i++)%0020routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020100%0020+%002010%0020*%0020i,%002048%0020+%00206%0020*%0020i,%0020DOWN);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00204;%0020i++)%0020routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020150,%002078,%0020DOWN);
+AD %0009%0009routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_RELEASED,%0020150,%002078,%00200);
+AD %0009%0009check(m1.panelX()%0020==%002090%0020&&%0020m1.panelY()%0020==%002070%0020&&%0020m2.panelX()%0020==%0020290%0020&&%0020m2.panelY()%0020==%002070,
+AD %0009%0009%0009"Cluster%0020moves%0020rigidly%0020by%0020the%0020pointer%0020delta:%0020m1="%0020+%0020boundsOf(m1)%0020+%0020"%0020m2="%0020+%0020boundsOf(m2));
+AD %0009%0009check(loneBefore.equals(boundsOf(lone)),%0020"Panel%0020outside%0020the%0020moving%0020cluster%0020is%0020untouched");
+AD %0009%0009check(d2.activeInteraction()%0020==%0020null,%0020"Mouse%0020release%0020clears%0020the%0020locked%0020move%0020cluster");
+AD %0009%0009//%0020Returning%0020the%0020pointer%0020to%0020the%0020press%0020point%0020restores%0020the%0020press-time%0020positions%0020exactly.
+AD %0009%0009dragGesture(d2,%0020150,%002078,%0020new%0020int[][]{{170,%002090},%0020{150,%002078}});
+AD %0009%0009check(m1.panelX()%0020==%002090%0020&&%0020m1.panelY()%0020==%002070%0020&&%0020m2.panelX()%0020==%0020290%0020&&%0020m2.panelY()%0020==%002070,
+AD %0009%0009%0009"Move%0020is%0020computed%0020from%0020the%0020press%0020origin:%0020returning%0020the%0020pointer%0020restores%0020positions:%0020m1="%0020+%0020boundsOf(m1));
+AD %0009%0009System.out.println("[PASS]%0020Single-target-set%0020dispatch:%0020child-control%0020drags%0020(incl.%0020controls%0020on%0020a%0020resize%0020grip)%0020never%0020move%0020or%0020resize%0020panels,%0020docked-wall%0020mouse%0020drags%0020resize%0020the%0020whole%0020wall,%0020and%0020title-bar%0020drags%0020move%0020exactly%0020one%0020locked%0020cluster");
+AD %0009}
+AD ~
+CA %0009private%0020static%0020int%0020indexOfVisible(CompactUi.TreeView<String>%0020tree,%0020CompactUi.TreeNode<String>%0020n)%0020{
+CA %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020tree.visibleCount();%0020i++)%0020if%0020(tree.visibleAt(i)%0020==%0020n)%0020return%0020i;
+HUNK_END
+PATCH_END
+PATCH_BEGIN compactui/CompactUi.java
+HUNK_BEGIN 906 0 906 145
+CB %0009%0009private%0020Rectangle%0020snapGuide;
+CB ~
+AD %0009%0009/**%0020Kind%0020of%0020the%0020single%0020interaction%0020locked%0020on%0020mouse%0020press.%0020*/
+AD %0009%0009public%0020enum%0020InteractionKind%0020{%0020NONE,%0020CONTROL,%0020RESIZE,%0020MOVE%0020}
+AD ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020The%0020one%0020exclusive%0020interaction%0020resolved%0020on%0020mouse%0020press%0020and%0020locked%0020until%0020mouse%0020release.
+AD %0009%0009%0020*%0020{@code%0020targets}%0020is%0020the%0020single%0020resolved%0020target%0020set:%0020the%0020child%0020control,%0020the%0020panels%0020sharing%0020the
+AD %0009%0009%0020*%0020dragged%0020docked%0020wall(s)%0020(or%0020the%0020one%0020panel%0020for%0020a%0020free%0020edge),%0020or%0020the%0020one%0020moving%0020cluster.
+AD %0009%0009%0020*/
+AD %0009%0009public%0020static%0020final%0020class%0020InteractionSession%0020{
+AD %0009%0009%0009final%0020InteractionKind%0020kind;
+AD %0009%0009%0009final%0020DockPanel%0020panel;
+AD %0009%0009%0009final%0020Component%0020control;
+AD %0009%0009%0009final%0020int%0020edges;
+AD %0009%0009%0009final%0020List<DockPanel>%0020targets;
+AD %0009%0009%0009InteractionSession(InteractionKind%0020kind,%0020DockPanel%0020panel,%0020Component%0020control,%0020int%0020edges,%0020List<DockPanel>%0020targets)%0020{
+AD %0009%0009%0009%0009this.kind%0020=%0020kind;
+AD %0009%0009%0009%0009this.panel%0020=%0020panel;
+AD %0009%0009%0009%0009this.control%0020=%0020control;
+AD %0009%0009%0009%0009this.edges%0020=%0020edges;
+AD %0009%0009%0009%0009this.targets%0020=%0020Collections.unmodifiableList(new%0020ArrayList<>(targets));
+AD %0009%0009%0009}
+AD %0009%0009%0009public%0020InteractionKind%0020kind()%0020{%0020return%0020kind;%0020}
+AD %0009%0009%0009public%0020DockPanel%0020panel()%0020{%0020return%0020panel;%0020}
+AD %0009%0009%0009public%0020Component%0020control()%0020{%0020return%0020control;%0020}
+AD %0009%0009%0009public%0020int%0020edges()%0020{%0020return%0020edges;%0020}
+AD %0009%0009%0009public%0020List<DockPanel>%0020targets()%0020{%0020return%0020targets;%0020}
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020InteractionSession%0020session;
+AD %0009%0009/**%0020Initial%0020bounds%0020{x,%0020y,%0020w,%0020h}%0020of%0020every%0020panel%0020in%0020the%0020locked%0020move%0020cluster,%0020snapshotted%0020at%0020press.%0020*/
+AD %0009%0009private%0020final%0020Map<DockPanel,%0020int[]>%0020moveOrigins%0020=%0020new%0020IdentityHashMap<>();
+AD %0009%0009private%0020final%0020List<DockPanel>%0020moveCluster%0020=%0020new%0020ArrayList<>();
+AD %0009%0009/**%0020Snap%0020candidate%0020locked%0020for%0020the%0020current%0020move,%0020so%0020competing%0020snap%0020targets%0020cannot%0020alternate%0020mid-drag.%0020*/
+AD %0009%0009private%0020int%0020stickySnapKind%0020=%00200;
+AD %0009%0009private%0020DockPanel%0020stickySnapPanel;
+AD ~
+AD %0009%0009/**%0020The%0020interaction%0020currently%0020locked%0020by%0020a%0020mouse%0020press,%0020or%0020null%0020when%0020idle.%0020*/
+AD %0009%0009public%0020InteractionSession%0020activeInteraction()%0020{%0020return%0020session;%0020}
+AD ~
+AD %0009%0009void%0020lockSession(InteractionSession%0020s)%0020{%0020session%0020=%0020s;%0020}
+AD ~
+AD %0009%0009void%0020clearSession(DockPanel%0020p)%0020{
+AD %0009%0009%0009if%0020(session%0020!=%0020null%0020&&%0020(p%0020==%0020null%0020||%0020session.panel%0020==%0020p))%0020session%0020=%0020null;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Locks%0020a%0020child-control%0020interaction:%0020no%0020panel%0020move%0020or%0020resize%0020may%0020start%0020until%0020release.%0020*/
+AD %0009%0009InteractionSession%0020lockControl(DockPanel%0020p,%0020Component%0020control)%0020{
+AD %0009%0009%0009session%0020=%0020new%0020InteractionSession(InteractionKind.CONTROL,%0020p,%0020control,%00200,%0020List.of());
+AD %0009%0009%0009return%0020session;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Tolerance%0020for%0020treating%0020two%0020panel%0020edges%0020as%0020docked%0020flush%0020on%0020the%0020same%0020seam.%0020*/
+AD %0009%0009static%0020final%0020int%0020SEAM_TOL%0020=%00202;
+AD ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Panels%0020meeting%0020on%0020one%0020seam:%0020{@code%0020before}%0020panels%0020end%0020at%0020the%0020seam%0020(right%0020/%0020bottom%0020edge),
+AD %0009%0009%0020*%0020{@code%0020after}%0020panels%0020start%0020at%0020the%0020seam%0020(left%0020/%0020top%0020edge).
+AD %0009%0009%0020*/
+AD %0009%0009static%0020final%0020class%0020SeamGroup%0020{
+AD %0009%0009%0009final%0020boolean%0020vertical;
+AD %0009%0009%0009final%0020int%0020seam;
+AD %0009%0009%0009final%0020List<DockPanel>%0020before%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009final%0020List<DockPanel>%0020after%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009final%0020Map<DockPanel,%0020int[]>%0020origins%0020=%0020new%0020IdentityHashMap<>();
+AD %0009%0009%0009SeamGroup(boolean%0020vertical,%0020int%0020seam)%0020{%0020this.vertical%0020=%0020vertical;%0020this.seam%0020=%0020seam;%0020}
+AD %0009%0009%0009boolean%0020contains(DockPanel%0020p)%0020{%0020return%0020before.contains(p)%0020||%0020after.contains(p);%0020}
+AD %0009%0009%0009List<DockPanel>%0020members()%0020{
+AD %0009%0009%0009%0009List<DockPanel>%0020all%0020=%0020new%0020ArrayList<>(before);
+AD %0009%0009%0009%0009for%0020(DockPanel%0020a%0020:%0020after)%0020if%0020(!all.contains(a))%0020all.add(a);
+AD %0009%0009%0009%0009return%0020all;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020static%0020int%0020seamStart(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.px%0020:%0020p.py;%0020}
+AD %0009%0009private%0020static%0020int%0020seamEnd(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.px%0020+%0020p.fullW%0020:%0020p.py%0020+%0020p.curH;%0020}
+AD %0009%0009private%0020static%0020int%0020spanStart(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.py%0020:%0020p.px;%0020}
+AD %0009%0009private%0020static%0020int%0020spanEnd(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.py%0020+%0020p.curH%0020:%0020p.px%0020+%0020p.fullW;%0020}
+AD ~
+AD %0009%0009private%0020static%0020boolean%0020spansOverlap(DockPanel%0020a,%0020DockPanel%0020b,%0020boolean%0020vertical)%0020{
+AD %0009%0009%0009return%0020spanStart(a,%0020vertical)%0020<%0020spanEnd(b,%0020vertical)%0020&&%0020spanStart(b,%0020vertical)%0020<%0020spanEnd(a,%0020vertical);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Resolves%0020the%0020single%0020docked%0020wall%0020at%0020{@code%0020seam}%0020that%0020{@code%0020p}'s%0020dragged%0020edge%0020belongs%0020to:%0020the
+AD %0009%0009%0020*%0020connected%0020set%0020of%0020visible%0020panels%0020whose%0020edges%0020lie%0020flush%0020on%0020that%0020seam,%0020grown%0020transitively%0020along%0020the
+AD %0009%0009%0020*%0020seam%0020so%0020T-junctions%0020(e.g.%0020two%0020side-by-side%0020panes%0020above%0020one%0020wide%0020pane)%0020stay%0020one%0020wall.
+AD %0009%0009%0020*%0020Returns%0020null%0020when%0020no%0020other%0020panel%0020sits%0020on%0020the%0020opposite%0020side%0020of%0020that%0020edge%0020(a%0020free%0020edge).
+AD %0009%0009%0020*%0020The%0020initial%0020bounds%0020of%0020every%0020wall%0020member%0020are%0020snapshotted%0020here,%0020once,%0020at%0020press%0020time.
+AD %0009%0009%0020*/
+AD %0009%0009SeamGroup%0020coupledSeam(DockPanel%0020p,%0020boolean%0020vertical,%0020int%0020seam)%0020{
+AD %0009%0009%0009List<DockPanel>%0020beforeC%0020=%0020new%0020ArrayList<>(),%0020afterC%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{
+AD %0009%0009%0009%0009if%0020(!o.isVisible())%0020continue;
+AD %0009%0009%0009%0009if%0020(Math.abs(seamEnd(o,%0020vertical)%0020-%0020seam)%0020<=%0020SEAM_TOL)%0020beforeC.add(o);
+AD %0009%0009%0009%0009if%0020(Math.abs(seamStart(o,%0020vertical)%0020-%0020seam)%0020<=%0020SEAM_TOL)%0020afterC.add(o);
+AD %0009%0009%0009}
+AD %0009%0009%0009boolean%0020pBefore%0020=%0020beforeC.contains(p),%0020pAfter%0020=%0020afterC.contains(p);
+AD %0009%0009%0009if%0020(!pBefore%0020&&%0020!pAfter)%0020return%0020null;
+AD %0009%0009%0009SeamGroup%0020g%0020=%0020new%0020SeamGroup(vertical,%0020seam);
+AD %0009%0009%0009if%0020(pBefore)%0020g.before.add(p);
+AD %0009%0009%0009if%0020(pAfter)%0020g.after.add(p);
+AD %0009%0009%0009boolean%0020grew%0020=%0020true;
+AD %0009%0009%0009while%0020(grew)%0020{
+AD %0009%0009%0009%0009grew%0020=%0020false;
+AD %0009%0009%0009%0009for%0020(DockPanel%0020b%0020:%0020beforeC)%0020{
+AD %0009%0009%0009%0009%0009if%0020(g.before.contains(b))%0020continue;
+AD %0009%0009%0009%0009%0009for%0020(DockPanel%0020a%0020:%0020g.after)%0020{
+AD %0009%0009%0009%0009%0009%0009if%0020(a%0020!=%0020b%0020&&%0020spansOverlap(a,%0020b,%0020vertical))%0020{%0020g.before.add(b);%0020grew%0020=%0020true;%0020break;%0020}
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009for%0020(DockPanel%0020a%0020:%0020afterC)%0020{
+AD %0009%0009%0009%0009%0009if%0020(g.after.contains(a))%0020continue;
+AD %0009%0009%0009%0009%0009for%0020(DockPanel%0020b%0020:%0020g.before)%0020{
+AD %0009%0009%0009%0009%0009%0009if%0020(a%0020!=%0020b%0020&&%0020spansOverlap(a,%0020b,%0020vertical))%0020{%0020g.after.add(a);%0020grew%0020=%0020true;%0020break;%0020}
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009boolean%0020opposite%0020=%0020false;
+AD %0009%0009%0009if%0020(pBefore)%0020for%0020(DockPanel%0020a%0020:%0020g.after)%0020if%0020(a%0020!=%0020p)%0020opposite%0020=%0020true;
+AD %0009%0009%0009if%0020(pAfter)%0020for%0020(DockPanel%0020b%0020:%0020g.before)%0020if%0020(b%0020!=%0020p)%0020opposite%0020=%0020true;
+AD %0009%0009%0009if%0020(!opposite)%0020return%0020null;
+AD %0009%0009%0009for%0020(DockPanel%0020o%0020:%0020g.members())%0020o.rememberResizeOrigin();
+AD %0009%0009%0009return%0020g;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Clamps%0020a%0020seam%0020coordinate%0020once%0020so%0020every%0020panel%0020on%0020the%0020locked%0020wall%0020keeps%0020its%0020minimum%0020size.%0020*/
+AD %0009%0009int%0020clampSeam(SeamGroup%0020g,%0020int%0020seam)%0020{
+AD %0009%0009%0009int%0020lo%0020=%0020Integer.MIN_VALUE%0020/%00202,%0020hi%0020=%0020Integer.MAX_VALUE%0020/%00202;
+AD %0009%0009%0009for%0020(DockPanel%0020b%0020:%0020g.before)%0020{
+AD %0009%0009%0009%0009int%0020min%0020=%0020g.vertical%0020?%0020b.minW%0020:%0020b.minH;
+AD %0009%0009%0009%0009lo%0020=%0020Math.max(lo,%0020b.resizeOrigStart(g.vertical)%0020+%0020min);
+AD %0009%0009%0009}
+AD %0009%0009%0009for%0020(DockPanel%0020a%0020:%0020g.after)%0020{
+AD %0009%0009%0009%0009int%0020min%0020=%0020g.vertical%0020?%0020a.minW%0020:%0020a.minH;
+AD %0009%0009%0009%0009hi%0020=%0020Math.min(hi,%0020a.resizeOrigStart(g.vertical)%0020+%0020a.resizeOrigLen(g.vertical)%0020-%0020min);
+AD %0009%0009%0009}
+AD %0009%0009%0009int%0020size%0020=%0020g.vertical%0020?%0020getWidth()%0020:%0020getHeight();
+AD %0009%0009%0009if%0020(size%0020>%00200)%0020{
+AD %0009%0009%0009%0009lo%0020=%0020Math.max(lo,%00200);
+AD %0009%0009%0009%0009hi%0020=%0020Math.min(hi,%0020size);
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(lo%0020>%0020hi)%0020return%0020g.seam;
+AD %0009%0009%0009return%0020Math.max(lo,%0020Math.min(hi,%0020seam));
+AD %0009%0009}
+AD ~
+CA %0009%0009public%0020DockDesktop()%0020{
+CA %0009%0009%0009setLayout(null);
+HUNK_END
+HUNK_BEGIN 955 0 1100 17
+CB %0009%0009%0009dragStartedDocked%0020=%0020!p.primary%0020&&%0020p.leader%0020!=%0020null;
+CB %0009%0009%0009snapGuide%0020=%0020null;
+AD %0009%0009%0009stickySnapKind%0020=%00200;
+AD %0009%0009%0009stickySnapPanel%0020=%0020null;
+AD %0009%0009%0009//%0020Lock%0020the%0020single%0020moving%0020cluster%0020and%0020snapshot%0020its%0020initial%0020bounds%0020once,%0020at%0020press%0020time.
+AD %0009%0009%0009moveCluster.clear();
+AD %0009%0009%0009moveOrigins.clear();
+AD %0009%0009%0009if%0020(dragStartedDocked)%0020{
+AD %0009%0009%0009%0009moveCluster.add(p);
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009DockPanel%0020root%0020=%0020p.rootLeader();
+AD %0009%0009%0009%0009moveCluster.add(root);
+AD %0009%0009%0009%0009collectFollowers(root,%0020moveCluster);
+AD %0009%0009%0009%0009if%0020(!moveCluster.contains(p))%0020moveCluster.add(p);
+AD %0009%0009%0009}
+AD %0009%0009%0009for%0020(DockPanel%0020m%0020:%0020moveCluster)%0020moveOrigins.put(m,%0020new%0020int[]{m.px,%0020m.py,%0020m.fullW,%0020m.curH});
+AD %0009%0009%0009if%0020(session%0020==%0020null%0020||%0020session.kind%0020!=%0020InteractionKind.MOVE%0020||%0020session.panel%0020!=%0020p)%0020{
+AD %0009%0009%0009%0009session%0020=%0020new%0020InteractionSession(InteractionKind.MOVE,%0020p,%0020null,%00200,%0020moveCluster);
+AD %0009%0009%0009}
+CA %0009%0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 957 0 1119 13
+CB %0009%0009}
+CB ~
+AD %0009%0009private%0020static%0020void%0020collectFollowers(DockPanel%0020p,%0020List<DockPanel>%0020out)%0020{
+AD %0009%0009%0009for%0020(DockPanel%0020f%0020:%0020p.followers)%0020{
+AD %0009%0009%0009%0009if%0020(!out.contains(f))%0020{
+AD %0009%0009%0009%0009%0009out.add(f);
+AD %0009%0009%0009%0009%0009collectFollowers(f,%0020out);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020boolean%0020inMoveCluster(DockPanel%0020o)%0020{
+AD %0009%0009%0009return%0020moveCluster.contains(o);
+AD %0009%0009}
+AD ~
+CA %0009%0009public%0020void%0020dragTo(DockPanel%0020p,%0020int%0020desktopX,%0020int%0020desktopY)%0020{
+CA %0009%0009%0009if%0020(p%0020==%0020null%0020||%0020draggingPanel%0020!=%0020p)%0020return;
+HUNK_END
+HUNK_BEGIN 977 1 1152 1
+CB %0009%0009%0009SnapResult%0020sr%0020=%0020computeSnap(p,%0020rawX,%0020rawY);
+CB %0009%0009%0009snapGuide%0020=%0020sr.guide;
+RM %0009%0009%0009p.movePanel(sr.x,%0020sr.y);
+AD %0009%0009%0009translateLockedCluster(p,%0020sr.x,%0020sr.y);
+CA %0009%0009%0009if%0020(!p.primary)%0020{
+CA %0009%0009%0009%0009if%0020(sr.target%0020!=%0020null)%0020{
+HUNK_END
+HUNK_BEGIN 991 0 1166 20
+CB %0009%0009}
+CB ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Places%0020the%0020dragged%0020panel%0020at%0020(x,%0020y)%0020and%0020every%0020other%0020member%0020of%0020the%0020locked%0020cluster%0020at%0020its
+AD %0009%0009%0020*%0020press-time%0020position%0020plus%0020the%0020same%0020delta,%0020computed%0020purely%0020from%0020the%0020snapshot.
+AD %0009%0009%0020*/
+AD %0009%0009private%0020void%0020translateLockedCluster(DockPanel%0020p,%0020int%0020x,%0020int%0020y)%0020{
+AD %0009%0009%0009int[]%0020origin%0020=%0020moveOrigins.get(p);
+AD %0009%0009%0009if%0020(origin%0020==%0020null%0020||%0020moveCluster.isEmpty())%0020{
+AD %0009%0009%0009%0009p.movePanel(x,%0020y);
+AD %0009%0009%0009%0009return;
+AD %0009%0009%0009}
+AD %0009%0009%0009int%0020dx%0020=%0020x%0020-%0020origin[0],%0020dy%0020=%0020y%0020-%0020origin[1];
+AD %0009%0009%0009for%0020(DockPanel%0020m%0020:%0020moveCluster)%0020{
+AD %0009%0009%0009%0009int[]%0020b%0020=%0020moveOrigins.get(m);
+AD %0009%0009%0009%0009if%0020(b%0020==%0020null)%0020continue;
+AD %0009%0009%0009%0009m.px%0020=%0020b[0]%0020+%0020dx;
+AD %0009%0009%0009%0009m.py%0020=%0020b[1]%0020+%0020dy;
+AD %0009%0009%0009%0009m.setBounds(m.px,%0020m.py,%0020m.fullW,%0020m.curH);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+CA %0009%0009void%0020clearSnapGuide()%0020{
+CA %0009%0009%0009snapGuide%0020=%0020null;
+HUNK_END
+HUNK_BEGIN 1002 0 1197 5
+CB %0009%0009%0020*/
+CB %0009%0009int[]%0020snapResizeEdges(DockPanel%0020p,%0020int%0020edges,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009%0009return%0020snapResizeEdges(p,%0020edges,%0020x,%0020y,%0020w,%0020h,%0020java.util.Set.of());
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020As%0020above,%0020but%0020panels%0020in%0020{@code%0020ignore}%0020(the%0020locked%0020wall%0020set)%0020are%0020never%0020snap%0020targets.%0020*/
+AD %0009%0009int[]%0020snapResizeEdges(DockPanel%0020p,%0020int%0020edges,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020java.util.Set<DockPanel>%0020ignore)%0020{
+CA %0009%0009%0009int%0020snap%0020=%0020SNAP_DIST;
+CA %0009%0009%0009Rectangle%0020guide%0020=%0020null;
+HUNK_END
+HUNK_BEGIN 1010 1 1210 1
+CB %0009%0009%0009%0009if%0020(dw%0020>%00200%0020&&%0020Math.abs(right%0020-%0020dw)%0020<%0020best)%0020{%0020best%0020=%0020Math.abs(right%0020-%0020dw);%0020target%0020=%0020dw;%0020}
+CB %0009%0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{
+RM %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;
+AD %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;
+CA %0009%0009%0009%0009%0009for%0020(int%0020cand%0020:%0020new%0020int[]{o.px,%0020o.px%0020+%0020o.fullW})%0020{
+CA %0009%0009%0009%0009%0009%0009int%0020d%0020=%0020Math.abs(right%0020-%0020cand);
+HUNK_END
+HUNK_BEGIN 1022 1 1222 1
+CB %0009%0009%0009%0009if%0020(Math.abs(x)%0020<%0020best)%0020{%0020best%0020=%0020Math.abs(x);%0020target%0020=%00200;%0020}
+CB %0009%0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{
+RM %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;
+AD %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;
+CA %0009%0009%0009%0009%0009for%0020(int%0020cand%0020:%0020new%0020int[]{o.px,%0020o.px%0020+%0020o.fullW})%0020{
+CA %0009%0009%0009%0009%0009%0009int%0020d%0020=%0020Math.abs(x%0020-%0020cand);
+HUNK_END
+HUNK_BEGIN 1036 1 1236 1
+CB %0009%0009%0009%0009if%0020(dh%0020>%00200%0020&&%0020Math.abs(bottom%0020-%0020dh)%0020<%0020best)%0020{%0020best%0020=%0020Math.abs(bottom%0020-%0020dh);%0020target%0020=%0020dh;%0020}
+CB %0009%0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{
+RM %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;
+AD %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;
+CA %0009%0009%0009%0009%0009for%0020(int%0020cand%0020:%0020new%0020int[]{o.py,%0020o.py%0020+%0020o.curH})%0020{
+CA %0009%0009%0009%0009%0009%0009int%0020d%0020=%0020Math.abs(bottom%0020-%0020cand);
+HUNK_END
+HUNK_BEGIN 1048 1 1248 1
+CB %0009%0009%0009%0009if%0020(Math.abs(y)%0020<%0020best)%0020{%0020best%0020=%0020Math.abs(y);%0020target%0020=%00200;%0020}
+CB %0009%0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{
+RM %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;
+AD %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;
+CA %0009%0009%0009%0009%0009for%0020(int%0020cand%0020:%0020new%0020int[]{o.py,%0020o.py%0020+%0020o.curH})%0020{
+CA %0009%0009%0009%0009%0009%0009int%0020d%0020=%0020Math.abs(y%0020-%0020cand);
+HUNK_END
+HUNK_BEGIN 1066 0 1266 5
+CB %0009%0009%0009%0009dragStartedDocked%0020=%0020false;
+CB %0009%0009%0009%0009snapGuide%0020=%0020null;
+AD %0009%0009%0009%0009moveCluster.clear();
+AD %0009%0009%0009%0009moveOrigins.clear();
+AD %0009%0009%0009%0009stickySnapKind%0020=%00200;
+AD %0009%0009%0009%0009stickySnapPanel%0020=%0020null;
+AD %0009%0009%0009%0009clearSession(p);
+CA %0009%0009%0009%0009repaint();
+CA %0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 1072 0 1277 3
+CB %0009%0009private%0020record%0020SnapResult(int%0020x,%0020int%0020y,%0020DockPanel%0020target,%0020Rectangle%0020guide)%0020{}
+CB ~
+AD %0009%0009/**%0020One%0020magnetic%0020snap%0020option%0020for%0020a%0020moving%0020panel:%0020which%0020panel/desktop%0020edge%0020and%0020the%0020resulting%0020position.%0020*/
+AD %0009%0009private%0020record%0020SnapCandidate(int%0020kind,%0020DockPanel%0020target,%0020int%0020dist,%0020int%0020sx,%0020int%0020sy,%0020Rectangle%0020guide)%0020{}
+AD ~
+CA %0009%0009private%0020SnapResult%0020computeSnap(DockPanel%0020moving,%0020int%0020nx,%0020int%0020ny)%0020{
+CA %0009%0009%0009int%0020w%0020=%0020moving.fullW,%0020h%0020=%0020moving.curH;
+HUNK_END
+HUNK_BEGIN 1075 3 1283 0
+CB %0009%0009%0009int%0020w%0020=%0020moving.fullW,%0020h%0020=%0020moving.curH;
+CB %0009%0009%0009int%0020sx%0020=%0020nx,%0020sy%0020=%0020ny;
+RM %0009%0009%0009DockPanel%0020target%0020=%0020null;
+RM %0009%0009%0009Rectangle%0020guide%0020=%0020null;
+RM %0009%0009%0009int%0020bestDist%0020=%0020SNAP_DIST%0020+%00201;
+CA ~
+CA %0009%0009%0009//%0020Snap%0020to%0020desktop%0020bounds%0020if%0020laid%0020out
+HUNK_END
+HUNK_BEGIN 1088 2 1293 3
+CB %0009%0009%0009}
+CB ~
+RM %0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{
+RM %0009%0009%0009%0009if%0020(o%0020==%0020moving%0020||%0020!o.isVisible()%0020||%0020moving.isFollower(o))%0020continue;
+AD %0009%0009%0009List<SnapCandidate>%0020candidates%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{
+AD %0009%0009%0009%0009if%0020(o%0020==%0020moving%0020||%0020!o.isVisible()%0020||%0020moving.isFollower(o)%0020||%0020inMoveCluster(o))%0020continue;
+CA %0009%0009%0009%0009boolean%0020xNear%0020=%0020nx%0020<%0020o.px%0020+%0020o.fullW%0020+%0020SNAP_DIST%0020&&%0020nx%0020+%0020w%0020>%0020o.px%0020-%0020SNAP_DIST;
+CA %0009%0009%0009%0009boolean%0020yNear%0020=%0020ny%0020<%0020o.py%0020+%0020o.curH%0020+%0020SNAP_DIST%0020&&%0020ny%0020+%0020h%0020>%0020o.py%0020-%0020SNAP_DIST;
+HUNK_END
+HUNK_BEGIN 1092 2 1298 0
+CB %0009%0009%0009%0009boolean%0020xNear%0020=%0020nx%0020<%0020o.px%0020+%0020o.fullW%0020+%0020SNAP_DIST%0020&&%0020nx%0020+%0020w%0020>%0020o.px%0020-%0020SNAP_DIST;
+CB %0009%0009%0009%0009boolean%0020yNear%0020=%0020ny%0020<%0020o.py%0020+%0020o.curH%0020+%0020SNAP_DIST%0020&&%0020ny%0020+%0020h%0020>%0020o.py%0020-%0020SNAP_DIST;
+RM ~
+RM %0009%0009%0009%0009//%0020Snap%0020below%0020o
+CA %0009%0009%0009%0009if%0020(xNear)%0020{
+CA %0009%0009%0009%0009%0009int%0020dBelow%0020=%0020Math.abs(ny%0020-%0020(o.py%0020+%0020o.curH));
+HUNK_END
+HUNK_BEGIN 1096 15 1300 10
+CB %0009%0009%0009%0009if%0020(xNear)%0020{
+CB %0009%0009%0009%0009%0009int%0020dBelow%0020=%0020Math.abs(ny%0020-%0020(o.py%0020+%0020o.curH));
+RM %0009%0009%0009%0009%0009if%0020(dBelow%0020<=%0020SNAP_DIST%0020&&%0020dBelow%0020<%0020bestDist)%0020{
+RM %0009%0009%0009%0009%0009%0009bestDist%0020=%0020dBelow;
+RM %0009%0009%0009%0009%0009%0009sy%0020=%0020o.py%0020+%0020o.curH;
+RM %0009%0009%0009%0009%0009%0009sx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);
+RM %0009%0009%0009%0009%0009%0009target%0020=%0020o;
+RM %0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(Math.min(sx,%0020o.px),%0020sy%0020-%00201,%0020Math.max(sx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(sx,%0020o.px),%00202);
+RM %0009%0009%0009%0009%0009}
+RM %0009%0009%0009%0009%0009//%0020Snap%0020above%0020o
+RM %0009%0009%0009%0009%0009int%0020dAbove%0020=%0020Math.abs((ny%0020+%0020h)%0020-%0020o.py);
+RM %0009%0009%0009%0009%0009if%0020(dAbove%0020<=%0020SNAP_DIST%0020&&%0020dAbove%0020<%0020bestDist)%0020{
+RM %0009%0009%0009%0009%0009%0009bestDist%0020=%0020dAbove;
+RM %0009%0009%0009%0009%0009%0009sy%0020=%0020o.py%0020-%0020h;
+RM %0009%0009%0009%0009%0009%0009sx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);
+RM %0009%0009%0009%0009%0009%0009target%0020=%0020o;
+RM %0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(Math.min(sx,%0020o.px),%0020o.py%0020-%00201,%0020Math.max(sx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(sx,%0020o.px),%00202);
+AD %0009%0009%0009%0009%0009if%0020(dBelow%0020<=%0020SNAP_DIST)%0020{
+AD %0009%0009%0009%0009%0009%0009int%0020cy%0020=%0020o.py%0020+%0020o.curH,%0020cx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);
+AD %0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(1,%0020o,%0020dBelow,%0020cx,%0020cy,
+AD %0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(Math.min(cx,%0020o.px),%0020cy%0020-%00201,%0020Math.max(cx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(cx,%0020o.px),%00202)));
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009int%0020dAbove%0020=%0020Math.abs((ny%0020+%0020h)%0020-%0020o.py);
+AD %0009%0009%0009%0009%0009if%0020(dAbove%0020<=%0020SNAP_DIST)%0020{
+AD %0009%0009%0009%0009%0009%0009int%0020cy%0020=%0020o.py%0020-%0020h,%0020cx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);
+AD %0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(2,%0020o,%0020dAbove,%0020cx,%0020cy,
+AD %0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(Math.min(cx,%0020o.px),%0020o.py%0020-%00201,%0020Math.max(cx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(cx,%0020o.px),%00202)));
+CA %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 1113 1 1312 0
+CB %0009%0009%0009%0009%0009}
+CB %0009%0009%0009%0009}
+RM %0009%0009%0009%0009//%0020Snap%0020right%0020of%0020o
+CA %0009%0009%0009%0009if%0020(yNear)%0020{
+CA %0009%0009%0009%0009%0009int%0020dRight%0020=%0020Math.abs(nx%0020-%0020(o.px%0020+%0020o.fullW));
+HUNK_END
+HUNK_BEGIN 1116 15 1314 10
+CB %0009%0009%0009%0009if%0020(yNear)%0020{
+CB %0009%0009%0009%0009%0009int%0020dRight%0020=%0020Math.abs(nx%0020-%0020(o.px%0020+%0020o.fullW));
+RM %0009%0009%0009%0009%0009if%0020(dRight%0020<=%0020SNAP_DIST%0020&&%0020dRight%0020<%0020bestDist)%0020{
+RM %0009%0009%0009%0009%0009%0009bestDist%0020=%0020dRight;
+RM %0009%0009%0009%0009%0009%0009sx%0020=%0020o.px%0020+%0020o.fullW;
+RM %0009%0009%0009%0009%0009%0009sy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);
+RM %0009%0009%0009%0009%0009%0009target%0020=%0020o;
+RM %0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(sx%0020-%00201,%0020Math.min(sy,%0020o.py),%00202,%0020Math.max(sy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(sy,%0020o.py));
+RM %0009%0009%0009%0009%0009}
+RM %0009%0009%0009%0009%0009//%0020Snap%0020left%0020of%0020o
+RM %0009%0009%0009%0009%0009int%0020dLeft%0020=%0020Math.abs((nx%0020+%0020w)%0020-%0020o.px);
+RM %0009%0009%0009%0009%0009if%0020(dLeft%0020<=%0020SNAP_DIST%0020&&%0020dLeft%0020<%0020bestDist)%0020{
+RM %0009%0009%0009%0009%0009%0009bestDist%0020=%0020dLeft;
+RM %0009%0009%0009%0009%0009%0009sx%0020=%0020o.px%0020-%0020w;
+RM %0009%0009%0009%0009%0009%0009sy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);
+RM %0009%0009%0009%0009%0009%0009target%0020=%0020o;
+RM %0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(o.px%0020-%00201,%0020Math.min(sy,%0020o.py),%00202,%0020Math.max(sy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(sy,%0020o.py));
+AD %0009%0009%0009%0009%0009if%0020(dRight%0020<=%0020SNAP_DIST)%0020{
+AD %0009%0009%0009%0009%0009%0009int%0020cx%0020=%0020o.px%0020+%0020o.fullW,%0020cy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);
+AD %0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(3,%0020o,%0020dRight,%0020cx,%0020cy,
+AD %0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(cx%0020-%00201,%0020Math.min(cy,%0020o.py),%00202,%0020Math.max(cy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(cy,%0020o.py))));
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009int%0020dLeft%0020=%0020Math.abs((nx%0020+%0020w)%0020-%0020o.px);
+AD %0009%0009%0009%0009%0009if%0020(dLeft%0020<=%0020SNAP_DIST)%0020{
+AD %0009%0009%0009%0009%0009%0009int%0020cx%0020=%0020o.px%0020-%0020w,%0020cy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);
+AD %0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(4,%0020o,%0020dLeft,%0020cx,%0020cy,
+AD %0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(o.px%0020-%00201,%0020Math.min(cy,%0020o.py),%00202,%0020Math.max(cy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(cy,%0020o.py))));
+CA %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 1134 1 1327 23
+CB %0009%0009%0009%0009}
+CB %0009%0009%0009}
+RM %0009%0009%0009return%0020new%0020SnapResult(sx,%0020sy,%0020target,%0020guide);
+AD ~
+AD %0009%0009%0009//%0020Keep%0020the%0020snap%0020chosen%0020on%0020an%0020earlier%0020frame%0020of%0020this%0020drag%0020while%0020it%0020is%0020still%0020within%0020range,%0020so%0020the
+AD %0009%0009%0009//%0020panel%0020never%0020jumps%0020back%0020and%0020forth%0020between%0020two%0020competing%0020snap%0020targets.
+AD %0009%0009%0009SnapCandidate%0020chosen%0020=%0020null;
+AD %0009%0009%0009if%0020(stickySnapKind%0020!=%00200)%0020{
+AD %0009%0009%0009%0009for%0020(SnapCandidate%0020c%0020:%0020candidates)%0020{
+AD %0009%0009%0009%0009%0009if%0020(c.kind()%0020==%0020stickySnapKind%0020&&%0020c.target()%0020==%0020stickySnapPanel)%0020{%0020chosen%0020=%0020c;%0020break;%0020}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(chosen%0020==%0020null)%0020{
+AD %0009%0009%0009%0009int%0020bestDist%0020=%0020SNAP_DIST%0020+%00201;
+AD %0009%0009%0009%0009for%0020(SnapCandidate%0020c%0020:%0020candidates)%0020{
+AD %0009%0009%0009%0009%0009if%0020(c.dist()%0020<%0020bestDist)%0020{%0020bestDist%0020=%0020c.dist();%0020chosen%0020=%0020c;%0020}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(chosen%0020==%0020null)%0020{
+AD %0009%0009%0009%0009stickySnapKind%0020=%00200;
+AD %0009%0009%0009%0009stickySnapPanel%0020=%0020null;
+AD %0009%0009%0009%0009return%0020new%0020SnapResult(sx,%0020sy,%0020null,%0020null);
+AD %0009%0009%0009}
+AD %0009%0009%0009stickySnapKind%0020=%0020chosen.kind();
+AD %0009%0009%0009stickySnapPanel%0020=%0020chosen.target();
+AD %0009%0009%0009return%0020new%0020SnapResult(chosen.sx(),%0020chosen.sy(),%0020chosen.target(),%0020chosen.guide());
+CA %0009%0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 1185 0 1400 5
+CB %0009%0009int%0020resizeStartX,%0020resizeStartY,%0020resizeStartW,%0020resizeStartH,%0020resizePressX,%0020resizePressY;
+CB %0009%0009boolean%0020resizing%0020=%0020false;
+AD %0009%0009int%0020resizeOrigX,%0020resizeOrigY,%0020resizeOrigW,%0020resizeOrigH;
+AD %0009%0009/**%0020Docked%0020wall%0020locked%0020at%0020press%0020for%0020the%0020dragged%0020vertical%0020/%0020horizontal%0020edge%0020(null%0020when%0020that%0020edge%0020is%0020free).%0020*/
+AD %0009%0009DockDesktop.SeamGroup%0020resizeSeamX,%0020resizeSeamY;
+AD %0009%0009/**%0020True%0020while%0020a%0020press%0020that%0020landed%0020on%0020an%0020interactive%0020child%0020control%0020owns%0020the%0020pointer.%0020*/
+AD %0009%0009boolean%0020controlCaptured%0020=%0020false;
+CA %0009%0009DockPanel%0020leader;
+CA %0009%0009final%0020List<DockPanel>%0020followers%0020=%0020new%0020ArrayList<>();
+HUNK_END
+HUNK_BEGIN 1218 0 1438 9
+CB %0009%0009public%0020boolean%0020isResizing()%0020{%0020return%0020resizing;%0020}
+CB ~
+AD %0009%0009void%0020rememberResizeOrigin()%0020{
+AD %0009%0009%0009resizeOrigX%0020=%0020px;
+AD %0009%0009%0009resizeOrigY%0020=%0020py;
+AD %0009%0009%0009resizeOrigW%0020=%0020fullW;
+AD %0009%0009%0009resizeOrigH%0020=%0020shaded%0020?%0020curH%0020:%0020fullH;
+AD %0009%0009}
+AD %0009%0009int%0020resizeOrigStart(boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020resizeOrigX%0020:%0020resizeOrigY;%0020}
+AD %0009%0009int%0020resizeOrigLen(boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020resizeOrigW%0020:%0020resizeOrigH;%0020}
+AD ~
+CA %0009%0009/**%0020Edges%0020(bit%0020mask%0020of%0020EDGE_*)%0020under%0020a%0020point%0020in%0020panel%0020coordinates,%0020or%00200%0020when%0020not%0020on%0020a%0020resize%0020grip.%0020*/
+CA %0009%0009public%0020int%0020resizeEdgeAt(int%0020x,%0020int%0020y)%0020{
+HUNK_END
+HUNK_BEGIN 1258 0 1487 17
+CB %0009%0009%0009resizePressX%0020=%0020desktopX;
+CB %0009%0009%0009resizePressY%0020=%0020desktopY;
+AD %0009%0009%0009rememberResizeOrigin();
+AD %0009%0009%0009//%0020Resolve,%0020once%0020at%0020press%0020time,%0020whether%0020each%0020dragged%0020axis%0020is%0020a%0020docked%0020wall%0020or%0020a%0020free%0020edge.
+AD %0009%0009%0009resizeSeamX%0020=%0020null;
+AD %0009%0009%0009resizeSeamY%0020=%0020null;
+AD %0009%0009%0009if%0020((edges%0020&%0020(EDGE_LEFT%0020|%0020EDGE_RIGHT))%0020!=%00200)%0020{
+AD %0009%0009%0009%0009int%0020seam%0020=%0020(edges%0020&%0020EDGE_LEFT)%0020!=%00200%0020?%0020px%0020:%0020px%0020+%0020fullW;
+AD %0009%0009%0009%0009resizeSeamX%0020=%0020desktop.coupledSeam(this,%0020true,%0020seam);
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020((edges%0020&%0020(EDGE_TOP%0020|%0020EDGE_BOTTOM))%0020!=%00200)%0020{
+AD %0009%0009%0009%0009int%0020seam%0020=%0020(edges%0020&%0020EDGE_TOP)%0020!=%00200%0020?%0020py%0020:%0020py%0020+%0020curH;
+AD %0009%0009%0009%0009resizeSeamY%0020=%0020desktop.coupledSeam(this,%0020false,%0020seam);
+AD %0009%0009%0009}
+AD %0009%0009%0009List<DockPanel>%0020targets%0020=%0020new%0020ArrayList<>();
+AD %0009%0009%0009targets.add(this);
+AD %0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020for%0020(DockPanel%0020o%0020:%0020resizeSeamX.members())%0020if%0020(!targets.contains(o))%0020targets.add(o);
+AD %0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020for%0020(DockPanel%0020o%0020:%0020resizeSeamY.members())%0020if%0020(!targets.contains(o))%0020targets.add(o);
+AD %0009%0009%0009desktop.lockSession(new%0020DockDesktop.InteractionSession(DockDesktop.InteractionKind.RESIZE,%0020this,%0020null,%0020edges,%0020targets));
+CA %0009%0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 1260 0 1506 6
+CB %0009%0009}
+CB ~
+AD %0009%0009/**%0020Panels%0020locked%0020to%0020the%0020current%0020resize%0020(the%0020docked%0020wall%0020set,%0020or%0020just%0020this%0020panel%0020for%0020free%0020edges).%0020*/
+AD %0009%0009public%0020List<DockPanel>%0020resizeTargets()%0020{
+AD %0009%0009%0009DockDesktop.InteractionSession%0020s%0020=%0020desktop.activeInteraction();
+AD %0009%0009%0009return%0020s%0020!=%0020null%0020&&%0020s.kind()%0020==%0020DockDesktop.InteractionKind.RESIZE%0020?%0020s.targets()%0020:%0020List.of();
+AD %0009%0009}
+AD ~
+CA %0009%0009/**%0020Continues%0020a%0020resize;%0020the%0020pointer%0020position%0020is%0020in%0020desktop%0020coordinates.%0020*/
+CA %0009%0009public%0020void%0020resizeTo(int%0020desktopX,%0020int%0020desktopY)%0020{
+HUNK_END
+HUNK_BEGIN 1265 0 1517 4
+CB %0009%0009%0009int%0020dx%0020=%0020desktopX%0020-%0020resizePressX;
+CB %0009%0009%0009int%0020dy%0020=%0020desktopY%0020-%0020resizePressY;
+AD %0009%0009%0009if%0020(resizeSeamX%0020!=%0020null%0020||%0020resizeSeamY%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009resizeCoupled(dx,%0020dy);
+AD %0009%0009%0009%0009return;
+AD %0009%0009%0009}
+CA %0009%0009%0009int%0020nx%0020=%0020resizeStartX,%0020ny%0020=%0020resizeStartY,%0020nw%0020=%0020resizeStartW,%0020nh%0020=%0020resizeStartH;
+CA %0009%0009%0009if%0020((resizeEdges%0020&%0020EDGE_RIGHT)%0020!=%00200)%0020nw%0020=%0020resizeStartW%0020+%0020dx;
+HUNK_END
+HUNK_BEGIN 1293 0 1549 69
+CB %0009%0009}
+CB ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Resize%0020when%0020at%0020least%0020one%0020dragged%0020edge%0020belongs%0020to%0020a%0020docked%0020wall:%0020every%0020panel%0020on%0020that%0020wall%0020moves
+AD %0009%0009%0020*%0020with%0020the%0020seam.%0020Each%0020frame%0020is%0020computed%0020from%0020the%0020press%0020origin,%0020the%0020current%0020pointer%0020and%0020the
+AD %0009%0009%0020*%0020bounds%0020snapshotted%0020at%0020press,%0020and%0020the%0020seam%0020delta%0020is%0020clamped%0020once%0020for%0020the%0020whole%0020locked%0020wall.
+AD %0009%0009%0020*%0020A%0020free%0020edge%0020of%0020a%0020corner%0020drag%0020keeps%0020single-panel%0020resizing%0020with%0020magnetic%0020snapping,%0020ignoring
+AD %0009%0009%0020*%0020panels%0020that%0020belong%0020to%0020the%0020locked%0020wall%0020set.
+AD %0009%0009%0020*/
+AD %0009%0009private%0020void%0020resizeCoupled(int%0020dx,%0020int%0020dy)%0020{
+AD %0009%0009%0009int%0020nx%0020=%0020resizeStartX,%0020ny%0020=%0020resizeStartY,%0020nw%0020=%0020resizeStartW,%0020nh%0020=%0020resizeStartH;
+AD %0009%0009%0009int%0020freeEdges%0020=%0020resizeEdges;
+AD %0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020freeEdges%0020&=%0020%007E(EDGE_LEFT%0020|%0020EDGE_RIGHT);
+AD %0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020freeEdges%0020&=%0020%007E(EDGE_TOP%0020|%0020EDGE_BOTTOM);
+AD %0009%0009%0009if%0020(freeEdges%0020!=%00200)%0020{
+AD %0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_RIGHT)%0020!=%00200)%0020nw%0020=%0020resizeStartW%0020+%0020dx;
+AD %0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020{%0020nx%0020=%0020resizeStartX%0020+%0020dx;%0020nw%0020=%0020resizeStartW%0020-%0020dx;%0020}
+AD %0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_BOTTOM)%0020!=%00200)%0020nh%0020=%0020resizeStartH%0020+%0020dy;
+AD %0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020{%0020ny%0020=%0020resizeStartY%0020+%0020dy;%0020nh%0020=%0020resizeStartH%0020-%0020dy;%0020}
+AD %0009%0009%0009%0009if%0020(nw%0020<%0020minW)%0020{%0020if%0020((freeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020nx%0020=%0020resizeStartX%0020+%0020resizeStartW%0020-%0020minW;%0020nw%0020=%0020minW;%0020}
+AD %0009%0009%0009%0009if%0020(nh%0020<%0020minH)%0020{%0020if%0020((freeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020ny%0020=%0020resizeStartY%0020+%0020resizeStartH%0020-%0020minH;%0020nh%0020=%0020minH;%0020}
+AD %0009%0009%0009%0009java.util.Set<DockPanel>%0020locked%0020=%0020java.util.Collections.newSetFromMap(new%0020IdentityHashMap<>());
+AD %0009%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020locked.addAll(resizeSeamX.members());
+AD %0009%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020locked.addAll(resizeSeamY.members());
+AD %0009%0009%0009%0009int[]%0020snapped%0020=%0020desktop.snapResizeEdges(this,%0020freeEdges,%0020nx,%0020ny,%0020nw,%0020nh,%0020locked);
+AD %0009%0009%0009%0009nx%0020=%0020snapped[0];%0020ny%0020=%0020snapped[1];%0020nw%0020=%0020snapped[2];%0020nh%0020=%0020snapped[3];
+AD %0009%0009%0009%0009if%0020(nw%0020<%0020minW)%0020{
+AD %0009%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020nx%0020+=%0020nw%0020-%0020minW;
+AD %0009%0009%0009%0009%0009nw%0020=%0020minW;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(nh%0020<%0020minH)%0020{
+AD %0009%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020ny%0020+=%0020nh%0020-%0020minH;
+AD %0009%0009%0009%0009%0009nh%0020=%0020minH;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009desktop.clearSnapGuide();
+AD %0009%0009%0009}
+AD ~
+AD %0009%0009%0009int%0020seamX%0020=%0020resizeSeamX%0020!=%0020null%0020?%0020desktop.clampSeam(resizeSeamX,%0020resizeSeamX.seam%0020+%0020dx)%0020:%00200;
+AD %0009%0009%0009int%0020seamY%0020=%0020resizeSeamY%0020!=%0020null%0020?%0020desktop.clampSeam(resizeSeamY,%0020resizeSeamY.seam%0020+%0020dy)%0020:%00200;
+AD %0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009if%0020((resizeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020{%0020nw%0020=%0020resizeStartX%0020+%0020resizeStartW%0020-%0020seamX;%0020nx%0020=%0020seamX;%0020}
+AD %0009%0009%0009%0009else%0020nw%0020=%0020seamX%0020-%0020resizeStartX;
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009if%0020((resizeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020{%0020nh%0020=%0020resizeStartY%0020+%0020resizeStartH%0020-%0020seamY;%0020ny%0020=%0020seamY;%0020}
+AD %0009%0009%0009%0009else%0020nh%0020=%0020seamY%0020-%0020resizeStartY;
+AD %0009%0009%0009}
+AD ~
+AD %0009%0009%0009//%0020Every%0020other%0020locked%0020panel:%0020recompute%0020from%0020its%0020own%0020press-time%0020bounds.
+AD %0009%0009%0009java.util.LinkedHashSet<DockPanel>%0020others%0020=%0020new%0020java.util.LinkedHashSet<>();
+AD %0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020others.addAll(resizeSeamX.members());
+AD %0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020others.addAll(resizeSeamY.members());
+AD %0009%0009%0009others.remove(this);
+AD %0009%0009%0009for%0020(DockPanel%0020o%0020:%0020others)%0020{
+AD %0009%0009%0009%0009int%0020ox%0020=%0020o.resizeOrigX,%0020oy%0020=%0020o.resizeOrigY,%0020ow%0020=%0020o.resizeOrigW,%0020oh%0020=%0020o.resizeOrigH;
+AD %0009%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009if%0020(resizeSeamX.before.contains(o))%0020ow%0020=%0020seamX%0020-%0020o.resizeOrigX;
+AD %0009%0009%0009%0009%0009if%0020(resizeSeamX.after.contains(o))%0020{%0020ox%0020=%0020seamX;%0020ow%0020=%0020o.resizeOrigX%0020+%0020o.resizeOrigW%0020-%0020seamX;%0020}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009if%0020(resizeSeamY.before.contains(o))%0020oh%0020=%0020seamY%0020-%0020o.resizeOrigY;
+AD %0009%0009%0009%0009%0009if%0020(resizeSeamY.after.contains(o))%0020{%0020oy%0020=%0020seamY;%0020oh%0020=%0020o.resizeOrigY%0020+%0020o.resizeOrigH%0020-%0020seamY;%0020}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009o.setPanelBounds(ox,%0020oy,%0020ow,%0020oh);
+AD %0009%0009%0009%0009o.doLayout();
+AD %0009%0009%0009}
+AD %0009%0009%0009setPanelBounds(nx,%0020ny,%0020nw,%0020nh);
+AD %0009%0009%0009doLayout();
+AD %0009%0009}
+AD ~
+CA %0009%0009public%0020void%0020endResize()%0020{
+CA %0009%0009%0009resizing%0020=%0020false;
+HUNK_END
+HUNK_BEGIN 1296 0 1621 3
+CB %0009%0009%0009resizing%0020=%0020false;
+CB %0009%0009%0009resizeEdges%0020=%00200;
+AD %0009%0009%0009resizeSeamX%0020=%0020null;
+AD %0009%0009%0009resizeSeamY%0020=%0020null;
+AD %0009%0009%0009desktop.clearSession(this);
+CA %0009%0009%0009desktop.clearSnapGuide();
+CA %0009%0009}
+HUNK_END
+HUNK_BEGIN 1312 3 1640 6
+CB %0009%0009}
+CB ~
+RM %0009%0009/**%0020Resize%0020grip%0020under%0020a%0020point,%0020even%0020when%0020a%0020child%0020component%0020covers%0020that%0020point.%0020*/
+RM %0009%0009@Override%0020public%0020Component%0020getComponentAt(int%0020x,%0020int%0020y)%0020{
+RM %0009%0009%0009if%0020(resizeEdgeAt(x,%0020y)%0020!=%00200)%0020return%0020this;
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Resize%0020grip%0020under%0020a%0020point,%0020even%0020when%0020a%0020child%0020component%0020covers%0020that%0020point%0020%2014%0020unless%0020the%0020deepest
+AD %0009%0009%0020*%0020child%0020there%0020is%0020an%0020interactive%0020control,%0020which%0020keeps%0020its%0020own%0020mouse%0020events%0020even%0020near%0020the%0020border.
+AD %0009%0009%0020*/
+AD %0009%0009@Override%0020public%0020Component%0020getComponentAt(int%0020x,%0020int%0020y)%0020{
+AD %0009%0009%0009if%0020(resizeEdgeAt(x,%0020y)%0020!=%00200%0020&&%0020interactiveControlAt(x,%0020y)%0020==%0020null)%0020return%0020this;
+CA %0009%0009%0009return%0020super.getComponentAt(x,%0020y);
+CA %0009%0009}
+HUNK_END
+HUNK_BEGIN 1317 0 1648 46
+CB %0009%0009%0009return%0020super.getComponentAt(x,%0020y);
+CB %0009%0009}
+AD ~
+AD %0009%0009/**%0020Deepest%0020descendant%0020at%0020a%0020point%0020in%0020this%0020panel's%0020coordinates,%0020or%0020this%0020panel%0020itself.%0020*/
+AD %0009%0009Component%0020deepestAt(int%0020x,%0020int%0020y)%0020{
+AD %0009%0009%0009Component%0020c%0020=%0020this;
+AD %0009%0009%0009int%0020cx%0020=%0020x,%0020cy%0020=%0020y;
+AD %0009%0009%0009while%0020(c%0020instanceof%0020Container%0020ct)%0020{
+AD %0009%0009%0009%0009Component%0020next%0020=%0020null;
+AD %0009%0009%0009%0009Component[]%0020kids%0020=%0020ct.getComponents();
+AD %0009%0009%0009%0009for%0020(Component%0020k%0020:%0020kids)%0020{
+AD %0009%0009%0009%0009%0009if%0020(k.isVisible()%0020&&%0020cx%0020>=%0020k.getX()%0020&&%0020cy%0020>=%0020k.getY()%0020&&%0020cx%0020<%0020k.getX()%0020+%0020k.getWidth()%0020&&%0020cy%0020<%0020k.getY()%0020+%0020k.getHeight())%0020{
+AD %0009%0009%0009%0009%0009%0009next%0020=%0020k;
+AD %0009%0009%0009%0009%0009%0009break;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009if%0020(next%0020==%0020null)%0020break;
+AD %0009%0009%0009%0009cx%0020-=%0020next.getX();
+AD %0009%0009%0009%0009cy%0020-=%0020next.getY();
+AD %0009%0009%0009%0009c%0020=%0020next;
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020c;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020The%0020interactive%0020child%0020control%0020under%0020a%0020panel%0020point,%0020or%0020null%0020when%0020the%0020point%0020is%0020panel%0020chrome/background.%0020*/
+AD %0009%0009Component%0020interactiveControlAt(int%0020x,%0020int%0020y)%0020{
+AD %0009%0009%0009Component%0020c%0020=%0020deepestAt(x,%0020y);
+AD %0009%0009%0009for%0020(Component%0020k%0020=%0020c;%0020k%0020!=%0020null%0020&&%0020k%0020!=%0020this;%0020k%0020=%0020k.getParent())%0020{
+AD %0009%0009%0009%0009if%0020(isInteractiveControl(k))%0020return%0020k;
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020null;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Interactive%0020=%0020a%0020CompactUi%0020input%0020widget,%0020a%0020Swing%0020input%0020component,%0020or%0020any%0020component%0020that%0020handles
+AD %0009%0009%0020*%0020its%0020own%0020mouse%0020input.%0020The%0020panel's%0020own%0020cursor-tracking%0020hook%0020does%0020not%0020count.
+AD %0009%0009%0020*/
+AD %0009%0009static%0020boolean%0020isInteractiveControl(Component%0020c)%0020{
+AD %0009%0009%0009if%0020(c%0020==%0020null%0020||%0020c%0020instanceof%0020DockPanel%0020||%0020c%0020instanceof%0020DockDesktop)%0020return%0020false;
+AD %0009%0009%0009if%0020(c%0020instanceof%0020Slider%0020||%0020c%0020instanceof%0020Button%0020||%0020c%0020instanceof%0020TreeView%0020||%0020c%0020instanceof%0020TextField%0020||%0020c%0020instanceof%0020TextArea)%0020return%0020true;
+AD %0009%0009%0009if%0020(c%0020instanceof%0020javax.swing.JSlider%0020||%0020c%0020instanceof%0020javax.swing.JScrollBar%0020||%0020c%0020instanceof%0020javax.swing.JComboBox
+AD %0009%0009%0009%0009%0009||%0020c%0020instanceof%0020javax.swing.text.JTextComponent%0020||%0020c%0020instanceof%0020javax.swing.AbstractButton
+AD %0009%0009%0009%0009%0009||%0020c%0020instanceof%0020javax.swing.JList%0020||%0020c%0020instanceof%0020javax.swing.JTable%0020||%0020c%0020instanceof%0020javax.swing.JTree)%0020return%0020true;
+AD %0009%0009%0009String%0020hook%0020=%0020DockPanel.class.getName();
+AD %0009%0009%0009for%0020(MouseListener%0020ml%0020:%0020c.getMouseListeners())%0020if%0020(!ml.getClass().getName().startsWith(hook))%0020return%0020true;
+AD %0009%0009%0009for%0020(MouseMotionListener%0020ml%0020:%0020c.getMouseMotionListeners())%0020if%0020(!ml.getClass().getName().startsWith(hook))%0020return%0020true;
+AD %0009%0009%0009return%0020false;
+AD %0009%0009}
+CA %0009%0009public%0020DockPanel%0020leader()%0020{%0020return%0020leader;%0020}
+CA %0009%0009public%0020List<DockPanel>%0020followers()%0020{%0020return%0020Collections.unmodifiableList(followers);%0020}
+HUNK_END
+HUNK_BEGIN 1410 0 1787 2
+CB %0009%0009private%0020<T%0020extends%0020JComponent>%0020T%0020place(T%0020k,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h)%0020{%0020k.setBounds(x,%0020y,%0020w,%0020h);%0020add(k);%0020return%0020k;%0020}
+CB ~
+AD %0009%0009private%0020MouseAdapter%0020cursorTracker;
+AD ~
+CA %0009%0009private%0020void%0020installDrag()%0020{
+CA %0009%0009%0009MouseAdapter%0020ma%0020=%0020new%0020MouseAdapter()%0020{
+HUNK_END
+HUNK_BEGIN 1415 3 1794 14
+CB %0009%0009%0009%0009%0009desktop.bringToFront(DockPanel.this);
+CB %0009%0009%0009%0009%0009if%0020(e.getButton()%0020!=%0020MouseEvent.BUTTON1)%0020return;
+RM %0009%0009%0009%0009%0009int%0020grip%0020=%0020resizeEdgeAt(e.getX(),%0020e.getY());
+RM %0009%0009%0009%0009%0009if%0020(grip%0020!=%00200)%0020{
+RM %0009%0009%0009%0009%0009%0009Point%0020rp%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020e.getPoint(),%0020desktop);
+AD %0009%0009%0009%0009%0009Point%0020local%0020=%0020SwingUtilities.convertPoint(e.getComponent(),%0020e.getPoint(),%0020DockPanel.this);
+AD %0009%0009%0009%0009%0009controlCaptured%0020=%0020false;
+AD %0009%0009%0009%0009%0009//%0020Priority%00201:%0020an%0020interactive%0020child%0020control%0020owns%0020the%0020press;%0020no%0020panel%0020session%0020starts.
+AD %0009%0009%0009%0009%0009Component%0020hit%0020=%0020e.getComponent()%0020==%0020DockPanel.this%0020?%0020interactiveControlAt(local.x,%0020local.y)%0020:%0020null;
+AD %0009%0009%0009%0009%0009if%0020(e.getComponent()%0020!=%0020DockPanel.this%0020&&%0020isInteractiveSource(e.getComponent()))%0020hit%0020=%0020e.getComponent();
+AD %0009%0009%0009%0009%0009if%0020(hit%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009controlCaptured%0020=%0020true;
+AD %0009%0009%0009%0009%0009%0009desktop.lockControl(DockPanel.this,%0020hit);
+AD %0009%0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009//%0020Priority%00202:%0020resize%0020grip%0020(docked%0020wall%0020or%0020free%0020edge,%0020resolved%0020inside%0020beginResize).
+AD %0009%0009%0009%0009%0009int%0020grip%0020=%0020resizeEdgeAt(local.x,%0020local.y);
+AD %0009%0009%0009%0009%0009if%0020(grip%0020!=%00200)%0020{
+AD %0009%0009%0009%0009%0009%0009Point%0020rp%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020local,%0020desktop);
+CA %0009%0009%0009%0009%0009%0009beginResize(grip,%0020rp.x,%0020rp.y);
+CA %0009%0009%0009%0009%0009%0009return;
+HUNK_END
+HUNK_BEGIN 1421 2 1811 3
+CB %0009%0009%0009%0009%0009%0009return;
+CB %0009%0009%0009%0009%0009}
+RM %0009%0009%0009%0009%0009if%0020(e.getY()%0020>=%0020TITLE_H)%0020return;
+RM %0009%0009%0009%0009%0009int%0020bx%0020=%0020e.getX(),%0020r%0020=%0020fullW;
+AD %0009%0009%0009%0009%0009//%0020Priority%00203:%0020title-bar%0020move%0020of%0020the%0020single%0020docked%0020cluster.
+AD %0009%0009%0009%0009%0009if%0020(local.y%0020>=%0020TITLE_H)%0020return;
+AD %0009%0009%0009%0009%0009int%0020bx%0020=%0020local.x,%0020r%0020=%0020fullW;
+CA %0009%0009%0009%0009%0009if%0020(!primary%0020&&%0020bx%0020>=%0020r%0020-%002012%0020&&%0020bx%0020<%0020r%0020-%00203)%0020{%0020setPanelVisible(false);%0020return;%0020}
+CA %0009%0009%0009%0009%0009if%0020(bx%0020>=%0020r%0020-%002022%0020&&%0020bx%0020<%0020r%0020-%002013)%0020{%0020toggleShade();%0020return;%0020}
+HUNK_END
+HUNK_BEGIN 1426 1 1817 1
+CB %0009%0009%0009%0009%0009if%0020(bx%0020>=%0020r%0020-%002022%0020&&%0020bx%0020<%0020r%0020-%002013)%0020{%0020toggleShade();%0020return;%0020}
+CB %0009%0009%0009%0009%0009if%0020(e.getClickCount()%0020==%00202)%0020{%0020toggleShade();%0020return;%0020}
+RM %0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020e.getPoint(),%0020desktop);
+AD %0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020local,%0020desktop);
+CA %0009%0009%0009%0009%0009desktop.beginDrag(DockPanel.this,%0020pt.x,%0020pt.y);
+CA %0009%0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 1430 1 1821 4
+CB %0009%0009%0009%0009}
+CB %0009%0009%0009%0009@Override%0020public%0020void%0020mouseDragged(MouseEvent%0020e)%0020{
+RM %0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020e.getPoint(),%0020desktop);
+AD %0009%0009%0009%0009%0009if%0020(controlCaptured)%0020return;
+AD %0009%0009%0009%0009%0009DockDesktop.InteractionSession%0020s%0020=%0020desktop.activeInteraction();
+AD %0009%0009%0009%0009%0009if%0020(s%0020!=%0020null%0020&&%0020s.kind()%0020==%0020DockDesktop.InteractionKind.CONTROL)%0020return;
+AD %0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(e.getComponent(),%0020e.getPoint(),%0020desktop);
+CA %0009%0009%0009%0009%0009if%0020(resizing)%0020{%0020resizeTo(pt.x,%0020pt.y);%0020return;%0020}
+CA %0009%0009%0009%0009%0009desktop.dragTo(DockPanel.this,%0020pt.x,%0020pt.y);
+HUNK_END
+HUNK_BEGIN 1435 0 1829 5
+CB %0009%0009%0009%0009}
+CB %0009%0009%0009%0009@Override%0020public%0020void%0020mouseReleased(MouseEvent%0020e)%0020{
+AD %0009%0009%0009%0009%0009if%0020(controlCaptured)%0020{
+AD %0009%0009%0009%0009%0009%0009controlCaptured%0020=%0020false;
+AD %0009%0009%0009%0009%0009%0009desktop.clearSession(DockPanel.this);
+AD %0009%0009%0009%0009%0009%0009return;
+AD %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009%0009if%0020(resizing)%0020{%0020endResize();%0020return;%0020}
+CA %0009%0009%0009%0009%0009desktop.endDrag(DockPanel.this);
+HUNK_END
+HUNK_BEGIN 1444 0 1843 3
+CB %0009%0009%0009addMouseListener(ma);
+CB %0009%0009%0009addMouseMotionListener(ma);
+AD %0009%0009%0009cursorTracker%0020=%0020new%0020MouseAdapter()%0020{
+AD %0009%0009%0009%0009@Override%0020public%0020void%0020mouseMoved(MouseEvent%0020e)%0020{%0020updateResizeCursor(e);%0020}
+AD %0009%0009%0009};
+CA %0009%0009%0009//%0020Children%0020cover%0020most%0020of%0020the%0020panel,%0020so%0020track%0020their%0020motion%0020too%0020for%0020resize%0020cursors%0020near%0020the%0020edges.
+CA %0009%0009%0009addContainerListener(new%0020java.awt.event.ContainerAdapter()%0020{
+HUNK_END
+HUNK_BEGIN 1450 3 1852 11
+CB %0009%0009}
+CB ~
+RM %0009%0009private%0020void%0020hookResizeCursor(Component%0020c,%0020MouseAdapter%0020ma)%0020{
+RM %0009%0009%0009c.addMouseMotionListener(ma);
+RM %0009%0009%0009c.addMouseListener(ma);
+AD %0009%0009private%0020boolean%0020isInteractiveSource(Component%0020c)%0020{
+AD %0009%0009%0009for%0020(Component%0020k%0020=%0020c;%0020k%0020!=%0020null%0020&&%0020k%0020!=%0020this;%0020k%0020=%0020k.getParent())%0020{
+AD %0009%0009%0009%0009if%0020(isInteractiveControl(k))%0020return%0020true;
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020false;
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020void%0020hookResizeCursor(Component%0020c,%0020MouseAdapter%0020ma)%0020{
+AD %0009%0009%0009//%0020Children%0020only%0020report%0020pointer%0020motion%0020for%0020resize%0020cursors.%0020Press/drag/release%0020on%0020a%0020child%0020are
+AD %0009%0009%0009//%0020never%0020forwarded%0020to%0020the%0020panel,%0020so%0020a%0020control%0020drag%0020cannot%0020move%0020or%0020resize%0020the%0020panel%0020behind%0020it.
+AD %0009%0009%0009c.addMouseMotionListener(cursorTracker);
+CA %0009%0009%0009if%0020(c%0020instanceof%0020Container%0020ct)%0020{
+CA %0009%0009%0009%0009for%0020(Component%0020k%0020:%0020ct.getComponents())%0020hookResizeCursor(k,%0020ma);
+HUNK_END
+PATCH_END
+KEY 1798166427341 INSERT 46938 Main.java %0009private%0020static%0020String%0020boundsOf(CompactUi.DockPanel%0020p)%0020{%000A%0009%0009return%0020p.panelX()%0020+%0020","%0020+%0020p.panelY()%0020+%0020"%0020"%0020+%0020p.panelW()%0020+%0020"x"%0020+%0020p.panelH();%000A%0009}%000A%000A%0009/**%0020Sends%0020a%0020mouse%0020event%0020to%0020whichever%0020component%0020Swing%0020would%0020pick%0020at%0020a%0020desktop%0020point.%0020*/%000A%0009private%0020static%0020java.awt.Component%0020routeMouse(CompactUi.DockDesktop%0020d,%0020int%0020id,%0020int%0020dx,%0020int%0020dy,%0020int%0020mods)%0020{%000A%0009%0009java.awt.Component%0020target%0020=%0020javax.swing.SwingUtilities.getDeepestComponentAt(d,%0020dx,%0020dy);%000A%0009%0009if%0020(target%0020==%0020null)%0020target%0020=%0020d;%000A%0009%0009java.awt.Point%0020pt%0020=%0020javax.swing.SwingUtilities.convertPoint(d,%0020new%0020java.awt.Point(dx,%0020dy),%0020target);%000A%0009%0009int%0020button%0020=%0020id%0020==%0020java.awt.event.MouseEvent.MOUSE_MOVED%0020?%0020java.awt.event.MouseEvent.NOBUTTON%0020:%0020java.awt.event.MouseEvent.BUTTON1;%000A%0009%0009target.dispatchEvent(new%0020java.awt.event.MouseEvent(target,%0020id,%0020System.currentTimeMillis(),%0020mods,%0020pt.x,%0020pt.y,%0020dx,%0020dy,%00201,%0020false,%0020button));%000A%0009%0009return%0020target;%000A%0009}%000A%000A%0009/**%0020Like%0020Swing,%0020drags%0020and%0020the%0020release%0020go%0020to%0020the%0020component%0020that%0020received%0020the%0020press.%0020*/%000A%0009private%0020static%0020void%0020sendTo(CompactUi.DockDesktop%0020d,%0020java.awt.Component%0020target,%0020int%0020id,%0020int%0020dx,%0020int%0020dy,%0020int%0020mods)%0020{%000A%0009%0009java.awt.Point%0020pt%0020=%0020javax.swing.SwingUtilities.convertPoint(d,%0020new%0020java.awt.Point(dx,%0020dy),%0020target);%000A%0009%0009int%0020button%0020=%0020id%0020==%0020java.awt.event.MouseEvent.MOUSE_RELEASED%0020?%0020java.awt.event.MouseEvent.BUTTON1%0020:%0020java.awt.event.MouseEvent.BUTTON1;%000A%0009%0009target.dispatchEvent(new%0020java.awt.event.MouseEvent(target,%0020id,%0020System.currentTimeMillis(),%0020mods,%0020pt.x,%0020pt.y,%0020dx,%0020dy,%00201,%0020false,%0020button));%000A%0009}%000A%000A%0009private%0020static%0020void%0020dragGesture(CompactUi.DockDesktop%0020d,%0020int%0020x0,%0020int%0020y0,%0020int[][]%0020path)%0020{%000A%0009%0009java.awt.Component%0020pressed%0020=%0020routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_PRESSED,%0020x0,%0020y0,%0020java.awt.event.MouseEvent.BUTTON1_DOWN_MASK);%000A%0009%0009for%0020(int[]%0020pt%0020:%0020path)%0020sendTo(d,%0020pressed,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020pt[0],%0020pt[1],%0020java.awt.event.MouseEvent.BUTTON1_DOWN_MASK);%000A%0009%0009int[]%0020last%0020=%0020path[path.length%0020-%00201];%000A%0009%0009sendTo(d,%0020pressed,%0020java.awt.event.MouseEvent.MOUSE_RELEASED,%0020last[0],%0020last[1],%00200);%000A%0009}%000A%000A%0009private%0020static%0020void%0020verifyDockedEdgeCoupledResize()%0020{%000A%0009%0009final%0020int%0020L%0020=%0020CompactUi.DockPanel.EDGE_LEFT,%0020R%0020=%0020CompactUi.DockPanel.EDGE_RIGHT;%000A%0009%0009final%0020int%0020T%0020=%0020CompactUi.DockPanel.EDGE_TOP,%0020B%0020=%0020CompactUi.DockPanel.EDGE_BOTTOM;%000A%000A%0009%0009//%00201.%0020Shared%0020vertical%0020seam%0020between%0020two%0020side-by-side%0020docked%0020panels.%000A%0009%0009CompactUi.DockDesktop%0020d%0020=%0020CompactUi.dockDesktop();%000A%0009%0009d.setSize(800,%0020600);%000A%0009%0009CompactUi.DockPanel%0020a%0020=%0020d.addPanel("a",%0020"LEFT",%0020100,%0020100,%0020200,%0020200,%0020true);%000A%0009%0009CompactUi.DockPanel%0020b%0020=%0020d.addPanel("b",%0020"RIGHT",%0020300,%0020100,%0020200,%0020200,%0020false);%000A%0009%0009a.minSize(80,%002050);%000A%0009%0009b.minSize(90,%002050);%000A%0009%0009a.beginResize(R,%0020299,%0020200);%000A%0009%0009check(a.resizeTargets().size()%0020==%00202%0020&&%0020a.resizeTargets().contains(a)%0020&&%0020a.resizeTargets().contains(b),%000A%0009%0009%0009"Press%0020on%0020a%0020docked%0020vertical%0020wall%0020locks%0020exactly%0020the%0020two%0020panels%0020on%0020that%0020wall,%0020got%0020"%0020+%0020a.resizeTargets().size());%000A%0009%0009a.resizeTo(339,%0020200);%000A%0009%0009a.endResize();%000A%0009%0009check(d.activeInteraction()%0020==%0020null,%0020"Mouse%0020release%0020clears%0020the%0020locked%0020resize%0020target%0020set");%000A%0009%0009check(a.panelW()%0020==%0020240%0020&&%0020b.panelX()%0020==%0020340%0020&&%0020b.panelW()%0020==%0020160%0020&&%0020b.panelX()%0020+%0020b.panelW()%0020==%0020500,%000A%0009%0009%0009"Dragging%0020the%0020left%0020panel's%0020right%0020edge%0020moves%0020the%0020shared%0020vertical%0020seam:%0020both%0020panels%0020resize%0020together%0020(a.w="%000A%0009%0009%0009%0009+%0020a.panelW()%0020+%0020"%0020b.x="%0020+%0020b.panelX()%0020+%0020"%0020b.w="%0020+%0020b.panelW()%0020+%0020")");%000A%0009%0009check(a.panelX()%0020+%0020a.panelW()%0020==%0020b.panelX(),%0020"Shared%0020vertical%0020seam%0020stays%0020flush%0020with%0020zero%0020gap%0020and%0020zero%0020overlap");%000A%0009%0009b.beginResize(L,%0020341,%0020200);%000A%0009%0009b.resizeTo(311,%0020200);%000A%0009%0009b.endResize();%000A%0009%0009check(a.panelX()%0020+%0020a.panelW()%0020==%0020310%0020&&%0020b.panelX()%0020==%0020310%0020&&%0020a.panelW()%0020==%0020210%0020&&%0020b.panelW()%0020==%0020190,%000A%0009%0009%0009"Dragging%0020the%0020right%0020panel's%0020left%0020edge%0020moves%0020the%0020shared%0020vertical%0020seam%0020back:%0020a.w="%0020+%0020a.panelW()%000A%0009%0009%0009%0009+%0020"%0020b.x="%0020+%0020b.panelX()%0020+%0020"%0020b.w="%0020+%0020b.panelW());%000A%0009%0009//%0020Repeated%0020drag%0020frames%0020at%0020the%0020same%0020pointer%0020never%0020drift%0020(no%0020iterative%0020mutation,%0020no%0020jumpiness).%000A%0009%0009a.beginResize(R,%0020309,%0020200);%000A%0009%0009String%0020prev%0020=%0020null;%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00206;%0020i++)%0020{%000A%0009%0009%0009a.resizeTo(329,%0020200);%000A%0009%0009%0009String%0020now%0020=%0020boundsOf(a)%0020+%0020"%0020|%0020"%0020+%0020boundsOf(b);%000A%0009%0009%0009if%0020(prev%0020!=%0020null)%0020check(prev.equals(now),%0020"Repeated%0020identical%0020drag%0020frames%0020keep%0020identical%0020bounds:%0020"%0020+%0020prev%0020+%0020"%0020vs%0020"%0020+%0020now);%000A%0009%0009%0009prev%0020=%0020now;%000A%0009%0009}%000A%0009%0009//%0020Back%0020and%0020forth%0020through%0020the%0020same%0020pointer%0020positions%0020reproduces%0020the%0020same%0020bounds.%000A%0009%0009a.resizeTo(289,%0020200);%000A%0009%0009String%0020back%0020=%0020boundsOf(a)%0020+%0020"%0020|%0020"%0020+%0020boundsOf(b);%000A%0009%0009a.resizeTo(329,%0020200);%000A%0009%0009a.resizeTo(289,%0020200);%000A%0009%0009check(back.equals(boundsOf(a)%0020+%0020"%0020|%0020"%0020+%0020boundsOf(b)),%0020"Returning%0020to%0020a%0020pointer%0020position%0020reproduces%0020the%0020same%0020wall%0020position");%000A%0009%0009a.resizeTo(309,%0020200);%000A%0009%0009a.endResize();%000A%0009%0009check(a.panelW()%0020==%0020210%0020&&%0020b.panelX()%0020==%0020310%0020&&%0020b.panelW()%0020==%0020190,%0020"Wall%0020returns%0020to%0020its%0020press%0020position%0020when%0020the%0020pointer%0020returns:%0020"%0020+%0020boundsOf(a));%000A%0009%0009//%0020Minimum%0020widths%0020on%0020both%0020sides%0020stop%0020the%0020seam%0020cleanly.%000A%0009%0009a.beginResize(R,%0020309,%0020200);%000A%0009%0009a.resizeTo(309%0020+%00201000,%0020200);%000A%0009%0009a.resizeTo(309%0020+%00201200,%0020200);%000A%0009%0009a.endResize();%000A%0009%0009check(b.panelW()%0020==%002090%0020&&%0020a.panelX()%0020+%0020a.panelW()%0020==%0020b.panelX()%0020&&%0020b.panelX()%0020+%0020b.panelW()%0020==%0020500,%000A%0009%0009%0009"Shared%0020seam%0020stops%0020when%0020the%0020right%0020panel%0020reaches%0020its%0020minimum%0020width:%0020b.w="%0020+%0020b.panelW());%000A%0009%0009b.beginResize(L,%0020b.panelX()%0020+%00201,%0020200);%000A%0009%0009b.resizeTo(b.panelX()%0020+%00201%0020-%00201000,%0020200);%000A%0009%0009b.endResize();%000A%0009%0009check(a.panelW()%0020==%002080%0020&&%0020b.panelX()%0020==%0020180%0020&&%0020a.panelX()%0020+%0020a.panelW()%0020==%0020b.panelX()%0020&&%0020b.panelX()%0020+%0020b.panelW()%0020==%0020500,%000A%0009%0009%0009"Shared%0020seam%0020stops%0020when%0020the%0020left%0020panel%0020reaches%0020its%0020minimum%0020width:%0020a.w="%0020+%0020a.panelW()%0020+%0020"%0020b.x="%0020+%0020b.panelX());%000A%000A%0009%0009//%00202.%0020Shared%0020horizontal%0020seam%0020between%0020stacked%0020docked%0020panels.%000A%0009%0009CompactUi.DockDesktop%0020d2%0020=%0020CompactUi.dockDesktop();%000A%0009%0009d2.setSize(800,%0020600);%000A%0009%0009CompactUi.DockPanel%0020top%0020=%0020d2.addPanel("top",%0020"TOP",%002050,%002050,%0020300,%0020200,%0020true);%000A%0009%0009CompactUi.DockPanel%0020bot%0020=%0020d2.addPanel("bot",%0020"BOTTOM",%002050,%0020250,%0020300,%0020200,%0020false);%000A%0009%0009top.beginResize(B,%0020200,%0020249);%000A%0009%0009top.resizeTo(200,%0020289);%000A%0009%0009top.endResize();%000A%0009%0009check(top.panelH()%0020==%0020240%0020&&%0020bot.panelY()%0020==%0020290%0020&&%0020bot.panelH()%0020==%0020160%0020&&%0020bot.panelY()%0020+%0020bot.panelH()%0020==%0020450,%000A%0009%0009%0009"Dragging%0020the%0020top%0020panel's%0020bottom%0020edge%0020moves%0020the%0020shared%0020horizontal%0020seam:%0020top.h="%0020+%0020top.panelH()%000A%0009%0009%0009%0009+%0020"%0020bot.y="%0020+%0020bot.panelY()%0020+%0020"%0020bot.h="%0020+%0020bot.panelH());%000A%0009%0009bot.beginResize(T,%0020200,%0020291);%000A%0009%0009bot.resizeTo(200,%0020261);%000A%0009%0009bot.endResize();%000A%0009%0009check(top.panelY()%0020+%0020top.panelH()%0020==%0020260%0020&&%0020bot.panelY()%0020==%0020260%0020&&%0020bot.panelH()%0020==%0020190,%000A%0009%0009%0009"Dragging%0020the%0020bottom%0020panel's%0020top%0020edge%0020moves%0020the%0020shared%0020horizontal%0020seam%0020back:%0020bot.y="%0020+%0020bot.panelY());%000A%000A%0009%0009//%00203.%0020T-junction:%0020two%0020side-by-side%0020panes%0020above%0020one%0020wide%0020bottom%0020console%0020pane.%000A%0009%0009CompactUi.DockDesktop%0020d3%0020=%0020CompactUi.dockDesktop();%000A%0009%0009d3.setSize(1000,%0020700);%000A%0009%0009CompactUi.DockPanel%0020ed%0020=%0020d3.addPanel("ed",%0020"EDITOR",%00200,%00200,%0020600,%0020500,%0020true);%000A%0009%0009CompactUi.DockPanel%0020rt%0020=%0020d3.addPanel("rt",%0020"RUNTIME",%0020600,%00200,%0020400,%0020500,%0020false);%000A%0009%0009CompactUi.DockPanel%0020co%0020=%0020d3.addPanel("co",%0020"CONSOLE",%00200,%0020500,%00201000,%0020200,%0020false);%000A%0009%0009ed.beginResize(B,%0020300,%0020499);%000A%0009%0009check(ed.resizeTargets().size()%0020==%00203,%0020"T-junction%0020press%0020locks%0020all%0020three%0020panels%0020on%0020the%0020horizontal%0020wall,%0020got%0020"%0020+%0020ed.resizeTargets().size());%000A%0009%0009ed.resizeTo(300,%0020459);%000A%0009%0009ed.endResize();%000A%0009%0009check(ed.panelH()%0020==%0020460%0020&&%0020rt.panelH()%0020==%0020460%0020&&%0020co.panelY()%0020==%0020460%0020&&%0020co.panelH()%0020==%0020240,%000A%0009%0009%0009"T-junction:%0020dragging%0020the%0020editor%0020bottom%0020edge%0020moves%0020the%0020runtime%0020bottom%0020and%0020console%0020top%0020together:%0020ed.h="%000A%0009%0009%0009%0009+%0020ed.panelH()%0020+%0020"%0020rt.h="%0020+%0020rt.panelH()%0020+%0020"%0020co.y="%0020+%0020co.panelY()%0020+%0020"%0020co.h="%0020+%0020co.panelH());%000A%0009%0009co.beginResize(T,%0020800,%0020461);%000A%0009%0009co.resizeTo(800,%0020491);%000A%0009%0009co.endResize();%000A%0009%0009check(ed.panelH()%0020==%0020490%0020&&%0020rt.panelH()%0020==%0020490%0020&&%0020co.panelY()%0020==%0020490%0020&&%0020co.panelH()%0020==%0020210,%000A%0009%0009%0009"T-junction:%0020dragging%0020the%0020console%0020top%0020edge%0020moves%0020both%0020panes%0020above%0020it:%0020ed.h="%0020+%0020ed.panelH()%000A%0009%0009%0009%0009+%0020"%0020rt.h="%0020+%0020rt.panelH()%0020+%0020"%0020co.y="%0020+%0020co.panelY());%000A%0009%0009rt.beginResize(B,%0020800,%0020489);%000A%0009%0009rt.resizeTo(800,%0020509);%000A%0009%0009rt.endResize();%000A%0009%0009check(ed.panelY()%0020+%0020ed.panelH()%0020==%0020510%0020&&%0020rt.panelY()%0020+%0020rt.panelH()%0020==%0020510%0020&&%0020co.panelY()%0020==%0020510,%000A%0009%0009%0009"T-junction:%0020dragging%0020the%0020runtime%0020bottom%0020edge%0020keeps%0020the%0020whole%0020seam%0020flush:%0020rt.bottom="%000A%0009%0009%0009%0009+%0020(rt.panelY()%0020+%0020rt.panelH())%0020+%0020"%0020co.y="%0020+%0020co.panelY());%000A%0009%0009//%0020Vertical%0020seam%0020of%0020the%0020T:%0020editor%0020right%0020/%0020runtime%0020left,%0020above%0020the%0020console.%000A%0009%0009ed.beginResize(R,%0020599,%0020200);%000A%0009%0009check(ed.resizeTargets().size()%0020==%00202%0020&&%0020!ed.resizeTargets().contains(co),%000A%0009%0009%0009"Vertical%0020wall%0020press%0020locks%0020editor%0020+%0020runtime%0020only,%0020got%0020"%0020+%0020ed.resizeTargets().size());%000A%0009%0009ed.resizeTo(649,%0020200);%000A%0009%0009ed.endResize();%000A%0009%0009check(ed.panelW()%0020==%0020650%0020&&%0020rt.panelX()%0020==%0020650%0020&&%0020rt.panelW()%0020==%0020350%0020&&%0020co.panelX()%0020==%00200%0020&&%0020co.panelW()%0020==%00201000,%000A%0009%0009%0009"Vertical%0020seam%0020between%0020editor%0020and%0020runtime%0020moves%0020both,%0020console%0020unchanged:%0020ed.w="%0020+%0020ed.panelW()%0020+%0020"%0020rt.x="%0020+%0020rt.panelX());%000A%0009%0009//%0020Corner%0020drag:%0020vertical%0020seam%0020coupled,%0020horizontal%0020seam%0020coupled,%0020both%0020move%0020together.%000A%0009%0009ed.beginResize(R%0020|%0020B,%0020649,%0020509);%000A%0009%0009ed.resizeTo(629,%0020489);%000A%0009%0009ed.resizeTo(629,%0020489);%000A%0009%0009ed.endResize();%000A%0009%0009check(ed.panelW()%0020==%0020630%0020&&%0020rt.panelX()%0020==%0020630%0020&&%0020ed.panelH()%0020==%0020490%0020&&%0020rt.panelH()%0020==%0020490%0020&&%0020co.panelY()%0020==%0020490,%000A%0009%0009%0009"Corner%0020drag%0020moves%0020the%0020coupled%0020vertical%0020and%0020horizontal%0020seams%0020together:%0020ed="%0020+%0020ed.panelW()%0020+%0020"x"%0020+%0020ed.panelH()%000A%0009%0009%0009%0009+%0020"%0020rt.x="%0020+%0020rt.panelX()%0020+%0020"%0020co.y="%0020+%0020co.panelY());%000A%0009%0009check(ed.panelX()%0020+%0020ed.panelW()%0020==%0020rt.panelX()%0020&&%0020ed.panelY()%0020+%0020ed.panelH()%0020==%0020co.panelY()%0020&&%0020rt.panelY()%0020+%0020rt.panelH()%0020==%0020co.panelY(),%000A%0009%0009%0009"Corner%0020drag%0020leaves%0020zero%0020gaps%0020and%0020zero%0020overlaps%0020at%0020the%0020T-junction");%000A%000A%0009%0009//%00204.%0020Free%0020(undocked)%0020edge:%0020only%0020that%0020panel%0020resizes,%0020and%0020it%0020still%0020snaps%0020magnetically.%000A%0009%0009CompactUi.DockDesktop%0020d4%0020=%0020CompactUi.dockDesktop();%000A%0009%0009d4.setSize(800,%0020600);%000A%0009%0009CompactUi.DockPanel%0020p%0020=%0020d4.addPanel("p",%0020"FREE",%0020100,%0020100,%0020200,%0020120,%0020true);%000A%0009%0009CompactUi.DockPanel%0020n%0020=%0020d4.addPanel("n",%0020"NEAR",%0020400,%0020100,%0020150,%0020120,%0020false);%000A%0009%0009p.beginResize(R,%0020300,%0020160);%000A%0009%0009check(p.resizeTargets().size()%0020==%00201%0020&&%0020p.resizeTargets().contains(p),%0020"Free%0020edge%0020press%0020locks%0020only%0020the%0020dragged%0020panel");%000A%0009%0009p.resizeTo(330,%0020160);%000A%0009%0009p.endResize();%000A%0009%0009check(p.panelW()%0020==%0020230%0020&&%0020n.panelX()%0020==%0020400%0020&&%0020n.panelW()%0020==%0020150,%000A%0009%0009%0009"Free%0020edge%0020drag%0020resizes%0020only%0020the%0020dragged%0020panel:%0020p.w="%0020+%0020p.panelW());%000A%0009%0009p.beginResize(R,%0020330,%0020160);%000A%0009%0009p.resizeTo(396,%0020160);%000A%0009%0009p.endResize();%000A%0009%0009check(p.panelX()%0020+%0020p.panelW()%0020==%0020400%0020&&%0020n.panelX()%0020==%0020400%0020&&%0020n.panelW()%0020==%0020150,%000A%0009%0009%0009"Free%0020edge%0020still%0020snaps%0020magnetically%0020to%0020the%0020neighbour%0020without%0020moving%0020it:%0020right="%0020+%0020(p.panelX()%0020+%0020p.panelW()));%000A%0009%0009//%0020Panels%00203px%0020apart%0020are%0020not%0020docked%0020flush:%0020dragging%0020one%0020edge%0020leaves%0020the%0020other%0020alone.%000A%0009%0009CompactUi.DockDesktop%0020d5%0020=%0020CompactUi.dockDesktop();%000A%0009%0009d5.setSize(800,%0020600);%000A%0009%0009CompactUi.DockPanel%0020g1%0020=%0020d5.addPanel("g1",%0020"G1",%0020100,%0020100,%0020200,%0020120,%0020true);%000A%0009%0009CompactUi.DockPanel%0020g2%0020=%0020d5.addPanel("g2",%0020"G2",%0020303,%0020100,%0020150,%0020120,%0020false);%000A%0009%0009g1.beginResize(R,%0020300,%0020160);%000A%0009%0009g1.resizeTo(320,%0020160);%000A%0009%0009g1.endResize();%000A%0009%0009check(g1.panelW()%0020==%0020220%0020&&%0020g2.panelX()%0020==%0020303%0020&&%0020g2.panelW()%0020==%0020150,%000A%0009%0009%0009"Panels%0020separated%0020by%0020a%00203px%0020gap%0020are%0020not%0020coupled:%0020g1.w="%0020+%0020g1.panelW()%0020+%0020"%0020g2.x="%0020+%0020g2.panelX());%000A%0009%0009System.out.println("[PASS]%0020Docked-edge%0020coupled%0020resize:%0020shared%0020vertical/horizontal%0020seams%0020(incl.%0020T-junctions%0020and%0020corner%0020drags)%0020move%0020every%0020connected%0020panel%0020together%0020with%0020zero%0020gap/overlap,%0020stop%0020at%0020minimum%0020sizes,%0020never%0020drift%0020across%0020repeated%0020drag%0020frames,%0020and%0020free%0020edges%0020keep%0020single-panel%0020resize%0020+%0020magnetic%0020snapping");%000A%0009}%000A%000A%0009private%0020static%0020void%0020verifySingleTargetDispatch()%0020{%000A%0009%0009final%0020int%0020DOWN%0020=%0020java.awt.event.MouseEvent.BUTTON1_DOWN_MASK;%000A%000A%0009%0009//%00201.%0020Dragging%0020a%0020child%0020slider%0020near%0020the%0020panel's%0020right%0020edge%0020only%0020changes%0020the%0020slider.%000A%0009%0009CompactUi.DockDesktop%0020d%0020=%0020CompactUi.dockDesktop();%000A%0009%0009d.setSize(800,%0020600);%000A%0009%0009CompactUi.DockPanel%0020p%0020=%0020d.addPanel("p",%0020"CONTROLS",%0020100,%0020100,%0020200,%0020160,%0020true);%000A%0009%0009CompactUi.DockPanel%0020q%0020=%0020d.addPanel("q",%0020"SIDE",%0020300,%0020100,%0020200,%0020160,%0020false);%000A%0009%0009CompactUi.Slider%0020vol%0020=%0020p.slider(200%0020-%002016,%002040,%002016,%0020100,%00200.5,%0020null);%000A%0009%0009String%0020pBefore%0020=%0020boundsOf(p),%0020qBefore%0020=%0020boundsOf(q);%000A%0009%0009//%0020Slider%0020spans%0020panel%0020x%0020184..200,%0020inside%0020the%00207px%0020right%0020resize%0020grip.%000A%0009%0009check(p.getComponentAt(196,%002090)%0020!=%0020p,%0020"Slider%0020near%0020the%0020panel%0020edge%0020keeps%0020its%0020own%0020mouse%0020events%0020(grip%0020does%0020not%0020steal%0020them)");%000A%0009%0009check(p.getComponentAt(196,%002030)%0020==%0020p,%0020"Empty%0020grip%0020area%0020still%0020belongs%0020to%0020the%0020panel%0020for%0020resizing");%000A%0009%0009java.awt.Component%0020hit%0020=%0020routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_PRESSED,%0020100%0020+%0020192,%0020100%0020+%002090,%0020DOWN);%000A%0009%0009check(hit%0020==%0020vol,%0020"Press%0020on%0020the%0020edge%0020slider%0020is%0020delivered%0020to%0020the%0020slider,%0020got%0020"%0020+%0020hit.getClass().getSimpleName());%000A%0009%0009double%0020v0%0020=%0020vol.value();%000A%0009%0009routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020100%0020+%0020192,%0020100%0020+%002060,%0020DOWN);%000A%0009%0009routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020100%0020+%0020192,%0020100%0020+%002050,%0020DOWN);%000A%0009%0009routeMouse(d,%0020java.awt.event.MouseEvent.MOUSE_RELEASED,%0020100%0020+%0020192,%0020100%0020+%002050,%00200);%000A%0009%0009check(vol.value()%0020!=%0020v0,%0020"Dragging%0020the%0020slider%0020changes%0020its%0020value:%0020"%0020+%0020v0%0020+%0020"%0020->%0020"%0020+%0020vol.value());%000A%0009%0009check(pBefore.equals(boundsOf(p))%0020&&%0020qBefore.equals(boundsOf(q)),%000A%0009%0009%0009"Dragging%0020a%0020slider%0020near%0020the%0020panel%0020edge%0020leaves%0020every%0020panel's%0020X/Y/W/H%0020untouched:%0020"%0020+%0020pBefore%0020+%0020"%0020->%0020"%0020+%0020boundsOf(p));%000A%0009%0009check(!p.isResizing()%0020&&%0020d.activeInteraction()%0020==%0020null,%0020"No%0020panel%0020resize/move%0020session%0020remains%0020after%0020a%0020control%0020drag");%000A%000A%0009%0009//%0020Button%0020near%0020the%0020left%0020edge:%0020pressing/dragging%0020it%0020must%0020not%0020move%0020the%0020panel.%000A%0009%0009p.button(0,%0020100,%002030,%002018,%0020"EDGE",%0020null);%000A%0009%0009pBefore%0020=%0020boundsOf(p);%000A%0009%0009dragGesture(d,%0020100%0020+%00203,%0020100%0020+%0020108,%0020new%0020int[][]{{100%0020+%002020,%0020100%0020+%0020120},%0020{100%0020+%002040,%0020100%0020+%0020130}});%000A%0009%0009check(pBefore.equals(boundsOf(p)),%0020"Dragging%0020a%0020button%0020on%0020the%0020left%0020grip%0020leaves%0020the%0020panel%0020untouched:%0020"%0020+%0020boundsOf(p));%000A%000A%0009%0009//%00202.%0020Real%0020mouse%0020gesture%0020on%0020a%0020docked%0020wall%0020resizes%0020the%0020whole%0020wall.%000A%0009%0009//%0020Right%0020edge%0020of%0020p%0020at%0020desktop%0020x=300%0020(grip),%0020y%0020away%0020from%0020the%0020slider.%000A%0009%0009dragGesture(d,%0020299,%0020100%0020+%002020,%0020new%0020int[][]{{309,%0020120},%0020{319,%0020120},%0020{319,%0020120}});%000A%0009%0009check(p.panelW()%0020==%0020220%0020&&%0020q.panelX()%0020==%0020320%0020&&%0020q.panelW()%0020==%0020180,%000A%0009%0009%0009"Mouse%0020drag%0020on%0020the%0020docked%0020wall%0020between%0020p%0020and%0020q%0020moves%0020both%0020panels:%0020p="%0020+%0020boundsOf(p)%0020+%0020"%0020q="%0020+%0020boundsOf(q));%000A%0009%0009check(p.panelX()%0020+%0020p.panelW()%0020==%0020q.panelX(),%0020"Docked%0020wall%0020stays%0020flush%0020after%0020mouse%0020drag");%000A%000A%0009%0009//%00203.%0020Title-bar%0020drag%0020moves%0020the%0020single%0020cluster;%0020panels%0020outside%0020stay%0020put.%000A%0009%0009CompactUi.DockDesktop%0020d2%0020=%0020CompactUi.dockDesktop();%000A%0009%0009d2.setSize(800,%0020600);%000A%0009%0009CompactUi.DockPanel%0020m1%0020=%0020d2.addPanel("m1",%0020"ANCHOR",%002040,%002040,%0020200,%0020100,%0020true);%000A%0009%0009CompactUi.DockPanel%0020m2%0020=%0020d2.addPanel("m2",%0020"DOCKED",%0020240,%002040,%0020150,%0020100,%0020false);%000A%0009%0009CompactUi.DockPanel%0020lone%0020=%0020d2.addPanel("lone",%0020"LONE",%0020500,%0020400,%0020120,%002080,%0020false);%000A%0009%0009m2.dockRight(m1);%000A%0009%0009String%0020loneBefore%0020=%0020boundsOf(lone);%000A%0009%0009routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_PRESSED,%0020100,%002048,%0020DOWN);%000A%0009%0009CompactUi.DockDesktop.InteractionSession%0020s%0020=%0020d2.activeInteraction();%000A%0009%0009check(s%0020!=%0020null%0020&&%0020s.kind()%0020==%0020CompactUi.DockDesktop.InteractionKind.MOVE%0020&&%0020s.targets().contains(m1)%0020&&%0020s.targets().contains(m2)%0020&&%0020!s.targets().contains(lone),%000A%0009%0009%0009"Title-bar%0020press%0020locks%0020exactly%0020the%0020docked%0020cluster%0020{m1,%0020m2}");%000A%0009%0009for%0020(int%0020i%0020=%00201;%0020i%0020<=%00205;%0020i++)%0020routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020100%0020+%002010%0020*%0020i,%002048%0020+%00206%0020*%0020i,%0020DOWN);%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00204;%0020i++)%0020routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_DRAGGED,%0020150,%002078,%0020DOWN);%000A%0009%0009routeMouse(d2,%0020java.awt.event.MouseEvent.MOUSE_RELEASED,%0020150,%002078,%00200);%000A%0009%0009check(m1.panelX()%0020==%002090%0020&&%0020m1.panelY()%0020==%002070%0020&&%0020m2.panelX()%0020==%0020290%0020&&%0020m2.panelY()%0020==%002070,%000A%0009%0009%0009"Cluster%0020moves%0020rigidly%0020by%0020the%0020pointer%0020delta:%0020m1="%0020+%0020boundsOf(m1)%0020+%0020"%0020m2="%0020+%0020boundsOf(m2));%000A%0009%0009check(loneBefore.equals(boundsOf(lone)),%0020"Panel%0020outside%0020the%0020moving%0020cluster%0020is%0020untouched");%000A%0009%0009check(d2.activeInteraction()%0020==%0020null,%0020"Mouse%0020release%0020clears%0020the%0020locked%0020move%0020cluster");%000A%0009%0009//%0020Returning%0020the%0020pointer%0020to%0020the%0020press%0020point%0020restores%0020the%0020press-time%0020positions%0020exactly.%000A%0009%0009dragGesture(d2,%0020150,%002078,%0020new%0020int[][]{{170,%002090},%0020{150,%002078}});%000A%0009%0009check(m1.panelX()%0020==%002090%0020&&%0020m1.panelY()%0020==%002070%0020&&%0020m2.panelX()%0020==%0020290%0020&&%0020m2.panelY()%0020==%002070,%000A%0009%0009%0009"Move%0020is%0020computed%0020from%0020the%0020press%0020origin:%0020returning%0020the%0020pointer%0020restores%0020positions:%0020m1="%0020+%0020boundsOf(m1));%000A%0009%0009System.out.println("[PASS]%0020Single-target-set%0020dispatch:%0020child-control%0020drags%0020(incl.%0020controls%0020on%0020a%0020resize%0020grip)%0020never%0020move%0020or%0020resize%0020panels,%0020docked-wall%0020mouse%0020drags%0020resize%0020the%0020whole%0020wall,%0020and%0020title-bar%0020drags%0020move%0020exactly%0020one%0020locked%0020cluster");%000A%0009}%000A%000A
+KEY 1798166427361 INSERT 11067 Main.java %0009%0009verifyDockedEdgeCoupledResize();%000A%0009%0009verifySingleTargetDispatch();%000A
+KEY 1798166427381 DELETE 1646 Main.java %0009%0009%0009runGenericTests(workspaceRoot);%000A%0009%0009%0009return;%000A
+KEY 1798166427401 INSERT 1646 Main.java %0009%0009%0009//%0020Swing%0020timers%0020(studio%0020app%0020loop,%0020DAG%0020replay)%0020keep%0020non-daemon%0020threads%0020alive,%0020so%0020exit%0020explicitly.%000A%0009%0009%0009int%0020code%0020=%00200;%000A%0009%0009%0009try%0020{%000A%0009%0009%0009%0009runGenericTests(workspaceRoot);%000A%0009%0009%0009}%0020catch%0020(Throwable%0020t)%0020{%000A%0009%0009%0009%0009t.printStackTrace();%000A%0009%0009%0009%0009code%0020=%00201;%000A%0009%0009%0009}%000A%0009%0009%0009System.exit(code);%000A
+KEY 1798166427421 DELETE 62232 compactui/CompactUi.java %0009%0009%0009c.addMouseMotionListener(ma);%000A%0009%0009%0009c.addMouseListener(ma);%000A
+KEY 1798166427441 INSERT 62232 compactui/CompactUi.java %0009%0009%0009//%0020Children%0020only%0020report%0020pointer%0020motion%0020for%0020resize%0020cursors.%0020Press/drag/release%0020on%0020a%0020child%0020are%000A%0009%0009%0009//%0020never%0020forwarded%0020to%0020the%0020panel,%0020so%0020a%0020control%0020drag%0020cannot%0020move%0020or%0020resize%0020the%0020panel%0020behind%0020it.%000A%0009%0009%0009c.addMouseMotionListener(cursorTracker);%000A
+KEY 1798166427461 INSERT 62168 compactui/CompactUi.java %0009%0009private%0020boolean%0020isInteractiveSource(Component%0020c)%0020{%000A%0009%0009%0009for%0020(Component%0020k%0020=%0020c;%0020k%0020!=%0020null%0020&&%0020k%0020!=%0020this;%0020k%0020=%0020k.getParent())%0020{%000A%0009%0009%0009%0009if%0020(isInteractiveControl(k))%0020return%0020true;%000A%0009%0009%0009}%000A%0009%0009%0009return%0020false;%000A%0009%0009}%000A%000A
+KEY 1798166427481 INSERT 61877 compactui/CompactUi.java %0009%0009%0009cursorTracker%0020=%0020new%0020MouseAdapter()%0020{%000A%0009%0009%0009%0009@Override%0020public%0020void%0020mouseMoved(MouseEvent%0020e)%0020{%0020updateResizeCursor(e);%0020}%000A%0009%0009%0009};%000A
+KEY 1798166427501 INSERT 61640 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(controlCaptured)%0020{%000A%0009%0009%0009%0009%0009%0009controlCaptured%0020=%0020false;%000A%0009%0009%0009%0009%0009%0009desktop.clearSession(DockPanel.this);%000A%0009%0009%0009%0009%0009%0009return;%000A%0009%0009%0009%0009%0009}%000A
+KEY 1798166427521 DELETE 61392 compactui/CompactUi.java %0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020e.getPoint(),%0020desktop);%000A
+KEY 1798166427541 INSERT 61392 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(controlCaptured)%0020return;%000A%0009%0009%0009%0009%0009DockDesktop.InteractionSession%0020s%0020=%0020desktop.activeInteraction();%000A%0009%0009%0009%0009%0009if%0020(s%0020!=%0020null%0020&&%0020s.kind()%0020==%0020DockDesktop.InteractionKind.CONTROL)%0020return;%000A%0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(e.getComponent(),%0020e.getPoint(),%0020desktop);%000A
+KEY 1798166427561 DELETE 61195 compactui/CompactUi.java %0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020e.getPoint(),%0020desktop);%000A
+KEY 1798166427581 INSERT 61195 compactui/CompactUi.java %0009%0009%0009%0009%0009Point%0020pt%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020local,%0020desktop);%000A
+KEY 1798166427601 DELETE 60912 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(e.getY()%0020>=%0020TITLE_H)%0020return;%000A%0009%0009%0009%0009%0009int%0020bx%0020=%0020e.getX(),%0020r%0020=%0020fullW;%000A
+KEY 1798166427621 INSERT 60912 compactui/CompactUi.java %0009%0009%0009%0009%0009//%0020Priority%00203:%0020title-bar%0020move%0020of%0020the%0020single%0020docked%0020cluster.%000A%0009%0009%0009%0009%0009if%0020(local.y%0020>=%0020TITLE_H)%0020return;%000A%0009%0009%0009%0009%0009int%0020bx%0020=%0020local.x,%0020r%0020=%0020fullW;%000A
+KEY 1798166427641 DELETE 60769 compactui/CompactUi.java %0009%0009%0009%0009%0009%0009Point%0020rp%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020e.getPoint(),%0020desktop);%000A
+KEY 1798166427661 INSERT 60769 compactui/CompactUi.java %0009%0009%0009%0009%0009%0009Point%0020rp%0020=%0020SwingUtilities.convertPoint(DockPanel.this,%0020local,%0020desktop);%000A
+KEY 1798166427681 DELETE 60697 compactui/CompactUi.java %0009%0009%0009%0009%0009int%0020grip%0020=%0020resizeEdgeAt(e.getX(),%0020e.getY());%000A
+KEY 1798166427701 INSERT 60697 compactui/CompactUi.java %0009%0009%0009%0009%0009Point%0020local%0020=%0020SwingUtilities.convertPoint(e.getComponent(),%0020e.getPoint(),%0020DockPanel.this);%000A%0009%0009%0009%0009%0009controlCaptured%0020=%0020false;%000A%0009%0009%0009%0009%0009//%0020Priority%00201:%0020an%0020interactive%0020child%0020control%0020owns%0020the%0020press;%0020no%0020panel%0020session%0020starts.%000A%0009%0009%0009%0009%0009Component%0020hit%0020=%0020e.getComponent()%0020==%0020DockPanel.this%0020?%0020interactiveControlAt(local.x,%0020local.y)%0020:%0020null;%000A%0009%0009%0009%0009%0009if%0020(e.getComponent()%0020!=%0020DockPanel.this%0020&&%0020isInteractiveSource(e.getComponent()))%0020hit%0020=%0020e.getComponent();%000A%0009%0009%0009%0009%0009if%0020(hit%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009controlCaptured%0020=%0020true;%000A%0009%0009%0009%0009%0009%0009desktop.lockControl(DockPanel.this,%0020hit);%000A%0009%0009%0009%0009%0009%0009return;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009//%0020Priority%00202:%0020resize%0020grip%0020(docked%0020wall%0020or%0020free%0020edge,%0020resolved%0020inside%0020beginResize).%000A%0009%0009%0009%0009%0009int%0020grip%0020=%0020resizeEdgeAt(local.x,%0020local.y);%000A
+KEY 1798166427721 INSERT 60472 compactui/CompactUi.java %0009%0009private%0020MouseAdapter%0020cursorTracker;%000A%000A
+KEY 1798166427741 INSERT 56914 compactui/CompactUi.java %000A%0009%0009/**%0020Deepest%0020descendant%0020at%0020a%0020point%0020in%0020this%0020panel's%0020coordinates,%0020or%0020this%0020panel%0020itself.%0020*/%000A%0009%0009Component%0020deepestAt(int%0020x,%0020int%0020y)%0020{%000A%0009%0009%0009Component%0020c%0020=%0020this;%000A%0009%0009%0009int%0020cx%0020=%0020x,%0020cy%0020=%0020y;%000A%0009%0009%0009while%0020(c%0020instanceof%0020Container%0020ct)%0020{%000A%0009%0009%0009%0009Component%0020next%0020=%0020null;%000A%0009%0009%0009%0009Component[]%0020kids%0020=%0020ct.getComponents();%000A%0009%0009%0009%0009for%0020(Component%0020k%0020:%0020kids)%0020{%000A%0009%0009%0009%0009%0009if%0020(k.isVisible()%0020&&%0020cx%0020>=%0020k.getX()%0020&&%0020cy%0020>=%0020k.getY()%0020&&%0020cx%0020<%0020k.getX()%0020+%0020k.getWidth()%0020&&%0020cy%0020<%0020k.getY()%0020+%0020k.getHeight())%0020{%000A%0009%0009%0009%0009%0009%0009next%0020=%0020k;%000A%0009%0009%0009%0009%0009%0009break;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(next%0020==%0020null)%0020break;%000A%0009%0009%0009%0009cx%0020-=%0020next.getX();%000A%0009%0009%0009%0009cy%0020-=%0020next.getY();%000A%0009%0009%0009%0009c%0020=%0020next;%000A%0009%0009%0009}%000A%0009%0009%0009return%0020c;%000A%0009%0009}%000A%000A%0009%0009/**%0020The%0020interactive%0020child%0020control%0020under%0020a%0020panel%0020point,%0020or%0020null%0020when%0020the%0020point%0020is%0020panel%0020chrome/background.%0020*/%000A%0009%0009Component%0020interactiveControlAt(int%0020x,%0020int%0020y)%0020{%000A%0009%0009%0009Component%0020c%0020=%0020deepestAt(x,%0020y);%000A%0009%0009%0009for%0020(Component%0020k%0020=%0020c;%0020k%0020!=%0020null%0020&&%0020k%0020!=%0020this;%0020k%0020=%0020k.getParent())%0020{%000A%0009%0009%0009%0009if%0020(isInteractiveControl(k))%0020return%0020k;%000A%0009%0009%0009}%000A%0009%0009%0009return%0020null;%000A%0009%0009}%000A%000A%0009%0009/**%000A%0009%0009%0020*%0020Interactive%0020=%0020a%0020CompactUi%0020input%0020widget,%0020a%0020Swing%0020input%0020component,%0020or%0020any%0020component%0020that%0020handles%000A%0009%0009%0020*%0020its%0020own%0020mouse%0020input.%0020The%0020panel's%0020own%0020cursor-tracking%0020hook%0020does%0020not%0020count.%000A%0009%0009%0020*/%000A%0009%0009static%0020boolean%0020isInteractiveControl(Component%0020c)%0020{%000A%0009%0009%0009if%0020(c%0020==%0020null%0020||%0020c%0020instanceof%0020DockPanel%0020||%0020c%0020instanceof%0020DockDesktop)%0020return%0020false;%000A%0009%0009%0009if%0020(c%0020instanceof%0020Slider%0020||%0020c%0020instanceof%0020Button%0020||%0020c%0020instanceof%0020TreeView%0020||%0020c%0020instanceof%0020TextField%0020||%0020c%0020instanceof%0020TextArea)%0020return%0020true;%000A%0009%0009%0009if%0020(c%0020instanceof%0020javax.swing.JSlider%0020||%0020c%0020instanceof%0020javax.swing.JScrollBar%0020||%0020c%0020instanceof%0020javax.swing.JComboBox%000A%0009%0009%0009%0009%0009||%0020c%0020instanceof%0020javax.swing.text.JTextComponent%0020||%0020c%0020instanceof%0020javax.swing.AbstractButton%000A%0009%0009%0009%0009%0009||%0020c%0020instanceof%0020javax.swing.JList%0020||%0020c%0020instanceof%0020javax.swing.JTable%0020||%0020c%0020instanceof%0020javax.swing.JTree)%0020return%0020true;%000A%0009%0009%0009String%0020hook%0020=%0020DockPanel.class.getName();%000A%0009%0009%0009for%0020(MouseListener%0020ml%0020:%0020c.getMouseListeners())%0020if%0020(!ml.getClass().getName().startsWith(hook))%0020return%0020true;%000A%0009%0009%0009for%0020(MouseMotionListener%0020ml%0020:%0020c.getMouseMotionListeners())%0020if%0020(!ml.getClass().getName().startsWith(hook))%0020return%0020true;%000A%0009%0009%0009return%0020false;%000A%0009%0009}%000A
+KEY 1798166427761 DELETE 56827 compactui/CompactUi.java %0009%0009%0009if%0020(resizeEdgeAt(x,%0020y)%0020!=%00200)%0020return%0020this;%000A
+KEY 1798166427781 INSERT 56827 compactui/CompactUi.java %0009%0009%0009if%0020(resizeEdgeAt(x,%0020y)%0020!=%00200%0020&&%0020interactiveControlAt(x,%0020y)%0020==%0020null)%0020return%0020this;%000A
+KEY 1798166427801 DELETE 56684 compactui/CompactUi.java %0009%0009/**%0020Resize%0020grip%0020under%0020a%0020point,%0020even%0020when%0020a%0020child%0020component%0020covers%0020that%0020point.%0020*/%000A
+KEY 1798166427821 INSERT 56684 compactui/CompactUi.java %0009%0009/**%000A%0009%0009%0020*%0020Resize%0020grip%0020under%0020a%0020point,%0020even%0020when%0020a%0020child%0020component%0020covers%0020that%0020point%0020%2014%0020unless%0020the%0020deepest%000A%0009%0009%0020*%0020child%0020there%0020is%0020an%0020interactive%0020control,%0020which%0020keeps%0020its%0020own%0020mouse%0020events%0020even%0020near%0020the%0020border.%000A%0009%0009%0020*/%000A
+KEY 1798166427841 INSERT 56293 compactui/CompactUi.java %0009%0009%0009resizeSeamX%0020=%0020null;%000A%0009%0009%0009resizeSeamY%0020=%0020null;%000A%0009%0009%0009desktop.clearSession(this);%000A
+KEY 1798166427861 INSERT 56224 compactui/CompactUi.java %0009%0009/**%000A%0009%0009%0020*%0020Resize%0020when%0020at%0020least%0020one%0020dragged%0020edge%0020belongs%0020to%0020a%0020docked%0020wall:%0020every%0020panel%0020on%0020that%0020wall%0020moves%000A%0009%0009%0020*%0020with%0020the%0020seam.%0020Each%0020frame%0020is%0020computed%0020from%0020the%0020press%0020origin,%0020the%0020current%0020pointer%0020and%0020the%000A%0009%0009%0020*%0020bounds%0020snapshotted%0020at%0020press,%0020and%0020the%0020seam%0020delta%0020is%0020clamped%0020once%0020for%0020the%0020whole%0020locked%0020wall.%000A%0009%0009%0020*%0020A%0020free%0020edge%0020of%0020a%0020corner%0020drag%0020keeps%0020single-panel%0020resizing%0020with%0020magnetic%0020snapping,%0020ignoring%000A%0009%0009%0020*%0020panels%0020that%0020belong%0020to%0020the%0020locked%0020wall%0020set.%000A%0009%0009%0020*/%000A%0009%0009private%0020void%0020resizeCoupled(int%0020dx,%0020int%0020dy)%0020{%000A%0009%0009%0009int%0020nx%0020=%0020resizeStartX,%0020ny%0020=%0020resizeStartY,%0020nw%0020=%0020resizeStartW,%0020nh%0020=%0020resizeStartH;%000A%0009%0009%0009int%0020freeEdges%0020=%0020resizeEdges;%000A%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020freeEdges%0020&=%0020%007E(EDGE_LEFT%0020|%0020EDGE_RIGHT);%000A%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020freeEdges%0020&=%0020%007E(EDGE_TOP%0020|%0020EDGE_BOTTOM);%000A%0009%0009%0009if%0020(freeEdges%0020!=%00200)%0020{%000A%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_RIGHT)%0020!=%00200)%0020nw%0020=%0020resizeStartW%0020+%0020dx;%000A%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020{%0020nx%0020=%0020resizeStartX%0020+%0020dx;%0020nw%0020=%0020resizeStartW%0020-%0020dx;%0020}%000A%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_BOTTOM)%0020!=%00200)%0020nh%0020=%0020resizeStartH%0020+%0020dy;%000A%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020{%0020ny%0020=%0020resizeStartY%0020+%0020dy;%0020nh%0020=%0020resizeStartH%0020-%0020dy;%0020}%000A%0009%0009%0009%0009if%0020(nw%0020<%0020minW)%0020{%0020if%0020((freeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020nx%0020=%0020resizeStartX%0020+%0020resizeStartW%0020-%0020minW;%0020nw%0020=%0020minW;%0020}%000A%0009%0009%0009%0009if%0020(nh%0020<%0020minH)%0020{%0020if%0020((freeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020ny%0020=%0020resizeStartY%0020+%0020resizeStartH%0020-%0020minH;%0020nh%0020=%0020minH;%0020}%000A%0009%0009%0009%0009java.util.Set<DockPanel>%0020locked%0020=%0020java.util.Collections.newSetFromMap(new%0020IdentityHashMap<>());%000A%0009%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020locked.addAll(resizeSeamX.members());%000A%0009%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020locked.addAll(resizeSeamY.members());%000A%0009%0009%0009%0009int[]%0020snapped%0020=%0020desktop.snapResizeEdges(this,%0020freeEdges,%0020nx,%0020ny,%0020nw,%0020nh,%0020locked);%000A%0009%0009%0009%0009nx%0020=%0020snapped[0];%0020ny%0020=%0020snapped[1];%0020nw%0020=%0020snapped[2];%0020nh%0020=%0020snapped[3];%000A%0009%0009%0009%0009if%0020(nw%0020<%0020minW)%0020{%000A%0009%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020nx%0020+=%0020nw%0020-%0020minW;%000A%0009%0009%0009%0009%0009nw%0020=%0020minW;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(nh%0020<%0020minH)%0020{%000A%0009%0009%0009%0009%0009if%0020((freeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020ny%0020+=%0020nh%0020-%0020minH;%000A%0009%0009%0009%0009%0009nh%0020=%0020minH;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009desktop.clearSnapGuide();%000A%0009%0009%0009}%000A%000A%0009%0009%0009int%0020seamX%0020=%0020resizeSeamX%0020!=%0020null%0020?%0020desktop.clampSeam(resizeSeamX,%0020resizeSeamX.seam%0020+%0020dx)%0020:%00200;%000A%0009%0009%0009int%0020seamY%0020=%0020resizeSeamY%0020!=%0020null%0020?%0020desktop.clampSeam(resizeSeamY,%0020resizeSeamY.seam%0020+%0020dy)%0020:%00200;%000A%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020{%000A%0009%0009%0009%0009if%0020((resizeEdges%0020&%0020EDGE_LEFT)%0020!=%00200)%0020{%0020nw%0020=%0020resizeStartX%0020+%0020resizeStartW%0020-%0020seamX;%0020nx%0020=%0020seamX;%0020}%000A%0009%0009%0009%0009else%0020nw%0020=%0020seamX%0020-%0020resizeStartX;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020{%000A%0009%0009%0009%0009if%0020((resizeEdges%0020&%0020EDGE_TOP)%0020!=%00200)%0020{%0020nh%0020=%0020resizeStartY%0020+%0020resizeStartH%0020-%0020seamY;%0020ny%0020=%0020seamY;%0020}%000A%0009%0009%0009%0009else%0020nh%0020=%0020seamY%0020-%0020resizeStartY;%000A%0009%0009%0009}%000A%000A%0009%0009%0009//%0020Every%0020other%0020locked%0020panel:%0020recompute%0020from%0020its%0020own%0020press-time%0020bounds.%000A%0009%0009%0009java.util.LinkedHashSet<DockPanel>%0020others%0020=%0020new%0020java.util.LinkedHashSet<>();%000A%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020others.addAll(resizeSeamX.members());%000A%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020others.addAll(resizeSeamY.members());%000A%0009%0009%0009others.remove(this);%000A%0009%0009%0009for%0020(DockPanel%0020o%0020:%0020others)%0020{%000A%0009%0009%0009%0009int%0020ox%0020=%0020o.resizeOrigX,%0020oy%0020=%0020o.resizeOrigY,%0020ow%0020=%0020o.resizeOrigW,%0020oh%0020=%0020o.resizeOrigH;%000A%0009%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009if%0020(resizeSeamX.before.contains(o))%0020ow%0020=%0020seamX%0020-%0020o.resizeOrigX;%000A%0009%0009%0009%0009%0009if%0020(resizeSeamX.after.contains(o))%0020{%0020ox%0020=%0020seamX;%0020ow%0020=%0020o.resizeOrigX%0020+%0020o.resizeOrigW%0020-%0020seamX;%0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009if%0020(resizeSeamY.before.contains(o))%0020oh%0020=%0020seamY%0020-%0020o.resizeOrigY;%000A%0009%0009%0009%0009%0009if%0020(resizeSeamY.after.contains(o))%0020{%0020oy%0020=%0020seamY;%0020oh%0020=%0020o.resizeOrigY%0020+%0020o.resizeOrigH%0020-%0020seamY;%0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009o.setPanelBounds(ox,%0020oy,%0020ow,%0020oh);%000A%0009%0009%0009%0009o.doLayout();%000A%0009%0009%0009}%000A%0009%0009%0009setPanelBounds(nx,%0020ny,%0020nw,%0020nh);%000A%0009%0009%0009doLayout();%000A%0009%0009}%000A%000A
+KEY 1798166427881 INSERT 55205 compactui/CompactUi.java %0009%0009%0009if%0020(resizeSeamX%0020!=%0020null%0020||%0020resizeSeamY%0020!=%0020null)%0020{%000A%0009%0009%0009%0009resizeCoupled(dx,%0020dy);%000A%0009%0009%0009%0009return;%000A%0009%0009%0009}%000A
+KEY 1798166427901 INSERT 54975 compactui/CompactUi.java %0009%0009/**%0020Panels%0020locked%0020to%0020the%0020current%0020resize%0020(the%0020docked%0020wall%0020set,%0020or%0020just%0020this%0020panel%0020for%0020free%0020edges).%0020*/%000A%0009%0009public%0020List<DockPanel>%0020resizeTargets()%0020{%000A%0009%0009%0009DockDesktop.InteractionSession%0020s%0020=%0020desktop.activeInteraction();%000A%0009%0009%0009return%0020s%0020!=%0020null%0020&&%0020s.kind()%0020==%0020DockDesktop.InteractionKind.RESIZE%0020?%0020s.targets()%0020:%0020List.of();%000A%0009%0009}%000A%000A
+KEY 1798166427921 INSERT 54970 compactui/CompactUi.java %0009%0009%0009rememberResizeOrigin();%000A%0009%0009%0009//%0020Resolve,%0020once%0020at%0020press%0020time,%0020whether%0020each%0020dragged%0020axis%0020is%0020a%0020docked%0020wall%0020or%0020a%0020free%0020edge.%000A%0009%0009%0009resizeSeamX%0020=%0020null;%000A%0009%0009%0009resizeSeamY%0020=%0020null;%000A%0009%0009%0009if%0020((edges%0020&%0020(EDGE_LEFT%0020|%0020EDGE_RIGHT))%0020!=%00200)%0020{%000A%0009%0009%0009%0009int%0020seam%0020=%0020(edges%0020&%0020EDGE_LEFT)%0020!=%00200%0020?%0020px%0020:%0020px%0020+%0020fullW;%000A%0009%0009%0009%0009resizeSeamX%0020=%0020desktop.coupledSeam(this,%0020true,%0020seam);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020((edges%0020&%0020(EDGE_TOP%0020|%0020EDGE_BOTTOM))%0020!=%00200)%0020{%000A%0009%0009%0009%0009int%0020seam%0020=%0020(edges%0020&%0020EDGE_TOP)%0020!=%00200%0020?%0020py%0020:%0020py%0020+%0020curH;%000A%0009%0009%0009%0009resizeSeamY%0020=%0020desktop.coupledSeam(this,%0020false,%0020seam);%000A%0009%0009%0009}%000A%0009%0009%0009List<DockPanel>%0020targets%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009targets.add(this);%000A%0009%0009%0009if%0020(resizeSeamX%0020!=%0020null)%0020for%0020(DockPanel%0020o%0020:%0020resizeSeamX.members())%0020if%0020(!targets.contains(o))%0020targets.add(o);%000A%0009%0009%0009if%0020(resizeSeamY%0020!=%0020null)%0020for%0020(DockPanel%0020o%0020:%0020resizeSeamY.members())%0020if%0020(!targets.contains(o))%0020targets.add(o);%000A%0009%0009%0009desktop.lockSession(new%0020DockDesktop.InteractionSession(DockDesktop.InteractionKind.RESIZE,%0020this,%0020null,%0020edges,%0020targets));%000A
+KEY 1798166427941 INSERT 53373 compactui/CompactUi.java %0009%0009void%0020rememberResizeOrigin()%0020{%000A%0009%0009%0009resizeOrigX%0020=%0020px;%000A%0009%0009%0009resizeOrigY%0020=%0020py;%000A%0009%0009%0009resizeOrigW%0020=%0020fullW;%000A%0009%0009%0009resizeOrigH%0020=%0020shaded%0020?%0020curH%0020:%0020fullH;%000A%0009%0009}%000A%0009%0009int%0020resizeOrigStart(boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020resizeOrigX%0020:%0020resizeOrigY;%0020}%000A%0009%0009int%0020resizeOrigLen(boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020resizeOrigW%0020:%0020resizeOrigH;%0020}%000A%000A
+KEY 1798166427961 INSERT 52324 compactui/CompactUi.java %0009%0009int%0020resizeOrigX,%0020resizeOrigY,%0020resizeOrigW,%0020resizeOrigH;%000A%0009%0009/**%0020Docked%0020wall%0020locked%0020at%0020press%0020for%0020the%0020dragged%0020vertical%0020/%0020horizontal%0020edge%0020(null%0020when%0020that%0020edge%0020is%0020free).%0020*/%000A%0009%0009DockDesktop.SeamGroup%0020resizeSeamX,%0020resizeSeamY;%000A%0009%0009/**%0020True%0020while%0020a%0020press%0020that%0020landed%0020on%0020an%0020interactive%0020child%0020control%0020owns%0020the%0020pointer.%0020*/%000A%0009%0009boolean%0020controlCaptured%0020=%0020false;%000A
+KEY 1798166427981 DELETE 50602 compactui/CompactUi.java %0009%0009%0009return%0020new%0020SnapResult(sx,%0020sy,%0020target,%0020guide);%000A
+KEY 1798166428001 INSERT 50602 compactui/CompactUi.java %000A%0009%0009%0009//%0020Keep%0020the%0020snap%0020chosen%0020on%0020an%0020earlier%0020frame%0020of%0020this%0020drag%0020while%0020it%0020is%0020still%0020within%0020range,%0020so%0020the%000A%0009%0009%0009//%0020panel%0020never%0020jumps%0020back%0020and%0020forth%0020between%0020two%0020competing%0020snap%0020targets.%000A%0009%0009%0009SnapCandidate%0020chosen%0020=%0020null;%000A%0009%0009%0009if%0020(stickySnapKind%0020!=%00200)%0020{%000A%0009%0009%0009%0009for%0020(SnapCandidate%0020c%0020:%0020candidates)%0020{%000A%0009%0009%0009%0009%0009if%0020(c.kind()%0020==%0020stickySnapKind%0020&&%0020c.target()%0020==%0020stickySnapPanel)%0020{%0020chosen%0020=%0020c;%0020break;%0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(chosen%0020==%0020null)%0020{%000A%0009%0009%0009%0009int%0020bestDist%0020=%0020SNAP_DIST%0020+%00201;%000A%0009%0009%0009%0009for%0020(SnapCandidate%0020c%0020:%0020candidates)%0020{%000A%0009%0009%0009%0009%0009if%0020(c.dist()%0020<%0020bestDist)%0020{%0020bestDist%0020=%0020c.dist();%0020chosen%0020=%0020c;%0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(chosen%0020==%0020null)%0020{%000A%0009%0009%0009%0009stickySnapKind%0020=%00200;%000A%0009%0009%0009%0009stickySnapPanel%0020=%0020null;%000A%0009%0009%0009%0009return%0020new%0020SnapResult(sx,%0020sy,%0020null,%0020null);%000A%0009%0009%0009}%000A%0009%0009%0009stickySnapKind%0020=%0020chosen.kind();%000A%0009%0009%0009stickySnapPanel%0020=%0020chosen.target();%000A%0009%0009%0009return%0020new%0020SnapResult(chosen.sx(),%0020chosen.sy(),%0020chosen.target(),%0020chosen.guide());%000A
+KEY 1798166428021 DELETE 50311 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dLeft%0020<=%0020SNAP_DIST%0020&&%0020dLeft%0020<%0020bestDist)%0020{%000A%0009%0009%0009%0009%0009%0009bestDist%0020=%0020dLeft;%000A%0009%0009%0009%0009%0009%0009sx%0020=%0020o.px%0020-%0020w;%000A%0009%0009%0009%0009%0009%0009sy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);%000A%0009%0009%0009%0009%0009%0009target%0020=%0020o;%000A%0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(o.px%0020-%00201,%0020Math.min(sy,%0020o.py),%00202,%0020Math.max(sy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(sy,%0020o.py));%000A
+KEY 1798166428041 INSERT 50311 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dLeft%0020<=%0020SNAP_DIST)%0020{%000A%0009%0009%0009%0009%0009%0009int%0020cx%0020=%0020o.px%0020-%0020w,%0020cy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);%000A%0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(4,%0020o,%0020dLeft,%0020cx,%0020cy,%000A%0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(o.px%0020-%00201,%0020Math.min(cy,%0020o.py),%00202,%0020Math.max(cy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(cy,%0020o.py))));%000A
+KEY 1798166428061 DELETE 50244 compactui/CompactUi.java %0009%0009%0009%0009%0009//%0020Snap%0020left%0020of%0020o%000A
+KEY 1798166428081 DELETE 49957 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dRight%0020<=%0020SNAP_DIST%0020&&%0020dRight%0020<%0020bestDist)%0020{%000A%0009%0009%0009%0009%0009%0009bestDist%0020=%0020dRight;%000A%0009%0009%0009%0009%0009%0009sx%0020=%0020o.px%0020+%0020o.fullW;%000A%0009%0009%0009%0009%0009%0009sy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);%000A%0009%0009%0009%0009%0009%0009target%0020=%0020o;%000A%0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(sx%0020-%00201,%0020Math.min(sy,%0020o.py),%00202,%0020Math.max(sy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(sy,%0020o.py));%000A
+KEY 1798166428101 INSERT 49957 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dRight%0020<=%0020SNAP_DIST)%0020{%000A%0009%0009%0009%0009%0009%0009int%0020cx%0020=%0020o.px%0020+%0020o.fullW,%0020cy%0020=%0020alignAxis(ny,%0020h,%0020o.py,%0020o.curH);%000A%0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(3,%0020o,%0020dRight,%0020cx,%0020cy,%000A%0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(cx%0020-%00201,%0020Math.min(cy,%0020o.py),%00202,%0020Math.max(cy%0020+%0020h,%0020o.py%0020+%0020o.curH)%0020-%0020Math.min(cy,%0020o.py))));%000A
+KEY 1798166428121 DELETE 49866 compactui/CompactUi.java %0009%0009%0009%0009//%0020Snap%0020right%0020of%0020o%000A
+KEY 1798166428141 DELETE 49575 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dAbove%0020<=%0020SNAP_DIST%0020&&%0020dAbove%0020<%0020bestDist)%0020{%000A%0009%0009%0009%0009%0009%0009bestDist%0020=%0020dAbove;%000A%0009%0009%0009%0009%0009%0009sy%0020=%0020o.py%0020-%0020h;%000A%0009%0009%0009%0009%0009%0009sx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);%000A%0009%0009%0009%0009%0009%0009target%0020=%0020o;%000A%0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(Math.min(sx,%0020o.px),%0020o.py%0020-%00201,%0020Math.max(sx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(sx,%0020o.px),%00202);%000A
+KEY 1798166428161 INSERT 49575 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dAbove%0020<=%0020SNAP_DIST)%0020{%000A%0009%0009%0009%0009%0009%0009int%0020cy%0020=%0020o.py%0020-%0020h,%0020cx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);%000A%0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(2,%0020o,%0020dAbove,%0020cx,%0020cy,%000A%0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(Math.min(cx,%0020o.px),%0020o.py%0020-%00201,%0020Math.max(cx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(cx,%0020o.px),%00202)));%000A
+KEY 1798166428181 DELETE 49509 compactui/CompactUi.java %0009%0009%0009%0009%0009//%0020Snap%0020above%0020o%000A
+KEY 1798166428201 DELETE 49221 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dBelow%0020<=%0020SNAP_DIST%0020&&%0020dBelow%0020<%0020bestDist)%0020{%000A%0009%0009%0009%0009%0009%0009bestDist%0020=%0020dBelow;%000A%0009%0009%0009%0009%0009%0009sy%0020=%0020o.py%0020+%0020o.curH;%000A%0009%0009%0009%0009%0009%0009sx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);%000A%0009%0009%0009%0009%0009%0009target%0020=%0020o;%000A%0009%0009%0009%0009%0009%0009guide%0020=%0020new%0020Rectangle(Math.min(sx,%0020o.px),%0020sy%0020-%00201,%0020Math.max(sx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(sx,%0020o.px),%00202);%000A
+KEY 1798166428221 INSERT 49221 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(dBelow%0020<=%0020SNAP_DIST)%0020{%000A%0009%0009%0009%0009%0009%0009int%0020cy%0020=%0020o.py%0020+%0020o.curH,%0020cx%0020=%0020alignAxis(nx,%0020w,%0020o.px,%0020o.fullW);%000A%0009%0009%0009%0009%0009%0009candidates.add(new%0020SnapCandidate(1,%0020o,%0020dBelow,%0020cx,%0020cy,%000A%0009%0009%0009%0009%0009%0009%0009new%0020Rectangle(Math.min(cx,%0020o.px),%0020cy%0020-%00201,%0020Math.max(cx%0020+%0020w,%0020o.px%0020+%0020o.fullW)%0020-%0020Math.min(cx,%0020o.px),%00202)));%000A
+KEY 1798166428241 DELETE 49133 compactui/CompactUi.java %000A%0009%0009%0009%0009//%0020Snap%0020below%0020o%000A
+KEY 1798166428261 DELETE 48897 compactui/CompactUi.java %0009%0009%0009%0009if%0020(o%0020==%0020moving%0020||%0020!o.isVisible()%0020||%0020moving.isFollower(o))%0020continue;%000A
+KEY 1798166428281 INSERT 48897 compactui/CompactUi.java %0009%0009%0009%0009if%0020(o%0020==%0020moving%0020||%0020!o.isVisible()%0020||%0020moving.isFollower(o)%0020||%0020inMoveCluster(o))%0020continue;%000A
+KEY 1798166428301 INSERT 48865 compactui/CompactUi.java %0009%0009%0009List<SnapCandidate>%0020candidates%0020=%0020new%0020ArrayList<>();%000A
+KEY 1798166428321 DELETE 48450 compactui/CompactUi.java %0009%0009%0009DockPanel%0020target%0020=%0020null;%000A%0009%0009%0009Rectangle%0020guide%0020=%0020null;%000A%0009%0009%0009int%0020bestDist%0020=%0020SNAP_DIST%0020+%00201;%000A
+KEY 1798166428341 INSERT 48314 compactui/CompactUi.java %0009%0009/**%0020One%0020magnetic%0020snap%0020option%0020for%0020a%0020moving%0020panel:%0020which%0020panel/desktop%0020edge%0020and%0020the%0020resulting%0020position.%0020*/%000A%0009%0009private%0020record%0020SnapCandidate(int%0020kind,%0020DockPanel%0020target,%0020int%0020dist,%0020int%0020sx,%0020int%0020sy,%0020Rectangle%0020guide)%0020{}%000A%000A
+KEY 1798166428361 INSERT 48208 compactui/CompactUi.java %0009%0009%0009%0009moveCluster.clear();%000A%0009%0009%0009%0009moveOrigins.clear();%000A%0009%0009%0009%0009stickySnapKind%0020=%00200;%000A%0009%0009%0009%0009stickySnapPanel%0020=%0020null;%000A%0009%0009%0009%0009clearSession(p);%000A
+KEY 1798166428381 DELETE 47657 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;%000A
+KEY 1798166428401 INSERT 47657 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;%000A
+KEY 1798166428421 DELETE 47174 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;%000A
+KEY 1798166428441 INSERT 47174 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;%000A
+KEY 1798166428461 DELETE 46576 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;%000A
+KEY 1798166428481 INSERT 46576 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;%000A
+KEY 1798166428501 DELETE 46092 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible())%0020continue;%000A
+KEY 1798166428521 INSERT 46092 compactui/CompactUi.java %0009%0009%0009%0009%0009if%0020(o%0020==%0020p%0020||%0020!o.isVisible()%0020||%0020ignore.contains(o))%0020continue;%000A
+KEY 1798166428541 INSERT 45779 compactui/CompactUi.java %0009%0009%0009return%0020snapResizeEdges(p,%0020edges,%0020x,%0020y,%0020w,%0020h,%0020java.util.Set.of());%000A%0009%0009}%000A%000A%0009%0009/**%0020As%0020above,%0020but%0020panels%0020in%0020{@code%0020ignore}%0020(the%0020locked%0020wall%0020set)%0020are%0020never%0020snap%0020targets.%0020*/%000A%0009%0009int[]%0020snapResizeEdges(DockPanel%0020p,%0020int%0020edges,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020java.util.Set<DockPanel>%0020ignore)%0020{%000A
+KEY 1798166428561 INSERT 45428 compactui/CompactUi.java %0009%0009/**%000A%0009%0009%0020*%0020Places%0020the%0020dragged%0020panel%0020at%0020(x,%0020y)%0020and%0020every%0020other%0020member%0020of%0020the%0020locked%0020cluster%0020at%0020its%000A%0009%0009%0020*%0020press-time%0020position%0020plus%0020the%0020same%0020delta,%0020computed%0020purely%0020from%0020the%0020snapshot.%000A%0009%0009%0020*/%000A%0009%0009private%0020void%0020translateLockedCluster(DockPanel%0020p,%0020int%0020x,%0020int%0020y)%0020{%000A%0009%0009%0009int[]%0020origin%0020=%0020moveOrigins.get(p);%000A%0009%0009%0009if%0020(origin%0020==%0020null%0020||%0020moveCluster.isEmpty())%0020{%000A%0009%0009%0009%0009p.movePanel(x,%0020y);%000A%0009%0009%0009%0009return;%000A%0009%0009%0009}%000A%0009%0009%0009int%0020dx%0020=%0020x%0020-%0020origin[0],%0020dy%0020=%0020y%0020-%0020origin[1];%000A%0009%0009%0009for%0020(DockPanel%0020m%0020:%0020moveCluster)%0020{%000A%0009%0009%0009%0009int[]%0020b%0020=%0020moveOrigins.get(m);%000A%0009%0009%0009%0009if%0020(b%0020==%0020null)%0020continue;%000A%0009%0009%0009%0009m.px%0020=%0020b[0]%0020+%0020dx;%000A%0009%0009%0009%0009m.py%0020=%0020b[1]%0020+%0020dy;%000A%0009%0009%0009%0009m.setBounds(m.px,%0020m.py,%0020m.fullW,%0020m.curH);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A
+KEY 1798166428581 DELETE 45160 compactui/CompactUi.java %0009%0009%0009p.movePanel(sr.x,%0020sr.y);%000A
+KEY 1798166428601 INSERT 45160 compactui/CompactUi.java %0009%0009%0009translateLockedCluster(p,%0020sr.x,%0020sr.y);%000A
+KEY 1798166428621 INSERT 44454 compactui/CompactUi.java %0009%0009private%0020static%0020void%0020collectFollowers(DockPanel%0020p,%0020List<DockPanel>%0020out)%0020{%000A%0009%0009%0009for%0020(DockPanel%0020f%0020:%0020p.followers)%0020{%000A%0009%0009%0009%0009if%0020(!out.contains(f))%0020{%000A%0009%0009%0009%0009%0009out.add(f);%000A%0009%0009%0009%0009%0009collectFollowers(f,%0020out);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009private%0020boolean%0020inMoveCluster(DockPanel%0020o)%0020{%000A%0009%0009%0009return%0020moveCluster.contains(o);%000A%0009%0009}%000A%000A
+KEY 1798166428641 INSERT 44449 compactui/CompactUi.java %0009%0009%0009stickySnapKind%0020=%00200;%000A%0009%0009%0009stickySnapPanel%0020=%0020null;%000A%0009%0009%0009//%0020Lock%0020the%0020single%0020moving%0020cluster%0020and%0020snapshot%0020its%0020initial%0020bounds%0020once,%0020at%0020press%0020time.%000A%0009%0009%0009moveCluster.clear();%000A%0009%0009%0009moveOrigins.clear();%000A%0009%0009%0009if%0020(dragStartedDocked)%0020{%000A%0009%0009%0009%0009moveCluster.add(p);%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009DockPanel%0020root%0020=%0020p.rootLeader();%000A%0009%0009%0009%0009moveCluster.add(root);%000A%0009%0009%0009%0009collectFollowers(root,%0020moveCluster);%000A%0009%0009%0009%0009if%0020(!moveCluster.contains(p))%0020moveCluster.add(p);%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(DockPanel%0020m%0020:%0020moveCluster)%0020moveOrigins.put(m,%0020new%0020int[]{m.px,%0020m.py,%0020m.fullW,%0020m.curH});%000A%0009%0009%0009if%0020(session%0020==%0020null%0020||%0020session.kind%0020!=%0020InteractionKind.MOVE%0020||%0020session.panel%0020!=%0020p)%0020{%000A%0009%0009%0009%0009session%0020=%0020new%0020InteractionSession(InteractionKind.MOVE,%0020p,%0020null,%00200,%0020moveCluster);%000A%0009%0009%0009}%000A
+KEY 1798166428661 INSERT 43107 compactui/CompactUi.java %0009%0009/**%0020Kind%0020of%0020the%0020single%0020interaction%0020locked%0020on%0020mouse%0020press.%0020*/%000A%0009%0009public%0020enum%0020InteractionKind%0020{%0020NONE,%0020CONTROL,%0020RESIZE,%0020MOVE%0020}%000A%000A%0009%0009/**%000A%0009%0009%0020*%0020The%0020one%0020exclusive%0020interaction%0020resolved%0020on%0020mouse%0020press%0020and%0020locked%0020until%0020mouse%0020release.%000A%0009%0009%0020*%0020{@code%0020targets}%0020is%0020the%0020single%0020resolved%0020target%0020set:%0020the%0020child%0020control,%0020the%0020panels%0020sharing%0020the%000A%0009%0009%0020*%0020dragged%0020docked%0020wall(s)%0020(or%0020the%0020one%0020panel%0020for%0020a%0020free%0020edge),%0020or%0020the%0020one%0020moving%0020cluster.%000A%0009%0009%0020*/%000A%0009%0009public%0020static%0020final%0020class%0020InteractionSession%0020{%000A%0009%0009%0009final%0020InteractionKind%0020kind;%000A%0009%0009%0009final%0020DockPanel%0020panel;%000A%0009%0009%0009final%0020Component%0020control;%000A%0009%0009%0009final%0020int%0020edges;%000A%0009%0009%0009final%0020List<DockPanel>%0020targets;%000A%0009%0009%0009InteractionSession(InteractionKind%0020kind,%0020DockPanel%0020panel,%0020Component%0020control,%0020int%0020edges,%0020List<DockPanel>%0020targets)%0020{%000A%0009%0009%0009%0009this.kind%0020=%0020kind;%000A%0009%0009%0009%0009this.panel%0020=%0020panel;%000A%0009%0009%0009%0009this.control%0020=%0020control;%000A%0009%0009%0009%0009this.edges%0020=%0020edges;%000A%0009%0009%0009%0009this.targets%0020=%0020Collections.unmodifiableList(new%0020ArrayList<>(targets));%000A%0009%0009%0009}%000A%0009%0009%0009public%0020InteractionKind%0020kind()%0020{%0020return%0020kind;%0020}%000A%0009%0009%0009public%0020DockPanel%0020panel()%0020{%0020return%0020panel;%0020}%000A%0009%0009%0009public%0020Component%0020control()%0020{%0020return%0020control;%0020}%000A%0009%0009%0009public%0020int%0020edges()%0020{%0020return%0020edges;%0020}%000A%0009%0009%0009public%0020List<DockPanel>%0020targets()%0020{%0020return%0020targets;%0020}%000A%0009%0009}%000A%000A%0009%0009private%0020InteractionSession%0020session;%000A%0009%0009/**%0020Initial%0020bounds%0020{x,%0020y,%0020w,%0020h}%0020of%0020every%0020panel%0020in%0020the%0020locked%0020move%0020cluster,%0020snapshotted%0020at%0020press.%0020*/%000A%0009%0009private%0020final%0020Map<DockPanel,%0020int[]>%0020moveOrigins%0020=%0020new%0020IdentityHashMap<>();%000A%0009%0009private%0020final%0020List<DockPanel>%0020moveCluster%0020=%0020new%0020ArrayList<>();%000A%0009%0009/**%0020Snap%0020candidate%0020locked%0020for%0020the%0020current%0020move,%0020so%0020competing%0020snap%0020targets%0020cannot%0020alternate%0020mid-drag.%0020*/%000A%0009%0009private%0020int%0020stickySnapKind%0020=%00200;%000A%0009%0009private%0020DockPanel%0020stickySnapPanel;%000A%000A%0009%0009/**%0020The%0020interaction%0020currently%0020locked%0020by%0020a%0020mouse%0020press,%0020or%0020null%0020when%0020idle.%0020*/%000A%0009%0009public%0020InteractionSession%0020activeInteraction()%0020{%0020return%0020session;%0020}%000A%000A%0009%0009void%0020lockSession(InteractionSession%0020s)%0020{%0020session%0020=%0020s;%0020}%000A%000A%0009%0009void%0020clearSession(DockPanel%0020p)%0020{%000A%0009%0009%0009if%0020(session%0020!=%0020null%0020&&%0020(p%0020==%0020null%0020||%0020session.panel%0020==%0020p))%0020session%0020=%0020null;%000A%0009%0009}%000A%000A%0009%0009/**%0020Locks%0020a%0020child-control%0020interaction:%0020no%0020panel%0020move%0020or%0020resize%0020may%0020start%0020until%0020release.%0020*/%000A%0009%0009InteractionSession%0020lockControl(DockPanel%0020p,%0020Component%0020control)%0020{%000A%0009%0009%0009session%0020=%0020new%0020InteractionSession(InteractionKind.CONTROL,%0020p,%0020control,%00200,%0020List.of());%000A%0009%0009%0009return%0020session;%000A%0009%0009}%000A%000A%0009%0009/**%0020Tolerance%0020for%0020treating%0020two%0020panel%0020edges%0020as%0020docked%0020flush%0020on%0020the%0020same%0020seam.%0020*/%000A%0009%0009static%0020final%0020int%0020SEAM_TOL%0020=%00202;%000A%000A%0009%0009/**%000A%0009%0009%0020*%0020Panels%0020meeting%0020on%0020one%0020seam:%0020{@code%0020before}%0020panels%0020end%0020at%0020the%0020seam%0020(right%0020/%0020bottom%0020edge),%000A%0009%0009%0020*%0020{@code%0020after}%0020panels%0020start%0020at%0020the%0020seam%0020(left%0020/%0020top%0020edge).%000A%0009%0009%0020*/%000A%0009%0009static%0020final%0020class%0020SeamGroup%0020{%000A%0009%0009%0009final%0020boolean%0020vertical;%000A%0009%0009%0009final%0020int%0020seam;%000A%0009%0009%0009final%0020List<DockPanel>%0020before%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009final%0020List<DockPanel>%0020after%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009final%0020Map<DockPanel,%0020int[]>%0020origins%0020=%0020new%0020IdentityHashMap<>();%000A%0009%0009%0009SeamGroup(boolean%0020vertical,%0020int%0020seam)%0020{%0020this.vertical%0020=%0020vertical;%0020this.seam%0020=%0020seam;%0020}%000A%0009%0009%0009boolean%0020contains(DockPanel%0020p)%0020{%0020return%0020before.contains(p)%0020||%0020after.contains(p);%0020}%000A%0009%0009%0009List<DockPanel>%0020members()%0020{%000A%0009%0009%0009%0009List<DockPanel>%0020all%0020=%0020new%0020ArrayList<>(before);%000A%0009%0009%0009%0009for%0020(DockPanel%0020a%0020:%0020after)%0020if%0020(!all.contains(a))%0020all.add(a);%000A%0009%0009%0009%0009return%0020all;%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009private%0020static%0020int%0020seamStart(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.px%0020:%0020p.py;%0020}%000A%0009%0009private%0020static%0020int%0020seamEnd(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.px%0020+%0020p.fullW%0020:%0020p.py%0020+%0020p.curH;%0020}%000A%0009%0009private%0020static%0020int%0020spanStart(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.py%0020:%0020p.px;%0020}%000A%0009%0009private%0020static%0020int%0020spanEnd(DockPanel%0020p,%0020boolean%0020vertical)%0020{%0020return%0020vertical%0020?%0020p.py%0020+%0020p.curH%0020:%0020p.px%0020+%0020p.fullW;%0020}%000A%000A%0009%0009private%0020static%0020boolean%0020spansOverlap(DockPanel%0020a,%0020DockPanel%0020b,%0020boolean%0020vertical)%0020{%000A%0009%0009%0009return%0020spanStart(a,%0020vertical)%0020<%0020spanEnd(b,%0020vertical)%0020&&%0020spanStart(b,%0020vertical)%0020<%0020spanEnd(a,%0020vertical);%000A%0009%0009}%000A%000A%0009%0009/**%000A%0009%0009%0020*%0020Resolves%0020the%0020single%0020docked%0020wall%0020at%0020{@code%0020seam}%0020that%0020{@code%0020p}'s%0020dragged%0020edge%0020belongs%0020to:%0020the%000A%0009%0009%0020*%0020connected%0020set%0020of%0020visible%0020panels%0020whose%0020edges%0020lie%0020flush%0020on%0020that%0020seam,%0020grown%0020transitively%0020along%0020the%000A%0009%0009%0020*%0020seam%0020so%0020T-junctions%0020(e.g.%0020two%0020side-by-side%0020panes%0020above%0020one%0020wide%0020pane)%0020stay%0020one%0020wall.%000A%0009%0009%0020*%0020Returns%0020null%0020when%0020no%0020other%0020panel%0020sits%0020on%0020the%0020opposite%0020side%0020of%0020that%0020edge%0020(a%0020free%0020edge).%000A%0009%0009%0020*%0020The%0020initial%0020bounds%0020of%0020every%0020wall%0020member%0020are%0020snapshotted%0020here,%0020once,%0020at%0020press%0020time.%000A%0009%0009%0020*/%000A%0009%0009SeamGroup%0020coupledSeam(DockPanel%0020p,%0020boolean%0020vertical,%0020int%0020seam)%0020{%000A%0009%0009%0009List<DockPanel>%0020beforeC%0020=%0020new%0020ArrayList<>(),%0020afterC%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009for%0020(DockPanel%0020o%0020:%0020panels)%0020{%000A%0009%0009%0009%0009if%0020(!o.isVisible())%0020continue;%000A%0009%0009%0009%0009if%0020(Math.abs(seamEnd(o,%0020vertical)%0020-%0020seam)%0020<=%0020SEAM_TOL)%0020beforeC.add(o);%000A%0009%0009%0009%0009if%0020(Math.abs(seamStart(o,%0020vertical)%0020-%0020seam)%0020<=%0020SEAM_TOL)%0020afterC.add(o);%000A%0009%0009%0009}%000A%0009%0009%0009boolean%0020pBefore%0020=%0020beforeC.contains(p),%0020pAfter%0020=%0020afterC.contains(p);%000A%0009%0009%0009if%0020(!pBefore%0020&&%0020!pAfter)%0020return%0020null;%000A%0009%0009%0009SeamGroup%0020g%0020=%0020new%0020SeamGroup(vertical,%0020seam);%000A%0009%0009%0009if%0020(pBefore)%0020g.before.add(p);%000A%0009%0009%0009if%0020(pAfter)%0020g.after.add(p);%000A%0009%0009%0009boolean%0020grew%0020=%0020true;%000A%0009%0009%0009while%0020(grew)%0020{%000A%0009%0009%0009%0009grew%0020=%0020false;%000A%0009%0009%0009%0009for%0020(DockPanel%0020b%0020:%0020beforeC)%0020{%000A%0009%0009%0009%0009%0009if%0020(g.before.contains(b))%0020continue;%000A%0009%0009%0009%0009%0009for%0020(DockPanel%0020a%0020:%0020g.after)%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(a%0020!=%0020b%0020&&%0020spansOverlap(a,%0020b,%0020vertical))%0020{%0020g.before.add(b);%0020grew%0020=%0020true;%0020break;%0020}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009for%0020(DockPanel%0020a%0020:%0020afterC)%0020{%000A%0009%0009%0009%0009%0009if%0020(g.after.contains(a))%0020continue;%000A%0009%0009%0009%0009%0009for%0020(DockPanel%0020b%0020:%0020g.before)%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(a%0020!=%0020b%0020&&%0020spansOverlap(a,%0020b,%0020vertical))%0020{%0020g.after.add(a);%0020grew%0020=%0020true;%0020break;%0020}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009boolean%0020opposite%0020=%0020false;%000A%0009%0009%0009if%0020(pBefore)%0020for%0020(DockPanel%0020a%0020:%0020g.after)%0020if%0020(a%0020!=%0020p)%0020opposite%0020=%0020true;%000A%0009%0009%0009if%0020(pAfter)%0020for%0020(DockPanel%0020b%0020:%0020g.before)%0020if%0020(b%0020!=%0020p)%0020opposite%0020=%0020true;%000A%0009%0009%0009if%0020(!opposite)%0020return%0020null;%000A%0009%0009%0009for%0020(DockPanel%0020o%0020:%0020g.members())%0020o.rememberResizeOrigin();%000A%0009%0009%0009return%0020g;%000A%0009%0009}%000A%000A%0009%0009/**%0020Clamps%0020a%0020seam%0020coordinate%0020once%0020so%0020every%0020panel%0020on%0020the%0020locked%0020wall%0020keeps%0020its%0020minimum%0020size.%0020*/%000A%0009%0009int%0020clampSeam(SeamGroup%0020g,%0020int%0020seam)%0020{%000A%0009%0009%0009int%0020lo%0020=%0020Integer.MIN_VALUE%0020/%00202,%0020hi%0020=%0020Integer.MAX_VALUE%0020/%00202;%000A%0009%0009%0009for%0020(DockPanel%0020b%0020:%0020g.before)%0020{%000A%0009%0009%0009%0009int%0020min%0020=%0020g.vertical%0020?%0020b.minW%0020:%0020b.minH;%000A%0009%0009%0009%0009lo%0020=%0020Math.max(lo,%0020b.resizeOrigStart(g.vertical)%0020+%0020min);%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(DockPanel%0020a%0020:%0020g.after)%0020{%000A%0009%0009%0009%0009int%0020min%0020=%0020g.vertical%0020?%0020a.minW%0020:%0020a.minH;%000A%0009%0009%0009%0009hi%0020=%0020Math.min(hi,%0020a.resizeOrigStart(g.vertical)%0020+%0020a.resizeOrigLen(g.vertical)%0020-%0020min);%000A%0009%0009%0009}%000A%0009%0009%0009int%0020size%0020=%0020g.vertical%0020?%0020getWidth()%0020:%0020getHeight();%000A%0009%0009%0009if%0020(size%0020>%00200)%0020{%000A%0009%0009%0009%0009lo%0020=%0020Math.max(lo,%00200);%000A%0009%0009%0009%0009hi%0020=%0020Math.min(hi,%0020size);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(lo%0020>%0020hi)%0020return%0020g.seam;%000A%0009%0009%0009return%0020Math.max(lo,%0020Math.min(hi,%0020seam));%000A%0009%0009}%000A%000A
+COMMIT_END

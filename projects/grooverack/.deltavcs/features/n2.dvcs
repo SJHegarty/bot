@@ -1,0 +1,104 @@
+FORMAT 1
+FEATURE n2
+NAME feature/sequencer-presets
+DESC 16-step%0020sequencer%0020controls,%0020swing,%0020chord%0020pads%0020and%0020three%0020musical%0020presets
+BASE n1
+COMMIT_BEGIN c-n2 1798159264633 the-moon Step%0020sequencer%0020and%0020musical%0020presets%0020(Midnight%0020Rhodes,%0020Rainy%0020Tape,%0020Warm%0020Arpeggio)
+PATCH_BEGIN GrooveboxApp.java
+HUNK_BEGIN 52 1 52 25
+CB %0009%0009%0009case%0020"space"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setSpace(n.doubleValue());%0020}
+CB %0009%0009%0009case%0020"bpm"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setBpm(n.doubleValue());%0020}
+RM %0009%0009%0009default%0020->%0020{%0020}
+AD %0009%0009%0009case%0020"swing"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setSwing(n.doubleValue());%0020}
+AD %0009%0009%0009case%0020"preset"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.selectPreset(n.intValue());%0020}
+AD %0009%0009%0009case%0020"nextPreset"%0020->%0020audio.selectPreset(audio.presetIndex()%0020+%00201);
+AD %0009%0009%0009case%0020"clear"%0020->%0020audio.clearPattern();
+AD %0009%0009%0009case%0020"reset"%0020->%0020audio.resetPattern();
+AD %0009%0009%0009case%0020"cycleOutput"%0020->%0020audio.cycleMixer();
+AD %0009%0009%0009default%0020->%0020{
+AD %0009%0009%0009%0009//%0020"step:<lane>:<step>"%0020toggles%0020one%0020cell%0020of%0020the%002016-step%0020groove%0020grid;%0020"pad:<n>"%0020plays%0020a%0020chord%0020pad.
+AD %0009%0009%0009%0009if%0020(id.startsWith("step:"))%0020{
+AD %0009%0009%0009%0009%0009String[]%0020parts%0020=%0020id.split(":");
+AD %0009%0009%0009%0009%0009if%0020(parts.length%0020==%00203)%0020{
+AD %0009%0009%0009%0009%0009%0009try%0020{
+AD %0009%0009%0009%0009%0009%0009%0009int%0020lane%0020=%0020Integer.parseInt(parts[1]);
+AD %0009%0009%0009%0009%0009%0009%0009int%0020st%0020=%0020Integer.parseInt(parts[2]);
+AD %0009%0009%0009%0009%0009%0009%0009if%0020(lane%0020>=%00200%0020&&%0020lane%0020<%0020SynthAudio.LANES%0020&&%0020st%0020>=%00200%0020&&%0020st%0020<%0020SynthAudio.STEPS)%0020audio.toggleStep(lane,%0020st);
+AD %0009%0009%0009%0009%0009%0009}%0020catch%0020(NumberFormatException%0020ignored)%0020{
+AD %0009%0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}%0020else%0020if%0020(id.startsWith("pad:"))%0020{
+AD %0009%0009%0009%0009%0009try%0020{
+AD %0009%0009%0009%0009%0009%0009audio.triggerPad(Integer.parseInt(id.substring(4)));
+AD %0009%0009%0009%0009%0009}%0020catch%0020(NumberFormatException%0020ignored)%0020{
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+CA %0009%0009}
+CA %0009}
+HUNK_END
+HUNK_BEGIN 79 0 103 3
+CB %0009%0009%0009case%0020"bpm"%0020->%0020audio%0020==%0020null%0020?%0020Double.NaN%0020:%0020audio.bpm();
+CB %0009%0009%0009case%0020"playing"%0020->%0020audio%0020!=%0020null%0020&&%0020audio.isPlaying()%0020?%00201.0%0020:%00200.0;
+AD %0009%0009%0009case%0020"preset"%0020->%0020audio%0020==%0020null%0020?%0020Double.NaN%0020:%0020audio.presetIndex();
+AD %0009%0009%0009case%0020"step"%0020->%0020audio%0020==%0020null%0020?%0020Double.NaN%0020:%0020audio.currentStep();
+AD %0009%0009%0009case%0020"swing"%0020->%0020audio%0020==%0020null%0020?%0020Double.NaN%0020:%0020audio.swing();
+CA %0009%0009%0009default%0020->%0020Double.NaN;
+CA %0009%0009};
+HUNK_END
+PATCH_END
+KEY 30 DELETE 1540 GrooveboxApp.java default%0020->%0020{%0020}%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020boolean%0020playbackActive()%0020{%000A%0009%0009return%0020audio%0020!=%0020null%0020&&%0020audio.isPlaying();%000A%0009}%000A%000A%0009@Override%000A%0009public%0020String%0020statusLine()%0020{%000A%0009%0009if%0020(audio%0020==%0020null)%0020return%0020"COMPACTRACK";%000A%0009%0009return%0020audio.preset().name%0020+%0020"%0020|%0020"%0020+%0020(int)%0020Math.round(audio.bpm())%0020+%0020"%0020BPM%0020|%0020"%000A%0009%0009%0009%0009+%0020(audio.isPlaying()%0020?%0020"PLAYING"%0020:%0020"PAUSED")%0020+%0020"%0020|%0020AUDIO:"%0020+%0020audio.audioStatus();%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020dispose()%0020{%000A%0009%0009if%0020(audio%0020!=%0020null)%0020audio.close();%000A%0009}%000A%000A%0009@Override%000A%0009public%0020double%0020metric(String%0020key)%0020{%000A%0009%0009return%0020switch%0020(key)%0020{%000A%0009%0009%0009case%0020"ticks"%0020->%0020ticks;%000A%0009%0009%0009case%0020"bpm"%0020->%0020audio%0020==%0020null%0020?%0020Double.NaN%0020:%0020audio.bpm();%000A%0009%0009%0009case%0020"playing"%0020->%0020audio%0020!=%0020null%0020&&%0020audio.isPlaying()%0020?%00201.0%0020:%00200.0
+KEY 50 INSERT 1540 GrooveboxApp.java case%0020"swing"%0020->%0020{%0020if%0020(value%0020instance
+KEY 70 INSERT 1576 GrooveboxApp.java of%0020Number%0020n)%0020audio.setSwing(n.double
+KEY 90 INSERT 1612 GrooveboxApp.java Value());%0020}%000A%0009%0009%0009case%0020"preset"%0020->%0020{%0020if
+KEY 110 INSERT 1648 GrooveboxApp.java %0020(value%0020instanceof%0020Number%0020n)%0020audio.s
+KEY 130 INSERT 1684 GrooveboxApp.java electPreset(n.intValue());%0020}%000A%0009%0009%0009case
+KEY 150 INSERT 1720 GrooveboxApp.java %0020"nextPreset"%0020->%0020audio.selectPreset(
+KEY 170 INSERT 1756 GrooveboxApp.java audio.presetIndex()%0020+%00201);%000A%0009%0009%0009case%0020"c
+KEY 190 INSERT 1792 GrooveboxApp.java lear"%0020->%0020audio.clearPattern();%000A%0009%0009%0009ca
+KEY 210 INSERT 1828 GrooveboxApp.java se%0020"reset"%0020->%0020audio.resetPattern();%000A
+KEY 230 INSERT 1864 GrooveboxApp.java %0009%0009%0009case%0020"cycleOutput"%0020->%0020audio.cycle
+KEY 250 INSERT 1900 GrooveboxApp.java Mixer();%000A%0009%0009%0009default%0020->%0020{%000A%0009%0009%0009%0009//%0020"ste
+KEY 270 INSERT 1936 GrooveboxApp.java p:<lane>:<step>"%0020toggles%0020one%0020cell%0020of
+KEY 290 INSERT 1972 GrooveboxApp.java %0020the%002016-step%0020groove%0020grid;%0020"pad:<n>"%0020
+KEY 310 INSERT 2008 GrooveboxApp.java plays%0020a%0020chord%0020pad.%000A%0009%0009%0009%0009if%0020(id.starts
+KEY 330 INSERT 2044 GrooveboxApp.java With("step:"))%0020{%000A%0009%0009%0009%0009%0009String[]%0020parts
+KEY 350 INSERT 2080 GrooveboxApp.java %0020=%0020id.split(":");%000A%0009%0009%0009%0009%0009if%0020(parts.len
+KEY 370 INSERT 2116 GrooveboxApp.java gth%0020==%00203)%0020{%000A%0009%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009%0009%0009int%0020l
+KEY 390 INSERT 2152 GrooveboxApp.java ane%0020=%0020Integer.parseInt(parts[1]);%000A%0009%0009
+KEY 410 INSERT 2188 GrooveboxApp.java %0009%0009%0009%0009%0009int%0020st%0020=%0020Integer.parseInt(parts
+KEY 430 INSERT 2224 GrooveboxApp.java [2]);%000A%0009%0009%0009%0009%0009%0009%0009if%0020(lane%0020>=%00200%0020&&%0020lane%0020<
+KEY 450 INSERT 2260 GrooveboxApp.java %0020SynthAudio.LANES%0020&&%0020st%0020>=%00200%0020&&%0020st%0020<
+KEY 470 INSERT 2296 GrooveboxApp.java %0020SynthAudio.STEPS)%0020audio.toggleStep(
+KEY 490 INSERT 2332 GrooveboxApp.java lane,%0020st);%000A%0009%0009%0009%0009%0009%0009}%0020catch%0020(NumberForm
+KEY 510 INSERT 2368 GrooveboxApp.java atException%0020ignored)%0020{%000A%0009%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009
+KEY 530 INSERT 2404 GrooveboxApp.java }%000A%0009%0009%0009%0009}%0020else%0020if%0020(id.startsWith("pad:
+KEY 550 INSERT 2440 GrooveboxApp.java "))%0020{%000A%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009%0009audio.trigger
+KEY 570 INSERT 2476 GrooveboxApp.java Pad(Integer.parseInt(id.substring(4)
+KEY 590 INSERT 2512 GrooveboxApp.java ));%000A%0009%0009%0009%0009%0009}%0020catch%0020(NumberFormatExcept
+KEY 610 INSERT 2548 GrooveboxApp.java ion%0020ignored)%0020{%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}
+KEY 630 INSERT 2584 GrooveboxApp.java %000A%0009}%000A%000A%0009@Override%000A%0009public%0020boolean%0020play
+KEY 650 INSERT 2620 GrooveboxApp.java backActive()%0020{%000A%0009%0009return%0020audio%0020!=%0020nul
+KEY 670 INSERT 2656 GrooveboxApp.java l%0020&&%0020audio.isPlaying();%000A%0009}%000A%000A%0009@Overri
+KEY 690 INSERT 2692 GrooveboxApp.java de%000A%0009public%0020String%0020statusLine()%0020{%000A%0009%0009i
+KEY 710 INSERT 2728 GrooveboxApp.java f%0020(audio%0020==%0020null)%0020return%0020"COMPACTRAC
+KEY 730 INSERT 2764 GrooveboxApp.java K";%000A%0009%0009return%0020audio.preset().name%0020+%0020"
+KEY 750 INSERT 2800 GrooveboxApp.java %0020|%0020"%0020+%0020(int)%0020Math.round(audio.bpm())
+KEY 770 INSERT 2836 GrooveboxApp.java %0020+%0020"%0020BPM%0020|%0020"%000A%0009%0009%0009%0009+%0020(audio.isPlaying(
+KEY 790 INSERT 2872 GrooveboxApp.java )%0020?%0020"PLAYING"%0020:%0020"PAUSED")%0020+%0020"%0020|%0020AUDI
+KEY 810 INSERT 2908 GrooveboxApp.java O:"%0020+%0020audio.audioStatus();%000A%0009}%000A%000A%0009@Ove
+KEY 830 INSERT 2944 GrooveboxApp.java rride%000A%0009public%0020void%0020dispose()%0020{%000A%0009%0009if%0020
+KEY 850 INSERT 2980 GrooveboxApp.java (audio%0020!=%0020null)%0020audio.close();%000A%0009}%000A%000A%0009
+KEY 870 INSERT 3016 GrooveboxApp.java @Override%000A%0009public%0020double%0020metric(Stri
+KEY 890 INSERT 3052 GrooveboxApp.java ng%0020key)%0020{%000A%0009%0009return%0020switch%0020(key)%0020{%000A%0009%0009
+KEY 910 INSERT 3088 GrooveboxApp.java %0009case%0020"ticks"%0020->%0020ticks;%000A%0009%0009%0009case%0020"bpm
+KEY 930 INSERT 3124 GrooveboxApp.java "%0020->%0020audio%0020==%0020null%0020?%0020Double.NaN%0020:%0020au
+KEY 950 INSERT 3160 GrooveboxApp.java dio.bpm();%000A%0009%0009%0009case%0020"playing"%0020->%0020audi
+KEY 970 INSERT 3196 GrooveboxApp.java o%0020!=%0020null%0020&&%0020audio.isPlaying()%0020?%00201.0
+KEY 990 INSERT 3232 GrooveboxApp.java %0020:%00200.0;%000A%0009%0009%0009case%0020"preset"%0020->%0020audio%0020==
+KEY 1010 INSERT 3268 GrooveboxApp.java %0020null%0020?%0020Double.NaN%0020:%0020audio.presetInd
+KEY 1030 INSERT 3304 GrooveboxApp.java ex();%000A%0009%0009%0009case%0020"step"%0020->%0020audio%0020==%0020nul
+KEY 1050 INSERT 3340 GrooveboxApp.java l%0020?%0020Double.NaN%0020:%0020audio.currentStep()
+KEY 1070 INSERT 3376 GrooveboxApp.java ;%000A%0009%0009%0009case%0020"swing"%0020->%0020audio%0020==%0020null%0020?
+KEY 1090 INSERT 3412 GrooveboxApp.java %0020Double.NaN%0020:%0020audio.swing()
+COMMIT_END

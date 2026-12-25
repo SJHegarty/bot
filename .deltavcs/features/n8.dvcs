@@ -1,0 +1,452 @@
+FORMAT 1
+FEATURE n8
+NAME fix/studio-file-tree
+DESC Nested%0020folder%0020TreeView%0020&%0020preserved%0020selection%0020in%0020CompactUiStudio
+BASE n6
+COMMIT_BEGIN c-n8 1798089400000 the-moon Use%0020real%0020nested%0020folder%0020TreeView%0020and%0020preserve%0020selection%0020in%0020CompactUiStudio
+PATCH_BEGIN studio/CompactUiStudio.java
+HUNK_BEGIN 456 2 456 1
+CB %0009%0009%0009projSection.add(projTitle,%0020BorderLayout.NORTH);
+CB ~
+RM %0009%0009%0009CompactUi.Window%0020projHost%0020=%0020CompactUi.window("PROJECTS",%0020200,%0020110);
+RM %0009%0009%0009projectTree%0020=%0020projHost.tree(4,%002018,%0020192,%002090,%0020node%0020->%0020{
+AD %0009%0009%0009projectTree%0020=%0020CompactUi.treeView(node%0020->%0020{
+CA %0009%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null%0020&&%0020!node.value.equals(project.dir()))%0020{
+CA %0009%0009%0009%0009%0009try%0020{
+HUNK_END
+HUNK_BEGIN 478 2 477 1
+CB %0009%0009%0009filesSection.add(filesTitle,%0020BorderLayout.NORTH);
+CB ~
+RM %0009%0009%0009CompactUi.Window%0020treeHost%0020=%0020CompactUi.window("FILES",%0020200,%0020540);
+RM %0009%0009%0009fileTree%0020=%0020treeHost.tree(4,%002018,%0020192,%0020514,%0020node%0020->%0020{
+AD %0009%0009%0009fileTree%0020=%0020CompactUi.treeView(node%0020->%0020{
+CA %0009%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null%0020&&%0020workingFiles.containsKey(node.value))%0020{
+CA %0009%0009%0009%0009%0009openFile(node.value);
+HUNK_END
+HUNK_BEGIN 788 1 786 1
+CB %0009%0009%0009%0009rootNode.add(CompactUi.node(label,%0020p));
+CB %0009%0009%0009}
+RM %0009%0009%0009projectTree.roots(List.of(rootNode)).expandAll();
+AD %0009%0009%0009projectTree.roots(List.of(rootNode)).expandAll().highlightValue(project.dir());
+CA %0009%0009}
+CA %0009%0009if%0020(fileTree%0020!=%0020null)%0020{
+HUNK_END
+HUNK_BEGIN 793 4 791 20
+CB %0009%0009%0009List<String>%0020files%0020=%0020new%0020ArrayList<>(new%0020TreeSet<>(workingFiles.keySet()));
+CB %0009%0009%0009CompactUi.TreeNode<String>%0020rootNode%0020=%0020CompactUi.node(project.dir().getFileName()%0020+%0020"/src/",%0020null);
+RM %0009%0009%0009for%0020(String%0020f%0020:%0020files)%0020{
+RM %0009%0009%0009%0009rootNode.add(CompactUi.node(f,%0020f));
+RM %0009%0009%0009}
+RM %0009%0009%0009fileTree.roots(List.of(rootNode)).expandAll();
+AD %0009%0009%0009Map<String,%0020CompactUi.TreeNode<String>>%0020dirs%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009%0009for%0020(String%0020f%0020:%0020files)%0020{
+AD %0009%0009%0009%0009String[]%0020parts%0020=%0020f.split("/");
+AD %0009%0009%0009%0009CompactUi.TreeNode<String>%0020parent%0020=%0020rootNode;
+AD %0009%0009%0009%0009StringBuilder%0020dirKey%0020=%0020new%0020StringBuilder();
+AD %0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020parts.length%0020-%00201;%0020i++)%0020{
+AD %0009%0009%0009%0009%0009if%0020(dirKey.length()%0020>%00200)%0020dirKey.append('/');
+AD %0009%0009%0009%0009%0009dirKey.append(parts[i]);
+AD %0009%0009%0009%0009%0009String%0020key%0020=%0020dirKey.toString();
+AD %0009%0009%0009%0009%0009CompactUi.TreeNode<String>%0020dirNode%0020=%0020dirs.get(key);
+AD %0009%0009%0009%0009%0009if%0020(dirNode%0020==%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009dirNode%0020=%0020CompactUi.node(parts[i]%0020+%0020"/",%0020null);
+AD %0009%0009%0009%0009%0009%0009parent.add(dirNode);
+AD %0009%0009%0009%0009%0009%0009dirs.put(key,%0020dirNode);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009parent%0020=%0020dirNode;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009parent.add(CompactUi.node(parts[parts.length%0020-%00201],%0020f));
+AD %0009%0009%0009}
+AD %0009%0009%0009fileTree.roots(List.of(rootNode)).expandAll().highlightValue(activeFile);
+CA %0009%0009}
+CA %0009%0009if%0020(codeEditor%0020!=%0020null%0020&&%0020activeFile%0020!=%0020null)%0020{
+HUNK_END
+PATCH_END
+KEY 1798089400030 DELETE 15552 studio/CompactUiStudio.java CompactUi.Window%0020projHost%0020=%0020CompactUi.window("PROJECTS",%0020200,%0020110);%000A%0009%0009%0009projectTree%0020=%0020projHost.tree(4,%002018,%0020192,%002090,%0020node%0020->%0020{%000A%0009%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null%0020&&%0020!node.value.equals(project.dir()))%0020{%000A%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009%0009openProject(node.value);%000A%0009%0009%0009%0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.setTitle("CompactUi%0020Studio%0020%2014%0020"%0020+%0020project.name());%000A%0009%0009%0009%0009%0009}%0020catch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009%0009%0009%0009JOptionPane.showMessageDialog(frame,%0020"Failed%0020to%0020open%0020project:%0020"%0020+%0020ex.getMessage());%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009projSection.add(projectTree,%0020BorderLayout.CENTER);%000A%000A%0009%0009%0009JPanel%0020filesSection%0020=%0020new%0020JPanel(new%0020BorderLayout(2,%00202));%000A%0009%0009%0009filesSection.setBackground(CompactUi.BG);%000A%0009%0009%0009JLabel%0020filesTitle%0020=%0020new%0020JLabel("%0020PROJECT%0020FILES");%000A%0009%0009%0009filesTitle.setFont(CompactUi.font(9,%0020true));%000A%0009%0009%0009filesTitle.setForeground(CompactUi.TITLE_TEXT);%000A%0009%0009%0009filesTitle.setOpaque(true);%000A%0009%0009%0009filesTitle.setBackground(CompactUi.TITLE_TOP);%000A%0009%0009%0009filesSection.add(filesTitle,%0020BorderLayout.NORTH);%000A%000A%0009%0009%0009CompactUi.Window%0020treeHost%0020=%0020CompactUi.window("FILES",%0020200,%0020540);%000A%0009%0009%0009fileTree%0020=%0020treeHost.tree(4,%002018,%0020192,%0020514,%0020node%0020->%0020{%000A%0009%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null%0020&&%0020workingFiles.containsKey(node.value))%0020{%000A%0009%0009%0009%0009%0009openFile(node.value);%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009filesSection.add(fileTree,%0020BorderLayout.CENTER);%000A%000A%0009%0009%0009leftPanel.add(projSection,%0020BorderLayout.NORTH);%000A%0009%0009%0009leftPanel.add(filesSection,%0020BorderLayout.CENTER);%000A%0009%0009%0009root.add(leftPanel,%0020BorderLayout.WEST);%000A%000A%0009%0009%0009//%0020Center%0020Deck:%0020Code%0020IDE%0020/%0020UI%0020Builder%0020/%0020Delta-DAG%000A%0009%0009%0009centerCards%0020=%0020new%0020CardLayout();%000A%0009%0009%0009centerDeck%0020=%0020new%0020JPanel(centerCards);%000A%0009%0009%0009centerDeck.setBackground(CompactUi.BG);%000A%000A%0009%0009%0009CompactUi.Window%0020editorHost%0020=%0020CompactUi.window("EDITOR",%0020620,%0020640);%000A%0009%0009%0009codeEditor%0020=%0020editorHost.textArea(0,%00200,%0020620,%0020640);%000A%0009%0009%0009codeEditor.wrap(false).highlighter(CompactUiStudio::highlightJava);%000A%0009%0009%0009installKeystrokeFilter();%000A%000A%0009%0009%0009uiBuilderPanel%0020=%0020new%0020UiBuilderPanel(uiBuilderModel,%0020()%0020->%0020{%000A%0009%0009%0009%0009String%0020layoutKey%0020=%0020findLayoutFile();%000A%0009%0009%0009%0009if%0020(layoutKey%0020==%0020null)%0020layoutKey%0020=%0020"UiLayout.java";%000A%0009%0009%0009%0009String%0020generated%0020=%0020uiBuilderModel.generateJavaSource();%000A%0009%0009%0009%0009workingFiles.put(layoutKey,%0020generated);%000A%0009%0009%0009%0009if%0020(layoutKey.equals(activeFile))%0020{%000A%0009%0009%0009%0009%0009suppressDocEvents%0020=%0020true;%000A%0009%0009%0009%0009%0009codeEditor.text(generated);%000A%0009%0009%0009%0009%0009suppressDocEvents%0020=%0020false;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009updateRecLabel();%000A%0009%0009%0009%0009compileAndRun();%000A%0009%0009%0009});%000A%000A%0009%0009%0009dagPanel%0020=%0020new%0020DagPanel(new%0020DagPanel.Actions()%0020{%000A%0009%0009%0009%0009@Override%0020public%0020RepoState%0020repo()%0020{%0020return%0020repo;%0020}%000A%0009%0009%0009%0009@Override%0020public%0020NodeId%0020checkedOutNode()%0020{%0020return%0020checkedOutNode;%0020}%000A%0009%0009%0009%0009@Override%0020public%0020DagEngine.Mode%0020checkoutMode()%0020{%0020return%0020checkoutMode;%0020}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020onCheckout(NodeId%0020nodeId,%0020DagEngine.Mode%0020mode)%0020{%0020checkout(nodeId,%0020mode);%0020}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020onCommitFeature()%0020{%000A%0009%0009%0009%0009%0009saveActiveEditorToMap();%000A%0009%0009%0009%0009%0009String%0020name%0020=%0020JOptionPane.showInputDialog(frame,%0020"Feature%0020branch%0020name:",%0020"feature/edit-"%0020+%0020customCommitSeq);%000A%0009%0009%0009%0009%0009if%0020(name%0020!=%0020null%0020&&%0020!name.isBlank())%0020{%000A%0009%0009%0009%0009%0009%0009commitFeature(name.trim(),%0020"Studio%0020commit:%0020"%0020+%0020name.trim());%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020onAttachFix(NodeId%0020targetFeatureId)%0020{%000A%0009%0009%0009%0009%0009saveActiveEditorToMap();%000A%0009%0009%0009%0009%0009String%0020summary%0020=%0020JOptionPane.showInputDialog(frame,%0020"Fix%0020summary%0020for%0020"%0020+%0020targetFeatureId.value()%0020+%0020":",%0020"fix/patch");%000A%0009%0009%0009%0009%0009if%0020(summary%0020!=%0020null%0020&&%0020!summary.isBlank())%0020{%000A%0009%0009%0009%0009%0009%0009attachFix(targetFeatureId,%0020summary.trim());%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020onReplayFrame(CommitReplayer.ReplayFrame%0020rf)%0020{%000A%0009%0009%0009%0009%0009workingFiles%0020=%0020new%0020LinkedHashMap<>(rf.files());%000A%0009%0009%0009%0009%0009if%0020(rf.activeFile()%0020!=%0020null%0020&&%0020workingFiles.containsKey(rf.activeFile()))%0020{%000A%0009%0009%0009%0009%0009%0009activeFile%0020=%0020rf.activeFile();%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009suppressDocEvents%0020=%0020true;%000A%0009%0009%0009%0009%0009codeEditor.text(workingFiles.getOrDefault(activeFile,%0020""));%000A%0009%0009%0009%0009%0009suppressDocEvents%0020=%0020false;%000A%0009%0009%0009%0009%0009centerCards.show(centerDeck,%0020"CODE");%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009@Override%0020public%0020String%0020onRunBisectComparison()%0020{%000A%0009%0009%0009%0009%0009return%0020runBisectComparison();%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%000A%0009%0009%0009centerDeck.add(codeEditor,%0020"CODE");%000A%0009%0009%0009centerDeck.add(uiBuilderPanel,%0020"UI");%000A%0009%0009%0009centerDeck.add(dagPanel,%0020"DAG");%000A%0009%0009%0009root.add(centerDeck,%0020BorderLayout.CENTER);%000A%000A%0009%0009%0009tabCode.addActionListener(e%0020->%0020centerCards.show(centerDeck,%0020"CODE"));%000A%0009%0009%0009tabUi.addActionListener(e%0020->%0020{%0020uiBuilderPanel.refresh();%0020centerCards.show(centerDeck,%0020"UI");%0020});%000A%0009%0009%0009tabDag.addActionListener(e%0020->%0020{%0020dagPanel.refresh();%0020centerCards.show(centerDeck,%0020"DAG");%0020});%000A%000A%0009%0009%0009//%0020Right%0020Always-Visible%0020Runtime%0020Viewport%0020+%0020Generic%0020Bound%0020Controls%000A%0009%0009%0009JPanel%0020rightPanel%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00204));%000A%0009%0009%0009rightPanel.setBackground(CompactUi.BG);%000A%0009%0009%0009rightPanel.setPreferredSize(new%0020Dimension(430,%0020700));%000A%000A%0009%0009%0009JLabel%0020rtTitle%0020=%0020new%0020JLabel("%0020LIVE%0020RUNTIME%0020VIEWPORT%0020(60%0020FPS)");%000A%0009%0009%0009rtTitle.setFont(CompactUi.font(9,%0020true));%000A%0009%0009%0009rtTitle.setForeground(CompactUi.TITLE_TEXT);%000A%0009%0009%0009rtTitle.setOpaque(true);%000A%0009%0009%0009rtTitle.setBackground(CompactUi.TITLE_TOP);%000A%0009%0009%0009rightPanel.add(rtTitle,%0020BorderLayout.NORTH);%000A%000A%0009%0009%0009CompactUi.Window%0020rtHost%0020=%0020CompactUi.window("RUNTIME",%0020422,%0020260);%000A%0009%0009%0009runtimeCanvas%0020=%0020rtHost.canvas(0,%00200,%0020422,%0020260,%0020(g,%0020w,%0020h)%0020->%0020{%000A%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009activeApp.render(g,%0020w,%0020h);%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009g.setColor(CompactUi.LCD_BG);%000A%0009%0009%0009%0009%0009g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009%0009%0009%0009g.setColor(new%0020Color(0xFF7B7B));%000A%0009%0009%0009%0009%0009g.setFont(CompactUi.font(10,%0020true));%000A%0009%0009%0009%0009%0009g.drawString("BUILD%0020ERROR%0020%2014%0020FIX%0020CODE%0020TO%0020RUN",%002014,%002030);%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009runtimeCanvas.addMouseListener(new%0020MouseAdapter()%0020{%000A%0009%0009%0009%0009@Override%0020public%0020void%0020mousePressed(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020activeApp.onPointer(e.getX(),%0020e.getY(),%0020true);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020mouseReleased(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020activeApp.onPointer(e.getX(),%0020e.getY(),%0020false);%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009rightPanel.add(runtimeCanvas,%0020BorderLayout.CENTER);%000A%000A%0009%0009%0009JPanel%0020rtBottom%0020=%0020new%0020JPanel(new%0020BorderLayout(2,%00202));%000A%0009%0009%0009rtBottom.setBackground(CompactUi.BG_LO);%000A%000A%0009%0009%0009dynamicControlsBar%0020=%0020new%0020JPanel(new%0020FlowLayout(FlowLayout.LEFT,%00204,%00203));%000A%0009%0009%0009dynamicControlsBar.setBackground(CompactUi.BG);%000A%000A%0009%0009%0009diagBanner%0020=%0020new%0020JLabel("READY");%000A%0009%0009%0009diagBanner.setFont(CompactUi.font(9,%0020true));%000A%0009%0009%0009diagBanner.setOpaque(true);%000A%0009%0009%0009diagBanner.setBackground(new%0020Color(0x0E2B18));%000A%0009%0009%0009diagBanner.setForeground(CompactUi.LED);%000A%0009%0009%0009diagBanner.setBorder(javax.swing.BorderFactory.createEmptyBorder(4,%00206,%00204,%00206));%000A%000A%0009%0009%0009statusReadout%0020=%0020new%0020JLabel("READY");%000A%0009%0009%0009statusReadout.setFont(CompactUi.font(9,%0020false));%000A%0009%0009%0009statusReadout.setForeground(CompactUi.TEXT);%000A%0009%0009%0009statusReadout.setBorder(javax.swing.BorderFactory.createEmptyBorder(3,%00206,%00204,%00206));%000A%000A%0009%0009%0009rtBottom.add(dynamicControlsBar,%0020BorderLayout.NORTH);%000A%0009%0009%0009rtBottom.add(diagBanner,%0020BorderLayout.CENTER);%000A%0009%0009%0009rtBottom.add(statusReadout,%0020BorderLayout.SOUTH);%000A%0009%0009%0009rightPanel.add(rtBottom,%0020BorderLayout.SOUTH);%000A%000A%0009%0009%0009root.add(rightPanel,%0020BorderLayout.EAST);%000A%000A%0009%0009%0009frame.setContentPane(root);%000A%0009%0009%0009syncUiFromState();%000A%0009%0009%0009updateDiagnosticUi();%000A%0009%0009%0009rebuildDynamicControls();%000A%000A%0009%0009%0009KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(new%0020KeyEventDispatcher()%0020{%000A%0009%0009%0009%0009@Override%000A%0009%0009%0009%0009public%0020boolean%0020dispatchKeyEvent(KeyEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null%0020&&%0020context%0020!=%0020null%0020&&%0020!codeEditor.widget().isFocusOwner())%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(e.getID()%0020==%0020KeyEvent.KEY_PRESSED)%0020{%000A%0009%0009%0009%0009%0009%0009%0009context.setKeyDown(e.getKeyCode(),%0020true);%000A%0009%0009%0009%0009%0009%0009%0009activeApp.onKey(e.getKeyCode(),%0020true);%000A%0009%0009%0009%0009%0009%0009}%0020else%0020if%0020(e.getID()%0020==%0020KeyEvent.KEY_RELEASED)%0020{%000A%0009%0009%0009%0009%0009%0009%0009context.setKeyDown(e.getKeyCode(),%0020false);%000A%0009%0009%0009%0009%0009%0009%0009activeApp.onKey(e.getKeyCode(),%0020false);%000A%0009%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009return%0020false;%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%000A%0009%0009%0009appLoop%0020=%0020new%0020Timer(16,%0020e%0020->%0020{%000A%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009activeApp.step(1.0%0020/%002060.0);%000A%0009%0009%0009%0009%0009runtimeCanvas.repaint();%000A%0009%0009%0009%0009%0009statusReadout.setText("HEAD="%0020+%0020checkedOutNode.value()%0020+%0020"%0020("%0020+%0020checkoutMode%0020+%0020")%0020|%0020"%0020+%0020activeApp.statusLine());%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009appLoop.start();%000A%0009%0009%0009frame.setVisible(true);%000A%0009%0009});%000A%0009}%000A%000A%0009private%0020void%0020promptOpenProject()%0020{%000A%0009%0009JFileChooser%0020chooser%0020=%0020new%0020JFileChooser(workspaceRoot.resolve("projects").toFile());%000A%0009%0009chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);%000A%0009%0009chooser.setDialogTitle("Open%0020CompactUi%0020Studio%0020Project%0020Folder");%000A%0009%0009if%0020(chooser.showOpenDialog(frame)%0020==%0020JFileChooser.APPROVE_OPTION)%0020{%000A%0009%0009%0009try%0020{%000A%0009%0009%0009%0009openProject(chooser.getSelectedFile().toPath());%000A%0009%0009%0009%0009refreshDiscoveredProjects();%000A%0009%0009%0009%0009syncUiFromState();%000A%0009%0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.setTitle("CompactUi%0020Studio%0020%2014%0020"%0020+%0020project.name());%000A%0009%0009%0009}%0020catch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009%0009JOptionPane.showMessageDialog(frame,%0020"Could%0020not%0020open%0020project:%0020"%0020+%0020ex.getMessage());%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020promptNewProject()%0020{%000A%0009%0009String%0020name%0020=%0020JOptionPane.showInputDialog(frame,%0020"New%0020project%0020name:",%0020"My%0020Studio%0020App");%000A%0009%0009if%0020(name%0020==%0020null%0020||%0020name.isBlank())%0020return;%000A%0009%0009String%0020slug%0020=%0020name.trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+",%0020"-").replaceAll("^-|-$",%0020"");%000A%0009%0009if%0020(slug.isEmpty())%0020slug%0020=%0020"project-"%0020+%0020System.currentTimeMillis();%000A%0009%0009Path%0020dir%0020=%0020workspaceRoot.resolve("projects").resolve(slug);%000A%0009%0009try%0020{%000A%0009%0009%0009ProjectLoader.createBlankProject(dir,%0020name.trim());%000A%0009%0009%0009refreshDiscoveredProjects();%000A%0009%0009%0009openProject(dir);%000A%0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.setTitle("CompactUi%0020Studio%0020%2014%0020"%0020+%0020project.name());%000A%0009%0009}%0020catch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009JOptionPane.showMessageDialog(frame,%0020"Could%0020not%0020create%0020project:%0020"%0020+%0020ex.getMessage());%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020rebuildDynamicControls()%0020{%000A%0009%0009if%0020(dynamicControlsBar%0020==%0020null)%0020return;%000A%0009%0009dynamicControlsBar.removeAll();%000A%0009%0009for%0020(UiBuilderModel.WidgetDef%0020w%0020:%0020uiBuilderModel.widgets())%0020{%000A%0009%0009%0009String%0020act%0020=%0020w.action.isEmpty()%0020?%0020w.id%0020:%0020w.action;%000A%0009%0009%0009switch%0020(w.type)%0020{%000A%0009%0009%0009%0009case%0020BUTTON%0020->%0020{%000A%0009%0009%0009%0009%0009JButton%0020b%0020=%0020toolBtn(w.label,%0020CompactUi.TEXT);%000A%0009%0009%0009%0009%0009b.addActionListener(e%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020activeApp.onControl(act,%0020Boolean.TRUE);%000A%0009%0009%0009%0009%0009});%000A%0009%0009%0009%0009%0009dynamicControlsBar.add(b);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020TOGGLE%0020->%0020{%000A%0009%0009%0009%0009%0009JToggleButton%0020tb%0020=%0020new%0020JToggleButton(w.label,%0020w.value%0020>=%00200.5);%000A%0009%0009%0009%0009%0009tb.setFont(CompactUi.font(9,%0020true));%000A%0009%0009%0009%0009%0009tb.setBackground(CompactUi.BG_HI);%000A%0009%0009%0009%0009%0009tb.setForeground(CompactUi.ACCENT);%000A%0009%0009%0009%0009%0009tb.setFocusPainted(false);%000A%0009%0009%0009%0009%0009tb.setMargin(new%0020Insets(1,%00205,%00201,%00205));%000A%0009%0009%0009%0009%0009tb.addActionListener(e%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(context%0020!=%0020null)%0020context.setToggle(act,%0020tb.isSelected());%000A%0009%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020activeApp.onControl(act,%0020tb.isSelected());%000A%0009%0009%0009%0009%0009});%000A%0009%0009%0009%0009%0009dynamicControlsBar.add(tb);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020SLIDER%0020->%0020{%000A%0009%0009%0009%0009%0009double%0020norm%0020=%0020(w.max%0020>%0020w.min)%0020?%0020(w.value%0020-%0020w.min)%0020/%0020(w.max%0020-%0020w.min)%0020:%00200.5;%000A%0009%0009%0009%0009%0009JSlider%0020sl%0020=%0020new%0020JSlider(0,%0020100,%0020(int)%0020Math.round(Math.max(0,%0020Math.min(1,%0020norm))%0020*%0020100));%000A%0009%0009%0009%0009%0009sl.setPreferredSize(new%0020Dimension(78,%002016));%000A%0009%0009%0009%0009%0009sl.setBackground(CompactUi.BG);%000A%0009%0009%0009%0009%0009sl.setToolTipText(w.label);%000A%0009%0009%0009%0009%0009sl.addChangeListener(e%0020->%0020{%000A%0009%0009%0009%0009%0009%0009double%0020val%0020=%0020w.min%0020+%0020(sl.getValue()%0020/%0020100.0)%0020*%0020(w.max%0020-%0020w.min);%000A%0009%0009%0009%0009%0009%0009if%0020(context%0020!=%0020null)%0020context.setSlider(act,%0020val);%000A%0009%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020activeApp.onControl(act,%0020val);%000A%0009%0009%0009%0009%0009});%000A%0009%0009%0009%0009%0009dynamicControlsBar.add(sl);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009default%0020->%0020{%0020}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009dynamicControlsBar.revalidate();%000A%0009%0009dynamicControlsBar.repaint();%000A%0009}%000A%000A%0009private%0020void%0020installKeystrokeFilter()%0020{%000A%0009%0009AbstractDocument%0020doc%0020=%0020(AbstractDocument)%0020codeEditor.widget().getDocument();%000A%0009%0009doc.setDocumentFilter(new%0020DocumentFilter()%0020{%000A%0009%0009%0009@Override%000A%0009%0009%0009public%0020void%0020insertString(FilterBypass%0020fb,%0020int%0020offset,%0020String%0020string,%0020AttributeSet%0020attr)%0020throws%0020BadLocationException%0020{%000A%0009%0009%0009%0009super.insertString(fb,%0020offset,%0020string,%0020attr);%000A%0009%0009%0009%0009if%0020(!suppressDocEvents%0020&&%0020activeFile%0020!=%0020null%0020&&%0020string%0020!=%0020null%0020&&%0020!string.isEmpty())%0020{%000A%0009%0009%0009%0009%0009recorder.recordInsert(activeFile,%0020offset,%0020string);%000A%0009%0009%0009%0009%0009workingFiles.put(activeFile,%0020codeEditor.text());%000A%0009%0009%0009%0009%0009updateRecLabel();%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009@Override%000A%0009%0009%0009public%0020void%0020remove(FilterBypass%0020fb,%0020int%0020offset,%0020int%0020length)%0020throws%0020BadLocationException%0020{%000A%0009%0009%0009%0009String%0020removed%0020=%0020(!suppressDocEvents%0020&&%0020length%0020>%00200)%0020?%0020fb.getDocument().getText(offset,%0020length)%0020:%0020"";%000A%0009%0009%0009%0009super.remove(fb,%0020offset,%0020length);%000A%0009%0009%0009%0009if%0020(!suppressDocEvents%0020&&%0020activeFile%0020!=%0020null%0020&&%0020!removed.isEmpty())%0020{%000A%0009%0009%0009%0009%0009recorder.recordDelete(activeFile,%0020offset,%0020removed);%000A%0009%0009%0009%0009%0009workingFiles.put(activeFile,%0020codeEditor.text());%000A%0009%0009%0009%0009%0009updateRecLabel();%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009@Override%000A%0009%0009%0009public%0020void%0020replace(FilterBypass%0020fb,%0020int%0020offset,%0020int%0020length,%0020String%0020text,%0020AttributeSet%0020attrs)%0020throws%0020BadLocationException%0020{%000A%0009%0009%0009%0009String%0020removed%0020=%0020(!suppressDocEvents%0020&&%0020length%0020>%00200)%0020?%0020fb.getDocument().getText(offset,%0020length)%0020:%0020"";%000A%0009%0009%0009%0009super.replace(fb,%0020offset,%0020length,%0020text,%0020attrs);%000A%0009%0009%0009%0009if%0020(!suppressDocEvents%0020&&%0020activeFile%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009if%0020(!removed.isEmpty())%0020recorder.recordDelete(activeFile,%0020offset,%0020removed);%000A%0009%0009%0009%0009%0009if%0020(text%0020!=%0020null%0020&&%0020!text.isEmpty())%0020recorder.recordInsert(activeFile,%0020offset,%0020text);%000A%0009%0009%0009%0009%0009workingFiles.put(activeFile,%0020codeEditor.text());%000A%0009%0009%0009%0009%0009updateRecLabel();%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009});%000A%0009}%000A%000A%0009private%0020void%0020saveActiveEditorToMap()%0020{%000A%0009%0009if%0020(codeEditor%0020!=%0020null%0020&&%0020activeFile%0020!=%0020null)%0020{%000A%0009%0009%0009workingFiles.put(activeFile,%0020codeEditor.text());%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020openFile(String%0020fileName)%0020{%000A%0009%0009saveActiveEditorToMap();%000A%0009%0009activeFile%0020=%0020fileName;%000A%0009%0009if%0020(codeEditor%0020!=%0020null)%0020{%000A%0009%0009%0009suppressDocEvents%0020=%0020true;%000A%0009%0009%0009codeEditor.text(workingFiles.getOrDefault(fileName,%0020""));%000A%0009%0009%0009suppressDocEvents%0020=%0020false;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020syncUiFromState()%0020{%000A%0009%0009if%0020(projectTree%0020!=%0020null)%0020{%000A%0009%0009%0009CompactUi.TreeNode<Path>%0020rootNode%0020=%0020CompactUi.node("workspace/",%0020null);%000A%0009%0009%0009for%0020(Path%0020p%0020:%0020discoveredProjects)%0020{%000A%0009%0009%0009%0009String%0020label%0020=%0020p.equals(workspaceRoot)%0020?%0020".%0020(Studio%0020IDE)"%0020:%0020"projects/"%0020+%0020p.getFileName();%000A%0009%0009%0009%0009rootNode.add(CompactUi.node(label,%0020p));%000A%0009%0009%0009}%000A%0009%0009%0009projectTree.roots(List.of(rootNode)).expandAll();%000A%0009%0009}%000A%0009%0009if%0020(fileTree%0020!=%0020null)%0020{%000A%0009%0009%0009List<String>%0020files%0020=%0020new%0020ArrayList<>(new%0020TreeSet<>(workingFiles.keySet()));%000A%0009%0009%0009CompactUi.TreeNode<String>%0020rootNode%0020=%0020CompactUi.node(project.dir().getFileName()%0020+%0020"/src/",%0020null);%000A%0009%0009%0009for%0020(String%0020f%0020:%0020files)%0020{%000A%0009%0009%0009%0009rootNode.add(CompactUi.node(f,%0020f));%000A%0009%0009%0009}%000A%0009%0009%0009fileTree.roots(List.of(rootNode)).expandAll(
+KEY 1798089400050 INSERT 15552 studio/CompactUiStudio.java projectTree%0020=%0020CompactUi.treeView(nod
+KEY 1798089400070 INSERT 15588 studio/CompactUiStudio.java e%0020->%0020{%000A%0009%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.
+KEY 1798089400090 INSERT 15624 studio/CompactUiStudio.java value%0020!=%0020null%0020&&%0020!node.value.equals(
+KEY 1798089400110 INSERT 15660 studio/CompactUiStudio.java project.dir()))%0020{%000A%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009%0009o
+KEY 1798089400130 INSERT 15696 studio/CompactUiStudio.java penProject(node.value);%000A%0009%0009%0009%0009%0009%0009if%0020(fr
+KEY 1798089400150 INSERT 15732 studio/CompactUiStudio.java ame%0020!=%0020null)%0020frame.setTitle("Compact
+KEY 1798089400170 INSERT 15768 studio/CompactUiStudio.java Ui%0020Studio%0020%2014%0020"%0020+%0020project.name());%000A%0009%0009%0009
+KEY 1798089400190 INSERT 15804 studio/CompactUiStudio.java %0009%0009}%0020catch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009%0009%0009%0009J
+KEY 1798089400210 INSERT 15840 studio/CompactUiStudio.java OptionPane.showMessageDialog(frame,%0020
+KEY 1798089400230 INSERT 15876 studio/CompactUiStudio.java "Failed%0020to%0020open%0020project:%0020"%0020+%0020ex.getM
+KEY 1798089400250 INSERT 15912 studio/CompactUiStudio.java essage());%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009pr
+KEY 1798089400270 INSERT 15948 studio/CompactUiStudio.java ojSection.add(projectTree,%0020BorderLay
+KEY 1798089400290 INSERT 15984 studio/CompactUiStudio.java out.CENTER);%000A%000A%0009%0009%0009JPanel%0020filesSection
+KEY 1798089400310 INSERT 16020 studio/CompactUiStudio.java %0020=%0020new%0020JPanel(new%0020BorderLayout(2,%00202)
+KEY 1798089400330 INSERT 16056 studio/CompactUiStudio.java );%000A%0009%0009%0009filesSection.setBackground(Com
+KEY 1798089400350 INSERT 16092 studio/CompactUiStudio.java pactUi.BG);%000A%0009%0009%0009JLabel%0020filesTitle%0020=%0020n
+KEY 1798089400370 INSERT 16128 studio/CompactUiStudio.java ew%0020JLabel("%0020PROJECT%0020FILES");%000A%0009%0009%0009file
+KEY 1798089400390 INSERT 16164 studio/CompactUiStudio.java sTitle.setFont(CompactUi.font(9,%0020tru
+KEY 1798089400410 INSERT 16200 studio/CompactUiStudio.java e));%000A%0009%0009%0009filesTitle.setForeground(Com
+KEY 1798089400430 INSERT 16236 studio/CompactUiStudio.java pactUi.TITLE_TEXT);%000A%0009%0009%0009filesTitle.se
+KEY 1798089400450 INSERT 16272 studio/CompactUiStudio.java tOpaque(true);%000A%0009%0009%0009filesTitle.setBack
+KEY 1798089400470 INSERT 16308 studio/CompactUiStudio.java ground(CompactUi.TITLE_TOP);%000A%0009%0009%0009file
+KEY 1798089400490 INSERT 16344 studio/CompactUiStudio.java sSection.add(filesTitle,%0020BorderLayou
+KEY 1798089400510 INSERT 16380 studio/CompactUiStudio.java t.NORTH);%000A%000A%0009%0009%0009fileTree%0020=%0020CompactUi.t
+KEY 1798089400530 INSERT 16416 studio/CompactUiStudio.java reeView(node%0020->%0020{%000A%0009%0009%0009%0009if%0020(node%0020!=%0020nu
+KEY 1798089400550 INSERT 16452 studio/CompactUiStudio.java ll%0020&&%0020node.value%0020!=%0020null%0020&&%0020workingF
+KEY 1798089400570 INSERT 16488 studio/CompactUiStudio.java iles.containsKey(node.value))%0020{%000A%0009%0009%0009%0009
+KEY 1798089400590 INSERT 16524 studio/CompactUiStudio.java %0009openFile(node.value);%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A
+KEY 1798089400610 INSERT 16560 studio/CompactUiStudio.java %0009%0009%0009filesSection.add(fileTree,%0020Border
+KEY 1798089400630 INSERT 16596 studio/CompactUiStudio.java Layout.CENTER);%000A%000A%0009%0009%0009leftPanel.add(pr
+KEY 1798089400650 INSERT 16632 studio/CompactUiStudio.java ojSection,%0020BorderLayout.NORTH);%000A%0009%0009%0009l
+KEY 1798089400670 INSERT 16668 studio/CompactUiStudio.java eftPanel.add(filesSection,%0020BorderLay
+KEY 1798089400690 INSERT 16704 studio/CompactUiStudio.java out.CENTER);%000A%0009%0009%0009root.add(leftPanel,%0020
+KEY 1798089400710 INSERT 16740 studio/CompactUiStudio.java BorderLayout.WEST);%000A%000A%0009%0009%0009//%0020Center%0020De
+KEY 1798089400730 INSERT 16776 studio/CompactUiStudio.java ck:%0020Code%0020IDE%0020/%0020UI%0020Builder%0020/%0020Delta-DA
+KEY 1798089400750 INSERT 16812 studio/CompactUiStudio.java G%000A%0009%0009%0009centerCards%0020=%0020new%0020CardLayout();
+KEY 1798089400770 INSERT 16848 studio/CompactUiStudio.java %000A%0009%0009%0009centerDeck%0020=%0020new%0020JPanel(centerCa
+KEY 1798089400790 INSERT 16884 studio/CompactUiStudio.java rds);%000A%0009%0009%0009centerDeck.setBackground(Co
+KEY 1798089400810 INSERT 16920 studio/CompactUiStudio.java mpactUi.BG);%000A%000A%0009%0009%0009CompactUi.Window%0020ed
+KEY 1798089400830 INSERT 16956 studio/CompactUiStudio.java itorHost%0020=%0020CompactUi.window("EDITOR"
+KEY 1798089400850 INSERT 16992 studio/CompactUiStudio.java ,%0020620,%0020640);%000A%0009%0009%0009codeEditor%0020=%0020editorH
+KEY 1798089400870 INSERT 17028 studio/CompactUiStudio.java ost.textArea(0,%00200,%0020620,%0020640);%000A%0009%0009%0009cod
+KEY 1798089400890 INSERT 17064 studio/CompactUiStudio.java eEditor.wrap(false).highlighter(Comp
+KEY 1798089400910 INSERT 17100 studio/CompactUiStudio.java actUiStudio::highlightJava);%000A%0009%0009%0009inst
+KEY 1798089400930 INSERT 17136 studio/CompactUiStudio.java allKeystrokeFilter();%000A%000A%0009%0009%0009uiBuilderP
+KEY 1798089400950 INSERT 17172 studio/CompactUiStudio.java anel%0020=%0020new%0020UiBuilderPanel(uiBuilderM
+KEY 1798089400970 INSERT 17208 studio/CompactUiStudio.java odel,%0020()%0020->%0020{%000A%0009%0009%0009%0009String%0020layoutKey%0020=
+KEY 1798089400990 INSERT 17244 studio/CompactUiStudio.java %0020findLayoutFile();%000A%0009%0009%0009%0009if%0020(layoutKey
+KEY 1798089401010 INSERT 17280 studio/CompactUiStudio.java %0020==%0020null)%0020layoutKey%0020=%0020"UiLayout.java
+KEY 1798089401030 INSERT 17316 studio/CompactUiStudio.java ";%000A%0009%0009%0009%0009String%0020generated%0020=%0020uiBuilderM
+KEY 1798089401050 INSERT 17352 studio/CompactUiStudio.java odel.generateJavaSource();%000A%0009%0009%0009%0009worki
+KEY 1798089401070 INSERT 17388 studio/CompactUiStudio.java ngFiles.put(layoutKey,%0020generated);%000A%0009
+KEY 1798089401090 INSERT 17424 studio/CompactUiStudio.java %0009%0009%0009if%0020(layoutKey.equals(activeFile))
+KEY 1798089401110 INSERT 17460 studio/CompactUiStudio.java %0020{%000A%0009%0009%0009%0009%0009suppressDocEvents%0020=%0020true;%000A%0009%0009
+KEY 1798089401130 INSERT 17496 studio/CompactUiStudio.java %0009%0009%0009codeEditor.text(generated);%000A%0009%0009%0009%0009%0009
+KEY 1798089401150 INSERT 17532 studio/CompactUiStudio.java suppressDocEvents%0020=%0020false;%000A%0009%0009%0009%0009}%000A%0009%0009%0009
+KEY 1798089401170 INSERT 17568 studio/CompactUiStudio.java %0009updateRecLabel();%000A%0009%0009%0009%0009compileAndRun
+KEY 1798089401190 INSERT 17604 studio/CompactUiStudio.java ();%000A%0009%0009%0009});%000A%000A%0009%0009%0009dagPanel%0020=%0020new%0020DagPan
+KEY 1798089401210 INSERT 17640 studio/CompactUiStudio.java el(new%0020DagPanel.Actions()%0020{%000A%0009%0009%0009%0009@Ove
+KEY 1798089401230 INSERT 17676 studio/CompactUiStudio.java rride%0020public%0020RepoState%0020repo()%0020{%0020retu
+KEY 1798089401250 INSERT 17712 studio/CompactUiStudio.java rn%0020repo;%0020}%000A%0009%0009%0009%0009@Override%0020public%0020Node
+KEY 1798089401270 INSERT 17748 studio/CompactUiStudio.java Id%0020checkedOutNode()%0020{%0020return%0020checked
+KEY 1798089401290 INSERT 17784 studio/CompactUiStudio.java OutNode;%0020}%000A%0009%0009%0009%0009@Override%0020public%0020DagE
+KEY 1798089401310 INSERT 17820 studio/CompactUiStudio.java ngine.Mode%0020checkoutMode()%0020{%0020return%0020c
+KEY 1798089401330 INSERT 17856 studio/CompactUiStudio.java heckoutMode;%0020}%000A%0009%0009%0009%0009@Override%0020public%0020
+KEY 1798089401350 INSERT 17892 studio/CompactUiStudio.java void%0020onCheckout(NodeId%0020nodeId,%0020DagEn
+KEY 1798089401370 INSERT 17928 studio/CompactUiStudio.java gine.Mode%0020mode)%0020{%0020checkout(nodeId,%0020m
+KEY 1798089401390 INSERT 17964 studio/CompactUiStudio.java ode);%0020}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020on
+KEY 1798089401410 INSERT 18000 studio/CompactUiStudio.java CommitFeature()%0020{%000A%0009%0009%0009%0009%0009saveActiveEdi
+KEY 1798089401430 INSERT 18036 studio/CompactUiStudio.java torToMap();%000A%0009%0009%0009%0009%0009String%0020name%0020=%0020JOpti
+KEY 1798089401450 INSERT 18072 studio/CompactUiStudio.java onPane.showInputDialog(frame,%0020"Featu
+KEY 1798089401470 INSERT 18108 studio/CompactUiStudio.java re%0020branch%0020name:",%0020"feature/edit-"%0020+%0020
+KEY 1798089401490 INSERT 18144 studio/CompactUiStudio.java customCommitSeq);%000A%0009%0009%0009%0009%0009if%0020(name%0020!=%0020n
+KEY 1798089401510 INSERT 18180 studio/CompactUiStudio.java ull%0020&&%0020!name.isBlank())%0020{%000A%0009%0009%0009%0009%0009%0009comm
+KEY 1798089401530 INSERT 18216 studio/CompactUiStudio.java itFeature(name.trim(),%0020"Studio%0020commi
+KEY 1798089401550 INSERT 18252 studio/CompactUiStudio.java t:%0020"%0020+%0020name.trim());%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009
+KEY 1798089401570 INSERT 18288 studio/CompactUiStudio.java %0009%0009@Override%0020public%0020void%0020onAttachFix(
+KEY 1798089401590 INSERT 18324 studio/CompactUiStudio.java NodeId%0020targetFeatureId)%0020{%000A%0009%0009%0009%0009%0009saveA
+KEY 1798089401610 INSERT 18360 studio/CompactUiStudio.java ctiveEditorToMap();%000A%0009%0009%0009%0009%0009String%0020summ
+KEY 1798089401630 INSERT 18396 studio/CompactUiStudio.java ary%0020=%0020JOptionPane.showInputDialog(fr
+KEY 1798089401650 INSERT 18432 studio/CompactUiStudio.java ame,%0020"Fix%0020summary%0020for%0020"%0020+%0020targetFeat
+KEY 1798089401670 INSERT 18468 studio/CompactUiStudio.java ureId.value()%0020+%0020":",%0020"fix/patch");%000A%0009
+KEY 1798089401690 INSERT 18504 studio/CompactUiStudio.java %0009%0009%0009%0009if%0020(summary%0020!=%0020null%0020&&%0020!summary.
+KEY 1798089401710 INSERT 18540 studio/CompactUiStudio.java isBlank())%0020{%000A%0009%0009%0009%0009%0009%0009attachFix(targetF
+KEY 1798089401730 INSERT 18576 studio/CompactUiStudio.java eatureId,%0020summary.trim());%000A%0009%0009%0009%0009%0009}%000A%0009%0009
+KEY 1798089401750 INSERT 18612 studio/CompactUiStudio.java %0009%0009}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020onRepl
+KEY 1798089401770 INSERT 18648 studio/CompactUiStudio.java ayFrame(CommitReplayer.ReplayFrame%0020r
+KEY 1798089401790 INSERT 18684 studio/CompactUiStudio.java f)%0020{%000A%0009%0009%0009%0009%0009workingFiles%0020=%0020new%0020LinkedH
+KEY 1798089401810 INSERT 18720 studio/CompactUiStudio.java ashMap<>(rf.files());%000A%0009%0009%0009%0009%0009if%0020(rf.ac
+KEY 1798089401830 INSERT 18756 studio/CompactUiStudio.java tiveFile()%0020!=%0020null%0020&&%0020workingFiles.c
+KEY 1798089401850 INSERT 18792 studio/CompactUiStudio.java ontainsKey(rf.activeFile()))%0020{%000A%0009%0009%0009%0009%0009
+KEY 1798089401870 INSERT 18828 studio/CompactUiStudio.java %0009activeFile%0020=%0020rf.activeFile();%000A%0009%0009%0009%0009%0009
+KEY 1798089401890 INSERT 18864 studio/CompactUiStudio.java }%000A%0009%0009%0009%0009%0009suppressDocEvents%0020=%0020true;%000A%0009%0009%0009
+KEY 1798089401910 INSERT 18900 studio/CompactUiStudio.java %0009%0009codeEditor.text(workingFiles.getOr
+KEY 1798089401930 INSERT 18936 studio/CompactUiStudio.java Default(activeFile,%0020""));%000A%0009%0009%0009%0009%0009suppr
+KEY 1798089401950 INSERT 18972 studio/CompactUiStudio.java essDocEvents%0020=%0020false;%000A%0009%0009%0009%0009%0009centerCar
+KEY 1798089401970 INSERT 19008 studio/CompactUiStudio.java ds.show(centerDeck,%0020"CODE");%000A%0009%0009%0009%0009}%000A%0009
+KEY 1798089401990 INSERT 19044 studio/CompactUiStudio.java %0009%0009%0009@Override%0020public%0020String%0020onRunBise
+KEY 1798089402010 INSERT 19080 studio/CompactUiStudio.java ctComparison()%0020{%000A%0009%0009%0009%0009%0009return%0020runBise
+KEY 1798089402030 INSERT 19116 studio/CompactUiStudio.java ctComparison();%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%000A%0009%0009%0009cen
+KEY 1798089402050 INSERT 19152 studio/CompactUiStudio.java terDeck.add(codeEditor,%0020"CODE");%000A%0009%0009%0009
+KEY 1798089402070 INSERT 19188 studio/CompactUiStudio.java centerDeck.add(uiBuilderPanel,%0020"UI")
+KEY 1798089402090 INSERT 19224 studio/CompactUiStudio.java ;%000A%0009%0009%0009centerDeck.add(dagPanel,%0020"DAG")
+KEY 1798089402110 INSERT 19260 studio/CompactUiStudio.java ;%000A%0009%0009%0009root.add(centerDeck,%0020BorderLayo
+KEY 1798089402130 INSERT 19296 studio/CompactUiStudio.java ut.CENTER);%000A%000A%0009%0009%0009tabCode.addActionLis
+KEY 1798089402150 INSERT 19332 studio/CompactUiStudio.java tener(e%0020->%0020centerCards.show(centerDe
+KEY 1798089402170 INSERT 19368 studio/CompactUiStudio.java ck,%0020"CODE"));%000A%0009%0009%0009tabUi.addActionList
+KEY 1798089402190 INSERT 19404 studio/CompactUiStudio.java ener(e%0020->%0020{%0020uiBuilderPanel.refresh()
+KEY 1798089402210 INSERT 19440 studio/CompactUiStudio.java ;%0020centerCards.show(centerDeck,%0020"UI")
+KEY 1798089402230 INSERT 19476 studio/CompactUiStudio.java ;%0020});%000A%0009%0009%0009tabDag.addActionListener(e%0020
+KEY 1798089402250 INSERT 19512 studio/CompactUiStudio.java ->%0020{%0020dagPanel.refresh();%0020centerCards
+KEY 1798089402270 INSERT 19548 studio/CompactUiStudio.java .show(centerDeck,%0020"DAG");%0020});%000A%000A%0009%0009%0009//
+KEY 1798089402290 INSERT 19584 studio/CompactUiStudio.java %0020Right%0020Always-Visible%0020Runtime%0020Viewpo
+KEY 1798089402310 INSERT 19620 studio/CompactUiStudio.java rt%0020+%0020Generic%0020Bound%0020Controls%000A%0009%0009%0009JPane
+KEY 1798089402330 INSERT 19656 studio/CompactUiStudio.java l%0020rightPanel%0020=%0020new%0020JPanel(new%0020Border
+KEY 1798089402350 INSERT 19692 studio/CompactUiStudio.java Layout(4,%00204));%000A%0009%0009%0009rightPanel.setBack
+KEY 1798089402370 INSERT 19728 studio/CompactUiStudio.java ground(CompactUi.BG);%000A%0009%0009%0009rightPanel.
+KEY 1798089402390 INSERT 19764 studio/CompactUiStudio.java setPreferredSize(new%0020Dimension(430,%0020
+KEY 1798089402410 INSERT 19800 studio/CompactUiStudio.java 700));%000A%000A%0009%0009%0009JLabel%0020rtTitle%0020=%0020new%0020JLab
+KEY 1798089402430 INSERT 19836 studio/CompactUiStudio.java el("%0020LIVE%0020RUNTIME%0020VIEWPORT%0020(60%0020FPS)"
+KEY 1798089402450 INSERT 19872 studio/CompactUiStudio.java );%000A%0009%0009%0009rtTitle.setFont(CompactUi.font
+KEY 1798089402470 INSERT 19908 studio/CompactUiStudio.java (9,%0020true));%000A%0009%0009%0009rtTitle.setForeground
+KEY 1798089402490 INSERT 19944 studio/CompactUiStudio.java (CompactUi.TITLE_TEXT);%000A%0009%0009%0009rtTitle.s
+KEY 1798089402510 INSERT 19980 studio/CompactUiStudio.java etOpaque(true);%000A%0009%0009%0009rtTitle.setBackgr
+KEY 1798089402530 INSERT 20016 studio/CompactUiStudio.java ound(CompactUi.TITLE_TOP);%000A%0009%0009%0009rightP
+KEY 1798089402550 INSERT 20052 studio/CompactUiStudio.java anel.add(rtTitle,%0020BorderLayout.NORTH
+KEY 1798089402570 INSERT 20088 studio/CompactUiStudio.java );%000A%000A%0009%0009%0009CompactUi.Window%0020rtHost%0020=%0020Com
+KEY 1798089402590 INSERT 20124 studio/CompactUiStudio.java pactUi.window("RUNTIME",%0020422,%0020260);%000A
+KEY 1798089402610 INSERT 20160 studio/CompactUiStudio.java %0009%0009%0009runtimeCanvas%0020=%0020rtHost.canvas(0,%0020
+KEY 1798089402630 INSERT 20196 studio/CompactUiStudio.java 0,%0020422,%0020260,%0020(g,%0020w,%0020h)%0020->%0020{%000A%0009%0009%0009%0009if%0020(
+KEY 1798089402650 INSERT 20232 studio/CompactUiStudio.java activeApp%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009activeApp.
+KEY 1798089402670 INSERT 20268 studio/CompactUiStudio.java render(g,%0020w,%0020h);%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009g
+KEY 1798089402690 INSERT 20304 studio/CompactUiStudio.java .setColor(CompactUi.LCD_BG);%000A%0009%0009%0009%0009%0009g.
+KEY 1798089402710 INSERT 20340 studio/CompactUiStudio.java fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009%0009%0009%0009g.setColo
+KEY 1798089402730 INSERT 20376 studio/CompactUiStudio.java r(new%0020Color(0xFF7B7B));%000A%0009%0009%0009%0009%0009g.setFo
+KEY 1798089402750 INSERT 20412 studio/CompactUiStudio.java nt(CompactUi.font(10,%0020true));%000A%0009%0009%0009%0009%0009g
+KEY 1798089402770 INSERT 20448 studio/CompactUiStudio.java .drawString("BUILD%0020ERROR%0020%2014%0020FIX%0020CODE%0020
+KEY 1798089402790 INSERT 20484 studio/CompactUiStudio.java TO%0020RUN",%002014,%002030);%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009ru
+KEY 1798089402810 INSERT 20520 studio/CompactUiStudio.java ntimeCanvas.addMouseListener(new%0020Mou
+KEY 1798089402830 INSERT 20556 studio/CompactUiStudio.java seAdapter()%0020{%000A%0009%0009%0009%0009@Override%0020public%0020v
+KEY 1798089402850 INSERT 20592 studio/CompactUiStudio.java oid%0020mousePressed(MouseEvent%0020e)%0020{%000A%0009%0009%0009
+KEY 1798089402870 INSERT 20628 studio/CompactUiStudio.java %0009%0009if%0020(activeApp%0020!=%0020null)%0020activeApp.o
+KEY 1798089402890 INSERT 20664 studio/CompactUiStudio.java nPointer(e.getX(),%0020e.getY(),%0020true);%000A
+KEY 1798089402910 INSERT 20700 studio/CompactUiStudio.java %0009%0009%0009%0009}%000A%0009%0009%0009%0009@Override%0020public%0020void%0020mous
+KEY 1798089402930 INSERT 20736 studio/CompactUiStudio.java eReleased(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009if%0020(a
+KEY 1798089402950 INSERT 20772 studio/CompactUiStudio.java ctiveApp%0020!=%0020null)%0020activeApp.onPointe
+KEY 1798089402970 INSERT 20808 studio/CompactUiStudio.java r(e.getX(),%0020e.getY(),%0020false);%000A%0009%0009%0009%0009}%000A
+KEY 1798089402990 INSERT 20844 studio/CompactUiStudio.java %0009%0009%0009});%000A%0009%0009%0009rightPanel.add(runtimeCanv
+KEY 1798089403010 INSERT 20880 studio/CompactUiStudio.java as,%0020BorderLayout.CENTER);%000A%000A%0009%0009%0009JPanel
+KEY 1798089403030 INSERT 20916 studio/CompactUiStudio.java %0020rtBottom%0020=%0020new%0020JPanel(new%0020BorderLay
+KEY 1798089403050 INSERT 20952 studio/CompactUiStudio.java out(2,%00202));%000A%0009%0009%0009rtBottom.setBackgroun
+KEY 1798089403070 INSERT 20988 studio/CompactUiStudio.java d(CompactUi.BG_LO);%000A%000A%0009%0009%0009dynamicContr
+KEY 1798089403090 INSERT 21024 studio/CompactUiStudio.java olsBar%0020=%0020new%0020JPanel(new%0020FlowLayout(F
+KEY 1798089403110 INSERT 21060 studio/CompactUiStudio.java lowLayout.LEFT,%00204,%00203));%000A%0009%0009%0009dynamicCo
+KEY 1798089403130 INSERT 21096 studio/CompactUiStudio.java ntrolsBar.setBackground(CompactUi.BG
+KEY 1798089403150 INSERT 21132 studio/CompactUiStudio.java );%000A%000A%0009%0009%0009diagBanner%0020=%0020new%0020JLabel("READ
+KEY 1798089403170 INSERT 21168 studio/CompactUiStudio.java Y");%000A%0009%0009%0009diagBanner.setFont(CompactUi
+KEY 1798089403190 INSERT 21204 studio/CompactUiStudio.java .font(9,%0020true));%000A%0009%0009%0009diagBanner.setOp
+KEY 1798089403210 INSERT 21240 studio/CompactUiStudio.java aque(true);%000A%0009%0009%0009diagBanner.setBackgro
+KEY 1798089403230 INSERT 21276 studio/CompactUiStudio.java und(new%0020Color(0x0E2B18));%000A%0009%0009%0009diagBan
+KEY 1798089403250 INSERT 21312 studio/CompactUiStudio.java ner.setForeground(CompactUi.LED);%000A%0009%0009
+KEY 1798089403270 INSERT 21348 studio/CompactUiStudio.java %0009diagBanner.setBorder(javax.swing.Bo
+KEY 1798089403290 INSERT 21384 studio/CompactUiStudio.java rderFactory.createEmptyBorder(4,%00206,%0020
+KEY 1798089403310 INSERT 21420 studio/CompactUiStudio.java 4,%00206));%000A%000A%0009%0009%0009statusReadout%0020=%0020new%0020JLab
+KEY 1798089403330 INSERT 21456 studio/CompactUiStudio.java el("READY");%000A%0009%0009%0009statusReadout.setFon
+KEY 1798089403350 INSERT 21492 studio/CompactUiStudio.java t(CompactUi.font(9,%0020false));%000A%0009%0009%0009stat
+KEY 1798089403370 INSERT 21528 studio/CompactUiStudio.java usReadout.setForeground(CompactUi.TE
+KEY 1798089403390 INSERT 21564 studio/CompactUiStudio.java XT);%000A%0009%0009%0009statusReadout.setBorder(java
+KEY 1798089403410 INSERT 21600 studio/CompactUiStudio.java x.swing.BorderFactory.createEmptyBor
+KEY 1798089403430 INSERT 21636 studio/CompactUiStudio.java der(3,%00206,%00204,%00206));%000A%000A%0009%0009%0009rtBottom.add(d
+KEY 1798089403450 INSERT 21672 studio/CompactUiStudio.java ynamicControlsBar,%0020BorderLayout.NORT
+KEY 1798089403470 INSERT 21708 studio/CompactUiStudio.java H);%000A%0009%0009%0009rtBottom.add(diagBanner,%0020Bord
+KEY 1798089403490 INSERT 21744 studio/CompactUiStudio.java erLayout.CENTER);%000A%0009%0009%0009rtBottom.add(st
+KEY 1798089403510 INSERT 21780 studio/CompactUiStudio.java atusReadout,%0020BorderLayout.SOUTH);%000A%0009%0009
+KEY 1798089403530 INSERT 21816 studio/CompactUiStudio.java %0009rightPanel.add(rtBottom,%0020BorderLayo
+KEY 1798089403550 INSERT 21852 studio/CompactUiStudio.java ut.SOUTH);%000A%000A%0009%0009%0009root.add(rightPanel,%0020
+KEY 1798089403570 INSERT 21888 studio/CompactUiStudio.java BorderLayout.EAST);%000A%000A%0009%0009%0009frame.setCon
+KEY 1798089403590 INSERT 21924 studio/CompactUiStudio.java tentPane(root);%000A%0009%0009%0009syncUiFromState()
+KEY 1798089403610 INSERT 21960 studio/CompactUiStudio.java ;%000A%0009%0009%0009updateDiagnosticUi();%000A%0009%0009%0009rebuil
+KEY 1798089403630 INSERT 21996 studio/CompactUiStudio.java dDynamicControls();%000A%000A%0009%0009%0009KeyboardFocu
+KEY 1798089403650 INSERT 22032 studio/CompactUiStudio.java sManager.getCurrentKeyboardFocusMana
+KEY 1798089403670 INSERT 22068 studio/CompactUiStudio.java ger().addKeyEventDispatcher(new%0020KeyE
+KEY 1798089403690 INSERT 22104 studio/CompactUiStudio.java ventDispatcher()%0020{%000A%0009%0009%0009%0009@Override%000A%0009%0009%0009
+KEY 1798089403710 INSERT 22140 studio/CompactUiStudio.java %0009public%0020boolean%0020dispatchKeyEvent(Key
+KEY 1798089403730 INSERT 22176 studio/CompactUiStudio.java Event%0020e)%0020{%000A%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020nul
+KEY 1798089403750 INSERT 22212 studio/CompactUiStudio.java l%0020&&%0020context%0020!=%0020null%0020&&%0020!codeEditor.
+KEY 1798089403770 INSERT 22248 studio/CompactUiStudio.java widget().isFocusOwner())%0020{%000A%0009%0009%0009%0009%0009%0009if%0020
+KEY 1798089403790 INSERT 22284 studio/CompactUiStudio.java (e.getID()%0020==%0020KeyEvent.KEY_PRESSED)%0020
+KEY 1798089403810 INSERT 22320 studio/CompactUiStudio.java {%000A%0009%0009%0009%0009%0009%0009%0009context.setKeyDown(e.getKey
+KEY 1798089403830 INSERT 22356 studio/CompactUiStudio.java Code(),%0020true);%000A%0009%0009%0009%0009%0009%0009%0009activeApp.onKe
+KEY 1798089403850 INSERT 22392 studio/CompactUiStudio.java y(e.getKeyCode(),%0020true);%000A%0009%0009%0009%0009%0009%0009}%0020els
+KEY 1798089403870 INSERT 22428 studio/CompactUiStudio.java e%0020if%0020(e.getID()%0020==%0020KeyEvent.KEY_RELE
+KEY 1798089403890 INSERT 22464 studio/CompactUiStudio.java ASED)%0020{%000A%0009%0009%0009%0009%0009%0009%0009context.setKeyDown(e.
+KEY 1798089403910 INSERT 22500 studio/CompactUiStudio.java getKeyCode(),%0020false);%000A%0009%0009%0009%0009%0009%0009%0009activeA
+KEY 1798089403930 INSERT 22536 studio/CompactUiStudio.java pp.onKey(e.getKeyCode(),%0020false);%000A%0009%0009%0009
+KEY 1798089403950 INSERT 22572 studio/CompactUiStudio.java %0009%0009%0009}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009return%0020false;%000A%0009%0009%0009%0009}
+KEY 1798089403970 INSERT 22608 studio/CompactUiStudio.java %000A%0009%0009%0009});%000A%000A%0009%0009%0009appLoop%0020=%0020new%0020Timer(16,%0020
+KEY 1798089403990 INSERT 22644 studio/CompactUiStudio.java e%0020->%0020{%000A%0009%0009%0009%0009if%0020(activeApp%0020!=%0020null)%0020{%000A
+KEY 1798089404010 INSERT 22680 studio/CompactUiStudio.java %0009%0009%0009%0009%0009activeApp.step(1.0%0020/%002060.0);%000A%0009%0009%0009
+KEY 1798089404030 INSERT 22716 studio/CompactUiStudio.java %0009%0009runtimeCanvas.repaint();%000A%0009%0009%0009%0009%0009stat
+KEY 1798089404050 INSERT 22752 studio/CompactUiStudio.java usReadout.setText("HEAD="%0020+%0020checkedO
+KEY 1798089404070 INSERT 22788 studio/CompactUiStudio.java utNode.value()%0020+%0020"%0020("%0020+%0020checkoutMode
+KEY 1798089404090 INSERT 22824 studio/CompactUiStudio.java %0020+%0020")%0020|%0020"%0020+%0020activeApp.statusLine());
+KEY 1798089404110 INSERT 22860 studio/CompactUiStudio.java %000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009appLoop.start();%000A%0009%0009
+KEY 1798089404130 INSERT 22896 studio/CompactUiStudio.java %0009frame.setVisible(true);%000A%0009%0009});%000A%0009}%000A%000A%0009
+KEY 1798089404150 INSERT 22932 studio/CompactUiStudio.java private%0020void%0020promptOpenProject()%0020{%000A%0009
+KEY 1798089404170 INSERT 22968 studio/CompactUiStudio.java %0009JFileChooser%0020chooser%0020=%0020new%0020JFileCho
+KEY 1798089404190 INSERT 23004 studio/CompactUiStudio.java oser(workspaceRoot.resolve("projects
+KEY 1798089404210 INSERT 23040 studio/CompactUiStudio.java ").toFile());%000A%0009%0009chooser.setFileSelec
+KEY 1798089404230 INSERT 23076 studio/CompactUiStudio.java tionMode(JFileChooser.DIRECTORIES_ON
+KEY 1798089404250 INSERT 23112 studio/CompactUiStudio.java LY);%000A%0009%0009chooser.setDialogTitle("Open%0020
+KEY 1798089404270 INSERT 23148 studio/CompactUiStudio.java CompactUi%0020Studio%0020Project%0020Folder");%000A%0009
+KEY 1798089404290 INSERT 23184 studio/CompactUiStudio.java %0009if%0020(chooser.showOpenDialog(frame)%0020=
+KEY 1798089404310 INSERT 23220 studio/CompactUiStudio.java =%0020JFileChooser.APPROVE_OPTION)%0020{%000A%0009%0009%0009
+KEY 1798089404330 INSERT 23256 studio/CompactUiStudio.java try%0020{%000A%0009%0009%0009%0009openProject(chooser.getSel
+KEY 1798089404350 INSERT 23292 studio/CompactUiStudio.java ectedFile().toPath());%000A%0009%0009%0009%0009refreshDi
+KEY 1798089404370 INSERT 23328 studio/CompactUiStudio.java scoveredProjects();%000A%0009%0009%0009%0009syncUiFromSt
+KEY 1798089404390 INSERT 23364 studio/CompactUiStudio.java ate();%000A%0009%0009%0009%0009if%0020(frame%0020!=%0020null)%0020frame.
+KEY 1798089404410 INSERT 23400 studio/CompactUiStudio.java setTitle("CompactUi%0020Studio%0020%2014%0020"%0020+%0020pro
+KEY 1798089404430 INSERT 23436 studio/CompactUiStudio.java ject.name());%000A%0009%0009%0009}%0020catch%0020(IOExceptio
+KEY 1798089404450 INSERT 23472 studio/CompactUiStudio.java n%0020ex)%0020{%000A%0009%0009%0009%0009JOptionPane.showMessageD
+KEY 1798089404470 INSERT 23508 studio/CompactUiStudio.java ialog(frame,%0020"Could%0020not%0020open%0020project
+KEY 1798089404490 INSERT 23544 studio/CompactUiStudio.java :%0020"%0020+%0020ex.getMessage());%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A
+KEY 1798089404510 INSERT 23580 studio/CompactUiStudio.java %000A%0009private%0020void%0020promptNewProject()%0020{%000A
+KEY 1798089404530 INSERT 23616 studio/CompactUiStudio.java %0009%0009String%0020name%0020=%0020JOptionPane.showInpu
+KEY 1798089404550 INSERT 23652 studio/CompactUiStudio.java tDialog(frame,%0020"New%0020project%0020name:",%0020
+KEY 1798089404570 INSERT 23688 studio/CompactUiStudio.java "My%0020Studio%0020App");%000A%0009%0009if%0020(name%0020==%0020null
+KEY 1798089404590 INSERT 23724 studio/CompactUiStudio.java %0020||%0020name.isBlank())%0020return;%000A%0009%0009String
+KEY 1798089404610 INSERT 23760 studio/CompactUiStudio.java %0020slug%0020=%0020name.trim().toLowerCase(Loca
+KEY 1798089404630 INSERT 23796 studio/CompactUiStudio.java le.ROOT).replaceAll("[^a-z0-9]+",%0020"-
+KEY 1798089404650 INSERT 23832 studio/CompactUiStudio.java ").replaceAll("^-|-$",%0020"");%000A%0009%0009if%0020(sl
+KEY 1798089404670 INSERT 23868 studio/CompactUiStudio.java ug.isEmpty())%0020slug%0020=%0020"project-"%0020+%0020Sy
+KEY 1798089404690 INSERT 23904 studio/CompactUiStudio.java stem.currentTimeMillis();%000A%0009%0009Path%0020dir
+KEY 1798089404710 INSERT 23940 studio/CompactUiStudio.java %0020=%0020workspaceRoot.resolve("projects")
+KEY 1798089404730 INSERT 23976 studio/CompactUiStudio.java .resolve(slug);%000A%0009%0009try%0020{%000A%0009%0009%0009ProjectLo
+KEY 1798089404750 INSERT 24012 studio/CompactUiStudio.java ader.createBlankProject(dir,%0020name.tr
+KEY 1798089404770 INSERT 24048 studio/CompactUiStudio.java im());%000A%0009%0009%0009refreshDiscoveredProjects(
+KEY 1798089404790 INSERT 24084 studio/CompactUiStudio.java );%000A%0009%0009%0009openProject(dir);%000A%0009%0009%0009if%0020(frame
+KEY 1798089404810 INSERT 24120 studio/CompactUiStudio.java %0020!=%0020null)%0020frame.setTitle("CompactUi%0020
+KEY 1798089404830 INSERT 24156 studio/CompactUiStudio.java Studio%0020%2014%0020"%0020+%0020project.name());%000A%0009%0009}%0020ca
+KEY 1798089404850 INSERT 24192 studio/CompactUiStudio.java tch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009JOptionPan
+KEY 1798089404870 INSERT 24228 studio/CompactUiStudio.java e.showMessageDialog(frame,%0020"Could%0020no
+KEY 1798089404890 INSERT 24264 studio/CompactUiStudio.java t%0020create%0020project:%0020"%0020+%0020ex.getMessage(
+KEY 1798089404910 INSERT 24300 studio/CompactUiStudio.java ));%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020rebuildDyn
+KEY 1798089404930 INSERT 24336 studio/CompactUiStudio.java amicControls()%0020{%000A%0009%0009if%0020(dynamicContro
+KEY 1798089404950 INSERT 24372 studio/CompactUiStudio.java lsBar%0020==%0020null)%0020return;%000A%0009%0009dynamicCont
+KEY 1798089404970 INSERT 24408 studio/CompactUiStudio.java rolsBar.removeAll();%000A%0009%0009for%0020(UiBuilde
+KEY 1798089404990 INSERT 24444 studio/CompactUiStudio.java rModel.WidgetDef%0020w%0020:%0020uiBuilderModel.
+KEY 1798089405010 INSERT 24480 studio/CompactUiStudio.java widgets())%0020{%000A%0009%0009%0009String%0020act%0020=%0020w.actio
+KEY 1798089405030 INSERT 24516 studio/CompactUiStudio.java n.isEmpty()%0020?%0020w.id%0020:%0020w.action;%000A%0009%0009%0009sw
+KEY 1798089405050 INSERT 24552 studio/CompactUiStudio.java itch%0020(w.type)%0020{%000A%0009%0009%0009%0009case%0020BUTTON%0020->%0020{
+KEY 1798089405070 INSERT 24588 studio/CompactUiStudio.java %000A%0009%0009%0009%0009%0009JButton%0020b%0020=%0020toolBtn(w.label,%0020C
+KEY 1798089405090 INSERT 24624 studio/CompactUiStudio.java ompactUi.TEXT);%000A%0009%0009%0009%0009%0009b.addActionList
+KEY 1798089405110 INSERT 24660 studio/CompactUiStudio.java ener(e%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020n
+KEY 1798089405130 INSERT 24696 studio/CompactUiStudio.java ull)%0020activeApp.onControl(act,%0020Boolea
+KEY 1798089405150 INSERT 24732 studio/CompactUiStudio.java n.TRUE);%000A%0009%0009%0009%0009%0009});%000A%0009%0009%0009%0009%0009dynamicContro
+KEY 1798089405170 INSERT 24768 studio/CompactUiStudio.java lsBar.add(b);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020TOGGLE%0020
+KEY 1798089405190 INSERT 24804 studio/CompactUiStudio.java ->%0020{%000A%0009%0009%0009%0009%0009JToggleButton%0020tb%0020=%0020new%0020JTo
+KEY 1798089405210 INSERT 24840 studio/CompactUiStudio.java ggleButton(w.label,%0020w.value%0020>=%00200.5);
+KEY 1798089405230 INSERT 24876 studio/CompactUiStudio.java %000A%0009%0009%0009%0009%0009tb.setFont(CompactUi.font(9,%0020t
+KEY 1798089405250 INSERT 24912 studio/CompactUiStudio.java rue));%000A%0009%0009%0009%0009%0009tb.setBackground(Compact
+KEY 1798089405270 INSERT 24948 studio/CompactUiStudio.java Ui.BG_HI);%000A%0009%0009%0009%0009%0009tb.setForeground(Com
+KEY 1798089405290 INSERT 24984 studio/CompactUiStudio.java pactUi.ACCENT);%000A%0009%0009%0009%0009%0009tb.setFocusPain
+KEY 1798089405310 INSERT 25020 studio/CompactUiStudio.java ted(false);%000A%0009%0009%0009%0009%0009tb.setMargin(new%0020In
+KEY 1798089405330 INSERT 25056 studio/CompactUiStudio.java sets(1,%00205,%00201,%00205));%000A%0009%0009%0009%0009%0009tb.addAction
+KEY 1798089405350 INSERT 25092 studio/CompactUiStudio.java Listener(e%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(context%0020!=
+KEY 1798089405370 INSERT 25128 studio/CompactUiStudio.java %0020null)%0020context.setToggle(act,%0020tb.isS
+KEY 1798089405390 INSERT 25164 studio/CompactUiStudio.java elected());%000A%0009%0009%0009%0009%0009%0009if%0020(activeApp%0020!=%0020n
+KEY 1798089405410 INSERT 25200 studio/CompactUiStudio.java ull)%0020activeApp.onControl(act,%0020tb.isS
+KEY 1798089405430 INSERT 25236 studio/CompactUiStudio.java elected());%000A%0009%0009%0009%0009%0009});%000A%0009%0009%0009%0009%0009dynamicCon
+KEY 1798089405450 INSERT 25272 studio/CompactUiStudio.java trolsBar.add(tb);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009case%0020SLI
+KEY 1798089405470 INSERT 25308 studio/CompactUiStudio.java DER%0020->%0020{%000A%0009%0009%0009%0009%0009double%0020norm%0020=%0020(w.max%0020>
+KEY 1798089405490 INSERT 25344 studio/CompactUiStudio.java %0020w.min)%0020?%0020(w.value%0020-%0020w.min)%0020/%0020(w.max
+KEY 1798089405510 INSERT 25380 studio/CompactUiStudio.java %0020-%0020w.min)%0020:%00200.5;%000A%0009%0009%0009%0009%0009JSlider%0020sl%0020=%0020n
+KEY 1798089405530 INSERT 25416 studio/CompactUiStudio.java ew%0020JSlider(0,%0020100,%0020(int)%0020Math.round(
+KEY 1798089405550 INSERT 25452 studio/CompactUiStudio.java Math.max(0,%0020Math.min(1,%0020norm))%0020*%0020100
+KEY 1798089405570 INSERT 25488 studio/CompactUiStudio.java ));%000A%0009%0009%0009%0009%0009sl.setPreferredSize(new%0020Dim
+KEY 1798089405590 INSERT 25524 studio/CompactUiStudio.java ension(78,%002016));%000A%0009%0009%0009%0009%0009sl.setBackgrou
+KEY 1798089405610 INSERT 25560 studio/CompactUiStudio.java nd(CompactUi.BG);%000A%0009%0009%0009%0009%0009sl.setToolTip
+KEY 1798089405630 INSERT 25596 studio/CompactUiStudio.java Text(w.label);%000A%0009%0009%0009%0009%0009sl.addChangeList
+KEY 1798089405650 INSERT 25632 studio/CompactUiStudio.java ener(e%0020->%0020{%000A%0009%0009%0009%0009%0009%0009double%0020val%0020=%0020w.min
+KEY 1798089405670 INSERT 25668 studio/CompactUiStudio.java %0020+%0020(sl.getValue()%0020/%0020100.0)%0020*%0020(w.max%0020
+KEY 1798089405690 INSERT 25704 studio/CompactUiStudio.java -%0020w.min);%000A%0009%0009%0009%0009%0009%0009if%0020(context%0020!=%0020null)
+KEY 1798089405710 INSERT 25740 studio/CompactUiStudio.java %0020context.setSlider(act,%0020val);%000A%0009%0009%0009%0009%0009%0009
+KEY 1798089405730 INSERT 25776 studio/CompactUiStudio.java if%0020(activeApp%0020!=%0020null)%0020activeApp.onC
+KEY 1798089405750 INSERT 25812 studio/CompactUiStudio.java ontrol(act,%0020val);%000A%0009%0009%0009%0009%0009});%000A%0009%0009%0009%0009%0009dyna
+KEY 1798089405770 INSERT 25848 studio/CompactUiStudio.java micControlsBar.add(sl);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009de
+KEY 1798089405790 INSERT 25884 studio/CompactUiStudio.java fault%0020->%0020{%0020}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009dynamicContr
+KEY 1798089405810 INSERT 25920 studio/CompactUiStudio.java olsBar.revalidate();%000A%0009%0009dynamicContro
+KEY 1798089405830 INSERT 25956 studio/CompactUiStudio.java lsBar.repaint();%000A%0009}%000A%000A%0009private%0020void%0020i
+KEY 1798089405850 INSERT 25992 studio/CompactUiStudio.java nstallKeystrokeFilter()%0020{%000A%0009%0009Abstract
+KEY 1798089405870 INSERT 26028 studio/CompactUiStudio.java Document%0020doc%0020=%0020(AbstractDocument)%0020co
+KEY 1798089405890 INSERT 26064 studio/CompactUiStudio.java deEditor.widget().getDocument();%000A%0009%0009d
+KEY 1798089405910 INSERT 26100 studio/CompactUiStudio.java oc.setDocumentFilter(new%0020DocumentFil
+KEY 1798089405930 INSERT 26136 studio/CompactUiStudio.java ter()%0020{%000A%0009%0009%0009@Override%000A%0009%0009%0009public%0020void%0020
+KEY 1798089405950 INSERT 26172 studio/CompactUiStudio.java insertString(FilterBypass%0020fb,%0020int%0020of
+KEY 1798089405970 INSERT 26208 studio/CompactUiStudio.java fset,%0020String%0020string,%0020AttributeSet%0020at
+KEY 1798089405990 INSERT 26244 studio/CompactUiStudio.java tr)%0020throws%0020BadLocationException%0020{%000A%0009%0009
+KEY 1798089406010 INSERT 26280 studio/CompactUiStudio.java %0009%0009super.insertString(fb,%0020offset,%0020str
+KEY 1798089406030 INSERT 26316 studio/CompactUiStudio.java ing,%0020attr);%000A%0009%0009%0009%0009if%0020(!suppressDocEven
+KEY 1798089406050 INSERT 26352 studio/CompactUiStudio.java ts%0020&&%0020activeFile%0020!=%0020null%0020&&%0020string%0020!
+KEY 1798089406070 INSERT 26388 studio/CompactUiStudio.java =%0020null%0020&&%0020!string.isEmpty())%0020{%000A%0009%0009%0009%0009%0009
+KEY 1798089406090 INSERT 26424 studio/CompactUiStudio.java recorder.recordInsert(activeFile,%0020of
+KEY 1798089406110 INSERT 26460 studio/CompactUiStudio.java fset,%0020string);%000A%0009%0009%0009%0009%0009workingFiles.put
+KEY 1798089406130 INSERT 26496 studio/CompactUiStudio.java (activeFile,%0020codeEditor.text());%000A%0009%0009%0009
+KEY 1798089406150 INSERT 26532 studio/CompactUiStudio.java %0009%0009updateRecLabel();%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009@
+KEY 1798089406170 INSERT 26568 studio/CompactUiStudio.java Override%000A%0009%0009%0009public%0020void%0020remove(Filte
+KEY 1798089406190 INSERT 26604 studio/CompactUiStudio.java rBypass%0020fb,%0020int%0020offset,%0020int%0020length)%0020
+KEY 1798089406210 INSERT 26640 studio/CompactUiStudio.java throws%0020BadLocationException%0020{%000A%0009%0009%0009%0009St
+KEY 1798089406230 INSERT 26676 studio/CompactUiStudio.java ring%0020removed%0020=%0020(!suppressDocEvents%0020&
+KEY 1798089406250 INSERT 26712 studio/CompactUiStudio.java &%0020length%0020>%00200)%0020?%0020fb.getDocument().get
+KEY 1798089406270 INSERT 26748 studio/CompactUiStudio.java Text(offset,%0020length)%0020:%0020"";%000A%0009%0009%0009%0009super
+KEY 1798089406290 INSERT 26784 studio/CompactUiStudio.java .remove(fb,%0020offset,%0020length);%000A%0009%0009%0009%0009if%0020
+KEY 1798089406310 INSERT 26820 studio/CompactUiStudio.java (!suppressDocEvents%0020&&%0020activeFile%0020!=
+KEY 1798089406330 INSERT 26856 studio/CompactUiStudio.java %0020null%0020&&%0020!removed.isEmpty())%0020{%000A%0009%0009%0009%0009%0009
+KEY 1798089406350 INSERT 26892 studio/CompactUiStudio.java recorder.recordDelete(activeFile,%0020of
+KEY 1798089406370 INSERT 26928 studio/CompactUiStudio.java fset,%0020removed);%000A%0009%0009%0009%0009%0009workingFiles.pu
+KEY 1798089406390 INSERT 26964 studio/CompactUiStudio.java t(activeFile,%0020codeEditor.text());%000A%0009%0009
+KEY 1798089406410 INSERT 27000 studio/CompactUiStudio.java %0009%0009%0009updateRecLabel();%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%000A%0009%0009%0009
+KEY 1798089406430 INSERT 27036 studio/CompactUiStudio.java @Override%000A%0009%0009%0009public%0020void%0020replace(Fil
+KEY 1798089406450 INSERT 27072 studio/CompactUiStudio.java terBypass%0020fb,%0020int%0020offset,%0020int%0020length
+KEY 1798089406470 INSERT 27108 studio/CompactUiStudio.java ,%0020String%0020text,%0020AttributeSet%0020attrs)%0020t
+KEY 1798089406490 INSERT 27144 studio/CompactUiStudio.java hrows%0020BadLocationException%0020{%000A%0009%0009%0009%0009Str
+KEY 1798089406510 INSERT 27180 studio/CompactUiStudio.java ing%0020removed%0020=%0020(!suppressDocEvents%0020&&
+KEY 1798089406530 INSERT 27216 studio/CompactUiStudio.java %0020length%0020>%00200)%0020?%0020fb.getDocument().getT
+KEY 1798089406550 INSERT 27252 studio/CompactUiStudio.java ext(offset,%0020length)%0020:%0020"";%000A%0009%0009%0009%0009super.
+KEY 1798089406570 INSERT 27288 studio/CompactUiStudio.java replace(fb,%0020offset,%0020length,%0020text,%0020at
+KEY 1798089406590 INSERT 27324 studio/CompactUiStudio.java trs);%000A%0009%0009%0009%0009if%0020(!suppressDocEvents%0020&&%0020
+KEY 1798089406610 INSERT 27360 studio/CompactUiStudio.java activeFile%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009if%0020(!remo
+KEY 1798089406630 INSERT 27396 studio/CompactUiStudio.java ved.isEmpty())%0020recorder.recordDelete
+KEY 1798089406650 INSERT 27432 studio/CompactUiStudio.java (activeFile,%0020offset,%0020removed);%000A%0009%0009%0009%0009%0009
+KEY 1798089406670 INSERT 27468 studio/CompactUiStudio.java if%0020(text%0020!=%0020null%0020&&%0020!text.isEmpty())
+KEY 1798089406690 INSERT 27504 studio/CompactUiStudio.java %0020recorder.recordInsert(activeFile,%0020o
+KEY 1798089406710 INSERT 27540 studio/CompactUiStudio.java ffset,%0020text);%000A%0009%0009%0009%0009%0009workingFiles.put(
+KEY 1798089406730 INSERT 27576 studio/CompactUiStudio.java activeFile,%0020codeEditor.text());%000A%0009%0009%0009%0009
+KEY 1798089406750 INSERT 27612 studio/CompactUiStudio.java %0009updateRecLabel();%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009});%000A
+KEY 1798089406770 INSERT 27648 studio/CompactUiStudio.java %0009}%000A%000A%0009private%0020void%0020saveActiveEditorTo
+KEY 1798089406790 INSERT 27684 studio/CompactUiStudio.java Map()%0020{%000A%0009%0009if%0020(codeEditor%0020!=%0020null%0020&&%0020
+KEY 1798089406810 INSERT 27720 studio/CompactUiStudio.java activeFile%0020!=%0020null)%0020{%000A%0009%0009%0009workingFile
+KEY 1798089406830 INSERT 27756 studio/CompactUiStudio.java s.put(activeFile,%0020codeEditor.text())
+KEY 1798089406850 INSERT 27792 studio/CompactUiStudio.java ;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020openFile(Str
+KEY 1798089406870 INSERT 27828 studio/CompactUiStudio.java ing%0020fileName)%0020{%000A%0009%0009saveActiveEditorTo
+KEY 1798089406890 INSERT 27864 studio/CompactUiStudio.java Map();%000A%0009%0009activeFile%0020=%0020fileName;%000A%0009%0009if
+KEY 1798089406910 INSERT 27900 studio/CompactUiStudio.java %0020(codeEditor%0020!=%0020null)%0020{%000A%0009%0009%0009suppressD
+KEY 1798089406930 INSERT 27936 studio/CompactUiStudio.java ocEvents%0020=%0020true;%000A%0009%0009%0009codeEditor.text(
+KEY 1798089406950 INSERT 27972 studio/CompactUiStudio.java workingFiles.getOrDefault(fileName,%0020
+KEY 1798089406970 INSERT 28008 studio/CompactUiStudio.java ""));%000A%0009%0009%0009suppressDocEvents%0020=%0020false;%000A
+KEY 1798089406990 INSERT 28044 studio/CompactUiStudio.java %0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020syncUiFromStat
+KEY 1798089407010 INSERT 28080 studio/CompactUiStudio.java e()%0020{%000A%0009%0009if%0020(projectTree%0020!=%0020null)%0020{%000A%0009
+KEY 1798089407030 INSERT 28116 studio/CompactUiStudio.java %0009%0009CompactUi.TreeNode<Path>%0020rootNode%0020
+KEY 1798089407050 INSERT 28152 studio/CompactUiStudio.java =%0020CompactUi.node("workspace/",%0020null)
+KEY 1798089407070 INSERT 28188 studio/CompactUiStudio.java ;%000A%0009%0009%0009for%0020(Path%0020p%0020:%0020discoveredProject
+KEY 1798089407090 INSERT 28224 studio/CompactUiStudio.java s)%0020{%000A%0009%0009%0009%0009String%0020label%0020=%0020p.equals(wor
+KEY 1798089407110 INSERT 28260 studio/CompactUiStudio.java kspaceRoot)%0020?%0020".%0020(Studio%0020IDE)"%0020:%0020"pr
+KEY 1798089407130 INSERT 28296 studio/CompactUiStudio.java ojects/"%0020+%0020p.getFileName();%000A%0009%0009%0009%0009root
+KEY 1798089407150 INSERT 28332 studio/CompactUiStudio.java Node.add(CompactUi.node(label,%0020p));%000A
+KEY 1798089407170 INSERT 28368 studio/CompactUiStudio.java %0009%0009%0009}%000A%0009%0009%0009projectTree.roots(List.of(ro
+KEY 1798089407190 INSERT 28404 studio/CompactUiStudio.java otNode)).expandAll().highlightValue(
+KEY 1798089407210 INSERT 28440 studio/CompactUiStudio.java project.dir());%000A%0009%0009}%000A%0009%0009if%0020(fileTree%0020!
+KEY 1798089407230 INSERT 28476 studio/CompactUiStudio.java =%0020null)%0020{%000A%0009%0009%0009List<String>%0020files%0020=%0020ne
+KEY 1798089407250 INSERT 28512 studio/CompactUiStudio.java w%0020ArrayList<>(new%0020TreeSet<>(workingF
+KEY 1798089407270 INSERT 28548 studio/CompactUiStudio.java iles.keySet()));%000A%0009%0009%0009CompactUi.TreeNo
+KEY 1798089407290 INSERT 28584 studio/CompactUiStudio.java de<String>%0020rootNode%0020=%0020CompactUi.node
+KEY 1798089407310 INSERT 28620 studio/CompactUiStudio.java (project.dir().getFileName()%0020+%0020"/src
+KEY 1798089407330 INSERT 28656 studio/CompactUiStudio.java /",%0020null);%000A%0009%0009%0009Map<String,%0020CompactUi.
+KEY 1798089407350 INSERT 28692 studio/CompactUiStudio.java TreeNode<String>>%0020dirs%0020=%0020new%0020LinkedH
+KEY 1798089407370 INSERT 28728 studio/CompactUiStudio.java ashMap<>();%000A%0009%0009%0009for%0020(String%0020f%0020:%0020files
+KEY 1798089407390 INSERT 28764 studio/CompactUiStudio.java )%0020{%000A%0009%0009%0009%0009String[]%0020parts%0020=%0020f.split("/"
+KEY 1798089407410 INSERT 28800 studio/CompactUiStudio.java );%000A%0009%0009%0009%0009CompactUi.TreeNode<String>%0020pa
+KEY 1798089407430 INSERT 28836 studio/CompactUiStudio.java rent%0020=%0020rootNode;%000A%0009%0009%0009%0009StringBuilder%0020d
+KEY 1798089407450 INSERT 28872 studio/CompactUiStudio.java irKey%0020=%0020new%0020StringBuilder();%000A%0009%0009%0009%0009for
+KEY 1798089407470 INSERT 28908 studio/CompactUiStudio.java %0020(int%0020i%0020=%00200;%0020i%0020<%0020parts.length%0020-%00201;%0020i
+KEY 1798089407490 INSERT 28944 studio/CompactUiStudio.java ++)%0020{%000A%0009%0009%0009%0009%0009if%0020(dirKey.length()%0020>%00200)%0020
+KEY 1798089407510 INSERT 28980 studio/CompactUiStudio.java dirKey.append('/');%000A%0009%0009%0009%0009%0009dirKey.appe
+KEY 1798089407530 INSERT 29016 studio/CompactUiStudio.java nd(parts[i]);%000A%0009%0009%0009%0009%0009String%0020key%0020=%0020dirK
+KEY 1798089407550 INSERT 29052 studio/CompactUiStudio.java ey.toString();%000A%0009%0009%0009%0009%0009CompactUi.TreeNo
+KEY 1798089407570 INSERT 29088 studio/CompactUiStudio.java de<String>%0020dirNode%0020=%0020dirs.get(key);%000A
+KEY 1798089407590 INSERT 29124 studio/CompactUiStudio.java %0009%0009%0009%0009%0009if%0020(dirNode%0020==%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009di
+KEY 1798089407610 INSERT 29160 studio/CompactUiStudio.java rNode%0020=%0020CompactUi.node(parts[i]%0020+%0020"/
+KEY 1798089407630 INSERT 29196 studio/CompactUiStudio.java ",%0020null);%000A%0009%0009%0009%0009%0009%0009parent.add(dirNode);
+KEY 1798089407650 INSERT 29232 studio/CompactUiStudio.java %000A%0009%0009%0009%0009%0009%0009dirs.put(key,%0020dirNode);%000A%0009%0009%0009%0009%0009
+KEY 1798089407670 INSERT 29268 studio/CompactUiStudio.java }%000A%0009%0009%0009%0009%0009parent%0020=%0020dirNode;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009p
+KEY 1798089407690 INSERT 29304 studio/CompactUiStudio.java arent.add(CompactUi.node(parts[parts
+KEY 1798089407710 INSERT 29340 studio/CompactUiStudio.java .length%0020-%00201],%0020f));%000A%0009%0009%0009}%000A%0009%0009%0009fileTree.
+KEY 1798089407730 INSERT 29376 studio/CompactUiStudio.java roots(List.of(rootNode)).expandAll()
+KEY 1798089407750 INSERT 29412 studio/CompactUiStudio.java .highlightValue(activeFile
+COMMIT_END

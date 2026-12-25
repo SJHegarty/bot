@@ -1,0 +1,417 @@
+FORMAT 1
+FEATURE n5
+NAME feature/visualizer
+DESC Add%0020phosphor%0020spectrum%0020analyzer%0020&%0020oscilloscope
+BASE n4
+COMMIT_BEGIN c-n5 1798095840000 the-moon Add%0020phosphor%0020spectrum%0020analyzer%0020&%0020oscilloscope
+PATCH_BEGIN Visualizer.java
+HUNK_BEGIN 0 0 0 70
+AD package%0020project;
+AD ~
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Graphics2D;
+AD ~
+AD /**
+AD %0020*%0020Phosphor%0020spectrum%0020analyzer%0020with%0020falling%0020peak-hold%0020dots%0020+%0020oscilloscope%0020waveform%0020mode.
+AD %0020*/
+AD public%0020final%0020class%0020Visualizer%0020{
+AD %0009private%0020static%0020final%0020int%0020BARS%0020=%002024;
+AD %0009private%0020final%0020double[]%0020levels%0020=%0020new%0020double[BARS];
+AD %0009private%0020final%0020double[]%0020peaks%0020=%0020new%0020double[BARS];
+AD %0009private%0020boolean%0020spectrumMode%0020=%0020true;
+AD ~
+AD %0009public%0020void%0020setSpectrumMode(boolean%0020spectrum)%0020{%0020this.spectrumMode%0020=%0020spectrum;%0020}
+AD %0009public%0020boolean%0020isSpectrumMode()%0020{%0020return%0020spectrumMode;%0020}
+AD ~
+AD %0009public%0020void%0020update(double[]%0020pcm,%0020double%0020dt)%0020{
+AD %0009%0009int%0020n%0020=%0020pcm.length;
+AD %0009%0009for%0020(int%0020b%0020=%00200;%0020b%0020<%0020BARS;%0020b++)%0020{
+AD %0009%0009%0009double%0020re%0020=%00200,%0020im%0020=%00200;
+AD %0009%0009%0009int%0020k%0020=%0020b%0020+%00201;
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020n;%0020i%0020+=%00202)%0020{
+AD %0009%0009%0009%0009double%0020ang%0020=%00202.0%0020*%0020Math.PI%0020*%0020k%0020*%0020i%0020/%0020n;
+AD %0009%0009%0009%0009re%0020+=%0020pcm[i]%0020*%0020Math.cos(ang);
+AD %0009%0009%0009%0009im%0020-=%0020pcm[i]%0020*%0020Math.sin(ang);
+AD %0009%0009%0009}
+AD %0009%0009%0009double%0020mag%0020=%0020Math.min(1.0,%0020Math.hypot(re,%0020im)%0020/%002024.0);
+AD %0009%0009%0009levels[b]%0020=%0020Math.max(mag,%0020levels[b]%0020-%0020dt%0020*%00202.2);
+AD %0009%0009%0009if%0020(levels[b]%0020>%0020peaks[b])%0020peaks[b]%0020=%0020levels[b];
+AD %0009%0009%0009else%0020peaks[b]%0020=%0020Math.max(0.0,%0020peaks[b]%0020-%0020dt%0020*%00200.55);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020x,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020double[]%0020pcm)%0020{
+AD %0009%0009g.setColor(new%0020Color(0x050906));
+AD %0009%0009g.fillRect(x,%0020y,%0020w,%0020h);
+AD %0009%0009g.setColor(new%0020Color(0x0E1F13));
+AD %0009%0009for%0020(int%0020gy%0020=%0020y%0020+%002012;%0020gy%0020<%0020y%0020+%0020h;%0020gy%0020+=%002012)%0020g.drawLine(x,%0020gy,%0020x%0020+%0020w,%0020gy);
+AD ~
+AD %0009%0009if%0020(spectrumMode)%0020{
+AD %0009%0009%0009int%0020gap%0020=%00202;
+AD %0009%0009%0009int%0020bw%0020=%0020Math.max(4,%0020(w%0020-%0020(BARS%0020+%00201)%0020*%0020gap)%0020/%0020BARS);
+AD %0009%0009%0009for%0020(int%0020b%0020=%00200;%0020b%0020<%0020BARS;%0020b++)%0020{
+AD %0009%0009%0009%0009int%0020bx%0020=%0020x%0020+%0020gap%0020+%0020b%0020*%0020(bw%0020+%0020gap);
+AD %0009%0009%0009%0009int%0020barH%0020=%0020(int)%0020Math.round(levels[b]%0020*%0020(h%0020-%002010));
+AD %0009%0009%0009%0009for%0020(int%0020sy%0020=%00200;%0020sy%0020<%0020barH;%0020sy%0020+=%00204)%0020{
+AD %0009%0009%0009%0009%0009double%0020frac%0020=%0020sy%0020/%0020(double)%0020Math.max(1,%0020h%0020-%002010);
+AD %0009%0009%0009%0009%0009Color%0020col%0020=%0020frac%0020>%00200.78%0020?%0020new%0020Color(0xFF4242)%0020:%0020(frac%0020>%00200.50%0020?%0020new%0020Color(0xF2C230)%0020:%0020new%0020Color(0x21E65F));
+AD %0009%0009%0009%0009%0009g.setColor(col);
+AD %0009%0009%0009%0009%0009g.fillRect(bx,%0020y%0020+%0020h%0020-%00204%0020-%0020sy,%0020bw,%00203);
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009int%0020py%0020=%0020y%0020+%0020h%0020-%00205%0020-%0020(int)%0020Math.round(peaks[b]%0020*%0020(h%0020-%002010));
+AD %0009%0009%0009%0009g.setColor(new%0020Color(0xD6FFE0));
+AD %0009%0009%0009%0009g.fillRect(bx,%0020py,%0020bw,%00202);
+AD %0009%0009%0009}
+AD %0009%0009}%0020else%0020{
+AD %0009%0009%0009g.setColor(new%0020Color(0x21E65F));
+AD %0009%0009%0009int%0020mid%0020=%0020y%0020+%0020h%0020/%00202;
+AD %0009%0009%0009int%0020prevX%0020=%0020x,%0020prevY%0020=%0020mid;
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020pcm.length;%0020i++)%0020{
+AD %0009%0009%0009%0009int%0020px%0020=%0020x%0020+%0020(i%0020*%0020w)%0020/%0020pcm.length;
+AD %0009%0009%0009%0009int%0020py%0020=%0020mid%0020-%0020(int)%0020Math.round(pcm[i]%0020*%0020(h%0020*%00200.42));
+AD %0009%0009%0009%0009if%0020(i%0020>%00200)%0020g.drawLine(prevX,%0020prevY,%0020px,%0020py);
+AD %0009%0009%0009%0009prevX%0020=%0020px;%0020prevY%0020=%0020py;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN WinampApp.java
+HUNK_BEGIN 1 15 1 116
+CB package%0020project;
+RM import%0020studio.*;
+RM import%0020java.awt.*;
+RM public%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{
+RM %0009private%0020SynthAudio%0020audio;%0020private%0020Playlist%0020playlist;%0020private%0020int%0020ticks;
+RM %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{
+RM %0009%0009audio%0020=%0020new%0020SynthAudio();%0020playlist%0020=%0020new%0020Playlist();
+RM %0009%0009audio.selectTrack(0,%0020playlist.current().durationSec());%0020ticks%0020=%00200;
+RM %0009}
+RM %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020audio.step(dt);%0020}
+RM %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+RM %0009%0009g.setColor(new%0020Color(0x0A0E12));%0020g.fillRect(0,%00200,%0020w,%0020h);
+RM %0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+RM %0009%0009g.drawString(playlist.current().display(playlist.index()),%002012,%002026);
+RM %0009}
+RM %0009@Override%0020public%0020String%0020selfCheck()%0020{
+AD ~
+AD import%0020studio.StudioApp;
+AD import%0020studio.StudioContext;
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Font;
+AD import%0020java.awt.GradientPaint;
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.util.List;
+AD ~
+AD public%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{
+AD %0009private%0020StudioContext%0020ctx;
+AD %0009private%0020SynthAudio%0020audio;
+AD %0009private%0020Playlist%0020playlist;
+AD %0009private%0020Visualizer%0020visualizer;
+AD %0009private%0020int%0020ticks%0020=%00200;
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020init(StudioContext%0020ctx)%0020{
+AD %0009%0009this.ctx%0020=%0020ctx;
+AD %0009%0009this.audio%0020=%0020new%0020SynthAudio();
+AD %0009%0009this.playlist%0020=%0020new%0020Playlist();
+AD %0009%0009this.visualizer%0020=%0020new%0020Visualizer();
+AD %0009%0009this.audio.selectTrack(0,%0020playlist.current().durationSec());
+AD %0009%0009this.ticks%0020=%00200;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020onControl(String%0020id,%0020Object%0020value)%0020{
+AD %0009%0009switch%0020(id)%0020{
+AD %0009%0009%0009case%0020"play"%0020->%0020audio.play();
+AD %0009%0009%0009case%0020"pause"%0020->%0020audio.pause();
+AD %0009%0009%0009case%0020"stop"%0020->%0020audio.stop();
+AD %0009%0009%0009case%0020"next"%0020->%0020{%0020Playlist.Track%0020t%0020=%0020playlist.next();%0020audio.selectTrack(playlist.index(),%0020t.durationSec());%0020audio.play();%0020}
+AD %0009%0009%0009case%0020"prev"%0020->%0020{%0020Playlist.Track%0020t%0020=%0020playlist.prev();%0020audio.selectTrack(playlist.index(),%0020t.durationSec());%0020audio.play();%0020}
+AD %0009%0009%0009case%0020"seek"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.seekNormalized(n.doubleValue());%0020}
+AD %0009%0009%0009case%0020"volume"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setVolume(n.doubleValue());%0020}
+AD %0009%0009%0009case%0020"eqBass"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setEqBass(n.doubleValue());%0020}
+AD %0009%0009%0009case%0020"mode"%0020->%0020visualizer.setSpectrumMode(Boolean.TRUE.equals(value));
+AD %0009%0009%0009default%0020->%0020{%0020}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020step(double%0020dt)%0020{
+AD %0009%0009ticks++;
+AD %0009%0009audio.step(dt);
+AD %0009%0009visualizer.update(audio.pcmFrame(),%0020dt);
+AD %0009%0009if%0020(ctx%0020!=%0020null)%0020{
+AD %0009%0009%0009ctx.setReadout("lcd_time",%0020formatTime(audio.positionSec()));
+AD %0009%0009%0009ctx.setReadout("lcd_track",%0020playlist.current().display(playlist.index()));
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009g.setPaint(new%0020GradientPaint(0,%00200,%0020new%0020Color(0x2B3038),%00200,%0020h,%0020new%0020Color(0x181B21)));
+AD %0009%0009g.fillRect(0,%00200,%0020w,%0020h);
+AD ~
+AD %0009%0009//%0020Top%0020LCD%0020deck%0020bar
+AD %0009%0009g.setColor(new%0020Color(0x050906));
+AD %0009%0009g.fillRect(8,%00208,%0020w%0020-%002016,%002036);
+AD %0009%0009g.setColor(new%0020Color(0x4F5866));
+AD %0009%0009g.drawRect(8,%00208,%0020w%0020-%002016,%002036);
+AD ~
+AD %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002016));
+AD %0009%0009g.setColor(new%0020Color(0x21E65F));
+AD %0009%0009g.drawString(formatTime(audio.positionSec()),%002016,%002031);
+AD ~
+AD %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+AD %0009%0009g.drawString(playlist.current().display(playlist.index()),%002088,%002022);
+AD %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));
+AD %0009%0009g.setColor(new%0020Color(0xF2C230));
+AD %0009%0009g.drawString((audio.isPlaying()%0020?%0020"PLAYING"%0020:%0020"PAUSED")
+AD %0009%0009%0009%0009+%0020"%0020%0020VOL:"%0020+%0020(int)%0020Math.round(audio.volume()%0020*%0020100)%0020+%0020"%0025%0020%0020"
+AD %0009%0009%0009%0009+%0020(visualizer.isSpectrumMode()%0020?%0020"SPECTRUM"%0020:%0020"SCOPE"),%002088,%002037);
+AD ~
+AD %0009%0009//%0020Live%0020Visualizer
+AD %0009%0009int%0020vizY%0020=%002052;
+AD %0009%0009int%0020vizH%0020=%0020Math.max(80,%0020h%0020-%0020140);
+AD %0009%0009visualizer.render(g,%00208,%0020vizY,%0020w%0020-%002016,%0020vizH,%0020audio.pcmFrame());
+AD %0009%0009g.setColor(new%0020Color(0x4F5866));
+AD %0009%0009g.drawRect(8,%0020vizY,%0020w%0020-%002016,%0020vizH);
+AD ~
+AD %0009%0009//%0020Playlist%0020box
+AD %0009%0009int%0020plY%0020=%0020vizY%0020+%0020vizH%0020+%00208;
+AD %0009%0009int%0020plH%0020=%0020h%0020-%0020plY%0020-%00208;
+AD %0009%0009g.setColor(new%0020Color(0x060A08));
+AD %0009%0009g.fillRect(8,%0020plY,%0020w%0020-%002016,%0020plH);
+AD %0009%0009g.setColor(new%0020Color(0x4F5866));
+AD %0009%0009g.drawRect(8,%0020plY,%0020w%0020-%002016,%0020plH);
+AD %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));
+AD %0009%0009List<Playlist.Track>%0020all%0020=%0020playlist.all();
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020all.size();%0020i++)%0020{
+AD %0009%0009%0009boolean%0020cur%0020=%0020i%0020==%0020playlist.index();
+AD %0009%0009%0009if%0020(cur)%0020{
+AD %0009%0009%0009%0009g.setColor(new%0020Color(0x1D3B66));
+AD %0009%0009%0009%0009g.fillRect(10,%0020plY%0020+%00204%0020+%0020i%0020*%002018,%0020w%0020-%002020,%002016);
+AD %0009%0009%0009}
+AD %0009%0009%0009g.setColor(cur%0020?%0020new%0020Color(0x21E65F)%0020:%0020new%0020Color(0x9BA6B2));
+AD %0009%0009%0009g.drawString(all.get(i).display(i),%002016,%0020plY%0020+%002016%0020+%0020i%0020*%002018);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020static%0020String%0020formatTime(double%0020sec)%0020{
+AD %0009%0009int%0020s%0020=%0020Math.max(0,%0020(int)%0020Math.floor(sec));
+AD %0009%0009return%0020String.format("%002502d:%002502d",%0020s%0020/%002060,%0020s%0020%0025%002060);
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020String%0020statusLine()%0020{
+AD %0009%0009return%0020playlist.current().title()%0020+%0020"%0020|%0020"%0020+%0020formatTime(audio.positionSec())
+AD %0009%0009%0009%0009+%0020"%0020|%0020VOL%0020"%0020+%0020(int)%0020Math.round(audio.volume()%0020*%0020100)%0020+%0020"%0025";
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020String%0020selfCheck()%0020{
+CA %0009%0009SynthAudio%0020t%0020=%0020new%0020SynthAudio();%0020t.seekNormalized(1.5);
+CA %0009%0009return%0020t.positionSec()%0020>%0020t.durationSec()%0020?%0020"SEEK_BUG:%0020seekNormalized(1.5)%0020exceeded%0020durationSec"%0020:%0020null;
+HUNK_END
+HUNK_BEGIN 19 1 120 10
+CB %0009%0009return%0020t.positionSec()%0020>%0020t.durationSec()%0020?%0020"SEEK_BUG:%0020seekNormalized(1.5)%0020exceeded%0020durationSec"%0020:%0020null;
+CB %0009}
+RM %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+AD ~
+AD %0009@Override
+AD %0009public%0020double%0020metric(String%0020key)%0020{
+AD %0009%0009return%0020switch%0020(key)%0020{
+AD %0009%0009%0009case%0020"ticks"%0020->%0020ticks;
+AD %0009%0009%0009case%0020"volume"%0020->%0020audio.volume();
+AD %0009%0009%0009case%0020"track"%0020->%0020playlist.index();
+AD %0009%0009%0009default%0020->%0020Double.NaN;
+AD %0009%0009};
+AD %0009}
+CA }
+CA ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 Visualizer.java package%0020project;%000A%000Aimport%0020java.awt.Co
+KEY 40 INSERT 36 Visualizer.java lor;%000Aimport%0020java.awt.Graphics2D;%000A%000A/*
+KEY 60 INSERT 72 Visualizer.java *%000A%0020*%0020Phosphor%0020spectrum%0020analyzer%0020with
+KEY 80 INSERT 108 Visualizer.java %0020falling%0020peak-hold%0020dots%0020+%0020oscillosco
+KEY 100 INSERT 144 Visualizer.java pe%0020waveform%0020mode.%000A%0020*/%000Apublic%0020final%0020c
+KEY 120 INSERT 180 Visualizer.java lass%0020Visualizer%0020{%000A%0009private%0020static%0020fi
+KEY 140 INSERT 216 Visualizer.java nal%0020int%0020BARS%0020=%002024;%000A%0009private%0020final%0020do
+KEY 160 INSERT 252 Visualizer.java uble[]%0020levels%0020=%0020new%0020double[BARS];%000A%0009p
+KEY 180 INSERT 288 Visualizer.java rivate%0020final%0020double[]%0020peaks%0020=%0020new%0020do
+KEY 200 INSERT 324 Visualizer.java uble[BARS];%000A%0009private%0020boolean%0020spectru
+KEY 220 INSERT 360 Visualizer.java mMode%0020=%0020true;%000A%000A%0009public%0020void%0020setSpect
+KEY 240 INSERT 396 Visualizer.java rumMode(boolean%0020spectrum)%0020{%0020this.spe
+KEY 260 INSERT 432 Visualizer.java ctrumMode%0020=%0020spectrum;%0020}%000A%0009public%0020bool
+KEY 280 INSERT 468 Visualizer.java ean%0020isSpectrumMode()%0020{%0020return%0020spectr
+KEY 300 INSERT 504 Visualizer.java umMode;%0020}%000A%000A%0009public%0020void%0020update(doubl
+KEY 320 INSERT 540 Visualizer.java e[]%0020pcm,%0020double%0020dt)%0020{%000A%0009%0009int%0020n%0020=%0020pcm.
+KEY 340 INSERT 576 Visualizer.java length;%000A%0009%0009for%0020(int%0020b%0020=%00200;%0020b%0020<%0020BARS;%0020
+KEY 360 INSERT 612 Visualizer.java b++)%0020{%000A%0009%0009%0009double%0020re%0020=%00200,%0020im%0020=%00200;%000A%0009%0009%0009
+KEY 380 INSERT 648 Visualizer.java int%0020k%0020=%0020b%0020+%00201;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020
+KEY 400 INSERT 684 Visualizer.java <%0020n;%0020i%0020+=%00202)%0020{%000A%0009%0009%0009%0009double%0020ang%0020=%00202.0%0020
+KEY 420 INSERT 720 Visualizer.java *%0020Math.PI%0020*%0020k%0020*%0020i%0020/%0020n;%000A%0009%0009%0009%0009re%0020+=%0020pcm
+KEY 440 INSERT 756 Visualizer.java [i]%0020*%0020Math.cos(ang);%000A%0009%0009%0009%0009im%0020-=%0020pcm[i
+KEY 460 INSERT 792 Visualizer.java ]%0020*%0020Math.sin(ang);%000A%0009%0009%0009}%000A%0009%0009%0009double%0020ma
+KEY 480 INSERT 828 Visualizer.java g%0020=%0020Math.min(1.0,%0020Math.hypot(re,%0020im)
+KEY 500 INSERT 864 Visualizer.java %0020/%002024.0);%000A%0009%0009%0009levels[b]%0020=%0020Math.max(ma
+KEY 520 INSERT 900 Visualizer.java g,%0020levels[b]%0020-%0020dt%0020*%00202.2);%000A%0009%0009%0009if%0020(lev
+KEY 540 INSERT 936 Visualizer.java els[b]%0020>%0020peaks[b])%0020peaks[b]%0020=%0020levels
+KEY 560 INSERT 972 Visualizer.java [b];%000A%0009%0009%0009else%0020peaks[b]%0020=%0020Math.max(0.0
+KEY 580 INSERT 1008 Visualizer.java ,%0020peaks[b]%0020-%0020dt%0020*%00200.55);%000A%0009%0009}%000A%0009}%000A%000A%0009pu
+KEY 600 INSERT 1044 Visualizer.java blic%0020void%0020render(Graphics2D%0020g,%0020int%0020x
+KEY 620 INSERT 1080 Visualizer.java ,%0020int%0020y,%0020int%0020w,%0020int%0020h,%0020double[]%0020pcm)
+KEY 640 INSERT 1116 Visualizer.java %0020{%000A%0009%0009g.setColor(new%0020Color(0x050906))
+KEY 660 INSERT 1152 Visualizer.java ;%000A%0009%0009g.fillRect(x,%0020y,%0020w,%0020h);%000A%0009%0009g.setC
+KEY 680 INSERT 1188 Visualizer.java olor(new%0020Color(0x0E1F13));%000A%0009%0009for%0020(in
+KEY 700 INSERT 1224 Visualizer.java t%0020gy%0020=%0020y%0020+%002012;%0020gy%0020<%0020y%0020+%0020h;%0020gy%0020+=%002012)
+KEY 720 INSERT 1260 Visualizer.java %0020g.drawLine(x,%0020gy,%0020x%0020+%0020w,%0020gy);%000A%000A%0009%0009if
+KEY 740 INSERT 1296 Visualizer.java %0020(spectrumMode)%0020{%000A%0009%0009%0009int%0020gap%0020=%00202;%000A%0009%0009
+KEY 760 INSERT 1332 Visualizer.java %0009int%0020bw%0020=%0020Math.max(4,%0020(w%0020-%0020(BARS%0020+%00201
+KEY 780 INSERT 1368 Visualizer.java )%0020*%0020gap)%0020/%0020BARS);%000A%0009%0009%0009for%0020(int%0020b%0020=%00200;
+KEY 800 INSERT 1404 Visualizer.java %0020b%0020<%0020BARS;%0020b++)%0020{%000A%0009%0009%0009%0009int%0020bx%0020=%0020x%0020+%0020g
+KEY 820 INSERT 1440 Visualizer.java ap%0020+%0020b%0020*%0020(bw%0020+%0020gap);%000A%0009%0009%0009%0009int%0020barH%0020=%0020
+KEY 840 INSERT 1476 Visualizer.java (int)%0020Math.round(levels[b]%0020*%0020(h%0020-%002010
+KEY 860 INSERT 1512 Visualizer.java ));%000A%0009%0009%0009%0009for%0020(int%0020sy%0020=%00200;%0020sy%0020<%0020barH;%0020
+KEY 880 INSERT 1548 Visualizer.java sy%0020+=%00204)%0020{%000A%0009%0009%0009%0009%0009double%0020frac%0020=%0020sy%0020/%0020(
+KEY 900 INSERT 1584 Visualizer.java double)%0020Math.max(1,%0020h%0020-%002010);%000A%0009%0009%0009%0009%0009Co
+KEY 920 INSERT 1620 Visualizer.java lor%0020col%0020=%0020frac%0020>%00200.78%0020?%0020new%0020Color(0x
+KEY 940 INSERT 1656 Visualizer.java FF4242)%0020:%0020(frac%0020>%00200.50%0020?%0020new%0020Color(0
+KEY 960 INSERT 1692 Visualizer.java xF2C230)%0020:%0020new%0020Color(0x21E65F));%000A%0009%0009%0009
+KEY 980 INSERT 1728 Visualizer.java %0009%0009g.setColor(col);%000A%0009%0009%0009%0009%0009g.fillRect(b
+KEY 1000 INSERT 1764 Visualizer.java x,%0020y%0020+%0020h%0020-%00204%0020-%0020sy,%0020bw,%00203);%000A%0009%0009%0009%0009}%000A%0009%0009%0009
+KEY 1020 INSERT 1800 Visualizer.java %0009int%0020py%0020=%0020y%0020+%0020h%0020-%00205%0020-%0020(int)%0020Math.rou
+KEY 1040 INSERT 1836 Visualizer.java nd(peaks[b]%0020*%0020(h%0020-%002010));%000A%0009%0009%0009%0009g.setCo
+KEY 1060 INSERT 1872 Visualizer.java lor(new%0020Color(0xD6FFE0));%000A%0009%0009%0009%0009g.fill
+KEY 1080 INSERT 1908 Visualizer.java Rect(bx,%0020py,%0020bw,%00202);%000A%0009%0009%0009}%000A%0009%0009}%0020else%0020{
+KEY 1100 INSERT 1944 Visualizer.java %000A%0009%0009%0009g.setColor(new%0020Color(0x21E65F));
+KEY 1120 INSERT 1980 Visualizer.java %000A%0009%0009%0009int%0020mid%0020=%0020y%0020+%0020h%0020/%00202;%000A%0009%0009%0009int%0020prev
+KEY 1140 INSERT 2016 Visualizer.java X%0020=%0020x,%0020prevY%0020=%0020mid;%000A%0009%0009%0009for%0020(int%0020i%0020=%0020
+KEY 1160 INSERT 2052 Visualizer.java 0;%0020i%0020<%0020pcm.length;%0020i++)%0020{%000A%0009%0009%0009%0009int%0020px
+KEY 1180 INSERT 2088 Visualizer.java %0020=%0020x%0020+%0020(i%0020*%0020w)%0020/%0020pcm.length;%000A%0009%0009%0009%0009int
+KEY 1200 INSERT 2124 Visualizer.java %0020py%0020=%0020mid%0020-%0020(int)%0020Math.round(pcm[i]%0020
+KEY 1220 INSERT 2160 Visualizer.java *%0020(h%0020*%00200.42));%000A%0009%0009%0009%0009if%0020(i%0020>%00200)%0020g.draw
+KEY 1240 INSERT 2196 Visualizer.java Line(prevX,%0020prevY,%0020px,%0020py);%000A%0009%0009%0009%0009prev
+KEY 1260 INSERT 2232 Visualizer.java X%0020=%0020px;%0020prevY%0020=%0020py;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A}%000A
+KEY 1290 DELETE 17 WinampApp.java import%0020studio.*;%000Aimport%0020java.awt.*;%000Apublic%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{%000A%0009private%0020SynthAudio%0020audio;%0020private%0020Playlist%0020playlist;%0020private%0020int%0020ticks;%000A%0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009audio%0020=%0020new%0020SynthAudio();%0020playlist%0020=%0020new%0020Playlist();%000A%0009%0009audio.selectTrack(0,%0020playlist.current().durationSec());%0020ticks%0020=%00200;%000A%0009}%000A%0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020audio.step(dt);%0020}%000A%0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Color(0x0A0E12));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString(playlist.current().display(playlist.index()),%002012,%002026);%000A%0009}%000A%0009@Override%0020public%0020String%0020selfCheck()%0020{%000A%0009%0009SynthAudio%0020t%0020=%0020new%0020SynthAudio();%0020t.seekNormalized(1.5);%000A%0009%0009return%0020t.positionSec()%0020>%0020t.durationSec()%0020?%0020"SEEK_BUG:%0020seekNormalized(1.5)%0020exceeded%0020durationSec"%0020:%0020null;%000A%0009}%000A%0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020
+KEY 1310 INSERT 17 WinampApp.java %000Aimport%0020studio.StudioApp;%000Aimport%0020stu
+KEY 1330 INSERT 53 WinampApp.java dio.StudioContext;%000Aimport%0020java.awt.C
+KEY 1350 INSERT 89 WinampApp.java olor;%000Aimport%0020java.awt.Font;%000Aimport%0020j
+KEY 1370 INSERT 125 WinampApp.java ava.awt.GradientPaint;%000Aimport%0020java.a
+KEY 1390 INSERT 161 WinampApp.java wt.Graphics2D;%000Aimport%0020java.util.List
+KEY 1410 INSERT 197 WinampApp.java ;%000A%000Apublic%0020final%0020class%0020WinampApp%0020impl
+KEY 1430 INSERT 233 WinampApp.java ements%0020StudioApp%0020{%000A%0009private%0020StudioCo
+KEY 1450 INSERT 269 WinampApp.java ntext%0020ctx;%000A%0009private%0020SynthAudio%0020audio
+KEY 1470 INSERT 305 WinampApp.java ;%000A%0009private%0020Playlist%0020playlist;%000A%0009priva
+KEY 1490 INSERT 341 WinampApp.java te%0020Visualizer%0020visualizer;%000A%0009private%0020i
+KEY 1510 INSERT 377 WinampApp.java nt%0020ticks%0020=%00200;%000A%000A%0009@Override%000A%0009public%0020vo
+KEY 1530 INSERT 413 WinampApp.java id%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009this.
+KEY 1550 INSERT 449 WinampApp.java ctx%0020=%0020ctx;%000A%0009%0009this.audio%0020=%0020new%0020SynthA
+KEY 1570 INSERT 485 WinampApp.java udio();%000A%0009%0009this.playlist%0020=%0020new%0020Playli
+KEY 1590 INSERT 521 WinampApp.java st();%000A%0009%0009this.visualizer%0020=%0020new%0020Visual
+KEY 1610 INSERT 557 WinampApp.java izer();%000A%0009%0009this.audio.selectTrack(0,%0020
+KEY 1630 INSERT 593 WinampApp.java playlist.current().durationSec());%000A%0009
+KEY 1650 INSERT 629 WinampApp.java %0009this.ticks%0020=%00200;%000A%0009}%000A%000A%0009@Override%000A%0009pub
+KEY 1670 INSERT 665 WinampApp.java lic%0020void%0020onControl(String%0020id,%0020Object
+KEY 1690 INSERT 701 WinampApp.java %0020value)%0020{%000A%0009%0009switch%0020(id)%0020{%000A%0009%0009%0009case%0020"p
+KEY 1710 INSERT 737 WinampApp.java lay"%0020->%0020audio.play();%000A%0009%0009%0009case%0020"pause
+KEY 1730 INSERT 773 WinampApp.java "%0020->%0020audio.pause();%000A%0009%0009%0009case%0020"stop"%0020-
+KEY 1750 INSERT 809 WinampApp.java >%0020audio.stop();%000A%0009%0009%0009case%0020"next"%0020->%0020{%0020
+KEY 1770 INSERT 845 WinampApp.java Playlist.Track%0020t%0020=%0020playlist.next();%0020
+KEY 1790 INSERT 881 WinampApp.java audio.selectTrack(playlist.index(),%0020
+KEY 1810 INSERT 917 WinampApp.java t.durationSec());%0020audio.play();%0020}%000A%0009%0009
+KEY 1830 INSERT 953 WinampApp.java %0009case%0020"prev"%0020->%0020{%0020Playlist.Track%0020t%0020=
+KEY 1850 INSERT 989 WinampApp.java %0020playlist.prev();%0020audio.selectTrack(
+KEY 1870 INSERT 1025 WinampApp.java playlist.index(),%0020t.durationSec());%0020
+KEY 1890 INSERT 1061 WinampApp.java audio.play();%0020}%000A%0009%0009%0009case%0020"seek"%0020->%0020{%0020
+KEY 1910 INSERT 1097 WinampApp.java if%0020(value%0020instanceof%0020Number%0020n)%0020audio
+KEY 1930 INSERT 1133 WinampApp.java .seekNormalized(n.doubleValue());%0020}%000A
+KEY 1950 INSERT 1169 WinampApp.java %0009%0009%0009case%0020"volume"%0020->%0020{%0020if%0020(value%0020inst
+KEY 1970 INSERT 1205 WinampApp.java anceof%0020Number%0020n)%0020audio.setVolume(n.d
+KEY 1990 INSERT 1241 WinampApp.java oubleValue());%0020}%000A%0009%0009%0009case%0020"eqBass"%0020->
+KEY 2010 INSERT 1277 WinampApp.java %0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020au
+KEY 2030 INSERT 1313 WinampApp.java dio.setEqBass(n.doubleValue());%0020}%000A%0009%0009
+KEY 2050 INSERT 1349 WinampApp.java %0009case%0020"mode"%0020->%0020visualizer.setSpectr
+KEY 2070 INSERT 1385 WinampApp.java umMode(Boolean.TRUE.equals(value));%000A
+KEY 2090 INSERT 1421 WinampApp.java %0009%0009%0009default%0020->%0020{%0020}%000A%0009%0009}%000A%0009}%000A%000A%0009@Override
+KEY 2110 INSERT 1457 WinampApp.java %000A%0009public%0020void%0020step(double%0020dt)%0020{%000A%0009%0009ti
+KEY 2130 INSERT 1493 WinampApp.java cks++;%000A%0009%0009audio.step(dt);%000A%0009%0009visualize
+KEY 2150 INSERT 1529 WinampApp.java r.update(audio.pcmFrame(),%0020dt);%000A%0009%0009if
+KEY 2170 INSERT 1565 WinampApp.java %0020(ctx%0020!=%0020null)%0020{%000A%0009%0009%0009ctx.setReadout("
+KEY 2190 INSERT 1601 WinampApp.java lcd_time",%0020formatTime(audio.position
+KEY 2210 INSERT 1637 WinampApp.java Sec()));%000A%0009%0009%0009ctx.setReadout("lcd_trac
+KEY 2230 INSERT 1673 WinampApp.java k",%0020playlist.current().display(playl
+KEY 2250 INSERT 1709 WinampApp.java ist.index()));%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009p
+KEY 2270 INSERT 1745 WinampApp.java ublic%0020void%0020render(Graphics2D%0020g,%0020int%0020
+KEY 2290 INSERT 1781 WinampApp.java w,%0020int%0020h)%0020{%000A%0009%0009g.setPaint(new%0020Gradien
+KEY 2310 INSERT 1817 WinampApp.java tPaint(0,%00200,%0020new%0020Color(0x2B3038),%00200,
+KEY 2330 INSERT 1853 WinampApp.java %0020h,%0020new%0020Color(0x181B21)));%000A%0009%0009g.fillR
+KEY 2350 INSERT 1889 WinampApp.java ect(0,%00200,%0020w,%0020h);%000A%000A%0009%0009//%0020Top%0020LCD%0020deck%0020
+KEY 2370 INSERT 1925 WinampApp.java bar%000A%0009%0009g.setColor(new%0020Color(0x050906)
+KEY 2390 INSERT 1961 WinampApp.java );%000A%0009%0009g.fillRect(8,%00208,%0020w%0020-%002016,%002036);%000A%0009
+KEY 2410 INSERT 1997 WinampApp.java %0009g.setColor(new%0020Color(0x4F5866));%000A%0009%0009
+KEY 2430 INSERT 2033 WinampApp.java g.drawRect(8,%00208,%0020w%0020-%002016,%002036);%000A%000A%0009%0009g.s
+KEY 2450 INSERT 2069 WinampApp.java etFont(new%0020Font(Font.MONOSPACED,%0020Fon
+KEY 2470 INSERT 2105 WinampApp.java t.BOLD,%002016));%000A%0009%0009g.setColor(new%0020Color
+KEY 2490 INSERT 2141 WinampApp.java (0x21E65F));%000A%0009%0009g.drawString(formatTi
+KEY 2510 INSERT 2177 WinampApp.java me(audio.positionSec()),%002016,%002031);%000A%000A%0009
+KEY 2530 INSERT 2213 WinampApp.java %0009g.setFont(new%0020Font(Font.MONOSPACED,
+KEY 2550 INSERT 2249 WinampApp.java %0020Font.BOLD,%002011));%000A%0009%0009g.drawString(pla
+KEY 2570 INSERT 2285 WinampApp.java ylist.current().display(playlist.ind
+KEY 2590 INSERT 2321 WinampApp.java ex()),%002088,%002022);%000A%0009%0009g.setFont(new%0020Font
+KEY 2610 INSERT 2357 WinampApp.java (Font.MONOSPACED,%0020Font.PLAIN,%002010));%000A
+KEY 2630 INSERT 2393 WinampApp.java %0009%0009g.setColor(new%0020Color(0xF2C230));%000A%0009
+KEY 2650 INSERT 2429 WinampApp.java %0009g.drawString((audio.isPlaying()%0020?%0020"
+KEY 2670 INSERT 2465 WinampApp.java PLAYING"%0020:%0020"PAUSED")%000A%0009%0009%0009%0009+%0020"%0020%0020VOL:"%0020
+KEY 2690 INSERT 2501 WinampApp.java +%0020(int)%0020Math.round(audio.volume()%0020*%0020
+KEY 2710 INSERT 2537 WinampApp.java 100)%0020+%0020"%0025%0020%0020"%000A%0009%0009%0009%0009+%0020(visualizer.isSpe
+KEY 2730 INSERT 2573 WinampApp.java ctrumMode()%0020?%0020"SPECTRUM"%0020:%0020"SCOPE"),
+KEY 2750 INSERT 2609 WinampApp.java %002088,%002037);%000A%000A%0009%0009//%0020Live%0020Visualizer%000A%0009%0009in
+KEY 2770 INSERT 2645 WinampApp.java t%0020vizY%0020=%002052;%000A%0009%0009int%0020vizH%0020=%0020Math.max(8
+KEY 2790 INSERT 2681 WinampApp.java 0,%0020h%0020-%0020140);%000A%0009%0009visualizer.render(g,%0020
+KEY 2810 INSERT 2717 WinampApp.java 8,%0020vizY,%0020w%0020-%002016,%0020vizH,%0020audio.pcmFram
+KEY 2830 INSERT 2753 WinampApp.java e());%000A%0009%0009g.setColor(new%0020Color(0x4F586
+KEY 2850 INSERT 2789 WinampApp.java 6));%000A%0009%0009g.drawRect(8,%0020vizY,%0020w%0020-%002016,%0020v
+KEY 2870 INSERT 2825 WinampApp.java izH);%000A%000A%0009%0009//%0020Playlist%0020box%000A%0009%0009int%0020plY%0020=
+KEY 2890 INSERT 2861 WinampApp.java %0020vizY%0020+%0020vizH%0020+%00208;%000A%0009%0009int%0020plH%0020=%0020h%0020-%0020pl
+KEY 2910 INSERT 2897 WinampApp.java Y%0020-%00208;%000A%0009%0009g.setColor(new%0020Color(0x060A
+KEY 2930 INSERT 2933 WinampApp.java 08));%000A%0009%0009g.fillRect(8,%0020plY,%0020w%0020-%002016,%0020p
+KEY 2950 INSERT 2969 WinampApp.java lH);%000A%0009%0009g.setColor(new%0020Color(0x4F5866
+KEY 2970 INSERT 3005 WinampApp.java ));%000A%0009%0009g.drawRect(8,%0020plY,%0020w%0020-%002016,%0020plH
+KEY 2990 INSERT 3041 WinampApp.java );%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPA
+KEY 3010 INSERT 3077 WinampApp.java CED,%0020Font.PLAIN,%002010));%000A%0009%0009List<Playli
+KEY 3030 INSERT 3113 WinampApp.java st.Track>%0020all%0020=%0020playlist.all();%000A%0009%0009fo
+KEY 3050 INSERT 3149 WinampApp.java r%0020(int%0020i%0020=%00200;%0020i%0020<%0020all.size();%0020i++)%0020{
+KEY 3070 INSERT 3185 WinampApp.java %000A%0009%0009%0009boolean%0020cur%0020=%0020i%0020==%0020playlist.inde
+KEY 3090 INSERT 3221 WinampApp.java x();%000A%0009%0009%0009if%0020(cur)%0020{%000A%0009%0009%0009%0009g.setColor(ne
+KEY 3110 INSERT 3257 WinampApp.java w%0020Color(0x1D3B66));%000A%0009%0009%0009%0009g.fillRect(1
+KEY 3130 INSERT 3293 WinampApp.java 0,%0020plY%0020+%00204%0020+%0020i%0020*%002018,%0020w%0020-%002020,%002016);%000A%0009%0009
+KEY 3150 INSERT 3329 WinampApp.java %0009}%000A%0009%0009%0009g.setColor(cur%0020?%0020new%0020Color(0x2
+KEY 3170 INSERT 3365 WinampApp.java 1E65F)%0020:%0020new%0020Color(0x9BA6B2));%000A%0009%0009%0009g.
+KEY 3190 INSERT 3401 WinampApp.java drawString(all.get(i).display(i),%002016
+KEY 3210 INSERT 3437 WinampApp.java ,%0020plY%0020+%002016%0020+%0020i%0020*%002018);%000A%0009%0009}%000A%0009}%000A%000A%0009priva
+KEY 3230 INSERT 3473 WinampApp.java te%0020static%0020String%0020formatTime(double%0020s
+KEY 3250 INSERT 3509 WinampApp.java ec)%0020{%000A%0009%0009int%0020s%0020=%0020Math.max(0,%0020(int)%0020Ma
+KEY 3270 INSERT 3545 WinampApp.java th.floor(sec));%000A%0009%0009return%0020String.form
+KEY 3290 INSERT 3581 WinampApp.java at("%002502d:%002502d",%0020s%0020/%002060,%0020s%0020%0025%002060);%000A%0009}%000A
+KEY 3310 INSERT 3617 WinampApp.java %000A%0009@Override%000A%0009public%0020String%0020statusLin
+KEY 3330 INSERT 3653 WinampApp.java e()%0020{%000A%0009%0009return%0020playlist.current().ti
+KEY 3350 INSERT 3689 WinampApp.java tle()%0020+%0020"%0020|%0020"%0020+%0020formatTime(audio.pos
+KEY 3370 INSERT 3725 WinampApp.java itionSec())%000A%0009%0009%0009%0009+%0020"%0020|%0020VOL%0020"%0020+%0020(int)%0020
+KEY 3390 INSERT 3761 WinampApp.java Math.round(audio.volume()%0020*%0020100)%0020+%0020"
+KEY 3410 INSERT 3797 WinampApp.java %0025";%000A%0009}%000A%000A%0009@Override%000A%0009public%0020String%0020se
+KEY 3430 INSERT 3833 WinampApp.java lfCheck()%0020{%000A%0009%0009SynthAudio%0020t%0020=%0020new%0020Syn
+KEY 3450 INSERT 3869 WinampApp.java thAudio();%0020t.seekNormalized(1.5);%000A%0009%0009
+KEY 3470 INSERT 3905 WinampApp.java return%0020t.positionSec()%0020>%0020t.durationS
+KEY 3490 INSERT 3941 WinampApp.java ec()%0020?%0020"SEEK_BUG:%0020seekNormalized(1.5
+KEY 3510 INSERT 3977 WinampApp.java )%0020exceeded%0020durationSec"%0020:%0020null;%000A%0009}%000A%000A
+KEY 3530 INSERT 4013 WinampApp.java %0009@Override%000A%0009public%0020double%0020metric(Str
+KEY 3550 INSERT 4049 WinampApp.java ing%0020key)%0020{%000A%0009%0009return%0020switch%0020(key)%0020{%000A%0009
+KEY 3570 INSERT 4085 WinampApp.java %0009%0009case%0020"ticks"%0020->%0020ticks;%000A%0009%0009%0009case%0020"vo
+KEY 3590 INSERT 4121 WinampApp.java lume"%0020->%0020audio.volume();%000A%0009%0009%0009case%0020"tr
+KEY 3610 INSERT 4157 WinampApp.java ack"%0020->%0020playlist.index();%000A%0009%0009%0009default
+KEY 3630 INSERT 4193 WinampApp.java %0020->%0020Double.NaN;%000A%0009%0009};%000A%0009
+COMMIT_END

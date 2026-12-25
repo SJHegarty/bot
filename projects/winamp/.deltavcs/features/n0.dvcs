@@ -1,0 +1,62 @@
+FORMAT 1
+FEATURE n0
+NAME root
+DESC Initial%0020CompactAmp%0020player%0020skeleton
+COMMIT_BEGIN c-n0 1798095600000 the-moon Initial%0020CompactAmp%0020player%0020skeleton
+PATCH_BEGIN UiLayout.java
+HUNK_BEGIN 0 0 0 9
+AD package%0020project;
+AD ~
+AD public%0020final%0020class%0020UiLayout%0020{
+AD %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPACTAMP%00202.91";
+AD %0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;
+AD %0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020224;
+AD %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00201;
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN WinampApp.java
+HUNK_BEGIN 0 0 0 15
+AD package%0020project;
+AD import%0020studio.*;
+AD import%0020java.awt.*;
+AD public%0020final%0020class%0020WinampApp%0020implements%0020StudioApp%0020{
+AD %0009private%0020int%0020ticks;
+AD %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020=%00200;%0020}
+AD %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+AD %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009g.setColor(new%0020Color(0x090C10));%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+AD %0009%0009g.drawString("n0:%0020COMPACTAMP%0020ROOT%0020ticks="%0020+%0020ticks,%002012,%002024);
+AD %0009}
+AD %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 UiLayout.java package%0020project;%000A%000Apublic%0020final%0020class
+KEY 40 INSERT 36 UiLayout.java %0020UiLayout%0020{%000A%0009public%0020static%0020final%0020Str
+KEY 60 INSERT 72 UiLayout.java ing%0020WINDOW_TITLE%0020=%0020"COMPACTAMP%00202.91"
+KEY 80 INSERT 108 UiLayout.java ;%000A%0009public%0020static%0020final%0020int%0020WINDOW_W%0020
+KEY 100 INSERT 144 UiLayout.java =%0020336;%000A%0009public%0020static%0020final%0020int%0020WIND
+KEY 120 INSERT 180 UiLayout.java OW_H%0020=%0020224;%000A%0009public%0020static%0020final%0020int
+KEY 140 INSERT 216 UiLayout.java %0020WIDGET_COUNT%0020=%00201;%000A}%000A
+KEY 160 INSERT 0 WinampApp.java package%0020project;%000Aimport%0020studio.*;%000Aim
+KEY 180 INSERT 36 WinampApp.java port%0020java.awt.*;%000Apublic%0020final%0020class%0020
+KEY 200 INSERT 72 WinampApp.java WinampApp%0020implements%0020StudioApp%0020{%000A%0009pr
+KEY 220 INSERT 108 WinampApp.java ivate%0020int%0020ticks;%000A%0009@Override%0020public%0020v
+KEY 240 INSERT 144 WinampApp.java oid%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020
+KEY 260 INSERT 180 WinampApp.java =%00200;%0020}%000A%0009@Override%0020public%0020void%0020step(d
+KEY 280 INSERT 216 WinampApp.java ouble%0020dt)%0020{%0020ticks++;%0020}%000A%0009@Override%0020pu
+KEY 300 INSERT 252 WinampApp.java blic%0020void%0020render(Graphics2D%0020g,%0020int%0020w
+KEY 320 INSERT 288 WinampApp.java ,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Color(0x
+KEY 340 INSERT 324 WinampApp.java 090C10));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009
+KEY 360 INSERT 360 WinampApp.java g.setColor(new%0020Color(0x21E65F));%0020g.s
+KEY 380 INSERT 396 WinampApp.java etFont(new%0020Font(Font.MONOSPACED,%0020Fon
+KEY 400 INSERT 432 WinampApp.java t.BOLD,%002011));%000A%0009%0009g.drawString("n0:%0020CO
+KEY 420 INSERT 468 WinampApp.java MPACTAMP%0020ROOT%0020ticks="%0020+%0020ticks,%002012,%00202
+KEY 440 INSERT 504 WinampApp.java 4);%000A%0009}%000A%0009@Override%0020public%0020double%0020metr
+KEY 460 INSERT 540 WinampApp.java ic(String%0020k)%0020{%0020return%0020"ticks".equals
+KEY 480 INSERT 576 WinampApp.java (k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}%000A}%000A
+COMMIT_END

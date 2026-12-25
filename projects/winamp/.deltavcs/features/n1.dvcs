@@ -1,0 +1,131 @@
+FORMAT 1
+FEATURE n1
+NAME feature/player-ui
+DESC Add%0020CompactUi%0020Winamp-style%0020deck%0020layout
+BASE n0
+COMMIT_BEGIN c-n1 1798095660000 the-moon Add%0020CompactUi%0020Winamp-style%0020deck%0020layout
+PATCH_BEGIN UiLayout.java
+HUNK_BEGIN 2 1 2 10
+CB package%0020project;
+CB ~
+RM public%0020final%0020class%0020UiLayout%0020{
+AD import%0020compactui.CompactUi;
+AD import%0020studio.StudioContext;
+AD import%0020java.awt.Color;
+AD import%0020java.util.function.BiConsumer;
+AD ~
+AD /**
+AD %0020*%0020CompactUi%0020player%0020deck%0020layout%0020for%0020CompactAmp%0020Media%0020Player.
+AD %0020*/
+AD public%0020final%0020class%0020UiLayout%0020{
+AD ~
+CA %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPACTAMP%00202.91";
+CA %0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;
+HUNK_END
+HUNK_BEGIN 6 1 15 18
+CB %0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;
+CB %0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020224;
+RM %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00201;
+AD %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%002012;
+AD ~
+AD %0009public%0020CompactUi.Window%0020buildWindow(StudioContext%0020ctx,%0020CompactUi.Painter%0020canvasPainter,%0020BiConsumer<String,%0020Object>%0020onControl)%0020{
+AD %0009%0009CompactUi.Window%0020win%0020=%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_W,%0020WINDOW_H);
+AD %0009%0009CompactUi.Canvas%0020viz_canvas%0020=%0020win.canvas(8,%002016,%0020320,%0020120,%0020canvasPainter);
+AD %0009%0009CompactUi.Readout%0020lcd_time%0020=%0020win.readout(8,%0020144,%002072,%002016,%0020"00:00").color(new%0020Color(0x21E65F));
+AD %0009%0009CompactUi.Readout%0020lcd_track%0020=%0020win.readout(88,%0020144,%0020240,%002016,%0020"01.%0020NEON%0020PULSE%0020(128%0020BPM)").color(new%0020Color(0x21E65F));
+AD %0009%0009CompactUi.Slider%0020sld_seek%0020=%0020win.slider(8,%0020168,%0020184,%002016,%00200.000,%0020v%0020->%0020onControl.accept("seek",%00200.000%0020+%0020v%0020*%00201.000));
+AD %0009%0009CompactUi.Slider%0020sld_vol%0020=%0020win.slider(200,%0020168,%002064,%002016,%00200.800,%0020v%0020->%0020onControl.accept("volume",%00200.000%0020+%0020v%0020*%00201.000));
+AD %0009%0009CompactUi.Slider%0020sld_eq%0020=%0020win.slider(272,%0020168,%002056,%002016,%00200.600,%0020v%0020->%0020onControl.accept("eqBass",%00200.000%0020+%0020v%0020*%00202.000));
+AD %0009%0009CompactUi.Button%0020btn_prev%0020=%0020win.button(8,%0020192,%002048,%002016,%0020"PREV",%0020()%0020->%0020onControl.accept("prev",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_play%0020=%0020win.button(64,%0020192,%002048,%002016,%0020"PLAY",%0020()%0020->%0020onControl.accept("play",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_pause%0020=%0020win.button(120,%0020192,%002056,%002016,%0020"PAUSE",%0020()%0020->%0020onControl.accept("pause",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_stop%0020=%0020win.button(184,%0020192,%002048,%002016,%0020"STOP",%0020()%0020->%0020onControl.accept("stop",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_next%0020=%0020win.button(240,%0020192,%002048,%002016,%0020"NEXT",%0020()%0020->%0020onControl.accept("next",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020tog_mode%0020=%0020win.toggle(296,%0020192,%002032,%002016,%0020"VIS",%0020true,%0020on%0020->%0020onControl.accept("mode",%0020on));
+AD %0009%0009return%0020win;
+AD %0009}
+CA }
+CA ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN WinampApp.java
+HUNK_BEGIN 8 3 8 4
+CB %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+CB %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+RM %0009%0009g.setColor(new%0020Color(0x090C10));%0020g.fillRect(0,%00200,%0020w,%0020h);
+RM %0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+RM %0009%0009g.drawString("n0:%0020COMPACTAMP%0020ROOT%0020ticks="%0020+%0020ticks,%002012,%002024);
+AD %0009%0009g.setColor(new%0020Color(0x161A22));%0020g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009g.setColor(new%0020Color(0x33558F));%0020g.fillRect(0,%00200,%0020w,%002018);
+AD %0009%0009g.setColor(Color.WHITE);%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+AD %0009%0009g.drawString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020"]",%00208,%002013);
+CA %0009}
+CA %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+HUNK_END
+PATCH_END
+KEY 30 DELETE 18 UiLayout.java public%0020final%0020class%0020UiLayout%0020{%000A%0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPACTAMP%00202.91";%000A%0009public%0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;%000A%0009public%0020static%0020final%0020int%0020WINDOW_H%0020=%0020224;%000A%0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00201;
+KEY 50 INSERT 18 UiLayout.java import%0020compactui.CompactUi;%000Aimport%0020s
+KEY 70 INSERT 54 UiLayout.java tudio.StudioContext;%000Aimport%0020java.awt
+KEY 90 INSERT 90 UiLayout.java .Color;%000Aimport%0020java.util.function.Bi
+KEY 110 INSERT 126 UiLayout.java Consumer;%000A%000A/**%000A%0020*%0020CompactUi%0020player%0020d
+KEY 130 INSERT 162 UiLayout.java eck%0020layout%0020for%0020CompactAmp%0020Media%0020Play
+KEY 150 INSERT 198 UiLayout.java er.%000A%0020*/%000Apublic%0020final%0020class%0020UiLayout%0020
+KEY 170 INSERT 234 UiLayout.java {%000A%000A%0009public%0020static%0020final%0020String%0020WINDO
+KEY 190 INSERT 270 UiLayout.java W_TITLE%0020=%0020"COMPACTAMP%00202.91";%000A%0009public
+KEY 210 INSERT 306 UiLayout.java %0020static%0020final%0020int%0020WINDOW_W%0020=%0020336;%000A%0009p
+KEY 230 INSERT 342 UiLayout.java ublic%0020static%0020final%0020int%0020WINDOW_H%0020=%002022
+KEY 250 INSERT 378 UiLayout.java 4;%000A%0009public%0020static%0020final%0020int%0020WIDGET_C
+KEY 270 INSERT 414 UiLayout.java OUNT%0020=%002012;%000A%000A%0009public%0020CompactUi.Window
+KEY 290 INSERT 450 UiLayout.java %0020buildWindow(StudioContext%0020ctx,%0020Comp
+KEY 310 INSERT 486 UiLayout.java actUi.Painter%0020canvasPainter,%0020BiConsu
+KEY 330 INSERT 522 UiLayout.java mer<String,%0020Object>%0020onControl)%0020{%000A%0009%0009C
+KEY 350 INSERT 558 UiLayout.java ompactUi.Window%0020win%0020=%0020CompactUi.wind
+KEY 370 INSERT 594 UiLayout.java ow(WINDOW_TITLE,%0020WINDOW_W,%0020WINDOW_H)
+KEY 390 INSERT 630 UiLayout.java ;%000A%0009%0009CompactUi.Canvas%0020viz_canvas%0020=%0020wi
+KEY 410 INSERT 666 UiLayout.java n.canvas(8,%002016,%0020320,%0020120,%0020canvasPain
+KEY 430 INSERT 702 UiLayout.java ter);%000A%0009%0009CompactUi.Readout%0020lcd_time%0020=
+KEY 450 INSERT 738 UiLayout.java %0020win.readout(8,%0020144,%002072,%002016,%0020"00:00"
+KEY 470 INSERT 774 UiLayout.java ).color(new%0020Color(0x21E65F));%000A%0009%0009Comp
+KEY 490 INSERT 810 UiLayout.java actUi.Readout%0020lcd_track%0020=%0020win.readou
+KEY 510 INSERT 846 UiLayout.java t(88,%0020144,%0020240,%002016,%0020"01.%0020NEON%0020PULSE%0020
+KEY 530 INSERT 882 UiLayout.java (128%0020BPM)").color(new%0020Color(0x21E65F
+KEY 550 INSERT 918 UiLayout.java ));%000A%0009%0009CompactUi.Slider%0020sld_seek%0020=%0020wi
+KEY 570 INSERT 954 UiLayout.java n.slider(8,%0020168,%0020184,%002016,%00200.000,%0020v%0020-
+KEY 590 INSERT 990 UiLayout.java >%0020onControl.accept("seek",%00200.000%0020+%0020v
+KEY 610 INSERT 1026 UiLayout.java %0020*%00201.000));%000A%0009%0009CompactUi.Slider%0020sld_v
+KEY 630 INSERT 1062 UiLayout.java ol%0020=%0020win.slider(200,%0020168,%002064,%002016,%00200.
+KEY 650 INSERT 1098 UiLayout.java 800,%0020v%0020->%0020onControl.accept("volume",
+KEY 670 INSERT 1134 UiLayout.java %00200.000%0020+%0020v%0020*%00201.000));%000A%0009%0009CompactUi.Sl
+KEY 690 INSERT 1170 UiLayout.java ider%0020sld_eq%0020=%0020win.slider(272,%0020168,%00205
+KEY 710 INSERT 1206 UiLayout.java 6,%002016,%00200.600,%0020v%0020->%0020onControl.accept(
+KEY 730 INSERT 1242 UiLayout.java "eqBass",%00200.000%0020+%0020v%0020*%00202.000));%000A%0009%0009Com
+KEY 750 INSERT 1278 UiLayout.java pactUi.Button%0020btn_prev%0020=%0020win.button(
+KEY 770 INSERT 1314 UiLayout.java 8,%0020192,%002048,%002016,%0020"PREV",%0020()%0020->%0020onCont
+KEY 790 INSERT 1350 UiLayout.java rol.accept("prev",%0020Boolean.TRUE));%000A%0009
+KEY 810 INSERT 1386 UiLayout.java %0009CompactUi.Button%0020btn_play%0020=%0020win.but
+KEY 830 INSERT 1422 UiLayout.java ton(64,%0020192,%002048,%002016,%0020"PLAY",%0020()%0020->%0020o
+KEY 850 INSERT 1458 UiLayout.java nControl.accept("play",%0020Boolean.TRUE
+KEY 870 INSERT 1494 UiLayout.java ));%000A%0009%0009CompactUi.Button%0020btn_pause%0020=%0020w
+KEY 890 INSERT 1530 UiLayout.java in.button(120,%0020192,%002056,%002016,%0020"PAUSE",
+KEY 910 INSERT 1566 UiLayout.java %0020()%0020->%0020onControl.accept("pause",%0020Boo
+KEY 930 INSERT 1602 UiLayout.java lean.TRUE));%000A%0009%0009CompactUi.Button%0020btn_
+KEY 950 INSERT 1638 UiLayout.java stop%0020=%0020win.button(184,%0020192,%002048,%002016,%0020
+KEY 970 INSERT 1674 UiLayout.java "STOP",%0020()%0020->%0020onControl.accept("stop
+KEY 990 INSERT 1710 UiLayout.java ",%0020Boolean.TRUE));%000A%0009%0009CompactUi.Butto
+KEY 1010 INSERT 1746 UiLayout.java n%0020btn_next%0020=%0020win.button(240,%0020192,%002048
+KEY 1030 INSERT 1782 UiLayout.java ,%002016,%0020"NEXT",%0020()%0020->%0020onControl.accept
+KEY 1050 INSERT 1818 UiLayout.java ("next",%0020Boolean.TRUE));%000A%0009%0009CompactUi
+KEY 1070 INSERT 1854 UiLayout.java .Button%0020tog_mode%0020=%0020win.toggle(296,%00201
+KEY 1090 INSERT 1890 UiLayout.java 92,%002032,%002016,%0020"VIS",%0020true,%0020on%0020->%0020onCon
+KEY 1110 INSERT 1926 UiLayout.java trol.accept("mode",%0020on));%000A%0009%0009return%0020w
+KEY 1130 INSERT 1962 UiLayout.java in;%000A%0009}
+KEY 1160 DELETE 324 WinampApp.java 090C10));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009g.setColor(new%0020Color(0x21E65F));%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString("n0:%0020COMPACTAMP%0020ROOT%0020ticks="%0020+%0020ticks,%002012,%002024
+KEY 1180 INSERT 324 WinampApp.java 161A22));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009
+KEY 1200 INSERT 360 WinampApp.java g.setColor(new%0020Color(0x33558F));%0020g.f
+KEY 1220 INSERT 396 WinampApp.java illRect(0,%00200,%0020w,%002018);%000A%0009%0009g.setColor(C
+KEY 1240 INSERT 432 WinampApp.java olor.WHITE);%0020g.setFont(new%0020Font(Font
+KEY 1260 INSERT 468 WinampApp.java .MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.dr
+KEY 1280 INSERT 504 WinampApp.java awString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[
+KEY 1300 INSERT 540 WinampApp.java widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020
+KEY 1320 INSERT 576 WinampApp.java "]",%00208,%002013
+COMMIT_END

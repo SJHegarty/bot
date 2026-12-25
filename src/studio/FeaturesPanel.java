@@ -1,0 +1,825 @@
+package studio;
+
+import compactui.CompactUi;
+import deltavcs.dag.DagEngine;
+import deltavcs.dag.PatchEngine;
+import deltavcs.model.FeatureComment;
+import deltavcs.model.FeatureDag;
+import deltavcs.model.FeatureType;
+import deltavcs.model.PlannedFeature;
+import deltavcs.model.RepoState;
+
+import javax.swing.BorderFactory;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JSplitPane;
+import javax.swing.JViewport;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.GridLayout;
+import java.awt.Insets;
+import java.awt.Point;
+import java.awt.RenderingHints;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * Dedicated project Features page in CompactUi Studio.
+ * Displays the project's {@link FeatureDag}, lets the user inspect any feature's metadata,
+ * rationale ({@code reason}), dependencies, linked commits, and syntax-highlighted side-by-side
+ * source changes, add new planned features, and generate + compile an arbitrary feature-subset version.
+ */
+@SuppressWarnings("serial")
+public final class FeaturesPanel extends JPanel {
+
+	public interface Actions {
+		RepoState repo();
+		void onAddPlannedFeature(PlannedFeature feature);
+		default void onAddFeatureComment(String featureId, FeatureComment comment) {}
+		void onStatusMessage(String msg);
+	}
+
+	public record GeneratedVersionReport(
+			DagEngine.SubsetVersionResult subset,
+			InMemoryJavaCompiler.CompileResult compile
+	) {}
+
+	private static final int ROW_H = 44;
+	private static final DateTimeFormatter COMMENT_TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+
+	private final Actions actions;
+	private final CompactUi.Label headerLabel = CompactUi.label("PROJECT FEATURES DAG");
+	private final CompactUi.Label versionStatusLabel = CompactUi.label("Select features with [x] and click GENERATE VERSION.");
+	private final CompactUi.Button newFeatureToggleBtn;
+
+	private final FeatureListCanvas featureList = new FeatureListCanvas();
+	private final Set<String> checkedFeatureIds = new LinkedHashSet<>();
+	private String selectedFeatureId;
+
+	// Inline new-feature creation form
+	private final JPanel newFeatureForm = new JPanel(new GridBagLayout());
+	private final CompactUi.TextField idField = CompactUi.textField("feat-my-feature");
+	private final CompactUi.TextField titleField = CompactUi.textField("Feature Title");
+	private final CompactUi.Dropdown typeDropdown;
+	private final CompactUi.TextField depsField = CompactUi.textField("dep-id-1, dep-id-2 (optional)");
+	private final CompactUi.TextField descField = CompactUi.textField("What this feature does");
+	private final CompactUi.TextField reasonField = CompactUi.textField("Why it exists / architectural rationale");
+	private final CompactUi.Label formErrorLabel = CompactUi.label("");
+
+	// Selected feature details
+	private final CompactUi.Label detailTitleLabel = CompactUi.label("No feature selected");
+	private final CompactUi.Label detailMetaLabel = CompactUi.label("");
+	private final CompactUi.TextArea detailArea = CompactUi.textArea();
+	private final CompactUi.TextField commentField = CompactUi.textField("Add a comment on this feature...");
+	private final CompactUi.Dropdown commitSelector;
+	private List<RepoState.LinkedCommit> currentLinkedCommits = List.of();
+	private boolean updatingCommitSelector;
+
+	// Associated source changes (changed files + syntax-highlighted side-by-side diff)
+	private final CompactUi.TreeView<String> changedFilesTree;
+	private final DagPanel.DiffPane leftPane = new DagPanel.DiffPane(true);
+	private final DagPanel.DiffPane rightPane = new DagPanel.DiffPane(false);
+	private final CompactUi.Label leftHeader = CompactUi.label("BEFORE");
+	private final CompactUi.Label rightHeader = CompactUi.label("AFTER");
+	private DagEngine.FeatureSourceChanges currentChanges = new DagEngine.FeatureSourceChanges(
+			java.util.Map.of(), java.util.Map.of(), List.of());
+	private String selectedFile;
+	private boolean syncingScroll;
+
+	// Version generator output banner
+	private final JPanel versionReportPanel = new JPanel(new BorderLayout(6, 2));
+	private final CompactUi.Label versionReportTitle = CompactUi.label("CUSTOM VERSION GENERATOR");
+	private final CompactUi.TextArea versionReportArea = CompactUi.textArea();
+	private GeneratedVersionReport lastReport;
+
+	public FeaturesPanel(Actions actions) {
+		super(new BorderLayout(4, 4));
+		this.actions = actions;
+		setBackground(CompactUi.BG);
+		setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+
+		// Top action bar
+		JPanel topBar = new JPanel(new BorderLayout(6, 2));
+		topBar.setBackground(CompactUi.BG_LO);
+		topBar.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(CompactUi.EDGE_LO),
+				BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+
+		headerLabel.setFont(CompactUi.font(10, true));
+		headerLabel.color(CompactUi.TITLE_TEXT);
+		topBar.add(headerLabel, BorderLayout.WEST);
+
+		JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+		btnRow.setOpaque(false);
+		newFeatureToggleBtn = CompactUi.toggle("+ NEW FEATURE", false, this::toggleNewFeatureForm);
+		newFeatureToggleBtn.setPreferredSize(new Dimension(112, 20));
+		CompactUi.Button btnSelectAll = compactBtn("SELECT ALL", 84, this::selectAllFeatures);
+		CompactUi.Button btnClear = compactBtn("CLEAR SEL", 78, this::clearSelection);
+		CompactUi.Button btnGenerate = compactBtn("GENERATE VERSION", 132, () -> generateSelectedVersion());
+		btnRow.add(newFeatureToggleBtn);
+		btnRow.add(btnSelectAll);
+		btnRow.add(btnClear);
+		btnRow.add(btnGenerate);
+		topBar.add(btnRow, BorderLayout.EAST);
+
+		versionStatusLabel.setFont(CompactUi.font(9, false));
+		versionStatusLabel.color(CompactUi.ACCENT);
+		topBar.add(versionStatusLabel, BorderLayout.SOUTH);
+		add(topBar, BorderLayout.NORTH);
+
+		// Left: Feature DAG list with checkboxes
+		JPanel leftCol = new JPanel(new BorderLayout(0, 3));
+		leftCol.setBackground(CompactUi.BG_LO);
+		leftCol.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+		leftCol.setPreferredSize(new Dimension(300, 500));
+
+		CompactUi.Label listHeader = CompactUi.label("  FEATURE DAG (CHECK FOR SUBSET, CLICK TO INSPECT)");
+		listHeader.setFont(CompactUi.font(9, true));
+		listHeader.color(CompactUi.TEXT_DIM);
+		listHeader.setPreferredSize(new Dimension(280, 18));
+		leftCol.add(listHeader, BorderLayout.NORTH);
+
+		JScrollPane listScroll = new JScrollPane(featureList);
+		listScroll.setBorder(BorderFactory.createEmptyBorder());
+		listScroll.getViewport().setBackground(CompactUi.LCD_BG);
+		leftCol.add(listScroll, BorderLayout.CENTER);
+
+		// Right: inline form + version report + details/diff split
+		JPanel rightCol = new JPanel(new BorderLayout(4, 4));
+		rightCol.setBackground(CompactUi.BG);
+
+		// Build inline new-feature form
+		String[] typeNames = Arrays.stream(FeatureType.values()).map(FeatureType::name).toArray(String[]::new);
+		typeDropdown = new CompactUi.Dropdown(typeNames, null);
+		typeDropdown.setPreferredSize(new Dimension(120, 20));
+		buildNewFeatureForm();
+		newFeatureForm.setVisible(false);
+
+		// Build version generator report banner
+		versionReportPanel.setBackground(CompactUi.LCD_BG);
+		versionReportPanel.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(CompactUi.ACCENT),
+				BorderFactory.createEmptyBorder(4, 6, 4, 6)));
+		versionReportTitle.setFont(CompactUi.font(9, true));
+		versionReportTitle.color(CompactUi.ACCENT);
+		CompactUi.Button closeReport = compactBtn("HIDE", 46, () -> {
+			versionReportPanel.setVisible(false);
+			revalidate();
+		});
+		JPanel repHdr = new JPanel(new BorderLayout());
+		repHdr.setOpaque(false);
+		repHdr.add(versionReportTitle, BorderLayout.WEST);
+		repHdr.add(closeReport, BorderLayout.EAST);
+		versionReportArea.editable(false).wrap(true);
+		versionReportArea.setPreferredSize(new Dimension(400, 62));
+		versionReportPanel.add(repHdr, BorderLayout.NORTH);
+		versionReportPanel.add(versionReportArea, BorderLayout.CENTER);
+		versionReportPanel.setVisible(false);
+
+		JPanel topBanners = new JPanel(new BorderLayout(0, 4));
+		topBanners.setOpaque(false);
+		topBanners.add(newFeatureForm, BorderLayout.NORTH);
+		topBanners.add(versionReportPanel, BorderLayout.SOUTH);
+		rightCol.add(topBanners, BorderLayout.NORTH);
+
+		// Feature detail card
+		JPanel detailCard = new JPanel(new BorderLayout(4, 4));
+		detailCard.setBackground(CompactUi.BG_LO);
+		detailCard.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(CompactUi.EDGE_LO),
+				BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+
+		JPanel detailHeader = new JPanel(new BorderLayout(6, 2));
+		detailHeader.setOpaque(false);
+		detailTitleLabel.setFont(CompactUi.font(12, true));
+		detailTitleLabel.color(CompactUi.TITLE_TEXT);
+		detailMetaLabel.setFont(CompactUi.font(9, false));
+		detailMetaLabel.color(CompactUi.ACCENT);
+		detailHeader.add(detailTitleLabel, BorderLayout.NORTH);
+		detailHeader.add(detailMetaLabel, BorderLayout.SOUTH);
+
+		JPanel commitBar = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+		commitBar.setOpaque(false);
+		CompactUi.Label commitLbl = CompactUi.label("CHANGES:");
+		commitLbl.setFont(CompactUi.font(9, true));
+		commitLbl.color(CompactUi.TEXT_DIM);
+		commitSelector = new CompactUi.Dropdown(new String[]{"(No commits linked)"}, idx -> {
+			if (!updatingCommitSelector) {
+				loadSelectedCommitDiff();
+			}
+		});
+		commitSelector.setPreferredSize(new Dimension(260, 20));
+		commitBar.add(commitLbl);
+		commitBar.add(commitSelector);
+		detailHeader.add(commitBar, BorderLayout.EAST);
+
+		detailArea.editable(false).wrap(true);
+		detailArea.setPreferredSize(new Dimension(500, 118));
+		JPanel commentBar = new JPanel(new BorderLayout(4, 0));
+		commentBar.setOpaque(false);
+		CompactUi.Label cmLbl = CompactUi.label("COMMENT:");
+		cmLbl.setFont(CompactUi.font(9, true));
+		cmLbl.color(CompactUi.TEXT_DIM);
+		commentField.setPreferredSize(new Dimension(320, 20));
+		CompactUi.Button postBtn = compactBtn("POST COMMENT", 104, this::submitCommentFromField);
+		commentBar.add(cmLbl, BorderLayout.WEST);
+		commentBar.add(commentField, BorderLayout.CENTER);
+		commentBar.add(postBtn, BorderLayout.EAST);
+
+		detailCard.add(detailHeader, BorderLayout.NORTH);
+		detailCard.add(detailArea, BorderLayout.CENTER);
+		detailCard.add(commentBar, BorderLayout.SOUTH);
+
+		// Associated source changes panel (changed files tree + side-by-side diff)
+		JPanel changesCard = new JPanel(new BorderLayout(4, 2));
+		changesCard.setBackground(CompactUi.BG_LO);
+		changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+
+		CompactUi.Label changesHdr = CompactUi.label("  ASSOCIATED SOURCE CHANGES (SIDE-BY-SIDE SYNTAX DIFF)");
+		changesHdr.setFont(CompactUi.font(9, true));
+		changesHdr.color(CompactUi.TEXT_DIM);
+		changesHdr.setPreferredSize(new Dimension(300, 18));
+		changesCard.add(changesHdr, BorderLayout.NORTH);
+
+		changedFilesTree = CompactUi.treeView(node -> {
+			if (node != null && node.value != null) {
+				selectedFile = node.value;
+				renderFileDiff();
+			}
+		});
+		changedFilesTree.setPreferredSize(new Dimension(190, 220));
+
+		JPanel diffPair = new JPanel(new GridLayout(1, 2, 3, 0));
+		diffPair.setBackground(CompactUi.BG_LO);
+		JScrollPane leftScroll = wrapDiffPane(leftPane, leftHeader);
+		JScrollPane rightScroll = wrapDiffPane(rightPane, rightHeader);
+		syncScroll(leftScroll, rightScroll);
+		diffPair.add(leftScroll);
+		diffPair.add(rightScroll);
+
+		JSplitPane changesSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, changedFilesTree, diffPair);
+		changesSplit.setDividerLocation(195);
+		changesSplit.setDividerSize(4);
+		changesSplit.setBorder(BorderFactory.createEmptyBorder());
+		changesSplit.setBackground(CompactUi.BG_LO);
+		changesCard.add(changesSplit, BorderLayout.CENTER);
+
+		JSplitPane rightSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, detailCard, changesCard);
+		rightSplit.setDividerLocation(195);
+		rightSplit.setDividerSize(4);
+		rightSplit.setBorder(BorderFactory.createEmptyBorder());
+		rightSplit.setBackground(CompactUi.BG);
+		rightCol.add(rightSplit, BorderLayout.CENTER);
+
+		JSplitPane mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCol, rightCol);
+		mainSplit.setDividerLocation(305);
+		mainSplit.setDividerSize(4);
+		mainSplit.setBorder(BorderFactory.createEmptyBorder());
+		mainSplit.setBackground(CompactUi.BG);
+		add(mainSplit, BorderLayout.CENTER);
+	}
+
+	private void buildNewFeatureForm() {
+		newFeatureForm.setBackground(CompactUi.BG_HI);
+		newFeatureForm.setBorder(BorderFactory.createCompoundBorder(
+				BorderFactory.createLineBorder(CompactUi.ACCENT),
+				BorderFactory.createEmptyBorder(6, 8, 6, 8)));
+		GridBagConstraints c = new GridBagConstraints();
+		c.insets = new Insets(2, 4, 2, 4);
+		c.fill = GridBagConstraints.HORIZONTAL;
+
+		idField.setPreferredSize(new Dimension(140, 20));
+		titleField.setPreferredSize(new Dimension(180, 20));
+		depsField.setPreferredSize(new Dimension(180, 20));
+		descField.setPreferredSize(new Dimension(260, 20));
+		reasonField.setPreferredSize(new Dimension(260, 20));
+
+		c.gridy = 0;
+		c.gridx = 0; c.weightx = 0; newFeatureForm.add(formLbl("ID:"), c);
+		c.gridx = 1; c.weightx = 0.25; newFeatureForm.add(idField, c);
+		c.gridx = 2; c.weightx = 0; newFeatureForm.add(formLbl("TITLE:"), c);
+		c.gridx = 3; c.weightx = 0.35; newFeatureForm.add(titleField, c);
+		c.gridx = 4; c.weightx = 0; newFeatureForm.add(formLbl("TYPE:"), c);
+		c.gridx = 5; c.weightx = 0.2; newFeatureForm.add(typeDropdown, c);
+
+		c.gridy = 1;
+		c.gridx = 0; c.weightx = 0; newFeatureForm.add(formLbl("DESC:"), c);
+		c.gridx = 1; c.gridwidth = 3; c.weightx = 0.6; newFeatureForm.add(descField, c);
+		c.gridwidth = 1;
+		c.gridx = 4; c.weightx = 0; newFeatureForm.add(formLbl("DEPS:"), c);
+		c.gridx = 5; c.weightx = 0.4; newFeatureForm.add(depsField, c);
+
+		c.gridy = 2;
+		c.gridx = 0; c.weightx = 0; newFeatureForm.add(formLbl("REASON:"), c);
+		c.gridx = 1; c.gridwidth = 4; c.weightx = 0.85; newFeatureForm.add(reasonField, c);
+		c.gridwidth = 1;
+		c.gridx = 5; c.weightx = 0.15;
+		CompactUi.Button addBtn = compactBtn("ADD FEATURE", 108, this::submitNewFeatureForm);
+		newFeatureForm.add(addBtn, c);
+
+		formErrorLabel.setFont(CompactUi.font(9, false));
+		formErrorLabel.color(new Color(0xFF7B7B));
+		c.gridy = 3; c.gridx = 0; c.gridwidth = 6; c.weightx = 1.0;
+		newFeatureForm.add(formErrorLabel, c);
+	}
+
+	private static CompactUi.Label formLbl(String text) {
+		CompactUi.Label l = CompactUi.label(text);
+		l.setFont(CompactUi.font(9, true));
+		l.color(CompactUi.TEXT_DIM);
+		return l;
+	}
+
+	private static CompactUi.Button compactBtn(String text, int w, Runnable action) {
+		CompactUi.Button b = CompactUi.button(text, action);
+		b.setPreferredSize(new Dimension(w, 20));
+		return b;
+	}
+
+	private JScrollPane wrapDiffPane(DagPanel.DiffPane pane, CompactUi.Label header) {
+		header.setFont(CompactUi.font(9, true));
+		header.color(CompactUi.TITLE_TEXT);
+		header.setOpaque(true);
+		header.setBackground(CompactUi.BG_HI);
+		header.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
+		JScrollPane sp = new JScrollPane(pane);
+		sp.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+		sp.getViewport().setBackground(CompactUi.LCD_BG);
+		sp.setColumnHeaderView(header);
+		return sp;
+	}
+
+	private void syncScroll(JScrollPane a, JScrollPane b) {
+		a.getViewport().addChangeListener(e -> {
+			if (syncingScroll) return;
+			syncingScroll = true;
+			try {
+				Point p = a.getViewport().getViewPosition();
+				JViewport bv = b.getViewport();
+				int maxY = Math.max(0, bv.getViewSize().height - bv.getExtentSize().height);
+				bv.setViewPosition(new Point(bv.getViewPosition().x, Math.min(p.y, maxY)));
+			} finally {
+				syncingScroll = false;
+			}
+		});
+		b.getViewport().addChangeListener(e -> {
+			if (syncingScroll) return;
+			syncingScroll = true;
+			try {
+				Point p = b.getViewport().getViewPosition();
+				JViewport av = a.getViewport();
+				int maxY = Math.max(0, av.getViewSize().height - av.getExtentSize().height);
+				av.setViewPosition(new Point(av.getViewPosition().x, Math.min(p.y, maxY)));
+			} finally {
+				syncingScroll = false;
+			}
+		});
+	}
+
+	private void toggleNewFeatureForm(boolean open) {
+		newFeatureForm.setVisible(open);
+		formErrorLabel.text("");
+		revalidate();
+		repaint();
+	}
+
+	private void submitNewFeatureForm() {
+		try {
+			String id = idField.text().trim();
+			String title = titleField.text().trim();
+			String desc = descField.text().trim();
+			String reason = reasonField.text().trim();
+			FeatureType type = FeatureType.valueOf(typeDropdown.selectedItem());
+			List<String> deps = new ArrayList<>();
+			String rawDeps = depsField.text().trim();
+			if (!rawDeps.isEmpty()) {
+				for (String part : rawDeps.split(",")) {
+					String d = part.trim();
+					if (!d.isEmpty()) deps.add(d);
+				}
+			}
+			PlannedFeature pf = new PlannedFeature(id, title, type, desc, reason, deps);
+			addPlannedFeature(pf);
+			idField.text("");
+			titleField.text("");
+			descField.text("");
+			reasonField.text("");
+			depsField.text("");
+			formErrorLabel.text("");
+			newFeatureToggleBtn.on(false);
+			newFeatureForm.setVisible(false);
+			revalidate();
+		} catch (RuntimeException ex) {
+			formErrorLabel.text("Error: " + ex.getMessage());
+		}
+	}
+
+	public void addPlannedFeature(PlannedFeature pf) {
+		actions.onAddPlannedFeature(pf);
+		selectedFeatureId = pf.id();
+		refresh();
+	}
+
+	private void submitCommentFromField() {
+		String text = commentField.text().trim();
+		if (text.isEmpty() || selectedFeatureId == null) return;
+		addCommentToSelected("the-moon", text);
+		commentField.text("");
+	}
+
+	public void addCommentToSelected(String author, String text) {
+		if (selectedFeatureId == null) return;
+		FeatureComment cm = new FeatureComment(author, Instant.now().toEpochMilli(), text);
+		actions.onAddFeatureComment(selectedFeatureId, cm);
+		refresh();
+	}
+
+	public void refresh() {
+		RepoState repo = actions.repo();
+		if (repo == null) return;
+		FeatureDag dag = repo.featureDag();
+		List<PlannedFeature> ordered = dag.topologicalOrder();
+
+		// Remove stale selections
+		checkedFeatureIds.retainAll(dag.features().keySet());
+		if (selectedFeatureId == null || !dag.features().containsKey(selectedFeatureId)) {
+			selectedFeatureId = ordered.isEmpty() ? null : ordered.get(0).id();
+		}
+
+		int implemented = 0;
+		for (PlannedFeature pf : ordered) {
+			if (!repo.commitsForPlannedFeature(pf.id()).isEmpty()) {
+				implemented++;
+			}
+		}
+		headerLabel.text("PROJECT FEATURES DAG (" + ordered.size() + " features, "
+				+ implemented + " with commits, " + checkedFeatureIds.size() + " selected)");
+		featureList.setFeatures(ordered, repo);
+		updateSelectedFeatureView();
+		revalidate();
+		repaint();
+	}
+
+	public void selectFeature(String featureId) {
+		RepoState repo = actions.repo();
+		if (repo != null && repo.featureDag().features().containsKey(featureId)) {
+			selectedFeatureId = featureId;
+			updateSelectedFeatureView();
+			featureList.repaint();
+		}
+	}
+
+	public PlannedFeature selectedFeature() {
+		RepoState repo = actions.repo();
+		if (repo == null || selectedFeatureId == null) return null;
+		return repo.featureDag().find(selectedFeatureId).orElse(null);
+	}
+
+	public void toggleFeatureSelection(String featureId) {
+		if (!checkedFeatureIds.add(featureId)) {
+			checkedFeatureIds.remove(featureId);
+		}
+		refresh();
+	}
+
+	public Set<String> selectedSubsetIds() {
+		return Set.copyOf(checkedFeatureIds);
+	}
+
+	public void selectAllFeatures() {
+		RepoState repo = actions.repo();
+		if (repo == null) return;
+		checkedFeatureIds.clear();
+		checkedFeatureIds.addAll(repo.featureDag().features().keySet());
+		refresh();
+	}
+
+	public void clearSelection() {
+		checkedFeatureIds.clear();
+		refresh();
+	}
+
+	public GeneratedVersionReport generateSelectedVersion() {
+		RepoState repo = actions.repo();
+		if (repo == null) return null;
+		if (checkedFeatureIds.isEmpty()) {
+			versionStatusLabel.text("Select at least one feature checkbox [x] before generating a custom version.");
+			return null;
+		}
+		DagEngine.SubsetVersionResult subset = DagEngine.materializeFeatureSubset(
+				repo, checkedFeatureIds, DagEngine.Mode.FIX_AWARE);
+		InMemoryJavaCompiler.CompileResult compile = subset.files().isEmpty()
+				? null
+				: InMemoryJavaCompiler.compile(subset.files());
+		lastReport = new GeneratedVersionReport(subset, compile);
+
+		String closureIds = subset.resolvedFeatures().stream()
+				.map(PlannedFeature::id)
+				.collect(Collectors.joining(" -> "));
+		StringBuilder sb = new StringBuilder();
+		sb.append("REQUESTED: ").append(String.join(", ", subset.requestedFeatureIds())).append("\n");
+		sb.append("TRANSITIVE CLOSURE (").append(subset.resolvedFeatures().size()).append("): ").append(closureIds).append("\n");
+		sb.append("OVERLAPS: ").append(subset.overlaps().size())
+				.append(" | PATCH CONFLICTS: ").append(subset.conflicts().size())
+				.append(" | MATERIALIZED FILES: ").append(subset.files().size())
+				.append(" | APPLIED STEPS: ").append(subset.appliedSteps().size()).append("\n");
+		if (!subset.overlaps().isEmpty()) {
+			for (PatchEngine.PatchOverlap ov : subset.overlaps()) {
+				sb.append("  [OVERLAP] ").append(ov.detail()).append("\n");
+			}
+		}
+		if (compile != null) {
+			sb.append("IN-MEMORY COMPILE: ").append(compile.success() ? "PASS — " : "FAIL — ")
+					.append(compile.firstErrorSummary());
+		} else {
+			sb.append("IN-MEMORY COMPILE: (No Java files materialized — selected features have no linked commits yet)");
+		}
+
+		versionReportArea.text(sb.toString());
+		versionReportPanel.setVisible(true);
+		String summary = "Custom version: " + subset.resolvedFeatures().size() + " features in closure, "
+				+ subset.overlaps().size() + " overlaps, " + subset.files().size() + " files"
+				+ (compile != null ? (compile.success() ? " [COMPILE PASS]" : " [COMPILE FAIL]") : " [PLANNED ONLY]");
+		versionStatusLabel.text(summary);
+		actions.onStatusMessage(summary);
+		revalidate();
+		repaint();
+		return lastReport;
+	}
+
+	public GeneratedVersionReport lastGeneratedReport() {
+		return lastReport;
+	}
+
+	public String detailText() {
+		return detailArea.text();
+	}
+
+	public DagPanel.DiffPane leftDiffPane() {
+		return leftPane;
+	}
+
+	public DagPanel.DiffPane rightDiffPane() {
+		return rightPane;
+	}
+
+	public CompactUi.TreeView<String> changedFilesTree() {
+		return changedFilesTree;
+	}
+
+	private void updateSelectedFeatureView() {
+		RepoState repo = actions.repo();
+		if (repo == null || selectedFeatureId == null) {
+			detailTitleLabel.text("No planned features in this project yet");
+			detailMetaLabel.text("Click '+ NEW FEATURE' to define this project's Feature DAG.");
+			detailArea.text("Planned features capture what each capability does, why it exists (architectural reason), "
+					+ "which other features it depends on, and all commits that implement it.");
+			currentLinkedCommits = List.of();
+			setCommitDropdownItems(List.of("(No commits linked)"));
+			clearDiff("Select or add a feature to view its associated source changes.");
+			return;
+		}
+
+		FeatureDag dag = repo.featureDag();
+		PlannedFeature pf = dag.get(selectedFeatureId);
+		List<PlannedFeature> dependents = dag.dependentsOf(pf.id());
+		currentLinkedCommits = repo.commitsForPlannedFeature(pf.id());
+
+		detailTitleLabel.text(pf.title() + "  [" + pf.type().label().toUpperCase() + "]");
+		detailMetaLabel.text("ID: " + pf.id()
+				+ "   |   STATUS: " + (currentLinkedCommits.isEmpty()
+				? "PLANNED (0 commits)"
+				: "IMPLEMENTED (" + currentLinkedCommits.size() + " commit" + (currentLinkedCommits.size() == 1 ? "" : "s") + ")"));
+
+		StringBuilder sb = new StringBuilder();
+		sb.append("DESCRIPTION:\n").append(pf.description().isEmpty() ? "(none)" : pf.description()).append("\n\n");
+		sb.append("REASON / ARCHITECTURAL RATIONALE:\n").append(pf.reason().isEmpty() ? "(none)" : pf.reason()).append("\n\n");
+		sb.append("DEPENDS ON: ").append(pf.dependsOn().isEmpty() ? "(root — no dependencies)" : String.join(", ", pf.dependsOn())).append("\n");
+		sb.append("REQUIRED BY: ").append(dependents.isEmpty()
+				? "(leaf — no dependents)"
+				: dependents.stream().map(PlannedFeature::id).collect(Collectors.joining(", ")));
+		if (!currentLinkedCommits.isEmpty()) {
+			sb.append("\nLINKED COMMITS:");
+			for (RepoState.LinkedCommit lc : currentLinkedCommits) {
+				sb.append("\n  - [").append(lc.nodeId().value()).append(" / ").append(lc.commit().id().value())
+						.append("] ").append(lc.commit().message())
+						.append(" (").append(lc.commit().patches().size()).append(" files)");
+			}
+		}
+		sb.append("\n\nCOMMENTS (").append(pf.comments().size()).append("):");
+		if (pf.comments().isEmpty()) {
+			sb.append("\n  (No comments yet — post one below.)");
+		} else {
+			for (FeatureComment cm : pf.comments()) {
+				String when = COMMENT_TIME_FMT.format(Instant.ofEpochMilli(cm.createdAtMs()));
+				sb.append("\n  [").append(when).append("] ").append(cm.author()).append(": ").append(cm.text());
+			}
+		}
+		detailArea.text(sb.toString());
+
+		List<String> commitItems = new ArrayList<>();
+		if (currentLinkedCommits.isEmpty()) {
+			commitItems.add("(No commits linked yet)");
+		} else {
+			if (currentLinkedCommits.size() > 1) {
+				commitItems.add("All " + currentLinkedCommits.size() + " commits combined");
+			}
+			for (RepoState.LinkedCommit lc : currentLinkedCommits) {
+				commitItems.add(lc.nodeId().value() + " :: " + lc.commit().message());
+			}
+		}
+		setCommitDropdownItems(commitItems);
+		loadSelectedCommitDiff();
+	}
+
+	private void setCommitDropdownItems(List<String> items) {
+		updatingCommitSelector = true;
+		try {
+			commitSelector.setItems(items);
+		} finally {
+			updatingCommitSelector = false;
+		}
+	}
+
+	private void loadSelectedCommitDiff() {
+		RepoState repo = actions.repo();
+		if (repo == null || selectedFeatureId == null || currentLinkedCommits.isEmpty()) {
+			clearDiff("Planned feature — no commits linked yet.\n"
+					+ "Link commits to '" + (selectedFeatureId == null ? "" : selectedFeatureId)
+					+ "' from the DELTA-DAG commit selector to inspect source changes here.");
+			return;
+		}
+		int idx = commitSelector.selectedIndex();
+		if (currentLinkedCommits.size() > 1 && idx <= 0) {
+			currentChanges = DagEngine.sourceChangesForPlannedFeature(repo, selectedFeatureId);
+		} else {
+			int commitIdx = currentLinkedCommits.size() > 1 ? Math.max(0, idx - 1) : 0;
+			commitIdx = Math.min(commitIdx, currentLinkedCommits.size() - 1);
+			RepoState.LinkedCommit lc = currentLinkedCommits.get(commitIdx);
+			currentChanges = DagEngine.sourceChangesForCommit(repo, lc.isBugFix() ? lc.nodeId() : lc.commit().id());
+		}
+
+		List<String> files = currentChanges.changedFiles();
+		changedFilesTree.items(files, files);
+		if (files.isEmpty()) {
+			selectedFile = null;
+			clearDiff("Selected commit has no file deltas.");
+		} else {
+			selectedFile = files.get(0);
+			changedFilesTree.selectRow(0);
+			renderFileDiff();
+		}
+	}
+
+	private void renderFileDiff() {
+		if (selectedFile == null) {
+			clearDiff("Select a changed file on the left to inspect its side-by-side diff.");
+			return;
+		}
+		String before = currentChanges.beforeFiles().getOrDefault(selectedFile, "");
+		String after = currentChanges.afterFiles().getOrDefault(selectedFile, "");
+		SideBySideDiff.Result diff = SideBySideDiff.align(before, after);
+		leftHeader.text("BEFORE :: " + selectedFile);
+		rightHeader.text("AFTER :: " + selectedFile + " (" + diff.hunks().size() + " hunks)");
+		leftPane.rows(diff.rows(), "");
+		rightPane.rows(diff.rows(), "");
+	}
+
+	private void clearDiff(String msg) {
+		currentChanges = new DagEngine.FeatureSourceChanges(java.util.Map.of(), java.util.Map.of(), List.of());
+		changedFilesTree.items(List.of(), List.of());
+		leftHeader.text("BEFORE");
+		rightHeader.text("AFTER");
+		leftPane.rows(List.of(), msg);
+		rightPane.rows(List.of(), msg);
+	}
+
+	private static Color badgeColor(FeatureType type) {
+		return switch (type) {
+			case FOUNDATION -> new Color(0xE6C36A);
+			case ENGINE -> new Color(0x5CCFE6);
+			case UI -> new Color(0x38D996);
+			case FEATURE -> new Color(0x7FA8FF);
+			case TOOLING -> new Color(0xC792EA);
+			case REFACTOR -> new Color(0xFF8F6B);
+		};
+	}
+
+	private final class FeatureListCanvas extends JPanel {
+		private List<PlannedFeature> items = List.of();
+		private RepoState repo;
+
+		FeatureListCanvas() {
+			setBackground(CompactUi.LCD_BG);
+			addMouseListener(new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					int row = e.getY() / ROW_H;
+					if (row < 0 || row >= items.size()) return;
+					PlannedFeature pf = items.get(row);
+					if (e.getX() >= 6 && e.getX() <= 26) {
+						toggleFeatureSelection(pf.id());
+					} else {
+						selectFeature(pf.id());
+					}
+				}
+			});
+		}
+
+		void setFeatures(List<PlannedFeature> list, RepoState repo) {
+			this.items = list;
+			this.repo = repo;
+			setPreferredSize(new Dimension(280, Math.max(200, list.size() * ROW_H + 8)));
+			revalidate();
+			repaint();
+		}
+
+		@Override
+		protected void paintComponent(Graphics g0) {
+			super.paintComponent(g0);
+			Graphics2D g = (Graphics2D) g0;
+			g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+			int w = getWidth();
+
+			if (items.isEmpty()) {
+				g.setColor(CompactUi.TEXT_DIM);
+				g.setFont(CompactUi.font(10, false));
+				g.drawString("No planned features yet.", 12, 24);
+				return;
+			}
+
+			for (int i = 0; i < items.size(); i++) {
+				PlannedFeature pf = items.get(i);
+				int y = i * ROW_H;
+				boolean sel = pf.id().equals(selectedFeatureId);
+				boolean checked = checkedFeatureIds.contains(pf.id());
+
+				g.setColor(sel ? new Color(0x1E2F26) : (i % 2 == 0 ? CompactUi.LCD_BG : new Color(0x0F1511)));
+				g.fillRect(0, y, w, ROW_H);
+				if (sel) {
+					g.setColor(CompactUi.ACCENT);
+					g.fillRect(0, y, 3, ROW_H);
+				}
+
+				// Checkbox for subset version generation
+				int bx = 8, by = y + 13;
+				g.setColor(checked ? CompactUi.ACCENT : CompactUi.EDGE_HI);
+				g.drawRect(bx, by, 13, 13);
+				if (checked) {
+					g.setColor(new Color(0x173B2A));
+					g.fillRect(bx + 1, by + 1, 12, 12);
+					g.setColor(CompactUi.ACCENT);
+					g.setFont(CompactUi.font(10, true));
+					g.drawString("x", bx + 3, by + 11);
+				}
+
+				// Type badge
+				Color bc = badgeColor(pf.type());
+				String badge = pf.type().name();
+				Font bf = CompactUi.font(8, true);
+				g.setFont(bf);
+				FontMetrics bfm = g.getFontMetrics();
+				int bw = bfm.stringWidth(badge) + 8;
+				g.setColor(new Color(bc.getRed(), bc.getGreen(), bc.getBlue(), 45));
+				g.fillRect(28, y + 5, bw, 13);
+				g.setColor(bc);
+				g.drawRect(28, y + 5, bw, 13);
+				g.drawString(badge, 32, y + 15);
+
+				// Feature title
+				g.setFont(CompactUi.font(10, true));
+				g.setColor(sel ? CompactUi.TITLE_TEXT : CompactUi.TEXT);
+				g.drawString(pf.title(), 34 + bw, y + 16);
+
+				// Second line: commit count + deps
+				int commits = repo == null ? 0 : repo.commitsForPlannedFeature(pf.id()).size();
+				g.setFont(CompactUi.font(9, false));
+				g.setColor(commits > 0 ? CompactUi.ACCENT : CompactUi.TEXT_DIM);
+				String status = commits > 0 ? (commits + (commits == 1 ? " commit" : " commits")) : "planned";
+				String cmText = pf.comments().isEmpty() ? "" : "  [" + pf.comments().size() + "c]";
+				String depText = pf.dependsOn().isEmpty() ? "" : "  <- " + String.join(", ", pf.dependsOn());
+				g.drawString(pf.id() + "  [" + status + "]" + cmText + depText, 28, y + 34);
+
+				g.setColor(CompactUi.EDGE_LO);
+				g.drawLine(0, y + ROW_H - 1, w, y + ROW_H - 1);
+			}
+		}
+	}
+}

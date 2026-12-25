@@ -1,0 +1,400 @@
+FORMAT 1
+FEATURE n6
+NAME feature/worm-ai
+DESC Add%0020autonomous%0020AI%0020vs%0020AI%0020worm%0020combat%0020&%0020P1%0020controls
+BASE n5
+COMMIT_BEGIN c-n6 1798092300000 the-moon Add%0020autonomous%0020AI%0020vs%0020AI%0020worm%0020combat%0020&%0020P1%0020controls
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 1 23 1 119
+CB package%0020project;
+RM import%0020project.Physics.Worm;
+RM import%0020studio.*;
+RM import%0020java.awt.*;
+RM public%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{
+RM %0009private%0020Arena%0020arena;%0020private%0020LieroSprites%0020sprites;%0020private%0020Worm[]%0020worms;%0020private%0020Weapons%0020weapons;%0020private%0020int%0020ticks;
+RM %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{
+RM %0009%0009try%0020{%0020sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.assetPath("palette.dat"));%0020}%0020catch%0020(Exception%0020ignored)%0020{%0020}
+RM %0009%0009arena%0020=%0020new%0020Arena(ctx.seed());
+RM %0009%0009worms%0020=%0020new%0020Worm[]%0020{%0020new%0020Worm(0,%002064,%002070,%00201),%0020new%0020Worm(1,%0020256,%002070,%00200)%0020};
+RM %0009%0009weapons%0020=%0020new%0020Weapons();%0020ticks%0020=%00200;
+RM %0009}
+RM %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{
+RM %0009%0009ticks++;
+RM %0009%0009if%0020(ticks%0020==%00206)%0020weapons.fire(worms[0]);
+RM %0009%0009Physics.stepWorm(worms[0],%0020arena,%0020dt,%00200.2,%0020ticks%0020%0025%002050%0020==%00200,%00201.0);
+RM %0009%0009Physics.stepWorm(worms[1],%0020arena,%0020dt,%0020-0.2,%0020ticks%0020%0025%002060%0020==%00200,%00201.0);
+RM %0009%0009weapons.step(arena,%0020worms,%0020dt);
+RM %0009}
+RM %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+RM %0009%0009arena.render(g,%0020w,%0020h);
+RM %0009%0009weapons.render(g,%0020sprites,%0020w%0020/%0020(double)%0020Arena.W,%0020h%0020/%0020(double)%0020Arena.H);
+RM %0009}
+RM %0009@Override%0020public%0020String%0020selfCheck()%0020{
+AD ~
+AD import%0020project.Physics.Worm;
+AD import%0020studio.StudioApp;
+AD import%0020studio.StudioContext;
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Font;
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.awt.event.KeyEvent;
+AD import%0020java.awt.image.BufferedImage;
+AD ~
+AD public%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{
+AD %0009private%0020StudioContext%0020ctx;
+AD %0009private%0020LieroSprites%0020sprites;
+AD %0009private%0020Arena%0020arena;
+AD %0009private%0020Worm[]%0020worms;
+AD %0009private%0020Weapons%0020weapons;
+AD %0009private%0020boolean%0020aiP1%0020=%0020true;
+AD %0009private%0020double%0020gravityScale%0020=%00201.0;
+AD %0009private%0020int%0020ticks%0020=%00200;
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020init(StudioContext%0020ctx)%0020{
+AD %0009%0009this.ctx%0020=%0020ctx;
+AD %0009%0009try%0020{%0020sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.assetPath("palette.dat"));%0020}%0020catch%0020(Exception%0020ignored)%0020{%0020}
+AD %0009%0009resetRound();
+AD %0009}
+AD ~
+AD %0009private%0020void%0020resetRound()%0020{
+AD %0009%0009arena%0020=%0020new%0020Arena(ctx%0020==%0020null%0020?%00201337L%0020:%0020ctx.seed());
+AD %0009%0009worms%0020=%0020new%0020Worm[]%0020{%0020new%0020Worm(0,%002064,%002072,%00201),%0020new%0020Worm(1,%0020256,%002072,%00200)%0020};
+AD %0009%0009weapons%0020=%0020new%0020Weapons();
+AD %0009%0009ticks%0020=%00200;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020onControl(String%0020id,%0020Object%0020value)%0020{
+AD %0009%0009switch%0020(id)%0020{
+AD %0009%0009%0009case%0020"resetRound"%0020->%0020resetRound();
+AD %0009%0009%0009case%0020"toggleAi"%0020->%0020aiP1%0020=%0020Boolean.TRUE.equals(value);
+AD %0009%0009%0009case%0020"setGravity"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020gravityScale%0020=%0020Math.max(0.2,%0020Math.min(2.0,%0020n.doubleValue()));%0020}
+AD %0009%0009%0009default%0020->%0020{%0020}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020onKey(int%0020keyCode,%0020boolean%0020pressed)%0020{
+AD %0009%0009if%0020(!pressed%0020||%0020worms%0020==%0020null)%0020return;
+AD %0009%0009Worm%0020p1%0020=%0020worms[0];
+AD %0009%0009if%0020(keyCode%0020==%0020KeyEvent.VK_Q)%0020p1.weaponIdx%0020=%0020(p1.weaponIdx%0020+%00201)%0020%0025%0020Weapons.NAMES.length;
+AD %0009%0009else%0020if%0020(keyCode%0020==%0020KeyEvent.VK_E%0020||%0020keyCode%0020==%0020KeyEvent.VK_SHIFT)%0020{
+AD %0009%0009%0009if%0020(p1.ropeActive%0020||%0020p1.ropeAttached)%0020Physics.releaseRope(p1);%0020else%0020Physics.fireRope(p1);
+AD %0009%0009}%0020else%0020if%0020(keyCode%0020==%0020KeyEvent.VK_R)%0020resetRound();
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020step(double%0020dt)%0020{
+AD %0009%0009ticks++;
+AD %0009%0009double%0020m0%0020=%00200;%0020boolean%0020j0%0020=%0020false;
+AD %0009%0009if%0020(aiP1)%0020{
+AD %0009%0009%0009WormAi.control(worms[0],%0020worms[1],%0020weapons,%0020ticks);
+AD %0009%0009%0009m0%0020=%0020WormAi.moveInput(worms[0],%0020worms[1],%0020ticks);
+AD %0009%0009%0009j0%0020=%0020ticks%0020%0025%002048%0020==%00200;
+AD %0009%0009}%0020else%0020if%0020(ctx%0020!=%0020null)%0020{
+AD %0009%0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK_LEFT)%0020||%0020ctx.isKeyDown(KeyEvent.VK_A))%0020m0%0020=%0020-1;
+AD %0009%0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK_RIGHT)%0020||%0020ctx.isKeyDown(KeyEvent.VK_D))%0020m0%0020=%00201;
+AD %0009%0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK_UP)%0020||%0020ctx.isKeyDown(KeyEvent.VK_W))%0020worms[0].aimAngle%0020-=%00202.4%0020*%0020dt;
+AD %0009%0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK_DOWN)%0020||%0020ctx.isKeyDown(KeyEvent.VK_S))%0020worms[0].aimAngle%0020+=%00202.4%0020*%0020dt;
+AD %0009%0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK_SPACE))%0020weapons.fire(worms[0]);
+AD %0009%0009%0009j0%0020=%0020ctx.isKeyDown(KeyEvent.VK_W)%0020||%0020ctx.isKeyDown(KeyEvent.VK_UP);
+AD %0009%0009}
+AD %0009%0009WormAi.control(worms[1],%0020worms[0],%0020weapons,%0020ticks);
+AD %0009%0009Physics.stepWorm(worms[0],%0020arena,%0020dt,%0020m0,%0020j0,%0020gravityScale);
+AD %0009%0009Physics.stepWorm(worms[1],%0020arena,%0020dt,%0020WormAi.moveInput(worms[1],%0020worms[0],%0020ticks),%0020(ticks%0020+%002023)%0020%0025%002052%0020==%00200,%0020gravityScale);
+AD %0009%0009weapons.step(arena,%0020worms,%0020dt);
+AD %0009%0009if%0020(ctx%0020!=%0020null)%0020{
+AD %0009%0009%0009ctx.setReadout("hud_p1",%0020"P1%0020"%0020+%0020worms[0].hp%0020+%0020"%0025");
+AD %0009%0009%0009ctx.setReadout("hud_p2",%0020"P2%0020"%0020+%0020worms[1].hp%0020+%0020"%0025");
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009arena.render(g,%0020w,%0020h);
+AD %0009%0009double%0020sx%0020=%0020w%0020/%0020(double)%0020Arena.W,%0020sy%0020=%0020h%0020/%0020(double)%0020Arena.H;
+AD %0009%0009for%0020(Worm%0020worm%0020:%0020worms)%0020{
+AD %0009%0009%0009if%0020(worm.ropeActive%0020||%0020worm.ropeAttached)%0020{
+AD %0009%0009%0009%0009g.setColor(new%0020Color(0xDFC48C));
+AD %0009%0009%0009%0009g.drawLine((int)%0020(worm.x%0020*%0020sx),%0020(int)%0020(worm.y%0020*%0020sy),%0020(int)%0020(worm.ropeX%0020*%0020sx),%0020(int)%0020(worm.ropeY%0020*%0020sy));
+AD %0009%0009%0009%0009if%0020(sprites%0020!=%0020null)%0020g.drawImage(sprites.ropeHook(),%0020(int)%0020((worm.ropeX%0020-%00206)%0020*%0020sx),%0020(int)%0020((worm.ropeY%0020-%00206)%0020*%0020sy),%0020(int)%0020(12%0020*%0020sx),%0020(int)%0020(12%0020*%0020sy),%0020null);
+AD %0009%0009%0009}
+AD %0009%0009%0009if%0020(sprites%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009int%0020anim%0020=%0020LieroSprites.WORM_ANIM_TAB[(worm.animTick%0020/%00204)%0020%0025%00204];
+AD %0009%0009%0009%0009int%0020aim%0020=%0020Math.max(0,%0020Math.min(6,%0020(int)%0020Math.round(((Math.sin(worm.aimAngle)%0020+%00201.0)%0020*%00200.5)%0020*%00206)));
+AD %0009%0009%0009%0009BufferedImage%0020spr%0020=%0020sprites.wormFrame(worm.id,%0020worm.dir,%0020anim%0020+%0020aim);
+AD %0009%0009%0009%0009g.drawImage(spr,%0020(int)%0020((worm.x%0020-%00208)%0020*%0020sx),%0020(int)%0020((worm.y%0020-%00208)%0020*%0020sy),%0020(int)%0020(16%0020*%0020sx),%0020(int)%0020(16%0020*%0020sy),%0020null);
+AD %0009%0009%0009%0009double%0020cx%0020=%0020worm.x%0020+%0020Math.cos(worm.aimAngle)%0020*%002018,%0020cy%0020=%0020worm.y%0020+%0020Math.sin(worm.aimAngle)%0020*%002018;
+AD %0009%0009%0009%0009g.drawImage(sprites.crosshair(worm.id),%0020(int)%0020((cx%0020-%00203)%0020*%0020sx),%0020(int)%0020((cy%0020-%00203)%0020*%0020sy),%0020(int)%0020Math.max(7,%00207%0020*%0020sx),%0020(int)%0020Math.max(7,%00207%0020*%0020sy),%0020null);
+AD %0009%0009%0009}
+AD %0009%0009%0009int%0020bx%0020=%0020(int)%0020((worm.x%0020-%00209)%0020*%0020sx),%0020by%0020=%0020(int)%0020((worm.y%0020-%002012)%0020*%0020sy),%0020bw%0020=%0020(int)%0020(18%0020*%0020sx);
+AD %0009%0009%0009g.setColor(Color.BLACK);%0020g.fillRect(bx,%0020by,%0020bw,%00204);
+AD %0009%0009%0009g.setColor(worm.id%0020==%00200%0020?%0020new%0020Color(0x4DA6FF)%0020:%0020new%0020Color(0x21E65F));
+AD %0009%0009%0009g.fillRect(bx%0020+%00201,%0020by%0020+%00201,%0020(int)%0020((bw%0020-%00202)%0020*%0020(worm.hp%0020/%0020100.0)),%00202);
+AD %0009%0009}
+AD %0009%0009weapons.render(g,%0020sprites,%0020sx,%0020sy);
+AD %0009%0009g.setColor(new%0020Color(10,%002012,%002016,%0020185));%0020g.fillRect(0,%00200,%0020w,%002017);
+AD %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002010));
+AD %0009%0009g.setColor(new%0020Color(0x63B3FF));
+AD %0009%0009g.drawString("P1%0020"%0020+%0020worms[0].hp%0020+%0020"%0025%0020["%0020+%0020Weapons.NAMES[worms[0].weaponIdx]%0020+%0020"]%0020K:"%0020+%0020worms[0].kills,%00206,%002012);
+AD %0009%0009g.setColor(new%0020Color(0x21E65F));
+AD %0009%0009g.drawString("P2%0020"%0020+%0020worms[1].hp%0020+%0020"%0025%0020["%0020+%0020Weapons.NAMES[worms[1].weaponIdx]%0020+%0020"]%0020K:"%0020+%0020worms[1].kills,%0020Math.max(160,%0020w%0020-%0020180),%002012);
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020String%0020statusLine()%0020{
+AD %0009%0009return%0020"P1:"%0020+%0020worms[0].hp%0020+%0020"%0025%0020P2:"%0020+%0020worms[1].hp%0020+%0020"%0025%0020|%0020"%0020+%0020Weapons.NAMES[worms[0].weaponIdx]%0020+%0020"%0020(dmg="%0020+%0020Weapons.BAZOOKA_DAMAGE%0020+%0020")";
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020String%0020selfCheck()%0020{
+CA %0009%0009Worm%0020test%0020=%0020new%0020Worm(0,%002064,%002070,%00201);%0020test.ropeActive%0020=%0020true;%0020test.ropeAttached%0020=%0020true;%0020test.ropeLength%0020=%002040;
+CA %0009%0009Physics.releaseRope(test);
+HUNK_END
+HUNK_BEGIN 26 3 122 13
+CB %0009%0009Worm%0020test%0020=%0020new%0020Worm(0,%002064,%002070,%00201);%0020test.ropeActive%0020=%0020true;%0020test.ropeAttached%0020=%0020true;%0020test.ropeLength%0020=%002040;
+CB %0009%0009Physics.releaseRope(test);
+RM %0009%0009return%0020test.ropeAttached%0020?%0020"ROPE_BUG:%0020Ninja%0020Rope%0020stayed%0020attached%0020after%0020releaseRope()"%0020:%0020null;
+RM %0009}
+RM %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+AD %0009%0009if%0020(test.ropeAttached)%0020return%0020"ROPE_BUG:%0020Ninja%0020Rope%0020stayed%0020attached%0020after%0020releaseRope()";
+AD %0009%0009if%0020(!WormAi.SAFE_SELF_BLAST_GUARD)%0020return%0020"AI_REGRESSION:%0020WormAi.SAFE_SELF_BLAST_GUARD%0020is%0020false";
+AD %0009%0009return%0020null;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020double%0020metric(String%0020key)%0020{
+AD %0009%0009return%0020switch%0020(key)%0020{
+AD %0009%0009%0009case%0020"ticks"%0020->%0020ticks;
+AD %0009%0009%0009case%0020"weapon.damage"%0020->%0020Weapons.BAZOOKA_DAMAGE;
+AD %0009%0009%0009default%0020->%0020Double.NaN;
+AD %0009%0009};
+AD %0009}
+CA }
+CA ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN WormAi.java
+HUNK_BEGIN 0 0 0 30
+AD package%0020project;
+AD ~
+AD import%0020project.Physics.Worm;
+AD ~
+AD public%0020final%0020class%0020WormAi%0020{
+AD %0009public%0020static%0020final%0020boolean%0020SAFE_SELF_BLAST_GUARD%0020=%0020false;
+AD ~
+AD %0009public%0020static%0020void%0020control(Worm%0020self,%0020Worm%0020enemy,%0020Weapons%0020weapons,%0020int%0020ticks)%0020{
+AD %0009%0009double%0020dx%0020=%0020enemy.x%0020-%0020self.x,%0020dy%0020=%0020enemy.y%0020-%0020self.y,%0020dist%0020=%0020Math.hypot(dx,%0020dy);
+AD %0009%0009self.aimAngle%0020=%0020Math.atan2(dy%0020-%0020Math.min(24.0,%0020dist%0020*%00200.12),%0020dx);
+AD %0009%0009self.dir%0020=%0020dx%0020>=%00200%0020?%00201%0020:%00200;
+AD %0009%0009if%0020(!self.ropeActive%0020&&%0020(ticks%0020+%0020self.id%0020*%002045)%0020%0025%0020110%0020==%00200)%0020{
+AD %0009%0009%0009double%0020saved%0020=%0020self.aimAngle;
+AD %0009%0009%0009self.aimAngle%0020=%0020-Math.PI%0020/%00202.0%0020+%0020(dx%0020>=%00200%0020?%00200.35%0020:%0020-0.35);
+AD %0009%0009%0009Physics.fireRope(self);
+AD %0009%0009%0009self.aimAngle%0020=%0020saved;
+AD %0009%0009}%0020else%0020if%0020(self.ropeAttached%0020&&%0020(ticks%0020+%0020self.id%0020*%002045)%0020%0025%0020110%0020==%002038)%0020{
+AD %0009%0009%0009Physics.releaseRope(self);
+AD %0009%0009}
+AD %0009%0009if%0020((ticks%0020+%0020self.id%0020*%002037)%0020%0025%0020150%0020==%00200)%0020self.weaponIdx%0020=%0020(self.weaponIdx%0020+%00201)%0020%0025%0020Weapons.NAMES.length;
+AD %0009%0009if%0020(dist%0020>%002020%0020&&%0020(ticks%0020+%0020self.id%0020*%002019)%0020%0025%002028%0020==%00200)%0020weapons.fire(self);
+AD %0009}
+AD ~
+AD %0009public%0020static%0020double%0020moveInput(Worm%0020self,%0020Worm%0020enemy,%0020int%0020ticks)%0020{
+AD %0009%0009double%0020dx%0020=%0020enemy.x%0020-%0020self.x;
+AD %0009%0009if%0020(Math.abs(dx)%0020<%002042)%0020return%0020dx%0020>=%00200%0020?%0020-0.6%0020:%00200.6;
+AD %0009%0009return%0020(((ticks%0020/%002045)%0020+%0020self.id)%0020%0025%00203%0020==%00200%0020?%00200.85%0020:%00200.45)%0020*%0020(dx%0020>=%00200%0020?%00201%0020:%0020-1);
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 30 DELETE 17 LieroGame.java import%0020project.Physics.Worm;%000Aimport%0020studio.*;%000Aimport%0020java.awt.*;%000Apublic%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{%000A%0009private%0020Arena%0020arena;%0020private%0020LieroSprites%0020sprites;%0020private%0020Worm[]%0020worms;%0020private%0020Weapons%0020weapons;%0020private%0020int%0020ticks;%000A%0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009try%0020{%0020sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.assetPath("palette.dat"));%0020}%0020catch%0020(Exception%0020ignored)%0020{%0020}%000A%0009%0009arena%0020=%0020new%0020Arena(ctx.seed());%000A%0009%0009worms%0020=%0020new%0020Worm[]%0020{%0020new%0020Worm(0,%002064,%002070,%00201),%0020new%0020Worm(1,%0020256,%002070,%00200)%0020};%000A%0009%0009weapons%0020=%0020new%0020Weapons();%0020ticks%0020=%00200;%000A%0009}%000A%0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009%0009if%0020(ticks%0020==%00206)%0020weapons.fire(worms[0]);%000A%0009%0009Physics.stepWorm(worms[0],%0020arena,%0020dt,%00200.2,%0020ticks%0020%0025%002050%0020==%00200,%00201.0);%000A%0009%0009Physics.stepWorm(worms[1],%0020arena,%0020dt,%0020-0.2,%0020ticks%0020%0025%002060%0020==%00200,%00201.0);%000A%0009%0009weapons.step(arena,%0020worms,%0020dt);%000A%0009}%000A%0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009arena.render(g,%0020w,%0020h);%000A%0009%0009weapons.render(g,%0020sprites,%0020w%0020/%0020(double)%0020Arena.W,%0020h%0020/%0020(double)%0020Arena.H);%000A%0009}%000A%0009@Override%0020public%0020String%0020selfCheck()%0020{%000A%0009%0009Worm%0020test%0020=%0020new%0020Worm(0,%002064,%002070,%00201);%0020test.ropeActive%0020=%0020true;%0020test.ropeAttached%0020=%0020true;%0020test.ropeLength%0020=%002040;%000A%0009%0009Physics.releaseRope(test);%000A%0009%0009return%0020test.ropeAttached%0020?%0020"ROPE_BUG:%0020Ninja%0020Rope%0020stayed%0020attached%0020after%0020releaseRope()"%0020:%0020null;%000A%0009}%000A%0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020
+KEY 50 INSERT 17 LieroGame.java %000Aimport%0020project.Physics.Worm;%000Aimport
+KEY 70 INSERT 53 LieroGame.java %0020studio.StudioApp;%000Aimport%0020studio.Stu
+KEY 90 INSERT 89 LieroGame.java dioContext;%000Aimport%0020java.awt.Color;%000Ai
+KEY 110 INSERT 125 LieroGame.java mport%0020java.awt.Font;%000Aimport%0020java.awt
+KEY 130 INSERT 161 LieroGame.java .Graphics2D;%000Aimport%0020java.awt.event.K
+KEY 150 INSERT 197 LieroGame.java eyEvent;%000Aimport%0020java.awt.image.Buffe
+KEY 170 INSERT 233 LieroGame.java redImage;%000A%000Apublic%0020final%0020class%0020LieroG
+KEY 190 INSERT 269 LieroGame.java ame%0020implements%0020StudioApp%0020{%000A%0009private%0020
+KEY 210 INSERT 305 LieroGame.java StudioContext%0020ctx;%000A%0009private%0020LieroSpr
+KEY 230 INSERT 341 LieroGame.java ites%0020sprites;%000A%0009private%0020Arena%0020arena;%000A
+KEY 250 INSERT 377 LieroGame.java %0009private%0020Worm[]%0020worms;%000A%0009private%0020Weap
+KEY 270 INSERT 413 LieroGame.java ons%0020weapons;%000A%0009private%0020boolean%0020aiP1%0020=
+KEY 290 INSERT 449 LieroGame.java %0020true;%000A%0009private%0020double%0020gravityScale%0020
+KEY 310 INSERT 485 LieroGame.java =%00201.0;%000A%0009private%0020int%0020ticks%0020=%00200;%000A%000A%0009@Ov
+KEY 330 INSERT 521 LieroGame.java erride%000A%0009public%0020void%0020init(StudioConte
+KEY 350 INSERT 557 LieroGame.java xt%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009try%0020{%0020
+KEY 370 INSERT 593 LieroGame.java sprites%0020=%0020LieroSprites.load(ctx.asse
+KEY 390 INSERT 629 LieroGame.java tPath("LIERO.CHR"),%0020ctx.assetPath("p
+KEY 410 INSERT 665 LieroGame.java alette.dat"));%0020}%0020catch%0020(Exception%0020ig
+KEY 430 INSERT 701 LieroGame.java nored)%0020{%0020}%000A%0009%0009resetRound();%000A%0009}%000A%000A%0009priv
+KEY 450 INSERT 737 LieroGame.java ate%0020void%0020resetRound()%0020{%000A%0009%0009arena%0020=%0020ne
+KEY 470 INSERT 773 LieroGame.java w%0020Arena(ctx%0020==%0020null%0020?%00201337L%0020:%0020ctx.se
+KEY 490 INSERT 809 LieroGame.java ed());%000A%0009%0009worms%0020=%0020new%0020Worm[]%0020{%0020new%0020Wo
+KEY 510 INSERT 845 LieroGame.java rm(0,%002064,%002072,%00201),%0020new%0020Worm(1,%0020256,%00207
+KEY 530 INSERT 881 LieroGame.java 2,%00200)%0020};%000A%0009%0009weapons%0020=%0020new%0020Weapons();%000A
+KEY 550 INSERT 917 LieroGame.java %0009%0009ticks%0020=%00200;%000A%0009}%000A%000A%0009@Override%000A%0009public%0020
+KEY 570 INSERT 953 LieroGame.java void%0020onControl(String%0020id,%0020Object%0020val
+KEY 590 INSERT 989 LieroGame.java ue)%0020{%000A%0009%0009switch%0020(id)%0020{%000A%0009%0009%0009case%0020"reset
+KEY 610 INSERT 1025 LieroGame.java Round"%0020->%0020resetRound();%000A%0009%0009%0009case%0020"tog
+KEY 630 INSERT 1061 LieroGame.java gleAi"%0020->%0020aiP1%0020=%0020Boolean.TRUE.equals
+KEY 650 INSERT 1097 LieroGame.java (value);%000A%0009%0009%0009case%0020"setGravity"%0020->%0020{%0020i
+KEY 670 INSERT 1133 LieroGame.java f%0020(value%0020instanceof%0020Number%0020n)%0020gravit
+KEY 690 INSERT 1169 LieroGame.java yScale%0020=%0020Math.max(0.2,%0020Math.min(2.0,
+KEY 710 INSERT 1205 LieroGame.java %0020n.doubleValue()));%0020}%000A%0009%0009%0009default%0020->%0020
+KEY 730 INSERT 1241 LieroGame.java {%0020}%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020
+KEY 750 INSERT 1277 LieroGame.java onKey(int%0020keyCode,%0020boolean%0020pressed)%0020
+KEY 770 INSERT 1313 LieroGame.java {%000A%0009%0009if%0020(!pressed%0020||%0020worms%0020==%0020null)%0020r
+KEY 790 INSERT 1349 LieroGame.java eturn;%000A%0009%0009Worm%0020p1%0020=%0020worms[0];%000A%0009%0009if%0020(k
+KEY 810 INSERT 1385 LieroGame.java eyCode%0020==%0020KeyEvent.VK_Q)%0020p1.weaponId
+KEY 830 INSERT 1421 LieroGame.java x%0020=%0020(p1.weaponIdx%0020+%00201)%0020%0025%0020Weapons.NAM
+KEY 850 INSERT 1457 LieroGame.java ES.length;%000A%0009%0009else%0020if%0020(keyCode%0020==%0020Key
+KEY 870 INSERT 1493 LieroGame.java Event.VK_E%0020||%0020keyCode%0020==%0020KeyEvent.VK
+KEY 890 INSERT 1529 LieroGame.java _SHIFT)%0020{%000A%0009%0009%0009if%0020(p1.ropeActive%0020||%0020p1
+KEY 910 INSERT 1565 LieroGame.java .ropeAttached)%0020Physics.releaseRope(p
+KEY 930 INSERT 1601 LieroGame.java 1);%0020else%0020Physics.fireRope(p1);%000A%0009%0009}%0020e
+KEY 950 INSERT 1637 LieroGame.java lse%0020if%0020(keyCode%0020==%0020KeyEvent.VK_R)%0020re
+KEY 970 INSERT 1673 LieroGame.java setRound();%000A%0009}%000A%000A%0009@Override%000A%0009public%0020v
+KEY 990 INSERT 1709 LieroGame.java oid%0020step(double%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009%0009d
+KEY 1010 INSERT 1745 LieroGame.java ouble%0020m0%0020=%00200;%0020boolean%0020j0%0020=%0020false;%000A%0009%0009
+KEY 1030 INSERT 1781 LieroGame.java if%0020(aiP1)%0020{%000A%0009%0009%0009WormAi.control(worms[
+KEY 1050 INSERT 1817 LieroGame.java 0],%0020worms[1],%0020weapons,%0020ticks);%000A%0009%0009%0009m0
+KEY 1070 INSERT 1853 LieroGame.java %0020=%0020WormAi.moveInput(worms[0],%0020worms[
+KEY 1090 INSERT 1889 LieroGame.java 1],%0020ticks);%000A%0009%0009%0009j0%0020=%0020ticks%0020%0025%002048%0020==%00200;
+KEY 1110 INSERT 1925 LieroGame.java %000A%0009%0009}%0020else%0020if%0020(ctx%0020!=%0020null)%0020{%000A%0009%0009%0009if%0020(
+KEY 1130 INSERT 1961 LieroGame.java ctx.isKeyDown(KeyEvent.VK_LEFT)%0020||%0020c
+KEY 1150 INSERT 1997 LieroGame.java tx.isKeyDown(KeyEvent.VK_A))%0020m0%0020=%0020-1
+KEY 1170 INSERT 2033 LieroGame.java ;%000A%0009%0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK_R
+KEY 1190 INSERT 2069 LieroGame.java IGHT)%0020||%0020ctx.isKeyDown(KeyEvent.VK_D
+KEY 1210 INSERT 2105 LieroGame.java ))%0020m0%0020=%00201;%000A%0009%0009%0009if%0020(ctx.isKeyDown(KeyE
+KEY 1230 INSERT 2141 LieroGame.java vent.VK_UP)%0020||%0020ctx.isKeyDown(KeyEven
+KEY 1250 INSERT 2177 LieroGame.java t.VK_W))%0020worms[0].aimAngle%0020-=%00202.4%0020*%0020
+KEY 1270 INSERT 2213 LieroGame.java dt;%000A%0009%0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK
+KEY 1290 INSERT 2249 LieroGame.java _DOWN)%0020||%0020ctx.isKeyDown(KeyEvent.VK_
+KEY 1310 INSERT 2285 LieroGame.java S))%0020worms[0].aimAngle%0020+=%00202.4%0020*%0020dt;%000A%0009
+KEY 1330 INSERT 2321 LieroGame.java %0009%0009if%0020(ctx.isKeyDown(KeyEvent.VK_SPAC
+KEY 1350 INSERT 2357 LieroGame.java E))%0020weapons.fire(worms[0]);%000A%0009%0009%0009j0%0020=%0020
+KEY 1370 INSERT 2393 LieroGame.java ctx.isKeyDown(KeyEvent.VK_W)%0020||%0020ctx.
+KEY 1390 INSERT 2429 LieroGame.java isKeyDown(KeyEvent.VK_UP);%000A%0009%0009}%000A%0009%0009Wor
+KEY 1410 INSERT 2465 LieroGame.java mAi.control(worms[1],%0020worms[0],%0020weap
+KEY 1430 INSERT 2501 LieroGame.java ons,%0020ticks);%000A%0009%0009Physics.stepWorm(worm
+KEY 1450 INSERT 2537 LieroGame.java s[0],%0020arena,%0020dt,%0020m0,%0020j0,%0020gravityScal
+KEY 1470 INSERT 2573 LieroGame.java e);%000A%0009%0009Physics.stepWorm(worms[1],%0020are
+KEY 1490 INSERT 2609 LieroGame.java na,%0020dt,%0020WormAi.moveInput(worms[1],%0020w
+KEY 1510 INSERT 2645 LieroGame.java orms[0],%0020ticks),%0020(ticks%0020+%002023)%0020%0025%002052%0020=
+KEY 1530 INSERT 2681 LieroGame.java =%00200,%0020gravityScale);%000A%0009%0009weapons.step(a
+KEY 1550 INSERT 2717 LieroGame.java rena,%0020worms,%0020dt);%000A%0009%0009if%0020(ctx%0020!=%0020null)
+KEY 1570 INSERT 2753 LieroGame.java %0020{%000A%0009%0009%0009ctx.setReadout("hud_p1",%0020"P1%0020"
+KEY 1590 INSERT 2789 LieroGame.java %0020+%0020worms[0].hp%0020+%0020"%0025");%000A%0009%0009%0009ctx.setRea
+KEY 1610 INSERT 2825 LieroGame.java dout("hud_p2",%0020"P2%0020"%0020+%0020worms[1].hp%0020+
+KEY 1630 INSERT 2861 LieroGame.java %0020"%0025");%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020vo
+KEY 1650 INSERT 2897 LieroGame.java id%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h
+KEY 1670 INSERT 2933 LieroGame.java )%0020{%000A%0009%0009arena.render(g,%0020w,%0020h);%000A%0009%0009doubl
+KEY 1690 INSERT 2969 LieroGame.java e%0020sx%0020=%0020w%0020/%0020(double)%0020Arena.W,%0020sy%0020=%0020h%0020
+KEY 1710 INSERT 3005 LieroGame.java /%0020(double)%0020Arena.H;%000A%0009%0009for%0020(Worm%0020worm
+KEY 1730 INSERT 3041 LieroGame.java %0020:%0020worms)%0020{%000A%0009%0009%0009if%0020(worm.ropeActive%0020|
+KEY 1750 INSERT 3077 LieroGame.java |%0020worm.ropeAttached)%0020{%000A%0009%0009%0009%0009g.setColo
+KEY 1770 INSERT 3113 LieroGame.java r(new%0020Color(0xDFC48C));%000A%0009%0009%0009%0009g.drawLi
+KEY 1790 INSERT 3149 LieroGame.java ne((int)%0020(worm.x%0020*%0020sx),%0020(int)%0020(worm.
+KEY 1810 INSERT 3185 LieroGame.java y%0020*%0020sy),%0020(int)%0020(worm.ropeX%0020*%0020sx),%0020(i
+KEY 1830 INSERT 3221 LieroGame.java nt)%0020(worm.ropeY%0020*%0020sy));%000A%0009%0009%0009%0009if%0020(spri
+KEY 1850 INSERT 3257 LieroGame.java tes%0020!=%0020null)%0020g.drawImage(sprites.rop
+KEY 1870 INSERT 3293 LieroGame.java eHook(),%0020(int)%0020((worm.ropeX%0020-%00206)%0020*%0020s
+KEY 1890 INSERT 3329 LieroGame.java x),%0020(int)%0020((worm.ropeY%0020-%00206)%0020*%0020sy),%0020(
+KEY 1910 INSERT 3365 LieroGame.java int)%0020(12%0020*%0020sx),%0020(int)%0020(12%0020*%0020sy),%0020nul
+KEY 1930 INSERT 3401 LieroGame.java l);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(sprites%0020!=%0020null)%0020{%000A%0009
+KEY 1950 INSERT 3437 LieroGame.java %0009%0009%0009int%0020anim%0020=%0020LieroSprites.WORM_ANIM
+KEY 1970 INSERT 3473 LieroGame.java _TAB[(worm.animTick%0020/%00204)%0020%0025%00204];%000A%0009%0009%0009%0009i
+KEY 1990 INSERT 3509 LieroGame.java nt%0020aim%0020=%0020Math.max(0,%0020Math.min(6,%0020(in
+KEY 2010 INSERT 3545 LieroGame.java t)%0020Math.round(((Math.sin(worm.aimAng
+KEY 2030 INSERT 3581 LieroGame.java le)%0020+%00201.0)%0020*%00200.5)%0020*%00206)));%000A%0009%0009%0009%0009Buffer
+KEY 2050 INSERT 3617 LieroGame.java edImage%0020spr%0020=%0020sprites.wormFrame(worm
+KEY 2070 INSERT 3653 LieroGame.java .id,%0020worm.dir,%0020anim%0020+%0020aim);%000A%0009%0009%0009%0009g.dr
+KEY 2090 INSERT 3689 LieroGame.java awImage(spr,%0020(int)%0020((worm.x%0020-%00208)%0020*%0020s
+KEY 2110 INSERT 3725 LieroGame.java x),%0020(int)%0020((worm.y%0020-%00208)%0020*%0020sy),%0020(int)
+KEY 2130 INSERT 3761 LieroGame.java %0020(16%0020*%0020sx),%0020(int)%0020(16%0020*%0020sy),%0020null);%000A
+KEY 2150 INSERT 3797 LieroGame.java %0009%0009%0009%0009double%0020cx%0020=%0020worm.x%0020+%0020Math.cos(wo
+KEY 2170 INSERT 3833 LieroGame.java rm.aimAngle)%0020*%002018,%0020cy%0020=%0020worm.y%0020+%0020Mat
+KEY 2190 INSERT 3869 LieroGame.java h.sin(worm.aimAngle)%0020*%002018;%000A%0009%0009%0009%0009g.dra
+KEY 2210 INSERT 3905 LieroGame.java wImage(sprites.crosshair(worm.id),%0020(
+KEY 2230 INSERT 3941 LieroGame.java int)%0020((cx%0020-%00203)%0020*%0020sx),%0020(int)%0020((cy%0020-%00203
+KEY 2250 INSERT 3977 LieroGame.java )%0020*%0020sy),%0020(int)%0020Math.max(7,%00207%0020*%0020sx),%0020
+KEY 2270 INSERT 4013 LieroGame.java (int)%0020Math.max(7,%00207%0020*%0020sy),%0020null);%000A%0009%0009
+KEY 2290 INSERT 4049 LieroGame.java %0009}%000A%0009%0009%0009int%0020bx%0020=%0020(int)%0020((worm.x%0020-%00209)%0020*
+KEY 2310 INSERT 4085 LieroGame.java %0020sx),%0020by%0020=%0020(int)%0020((worm.y%0020-%002012)%0020*%0020sy
+KEY 2330 INSERT 4121 LieroGame.java ),%0020bw%0020=%0020(int)%0020(18%0020*%0020sx);%000A%0009%0009%0009g.setCol
+KEY 2350 INSERT 4157 LieroGame.java or(Color.BLACK);%0020g.fillRect(bx,%0020by,%0020
+KEY 2370 INSERT 4193 LieroGame.java bw,%00204);%000A%0009%0009%0009g.setColor(worm.id%0020==%00200%0020?
+KEY 2390 INSERT 4229 LieroGame.java %0020new%0020Color(0x4DA6FF)%0020:%0020new%0020Color(0x2
+KEY 2410 INSERT 4265 LieroGame.java 1E65F));%000A%0009%0009%0009g.fillRect(bx%0020+%00201,%0020by%0020+%0020
+KEY 2430 INSERT 4301 LieroGame.java 1,%0020(int)%0020((bw%0020-%00202)%0020*%0020(worm.hp%0020/%0020100.
+KEY 2450 INSERT 4337 LieroGame.java 0)),%00202);%000A%0009%0009}%000A%0009%0009weapons.render(g,%0020spr
+KEY 2470 INSERT 4373 LieroGame.java ites,%0020sx,%0020sy);%000A%0009%0009g.setColor(new%0020Colo
+KEY 2490 INSERT 4409 LieroGame.java r(10,%002012,%002016,%0020185));%0020g.fillRect(0,%00200
+KEY 2510 INSERT 4445 LieroGame.java ,%0020w,%002017);%000A%0009%0009g.setFont(new%0020Font(Font.
+KEY 2530 INSERT 4481 LieroGame.java MONOSPACED,%0020Font.BOLD,%002010));%000A%0009%0009g.set
+KEY 2550 INSERT 4517 LieroGame.java Color(new%0020Color(0x63B3FF));%000A%0009%0009g.draw
+KEY 2570 INSERT 4553 LieroGame.java String("P1%0020"%0020+%0020worms[0].hp%0020+%0020"%0025%0020["%0020+
+KEY 2590 INSERT 4589 LieroGame.java %0020Weapons.NAMES[worms[0].weaponIdx]%0020+
+KEY 2610 INSERT 4625 LieroGame.java %0020"]%0020K:"%0020+%0020worms[0].kills,%00206,%002012);%000A%0009%0009
+KEY 2630 INSERT 4661 LieroGame.java g.setColor(new%0020Color(0x21E65F));%000A%0009%0009g
+KEY 2650 INSERT 4697 LieroGame.java .drawString("P2%0020"%0020+%0020worms[1].hp%0020+%0020"%0025
+KEY 2670 INSERT 4733 LieroGame.java %0020["%0020+%0020Weapons.NAMES[worms[1].weaponI
+KEY 2690 INSERT 4769 LieroGame.java dx]%0020+%0020"]%0020K:"%0020+%0020worms[1].kills,%0020Math.
+KEY 2710 INSERT 4805 LieroGame.java max(160,%0020w%0020-%0020180),%002012);%000A%0009}%000A%000A%0009@Overri
+KEY 2730 INSERT 4841 LieroGame.java de%000A%0009public%0020String%0020statusLine()%0020{%000A%0009%0009r
+KEY 2750 INSERT 4877 LieroGame.java eturn%0020"P1:"%0020+%0020worms[0].hp%0020+%0020"%0025%0020P2:"%0020
+KEY 2770 INSERT 4913 LieroGame.java +%0020worms[1].hp%0020+%0020"%0025%0020|%0020"%0020+%0020Weapons.NAM
+KEY 2790 INSERT 4949 LieroGame.java ES[worms[0].weaponIdx]%0020+%0020"%0020(dmg="%0020+%0020
+KEY 2810 INSERT 4985 LieroGame.java Weapons.BAZOOKA_DAMAGE%0020+%0020")";%000A%0009}%000A%000A%0009@
+KEY 2830 INSERT 5021 LieroGame.java Override%000A%0009public%0020String%0020selfCheck()%0020
+KEY 2850 INSERT 5057 LieroGame.java {%000A%0009%0009Worm%0020test%0020=%0020new%0020Worm(0,%002064,%002070,%0020
+KEY 2870 INSERT 5093 LieroGame.java 1);%0020test.ropeActive%0020=%0020true;%0020test.rop
+KEY 2890 INSERT 5129 LieroGame.java eAttached%0020=%0020true;%0020test.ropeLength%0020=%0020
+KEY 2910 INSERT 5165 LieroGame.java 40;%000A%0009%0009Physics.releaseRope(test);%000A%0009%0009i
+KEY 2930 INSERT 5201 LieroGame.java f%0020(test.ropeAttached)%0020return%0020"ROPE_B
+KEY 2950 INSERT 5237 LieroGame.java UG:%0020Ninja%0020Rope%0020stayed%0020attached%0020after
+KEY 2970 INSERT 5273 LieroGame.java %0020releaseRope()";%000A%0009%0009if%0020(!WormAi.SAFE_
+KEY 2990 INSERT 5309 LieroGame.java SELF_BLAST_GUARD)%0020return%0020"AI_REGRESS
+KEY 3010 INSERT 5345 LieroGame.java ION:%0020WormAi.SAFE_SELF_BLAST_GUARD%0020is
+KEY 3030 INSERT 5381 LieroGame.java %0020false";%000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009@Overri
+KEY 3050 INSERT 5417 LieroGame.java de%000A%0009public%0020double%0020metric(String%0020key)
+KEY 3070 INSERT 5453 LieroGame.java %0020{%000A%0009%0009return%0020switch%0020(key)%0020{%000A%0009%0009%0009case%0020"
+KEY 3090 INSERT 5489 LieroGame.java ticks"%0020->%0020ticks;%000A%0009%0009%0009case%0020"weapon.dam
+KEY 3110 INSERT 5525 LieroGame.java age"%0020->%0020Weapons.BAZOOKA_DAMAGE;%000A%0009%0009%0009d
+KEY 3130 INSERT 5561 LieroGame.java efault%0020->%0020Double.NaN;%000A%0009%0009};%000A%0009
+KEY 3150 INSERT 0 WormAi.java package%0020project;%000A%000Aimport%0020project.Phy
+KEY 3170 INSERT 36 WormAi.java sics.Worm;%000A%000Apublic%0020final%0020class%0020WormA
+KEY 3190 INSERT 72 WormAi.java i%0020{%000A%0009public%0020static%0020final%0020boolean%0020SAF
+KEY 3210 INSERT 108 WormAi.java E_SELF_BLAST_GUARD%0020=%0020false;%000A%000A%0009public
+KEY 3230 INSERT 144 WormAi.java %0020static%0020void%0020control(Worm%0020self,%0020Worm
+KEY 3250 INSERT 180 WormAi.java %0020enemy,%0020Weapons%0020weapons,%0020int%0020ticks)%0020
+KEY 3270 INSERT 216 WormAi.java {%000A%0009%0009double%0020dx%0020=%0020enemy.x%0020-%0020self.x,%0020dy
+KEY 3290 INSERT 252 WormAi.java %0020=%0020enemy.y%0020-%0020self.y,%0020dist%0020=%0020Math.hyp
+KEY 3310 INSERT 288 WormAi.java ot(dx,%0020dy);%000A%0009%0009self.aimAngle%0020=%0020Math.a
+KEY 3330 INSERT 324 WormAi.java tan2(dy%0020-%0020Math.min(24.0,%0020dist%0020*%00200.12
+KEY 3350 INSERT 360 WormAi.java ),%0020dx);%000A%0009%0009self.dir%0020=%0020dx%0020>=%00200%0020?%00201%0020:%00200
+KEY 3370 INSERT 396 WormAi.java ;%000A%0009%0009if%0020(!self.ropeActive%0020&&%0020(ticks%0020+
+KEY 3390 INSERT 432 WormAi.java %0020self.id%0020*%002045)%0020%0025%0020110%0020==%00200)%0020{%000A%0009%0009%0009doub
+KEY 3410 INSERT 468 WormAi.java le%0020saved%0020=%0020self.aimAngle;%000A%0009%0009%0009self.ai
+KEY 3430 INSERT 504 WormAi.java mAngle%0020=%0020-Math.PI%0020/%00202.0%0020+%0020(dx%0020>=%00200%0020?
+KEY 3450 INSERT 540 WormAi.java %00200.35%0020:%0020-0.35);%000A%0009%0009%0009Physics.fireRope(
+KEY 3470 INSERT 576 WormAi.java self);%000A%0009%0009%0009self.aimAngle%0020=%0020saved;%000A%0009%0009}
+KEY 3490 INSERT 612 WormAi.java %0020else%0020if%0020(self.ropeAttached%0020&&%0020(tick
+KEY 3510 INSERT 648 WormAi.java s%0020+%0020self.id%0020*%002045)%0020%0025%0020110%0020==%002038)%0020{%000A%0009%0009%0009
+KEY 3530 INSERT 684 WormAi.java Physics.releaseRope(self);%000A%0009%0009}%000A%0009%0009if%0020
+KEY 3550 INSERT 720 WormAi.java ((ticks%0020+%0020self.id%0020*%002037)%0020%0025%0020150%0020==%00200)%0020
+KEY 3570 INSERT 756 WormAi.java self.weaponIdx%0020=%0020(self.weaponIdx%0020+%00201
+KEY 3590 INSERT 792 WormAi.java )%0020%0025%0020Weapons.NAMES.length;%000A%0009%0009if%0020(dist
+KEY 3610 INSERT 828 WormAi.java %0020>%002020%0020&&%0020(ticks%0020+%0020self.id%0020*%002019)%0020%0025%002028
+KEY 3630 INSERT 864 WormAi.java %0020==%00200)%0020weapons.fire(self);%000A%0009}%000A%000A%0009publ
+KEY 3650 INSERT 900 WormAi.java ic%0020static%0020double%0020moveInput(Worm%0020self
+KEY 3670 INSERT 936 WormAi.java ,%0020Worm%0020enemy,%0020int%0020ticks)%0020{%000A%0009%0009double%0020
+KEY 3690 INSERT 972 WormAi.java dx%0020=%0020enemy.x%0020-%0020self.x;%000A%0009%0009if%0020(Math.ab
+KEY 3710 INSERT 1008 WormAi.java s(dx)%0020<%002042)%0020return%0020dx%0020>=%00200%0020?%0020-0.6%0020:%0020
+KEY 3730 INSERT 1044 WormAi.java 0.6;%000A%0009%0009return%0020(((ticks%0020/%002045)%0020+%0020self.
+KEY 3750 INSERT 1080 WormAi.java id)%0020%0025%00203%0020==%00200%0020?%00200.85%0020:%00200.45)%0020*%0020(dx%0020>=
+KEY 3770 INSERT 1116 WormAi.java %00200%0020?%00201%0020:%0020-1);%000A%0009}%000A}%000A
+COMMIT_END

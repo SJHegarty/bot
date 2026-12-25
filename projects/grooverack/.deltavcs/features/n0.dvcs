@@ -1,0 +1,159 @@
+FORMAT 1
+FEATURE n0
+NAME root
+DESC Project%0020scaffold:%0020CompactRack%0020Lo-Fi%0020Groovebox
+COMMIT_BEGIN c-n0 1798159094372 studio Project%0020scaffold:%0020CompactRack%0020Lo-Fi%0020Groovebox
+PATCH_BEGIN GrooveboxApp.java
+HUNK_BEGIN 0 0 0 49
+AD package%0020project;
+AD ~
+AD import%0020studio.StudioApp;
+AD import%0020studio.StudioContext;
+AD ~
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Font;
+AD import%0020java.awt.Graphics2D;
+AD ~
+AD /**
+AD %0020*%0020CompactRack%0020Lo-Fi%0020Groovebox%0020entry%0020point%0020(scaffold).
+AD %0020*/
+AD public%0020final%0020class%0020GrooveboxApp%0020implements%0020StudioApp%0020{
+AD %0009private%0020StudioContext%0020ctx;
+AD %0009private%0020int%0020ticks%0020=%00200;
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020init(StudioContext%0020ctx)%0020{
+AD %0009%0009this.ctx%0020=%0020ctx;
+AD %0009%0009this.ticks%0020=%00200;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020step(double%0020dt)%0020{
+AD %0009%0009ticks++;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009g.setColor(new%0020Color(0x1B1E24));
+AD %0009%0009g.fillRect(0,%00200,%0020w,%0020h);
+AD %0009%0009g.setColor(new%0020Color(0xE2B96A));
+AD %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002012));
+AD %0009%0009g.drawString("COMPACTRACK%0020LO-FI%0020GROOVEBOX",%002012,%002024);
+AD %0009%0009g.setColor(new%0020Color(0x8A94A0));
+AD %0009%0009g.drawString("scaffold%0020%0020ticks="%0020+%0020ticks,%002012,%002042);
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020String%0020statusLine()%0020{
+AD %0009%0009return%0020"COMPACTRACK%0020scaffold%0020|%0020ticks%0020"%0020+%0020ticks;
+AD %0009}
+AD ~
+AD %0009@Override
+AD %0009public%0020double%0020metric(String%0020key)%0020{
+AD %0009%0009return%0020"ticks".equals(key)%0020?%0020ticks%0020:%0020Double.NaN;
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN UiLayout.java
+HUNK_BEGIN 0 0 0 29
+AD package%0020project;
+AD ~
+AD import%0020compactui.CompactUi;
+AD import%0020java.util.function.BiConsumer;
+AD ~
+AD /**
+AD %0020*%0020Declarative%0020CompactUi%0020layout%0020for%0020the%0020CompactRack%0020Lo-Fi%0020Groovebox%0020transport%0020strip.
+AD %0020*%0020The%0020full%0020multi-panel%0020rack%0020is%0020built%0020by%0020{@link%0020GrooveboxApp#createView()}.
+AD %0020*/
+AD public%0020final%0020class%0020UiLayout%0020{
+AD %0009public%0020static%0020final%0020String%0020WINDOW_TITLE%0020=%0020"COMPACTRACK%0020LO-FI%0020GROOVEBOX";
+AD %0009public%0020static%0020final%0020int%0020WINDOW_WIDTH%0020=%0020548;
+AD %0009public%0020static%0020final%0020int%0020WINDOW_HEIGHT%0020=%0020304;
+AD %0009public%0020static%0020final%0020int%0020WIDGET_COUNT%0020=%00206;
+AD ~
+AD %0009private%0020UiLayout()%0020{}
+AD ~
+AD %0009public%0020static%0020CompactUi.Window%0020build(BiConsumer<String,%0020Object>%0020onControl)%0020{
+AD %0009%0009CompactUi.Window%0020win%0020=%0020CompactUi.window(WINDOW_TITLE,%0020WINDOW_WIDTH,%0020WINDOW_HEIGHT);
+AD %0009%0009CompactUi.Button%0020btn_play%0020=%0020win.button(8,%002024,%002040,%002016,%0020"PLAY",%0020()%0020->%0020onControl.accept("play",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Button%0020btn_stop%0020=%0020win.button(52,%002024,%002040,%002016,%0020"STOP",%0020()%0020->%0020onControl.accept("stop",%0020Boolean.TRUE));
+AD %0009%0009CompactUi.Slider%0020sld_bpm%0020=%0020win.slider(100,%002026,%002090,%002012,%00200.314,%0020v%0020->%0020onControl.accept("bpm",%002060.0%0020+%0020v%0020*%002070.0));
+AD %0009%0009CompactUi.Slider%0020sld_warmth%0020=%0020win.slider(198,%002026,%002090,%002012,%00200.550,%0020v%0020->%0020onControl.accept("warmth",%0020v));
+AD %0009%0009CompactUi.Slider%0020sld_space%0020=%0020win.slider(296,%002026,%002090,%002012,%00200.350,%0020v%0020->%0020onControl.accept("space",%0020v));
+AD %0009%0009CompactUi.Slider%0020sld_volume%0020=%0020win.slider(394,%002026,%002090,%002012,%00200.800,%0020v%0020->%0020onControl.accept("volume",%0020v));
+AD %0009%0009return%0020win;
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 GrooveboxApp.java package%0020project;%000A%000Aimport%0020studio.Stud
+KEY 40 INSERT 36 GrooveboxApp.java ioApp;%000Aimport%0020studio.StudioContext;%000A
+KEY 60 INSERT 72 GrooveboxApp.java %000Aimport%0020java.awt.Color;%000Aimport%0020java.
+KEY 80 INSERT 108 GrooveboxApp.java awt.Font;%000Aimport%0020java.awt.Graphics2D
+KEY 100 INSERT 144 GrooveboxApp.java ;%000A%000A/**%000A%0020*%0020CompactRack%0020Lo-Fi%0020Groovebo
+KEY 120 INSERT 180 GrooveboxApp.java x%0020entry%0020point%0020(scaffold).%000A%0020*/%000Apublic
+KEY 140 INSERT 216 GrooveboxApp.java %0020final%0020class%0020GrooveboxApp%0020implements
+KEY 160 INSERT 252 GrooveboxApp.java %0020StudioApp%0020{%000A%0009private%0020StudioContext%0020
+KEY 180 INSERT 288 GrooveboxApp.java ctx;%000A%0009private%0020int%0020ticks%0020=%00200;%000A%000A%0009@Over
+KEY 200 INSERT 324 GrooveboxApp.java ride%000A%0009public%0020void%0020init(StudioContext
+KEY 220 INSERT 360 GrooveboxApp.java %0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009this.tic
+KEY 240 INSERT 396 GrooveboxApp.java ks%0020=%00200;%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020
+KEY 260 INSERT 432 GrooveboxApp.java step(double%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009}%000A%000A%0009@O
+KEY 280 INSERT 468 GrooveboxApp.java verride%000A%0009public%0020void%0020render(Graphics
+KEY 300 INSERT 504 GrooveboxApp.java 2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(n
+KEY 320 INSERT 540 GrooveboxApp.java ew%0020Color(0x1B1E24));%000A%0009%0009g.fillRect(0,
+KEY 340 INSERT 576 GrooveboxApp.java %00200,%0020w,%0020h);%000A%0009%0009g.setColor(new%0020Color(0x
+KEY 360 INSERT 612 GrooveboxApp.java E2B96A));%000A%0009%0009g.setFont(new%0020Font(Font.
+KEY 380 INSERT 648 GrooveboxApp.java MONOSPACED,%0020Font.BOLD,%002012));%000A%0009%0009g.dra
+KEY 400 INSERT 684 GrooveboxApp.java wString("COMPACTRACK%0020LO-FI%0020GROOVEBOX
+KEY 420 INSERT 720 GrooveboxApp.java ",%002012,%002024);%000A%0009%0009g.setColor(new%0020Color(0
+KEY 440 INSERT 756 GrooveboxApp.java x8A94A0));%000A%0009%0009g.drawString("scaffold%0020
+KEY 460 INSERT 792 GrooveboxApp.java %0020ticks="%0020+%0020ticks,%002012,%002042);%000A%0009}%000A%000A%0009@Ove
+KEY 480 INSERT 828 GrooveboxApp.java rride%000A%0009public%0020String%0020statusLine()%0020{%000A
+KEY 500 INSERT 864 GrooveboxApp.java %0009%0009return%0020"COMPACTRACK%0020scaffold%0020|%0020tic
+KEY 520 INSERT 900 GrooveboxApp.java ks%0020"%0020+%0020ticks;%000A%0009}%000A%000A%0009@Override%000A%0009public
+KEY 540 INSERT 936 GrooveboxApp.java %0020double%0020metric(String%0020key)%0020{%000A%0009%0009retur
+KEY 560 INSERT 972 GrooveboxApp.java n%0020"ticks".equals(key)%0020?%0020ticks%0020:%0020Doub
+KEY 580 INSERT 1008 GrooveboxApp.java le.NaN;%000A%0009}%000A}%000A
+KEY 600 INSERT 0 UiLayout.java package%0020project;%000A%000Aimport%0020compactui.C
+KEY 620 INSERT 36 UiLayout.java ompactUi;%000Aimport%0020java.util.function.
+KEY 640 INSERT 72 UiLayout.java BiConsumer;%000A%000A/**%000A%0020*%0020Declarative%0020Comp
+KEY 660 INSERT 108 UiLayout.java actUi%0020layout%0020for%0020the%0020CompactRack%0020Lo-
+KEY 680 INSERT 144 UiLayout.java Fi%0020Groovebox%0020transport%0020strip.%000A%0020*%0020The
+KEY 700 INSERT 180 UiLayout.java %0020full%0020multi-panel%0020rack%0020is%0020built%0020by%0020{
+KEY 720 INSERT 216 UiLayout.java @link%0020GrooveboxApp#createView()}.%000A%0020*
+KEY 740 INSERT 252 UiLayout.java /%000Apublic%0020final%0020class%0020UiLayout%0020{%000A%0009pub
+KEY 760 INSERT 288 UiLayout.java lic%0020static%0020final%0020String%0020WINDOW_TITLE
+KEY 780 INSERT 324 UiLayout.java %0020=%0020"COMPACTRACK%0020LO-FI%0020GROOVEBOX";%000A%0009p
+KEY 800 INSERT 360 UiLayout.java ublic%0020static%0020final%0020int%0020WINDOW_WIDTH%0020
+KEY 820 INSERT 396 UiLayout.java =%0020548;%000A%0009public%0020static%0020final%0020int%0020WIND
+KEY 840 INSERT 432 UiLayout.java OW_HEIGHT%0020=%0020304;%000A%0009public%0020static%0020fina
+KEY 860 INSERT 468 UiLayout.java l%0020int%0020WIDGET_COUNT%0020=%00206;%000A%000A%0009private%0020Ui
+KEY 880 INSERT 504 UiLayout.java Layout()%0020{}%000A%000A%0009public%0020static%0020CompactU
+KEY 900 INSERT 540 UiLayout.java i.Window%0020build(BiConsumer<String,%0020Ob
+KEY 920 INSERT 576 UiLayout.java ject>%0020onControl)%0020{%000A%0009%0009CompactUi.Windo
+KEY 940 INSERT 612 UiLayout.java w%0020win%0020=%0020CompactUi.window(WINDOW_TITL
+KEY 960 INSERT 648 UiLayout.java E,%0020WINDOW_WIDTH,%0020WINDOW_HEIGHT);%000A%0009%0009C
+KEY 980 INSERT 684 UiLayout.java ompactUi.Button%0020btn_play%0020=%0020win.butto
+KEY 1000 INSERT 720 UiLayout.java n(8,%002024,%002040,%002016,%0020"PLAY",%0020()%0020->%0020onCon
+KEY 1020 INSERT 756 UiLayout.java trol.accept("play",%0020Boolean.TRUE));%000A
+KEY 1040 INSERT 792 UiLayout.java %0009%0009CompactUi.Button%0020btn_stop%0020=%0020win.bu
+KEY 1060 INSERT 828 UiLayout.java tton(52,%002024,%002040,%002016,%0020"STOP",%0020()%0020->%0020o
+KEY 1080 INSERT 864 UiLayout.java nControl.accept("stop",%0020Boolean.TRUE
+KEY 1100 INSERT 900 UiLayout.java ));%000A%0009%0009CompactUi.Slider%0020sld_bpm%0020=%0020win
+KEY 1120 INSERT 936 UiLayout.java .slider(100,%002026,%002090,%002012,%00200.314,%0020v%0020->
+KEY 1140 INSERT 972 UiLayout.java %0020onControl.accept("bpm",%002060.0%0020+%0020v%0020*%0020
+KEY 1160 INSERT 1008 UiLayout.java 70.0));%000A%0009%0009CompactUi.Slider%0020sld_warmt
+KEY 1180 INSERT 1044 UiLayout.java h%0020=%0020win.slider(198,%002026,%002090,%002012,%00200.55
+KEY 1200 INSERT 1080 UiLayout.java 0,%0020v%0020->%0020onControl.accept("warmth",%0020v
+KEY 1220 INSERT 1116 UiLayout.java ));%000A%0009%0009CompactUi.Slider%0020sld_space%0020=%0020w
+KEY 1240 INSERT 1152 UiLayout.java in.slider(296,%002026,%002090,%002012,%00200.350,%0020v%0020
+KEY 1260 INSERT 1188 UiLayout.java ->%0020onControl.accept("space",%0020v));%000A%0009%0009
+KEY 1280 INSERT 1224 UiLayout.java CompactUi.Slider%0020sld_volume%0020=%0020win.sl
+KEY 1300 INSERT 1260 UiLayout.java ider(394,%002026,%002090,%002012,%00200.800,%0020v%0020->%0020on
+KEY 1320 INSERT 1296 UiLayout.java Control.accept("volume",%0020v));%000A%0009%0009retu
+KEY 1340 INSERT 1332 UiLayout.java rn%0020win;%000A%0009}%000A}%000A
+COMMIT_END

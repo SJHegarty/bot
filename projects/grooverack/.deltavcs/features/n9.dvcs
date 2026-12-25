@@ -1,0 +1,475 @@
+FORMAT 1
+FEATURE n9
+NAME feature/song-arrangement-ui
+DESC Song%0020arrangement%0020panel%0020with%0020a%0020Bolero%0020of%0020Fire%0020button,%0020active%0020section/bar/beat%0020readout%0020and%0020voice%0020mix%0020toggles
+BASE n8
+COMMIT_BEGIN c-n9 1798163344274 the-moon Song%0020arrangement%0020panel:%0020Bolero%0020of%0020Fire%0020button,%0020section/bar%0020display,%0020voice%0020mix
+PATCH_BEGIN GrooveboxApp.java
+HUNK_BEGIN 38 0 38 4
+CB %0009private%0020CompactUi.DockPanel%0020gridPanel;
+CB %0009private%0020CompactUi.DockPanel%0020padsPanel;
+AD %0009private%0020CompactUi.DockPanel%0020songPanel;
+AD %0009private%0020CompactUi.Readout%0020songReadout;
+AD %0009private%0020CompactUi.Button%0020boleroButton;
+AD %0009private%0020final%0020CompactUi.Button[]%0020voiceToggles%0020=%0020new%0020CompactUi.Button[SongArrangement.VOICES];
+CA %0009private%0020CompactUi.Readout%0020presetReadout;
+CA %0009private%0020CompactUi.Readout%0020transportReadout;
+HUNK_END
+HUNK_BEGIN 124 0 128 15
+CB %0009%0009%0009}
+CB %0009%0009});
+AD ~
+AD %0009%0009//%00204)%0020Song%0020arrangement%0020panel:%0020featured%0020Bolero%0020of%0020Fire%0020button,%0020section/bar%0020display%0020and%0020voice%0020mix%0020toggles
+AD %0009%0009songPanel%0020=%0020desktop.addPanel("song",%0020"SONG%0020ARRANGEMENT",%00204,%0020300,%0020236,%0020122,%0020false);
+AD %0009%0009songPanel.minSize(200,%0020110);
+AD %0009%0009songPanel.dockBelow(masterPanel);
+AD %0009%0009boleroButton%0020=%0020songPanel.button(8,%002021,%0020220,%002018,%0020"\u266A%0020BOLERO%0020OF%0020FIRE%0020%0020(D%0020minor,%00203/4)",%0020()%0020->%0020onControl("bolero",%0020Boolean.TRUE));
+AD %0009%0009songReadout%0020=%0020songPanel.readout(8,%002043,%0020220,%002016,%0020"GROOVE%0020MODE");
+AD %0009%0009songPanel.label(8,%002064,%0020220,%0020"VOICE%0020MIX");
+AD %0009%0009String[]%0020vn%0020=%0020SongArrangement.VOICE_NAMES;
+AD %0009%0009for%0020(int%0020v%0020=%00200;%0020v%0020<%0020vn.length;%0020v++)%0020{
+AD %0009%0009%0009final%0020int%0020voice%0020=%0020v;
+AD %0009%0009%0009int%0020col%0020=%0020v%0020%0025%00203,%0020row%0020=%0020v%0020/%00203;
+AD %0009%0009%0009voiceToggles[v]%0020=%0020songPanel.toggle(8%0020+%0020col%0020*%002074,%002076%0020+%0020row%0020*%002019,%002070,%002016,%0020vn[v],%0020audio.voiceEnabled(v),
+AD %0009%0009%0009%0009%0009on%0020->%0020onControl("voice:"%0020+%0020voice,%0020on));
+AD %0009%0009}
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 159 0 178 12
+CB %0009%0009if%0020(chordReadout%0020!=%0020null)%0020chordReadout.text(chordLine());
+CB %0009%0009if%0020(presetTree%0020!=%0020null)%0020presetTree.highlightValue(audio.presetIndex());
+AD %0009%0009if%0020(songReadout%0020!=%0020null)%0020{
+AD %0009%0009%0009if%0020(audio.isSongPreset())%0020{
+AD %0009%0009%0009%0009SongArrangement.Song%0020sg%0020=%0020audio.song();
+AD %0009%0009%0009%0009int%0020bar%0020=%0020Math.max(0,%0020audio.currentBar())%0020+%00201;
+AD %0009%0009%0009%0009double%0020beat%0020=%0020audio.songPositionBeats()%0020%0025%0020sg.beatsPerBar%0020+%00201.0;
+AD %0009%0009%0009%0009songReadout.text((audio.isPlaying()%0020?%0020"\u25B6%0020"%0020:%0020"\u275A\u275A%0020")%0020+%0020audio.currentSectionName()
+AD %0009%0009%0009%0009%0009%0009+%0020"%0020%0020BAR%0020"%0020+%0020bar%0020+%0020"/"%0020+%0020sg.bars()%0020+%0020"%0020%0020BEAT%0020"%0020+%0020(int)%0020beat);
+AD %0009%0009%0009}%0020else%0020{
+AD %0009%0009%0009%0009songReadout.text("GROOVE%0020MODE%0020%0020(16-STEP%0020LOOP)");
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(boleroButton%0020!=%0020null)%0020boleroButton.on(audio.isSongPreset());
+CA %0009%0009if%0020(transportReadout%0020!=%0020null)%0020{
+CA %0009%0009%0009int%0020st%0020=%0020audio.currentStep();
+HUNK_END
+HUNK_BEGIN 316 0 347 2
+CB %0009%0009%0009case%0020"preset"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.selectPreset(n.intValue());%0020}
+CB %0009%0009%0009case%0020"nextPreset"%0020->%0020audio.selectPreset(audio.presetIndex()%0020+%00201);
+AD %0009%0009%0009case%0020"bolero"%0020->%0020{%0020if%0020(SynthAudio.boleroPresetIndex()%0020>=%00200)%0020audio.selectPreset(SynthAudio.boleroPresetIndex());%0020}
+AD %0009%0009%0009case%0020"song"%0020->%0020{%0020if%0020(SynthAudio.boleroPresetIndex()%0020>=%00200)%0020audio.selectPreset(SynthAudio.boleroPresetIndex());%0020}
+CA %0009%0009%0009case%0020"clear"%0020->%0020audio.clearPattern();
+CA %0009%0009%0009case%0020"reset"%0020->%0020audio.resetPattern();
+HUNK_END
+HUNK_BEGIN 331 0 364 7
+CB %0009%0009%0009%0009%0009%0009}
+CB %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}%0020else%0020if%0020(id.startsWith("voice:"))%0020{
+AD %0009%0009%0009%0009%0009try%0020{
+AD %0009%0009%0009%0009%0009%0009int%0020v%0020=%0020Integer.parseInt(id.substring(6));
+AD %0009%0009%0009%0009%0009%0009boolean%0020on%0020=%0020value%0020instanceof%0020Boolean%0020b%0020?%0020b%0020:%0020!audio.voiceEnabled(v);
+AD %0009%0009%0009%0009%0009%0009audio.setVoiceEnabled(v,%0020on);
+AD %0009%0009%0009%0009%0009}%0020catch%0020(NumberFormatException%0020ignored)%0020{
+AD %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009}%0020else%0020if%0020(id.startsWith("pad:"))%0020{
+CA %0009%0009%0009%0009%0009try%0020{
+HUNK_END
+PATCH_END
+PATCH_BEGIN SynthAudio.java
+HUNK_BEGIN 779 1 779 0
+CB %0009%0009%0009%0009%0009+%0020sr%0020*%0020voiceGain[SongArrangement.V_STRINGS]%0020+%0020sn%0020*%00200.45%0020*%0020voiceGain[SongArrangement.V_SNARE]
+CB %0009%0009%0009%0009%0009+%0020bs%0020*%00200.2%0020*%0020voiceGain[SongArrangement.V_BASS];
+RM %0009%0009%0009//%0020Stereo%0020room%0020reverb%0020(Freeverb-style),%0020amount%0020follows%0020the%0020SPACE%0020control.
+CA %0009%0009%0009room.process(sendL,%0020sendR);
+CA %0009%0009%0009double%0020wet%0020=%00200.20%0020+%00200.30%0020*%0020space;
+HUNK_END
+PATCH_END
+KEY 30 DELETE 1278 GrooveboxApp.java Readout%0020presetReadout;%000A%0009private%0020CompactUi.Readout%0020transportReadout;%000A%0009private%0020CompactUi.Readout%0020chordReadout;%000A%0009private%0020CompactUi.Slider%0020bpmSlider;%000A%0009private%0020CompactUi.Slider%0020warmthSlider;%000A%0009private%0020CompactUi.Slider%0020spaceSlider;%000A%0009private%0020CompactUi.Slider%0020swingSlider;%000A%0009private%0020CompactUi.TreeView<Integer>%0020presetTree;%000A%0009private%0020CompactUi.Canvas%0020scopeCanvas;%000A%0009private%0020CompactUi.Canvas%0020gridCanvas;%000A%0009private%0020CompactUi.Canvas%0020padsCanvas;%000A%0009private%0020int%0020litPad%0020=%0020-1;%000A%0009private%0020long%0020litPadUntilTick%0020=%00200;%000A%0009private%0020final%0020double[]%0020spectrum%0020=%0020new%0020double[32];%000A%000A%0009@Override%000A%0009public%0020void%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009this.audio%0020=%0020new%0020SynthAudio();%000A%0009%0009this.ticks%0020=%00200;%000A%0009%0009buildDockableUi();%000A%0009}%000A%000A%0009private%0020void%0020buildDockableUi()%0020{%000A%0009%0009desktop%0020=%0020CompactUi.dockDesktop();%000A%000A%0009%0009//%00201)%0020Anchor:%0020master%0020transport,%0020tone%0020controls,%0020scope%0020and%0020presets%000A%0009%0009masterPanel%0020=%0020desktop.addPanel("master",%0020"COMPACTRACK%0020MASTER",%00204,%00204,%0020236,%0020296,%0020true);%000A%0009%0009masterPanel.minSize(200,%0020240);%000A%0009%0009transportReadout%0020=%0020masterPanel.readout(8,%002021,%0020150,%002018,%0020"PLAY%0020%002082%0020BPM");%000A%0009%0009masterPanel.button(162,%002021,%002032,%002018,%0020"OUT",%0020()%0020->%0020onControl("cycleOutput",%0020Boolean.TRUE));%000A%0009%0009masterPanel.button(8,%002043,%002044,%002016,%0020"PLAY",%0020()%0020->%0020onControl("play",%0020Boolean.TRUE));%000A%0009%0009masterPanel.button(56,%002043,%002044,%002016,%0020"STOP",%0020()%0020->%0020onControl("stop",%0020Boolean.TRUE));%000A%0009%0009presetReadout%0020=%0020masterPanel.readout(104,%002043,%0020124,%002016,%0020audio.preset().name.toUpperCase());%000A%000A%0009%0009scopeCanvas%0020=%0020masterPanel.canvas(8,%002063,%0020220,%002062,%0020this::paintScope);%000A%000A%0009%0009masterPanel.label(8,%0020130,%002052,%0020"BPM");%000A%0009%0009bpmSlider%0020=%0020masterPanel.slider(62,%0020129,%0020166,%002012,%0020bpmToSlider(audio.bpm()),%0020v%0020->%0020onControl("bpm",%002060.0%0020+%0020v%0020*%002070.0));%000A%0009%0009masterPanel.label(8,%0020146,%002052,%0020"WARMTH");%000A%0009%0009warmthSlider%0020=%0020masterPanel.slider(62,%0020145,%0020166,%002012,%0020audio.warmth(),%0020v%0020->%0020onControl("warmth",%0020v));%000A%0009%0009masterPanel.label(8,%0020162,%002052,%0020"SPACE");%000A%0009%0009spaceSlider%0020=%0020masterPanel.slider(62,%0020161,%0020166,%002012,%0020audio.space(),%0020v%0020->%0020onControl("space",%0020v));%000A%0009%0009masterPanel.label(8,%0020178,%002052,%0020"VOLUME");%000A%0009%0009masterPanel.slider(62,%0020177,%0020166,%002012,%0020audio.volume(),%0020v%0020->%0020onControl("volume",%0020v));%000A%000A%0009%0009presetTree%0020=%0020masterPanel.tree(8,%0020194,%0020220,%002094,%0020node%0020->%0020{%000A%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null)%0020selectPreset(node.value);%000A%0009%0009});%000A%0009%0009presetTree.onActivate(node%0020->%0020{%000A%0009%0009%0009if%0020(node%0020!=%0020null%0020&&%0020node.value%0020!=%0020null)%0020selectPreset(node.value);%000A%0009%0009});%000A%0009%0009populatePresetTree();%000A%000A%0009%0009//%00202)%002016-step%0020groove%0020grid,%0020docked%0020to%0020the%0020right%0020of%0020the%0020master%000A%0009%0009gridPanel%0020=%0020desktop.addPanel("grid",%0020"16-STEP%0020GROOVE%0020GRID",%0020240,%00204,%0020304,%0020176,%0020false);%000A%0009%0009gridPanel.minSize(240,%0020140);%000A%0009%0009gridPanel.dockRight(masterPanel);%000A%0009%0009gridCanvas%0020=%0020gridPanel.canvas(6,%002020,%0020292,%0020128,%0020this::paintGrid);%000A%0009%0009gridCanvas.addMouseListener(new%0020MouseAdapter()%0020{%000A%0009%0009%0009@Override%0020public%0020void%0020mousePressed(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009int[]%0020cell%0020=%0020gridCellAt(e.getX(),%0020e.getY(),%0020gridCanvas.getWidth(),%0020gridCanvas.getHeight());%000A%0009%0009%0009%0009if%0020(cell%0020!=%0020null)%0020onControl("step:"%0020+%0020cell[0]%0020+%0020":"%0020+%0020cell[1],%0020Boolean.TRUE);%000A%0009%0009%0009}%000A%0009%0009});%000A%0009%0009gridPanel.label(6,%0020153,%002040,%0020"SWING");%000A%0009%0009swingSlider%0020=%0020gridPanel.slider(46,%0020152,%0020120,%002012,%0020audio.swing(),%0020v%0020->%0020onControl("swing",%0020v));%000A%0009%0009gridPanel.button(176,%0020150,%002058,%002016,%0020"CLEAR",%0020()%0020->%0020onControl("clear",%0020Boolean.TRUE));%000A%0009%0009gridPanel.button(238,%0020150,%002060,%002016,%0020"RESET",%0020()%0020->%0020onControl("reset",%0020Boolean.TRUE));%000A%000A%0009%0009//%00203)%0020Rhodes%0020chord%0020pads,%0020docked%0020below%0020the%0020grid%000A%0009%0009padsPanel%0020=%0020desktop.addPanel("pads",%0020"RHODES%0020CHORD%0020PADS",%0020240,%0020180,%0020304,%0020120,%0020false);%000A%0009%0009padsPanel.minSize(240,%002090);%000A%0009%0009padsPanel.dockBelow(gridPanel);%000A%0009%0009chordReadout%0020=%0020padsPanel.readout(6,%002020,%0020292,%002016,%0020chordLine());%000A%0009%0009padsCanvas%0020=%0020padsPanel.canvas(6,%002040,%0020292,%002074,%0020this::paintPads);%000A%0009%0009padsCanvas.addMouseListener(new%0020MouseAdapter()%0020{%000A%0009%0009%0009@Override%0020public%0020void%0020mousePressed(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009int%0020pad%0020=%0020padAt(e.getX(),%0020e.getY(),%0020padsCanvas.getWidth(),%0020padsCanvas.getHeight());%000A%0009%0009%0009%0009if%0020(pad%0020>=%00200)%0020{%000A%0009%0009%0009%0009%0009onControl("pad:"%0020+%0020pad,%0020Boolean.TRUE);%000A%0009%0009%0009%0009%0009litPad%0020=%0020pad;%000A%0009%0009%0009%0009%0009litPadUntilTick%0020=%0020ticks%0020+%002012;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009});%000A%0009}%000A%000A%0009private%0020void%0020populatePresetTree()%0020{%000A%0009%0009List<CompactUi.TreeNode<Integer>>%0020roots%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020SynthAudio.PRESETS.length;%0020i++)%0020{%000A%0009%0009%0009SynthAudio.Preset%0020p%0020=%0020SynthAudio.PRESETS[i];%000A%0009%0009%0009CompactUi.TreeNode<Integer>%0020folder%0020=%0020null;%000A%0009%0009%0009for%0020(CompactUi.TreeNode<Integer>%0020r%0020:%0020roots)%0020if%0020(r.label.equals(p.group))%0020folder%0020=%0020r;%000A%0009%0009%0009if%0020(folder%0020==%0020null)%0020{%000A%0009%0009%0009%0009folder%0020=%0020CompactUi.node(p.group,%0020null);%000A%0009%0009%0009%0009roots.add(folder);%000A%0009%0009%0009}%000A%0009%0009%0009folder.add(CompactUi.node(p.name%0020+%0020"%0020%0020("%0020+%0020(int)%0020p.bpm%0020+%0020"%0020BPM)",%0020i));%000A%0009%0009}%000A%0009%0009presetTree.roots(roots).expandAll().highlightValue(audio.presetIndex());%000A%0009}%000A%000A%0009private%0020static%0020double%0020bpmToSlider(double%0020bpm)%0020{%000A%0009%0009return%0020Math.max(0.0,%0020Math.min(1.0,%0020(bpm%0020-%002060.0)%0020/%002070.0));%000A%0009}%000A%000A%0009private%0020void%0020selectPreset(int%0020idx)%0020{%000A%0009%0009audio.selectPreset(idx);%000A%0009%0009syncControls();%000A%0009}%000A%000A%0009private%0020void%0020syncControls()%0020{%000A%0009%0009if%0020(audio%0020==%0020null)%0020return;%000A%0009%0009if%0020(presetReadout%0020!=%0020null)%0020presetReadout.text(audio.preset().name.toUpperCase());%000A%0009%0009if%0020(bpmSlider%0020!=%0020null)%0020bpmSlider.value(bpmToSlider(audio.bpm()));%000A%0009%0009if%0020(warmthSlider%0020!=%0020null)%0020warmthSlider.value(audio.warmth());%000A%0009%0009if%0020(spaceSlider%0020!=%0020null)%0020spaceSlider.value(audio.space());%000A%0009%0009if%0020(swingSlider%0020!=%0020null)%0020swingSlider.value(audio.swing());%000A%0009%0009if%0020(chordReadout%0020!=%0020null)%0020chordReadout.text(chordLine());%000A%0009%0009if%0020(presetTree%0020!=%0020null)%0020presetTree.highlightValue(audio.presetIndex());%000A%0009%0009if%0020(transportReadout%0020!=%0020null)%0020{%000A%0009%0009%0009int%0020st%0020=%0020audio.currentStep();%000A%0009%0009%0009transportReadout.text((audio.isPlaying()%0020?%0020"PLAY%0020"%0020:%0020"STOP%0020")%0020+%0020(int)%0020Math.round(audio.bpm())%0020+%0020"%0020BPM%0020"%000A%0009%0009%0009%0009%0009+%0020(st%0020<%00200%0020?%0020"--"%0020:%0020String.format("%002502d",%0020st%0020+%00201)));%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020String%0020chordLine()%0020{%000A%0009%0009SynthAudio.Preset%0020p%0020=%0020audio.preset();%000A%0009%0009int%0020bar%0020=%0020Math.max(0,%0020audio.currentBar())%0020%0025%0020p.chordNames.length;%000A%0009%0009StringBuilder%0020sb%0020=%0020new%0020StringBuilder(audio.isPlaying()%0020?%0020">%0020"%0020:%0020"%0020%0020");%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020p.chordNames.length;%0020i++)%0020{%000A%0009%0009%0009if%0020(i%0020>%00200)%0020sb.append("%0020-%0020");%000A%0009%0009%0009sb.append(i%0020==%0020bar%0020&&%0020audio.isPlaying()%0020?%0020"["%0020+%0020p.chordNames[i]%0020+%0020"]"%0020:%0020p.chordNames[i]);%000A%0009%0009}%000A%0009%0009return%0020sb.toString();%000A%0009}%000A%000A%0009//%0020------------------------------------------------------------------%0020painting%000A%0009private%0020void%0020paintScope(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(CompactUi.LCD_BG);%000A%0009%0009g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009CompactUi.bevel(g,%00200,%00200,%0020w,%0020h,%0020true);%000A%0009%0009int%0020half%0020=%0020h%0020/%00202;%000A%0009%0009//%0020Spectrum%0020bars%0020along%0020the%0020bottom%0020half,%0020warm%0020colours%000A%0009%0009double[]%0020pcm%0020=%0020audio.pcmFrame();%000A%0009%0009int%0020bins%0020=%0020spectrum.length;%000A%0009%0009for%0020(int%0020b%0020=%00200;%0020b%0020<%0020bins;%0020b++)%0020{%000A%0009%0009%0009double%0020re%0020=%00200,%0020im%0020=%00200;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020pcm.length;%0020i++)%0020{%000A%0009%0009%0009%0009double%0020win%0020=%00200.5%0020-%00200.5%0020*%0020Math.cos(2%0020*%0020Math.PI%0020*%0020i%0020/%0020(pcm.length%0020-%00201));%000A%0009%0009%0009%0009double%0020ang%0020=%00202%0020*%0020Math.PI%0020*%0020(b%0020+%00201)%0020*%00201.5%0020*%0020i%0020/%0020pcm.length;%000A%0009%0009%0009%0009re%0020+=%0020pcm[i]%0020*%0020win%0020*%0020Math.cos(ang);%000A%0009%0009%0009%0009im%0020-=%0020pcm[i]%0020*%0020win%0020*%0020Math.sin(ang);%000A%0009%0009%0009}%000A%0009%0009%0009double%0020mag%0020=%0020Math.sqrt(re%0020*%0020re%0020+%0020im%0020*%0020im)%0020/%0020pcm.length%0020*%002014.0;%000A%0009%0009%0009double%0020target%0020=%0020Math.min(1.0,%0020Math.sqrt(mag));%000A%0009%0009%0009spectrum[b]%0020=%0020target%0020>%0020spectrum[b]%0020?%0020target%0020:%0020spectrum[b]%0020*%00200.82%0020+%0020target%0020*%00200.18;%000A%0009%0009}%000A%0009%0009int%0020bw%0020=%0020(w%0020-%00204)%0020/%0020bins;%000A%0009%0009for%0020(int%0020b%0020=%00200;%0020b%0020<%0020bins;%0020b++)%0020{%000A%0009%0009%0009int%0020bh%0020=%0020(int)%0020Math.round(spectrum[b]%0020*%0020(h%0020-%00206));%000A%0009%0009%0009float%0020t%0020=%0020b%0020/%0020(float)%0020bins;%000A%0009%0009%0009g.setColor(CompactUi.blend(WARM,%0020new%0020Color(0xB5654A),%0020t));%000A%0009%0009%0009g.fillRect(2%0020+%0020b%0020*%0020bw,%0020h%0020-%00203%0020-%0020bh,%0020Math.max(1,%0020bw%0020-%00201),%0020bh);%000A%0009%0009}%000A%0009%0009//%0020Oscilloscope%0020trace%000A%0009%0009g.setColor(new%0020Color(0xF3D9A4));%000A%0009%0009int%0020prevY%0020=%0020half;%000A%0009%0009for%0020(int%0020x%0020=%00202;%0020x%0020<%0020w%0020-%00202;%0020x++)%0020{%000A%0009%0009%0009int%0020idx%0020=%0020(x%0020-%00202)%0020*%0020(pcm.length%0020-%00201)%0020/%0020Math.max(1,%0020w%0020-%00205);%000A%0009%0009%0009int%0020y%0020=%0020half%0020-%0020(int)%0020Math.round(pcm[idx]%0020*%0020(half%0020-%00204)%0020*%00201.6);%000A%0009%0009%0009y%0020=%0020Math.max(2,%0020Math.min(h%0020-%00203,%0020y));%000A%0009%0009%0009if%0020(x%0020>%00202)%0020g.drawLine(x%0020-%00201,%0020prevY,%0020x,%0020y);%000A%0009%0009%0009prevY%0020=%0020y;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020int%0020GRID_LABEL_W%0020=%002046;%000A%000A%0009private%0020int[]%0020gridCellAt(int%0020mx,%0020int%0020my,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009int%0020top%0020=%002012;%000A%0009%0009int%0020cw%0020=%0020(w%0020-%0020GRID_LABEL_W%0020-%00202)%0020/%0020SynthAudio.STEPS;%000A%0009%0009int%0020ch%0020=%0020(h%0020-%0020top%0020-%00202)%0020/%0020SynthAudio.LANES;%000A%0009%0009if%0020(mx%0020<%0020GRID_LABEL_W%0020||%0020my%0020<%0020top%0020||%0020cw%0020<=%00200%0020||%0020ch%0020<=%00200)%0020return%0020null;%000A%0009%0009int%0020s%0020=%0020(mx%0020-%0020GRID_LABEL_W)%0020/%0020cw;%000A%0009%0009int%0020l%0020=%0020(my%0020-%0020top)%0020/%0020ch;%000A%0009%0009if%0020(s%0020<%00200%0020||%0020s%0020>=%0020SynthAudio.STEPS%0020||%0020l%0020<%00200%0020||%0020l%0020>=%0020SynthAudio.LANES)%0020return%0020null;%000A%0009%0009return%0020new%0020int[]{l,%0020s};%000A%0009}%000A%000A%0009private%0020void%0020paintGrid(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Color(0x14171C));%000A%0009%0009g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009CompactUi.bevel(g,%00200,%00200,%0020w,%0020h,%0020true);%000A%0009%0009int%0020top%0020=%002012;%000A%0009%0009int%0020cw%0020=%0020(w%0020-%0020GRID_LABEL_W%0020-%00202)%0020/%0020SynthAudio.STEPS;%000A%0009%0009int%0020ch%0020=%0020(h%0020-%0020top%0020-%00202)%0020/%0020SynthAudio.LANES;%000A%0009%0009int%0020playStep%0020=%0020audio.isPlaying()%0020?%0020audio.currentStep()%0020:%0020-1;%000A%0009%0009g.setFont(CompactUi.font(8,%0020false));%000A%0009%0009for%0020(int%0020s%0020=%00200;%0020s%0020<%0020SynthAudio.STEPS;%0020s++)%0020{%000A%0009%0009%0009g.setColor(s%0020==%0020playStep%0020?%0020PLAYHEAD%0020:%0020(s%0020%0025%00204%0020==%00200%0020?%0020CompactUi.TEXT%0020:%0020CompactUi.TEXT_DIM));%000A%0009%0009%0009String%0020n%0020=%0020Integer.toString(s%0020+%00201);%000A%0009%0009%0009g.drawString(n,%0020GRID_LABEL_W%0020+%0020s%0020*%0020cw%0020+%0020(cw%0020-%0020g.getFontMetrics().stringWidth(n))%0020/%00202,%00209);%000A%0009%0009}%000A%0009%0009g.setFont(CompactUi.font(9,%0020true));%000A%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020SynthAudio.LANES;%0020l++)%0020{%000A%0009%0009%0009int%0020y%0020=%0020top%0020+%0020l%0020*%0020ch;%000A%0009%0009%0009g.setColor(LANE_COLORS[l]);%000A%0009%0009%0009g.drawString(SynthAudio.LANE_NAMES[l],%00205,%0020y%0020+%0020ch%0020/%00202%0020+%00203);%000A%0009%0009%0009for%0020(int%0020s%0020=%00200;%0020s%0020<%0020SynthAudio.STEPS;%0020s++)%0020{%000A%0009%0009%0009%0009int%0020x%0020=%0020GRID_LABEL_W%0020+%0020s%0020*%0020cw;%000A%0009%0009%0009%0009boolean%0020on%0020=%0020audio.stepOn(l,%0020s);%000A%0009%0009%0009%0009if%0020(on)%0020{%000A%0009%0009%0009%0009%0009g.setColor(s%0020==%0020playStep%0020?%0020CompactUi.blend(LANE_COLORS[l],%0020Color.WHITE,%00200.45f)%0020:%0020LANE_COLORS[l]);%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009g.setColor(s%0020%0025%00204%0020==%00200%0020?%0020CELL_OFF_BEAT%0020:%0020CELL_OFF);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009g.fillRect(x%0020+%00201,%0020y%0020+%00201,%0020cw%0020-%00202,%0020ch%0020-%00202);%000A%0009%0009%0009%0009if%0020(s%0020==%0020playStep)%0020{%000A%0009%0009%0009%0009%0009g.setColor(PLAYHEAD);%000A%0009%0009%0009%0009%0009g.drawRect(x,%0020y,%0020cw%0020-%00201,%0020ch%0020-%00201);%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009g.setColor(new%0020Color(0x0D0F13));%000A%0009%0009%0009%0009%0009g.drawRect(x%0020+%00201,%0020y%0020+%00201,%0020cw%0020-%00203,%0020ch%0020-%00203);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020int%0020padAt(int%0020mx,%0020int%0020my,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009int%0020cols%0020=%00204,%0020rows%0020=%00202;%000A%0009%0009int%0020pw%0020=%0020w%0020/%0020cols,%0020ph%0020=%0020h%0020/%0020rows;%000A%0009%0009if%0020(mx%0020<%00200%0020||%0020my%0020<%00200%0020||%0020pw%0020<=%00200%0020||%0020ph%0020<=%00200)%0020return%0020-1;%000A%0009%0009int%0020c%0020=%0020mx%0020/%0020pw,%0020r%0020=%0020my%0020/%0020ph;%000A%0009%0009if%0020(c%0020>=%0020cols%0020||%0020r%0020>=%0020rows)%0020return%0020-1;%000A%0009%0009return%0020r%0020*%0020cols%0020+%0020c;%000A%0009}%000A%000A%0009private%0020void%0020paintPads(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009SynthAudio.Preset%0020p%0020=%0020audio.preset();%000A%0009%0009int%0020cols%0020=%00204,%0020rows%0020=%00202;%000A%0009%0009int%0020pw%0020=%0020w%0020/%0020cols,%0020ph%0020=%0020h%0020/%0020rows;%000A%0009%0009g.setFont(CompactUi.font(10,%0020true));%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020cols%0020*%0020rows;%0020i++)%0020{%000A%0009%0009%0009int%0020c%0020=%0020i%0020%0025%0020cols,%0020r%0020=%0020i%0020/%0020cols;%000A%0009%0009%0009int%0020x%0020=%0020c%0020*%0020pw,%0020y%0020=%0020r%0020*%0020ph;%000A%0009%0009%0009boolean%0020lit%0020=%0020i%0020==%0020litPad%0020&&%0020ticks%0020<%0020litPadUntilTick;%000A%0009%0009%0009Color%0020base%0020=%0020r%0020==%00200%0020?%0020new%0020Color(0x5A4632)%0020:%0020new%0020Color(0x3E3A4A);%000A%0009%0009%0009g.setColor(lit%0020?%0020CompactUi.blend(base,%0020WARM,%00200.6f)%0020:%0020base);%000A%0009%0009%0009g.fillRect(x%0020+%00202,%0020y%0020+%00202,%0020pw%0020-%00204,%0020ph%0020-%00204);%000A%0009%0009%0009CompactUi.bevel(g,%0020x%0020+%00202,%0020y%0020+%00202,%0020pw%0020-%00204,%0020ph%0020-%00204,%0020lit);%000A%0009%0009%0009String%0020label%0020=%0020r%0020==%00200%0020?%0020p.chordNames[c]%0020:%0020p.chordNames[c]%0020+%0020"%0020^";%000A%0009%0009%0009g.setColor(lit%0020?%0020CompactUi.INK%0020:%0020WARM);%000A%0009%0009%0009g.drawString(label,%0020x%0020+%0020(pw%0020-%0020g.getFontMetrics().stringWidth(label))%0020/%00202,%0020y%0020+%0020ph%0020/%00202%0020+%00204);%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020JComponent%0020createView()%0020{%000A%0009%0009return%0020desktop;%000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020onControl(String%0020id,%0020Object%0020value)%0020{%000A%0009%0009if%0020(audio%0020==%0020null%0020||%0020id%0020==%0020null)%0020return;%000A%0009%0009switch%0020(id)%0020{%000A%0009%0009%0009case%0020"play"%0020->%0020audio.play();%000A%0009%0009%0009case%0020"pause"%0020->%0020audio.pause();%000A%0009%0009%0009case%0020"stop"%0020->%0020audio.stop();%000A%0009%0009%0009case%0020"volume"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setVolume(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"warmth"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setWarmth(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"space"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setSpace(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"bpm"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setBpm(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"swing"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.setSwing(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"preset"%0020->%0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020audio.selectPreset(n.intValue());%0020}%000A%0009%0009%0009case%0020"nextPreset"%0020->%0020audio.selectPreset(audio.presetIndex()%0020+%00201);%000A%0009%0009%0009case%0020"clear"%0020->%0020audio.clearPattern();%000A%0009%0009%0009case%0020"reset"%0020->%0020audio.resetPattern();%000A%0009%0009%0009case%0020"cycleOutput"%0020->%0020audio.cycleMixer();%000A%0009%0009%0009default%0020->%0020{%000A%0009%0009%0009%0009//%0020"step:<lane>:<step>"%0020toggles%0020one%0020cell%0020of%0020the%002016-step%0020groove%0020grid;%0020"pad:<n>"%0020plays%0020a%0020chord%0020pad.%000A%0009%0009%0009%0009if%0020(id.startsWith("step:"))%0020{%000A%0009%0009%0009%0009%0009String[]%0020parts%0020=%0020id.split(":");%000A%0009%0009%0009%0009%0009if%0020(parts.length%0020==%00203)%0020{%000A%0009%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009%0009%0009int%0020lane%0020=%0020Integer.parseInt(parts[1]);%000A%0009%0009%0009%0009%0009%0009%0009int%0020st%0020=%0020Integer.parseInt(parts[2]);%000A%0009%0009%0009%0009%0009%0009%0009if%0020(lane%0020>=%00200%0020&&%0020lane%0020<%0020SynthAudio.LANES%0020&&%0020st%0020>=%00200%0020&&%0020st%0020<%0020SynthAudio.STEPS)%0020audio.toggleStep(lane,%0020st);%000A%0009%0009%0009%0009%0009%0009}%0020catch%0020(NumberFormatException%0020ignored)%0020{%000A%0009%0009%0009%0009%0009%0009}
+KEY 50 INSERT 1278 GrooveboxApp.java DockPanel%0020songPanel;%000A%0009private%0020Compac
+KEY 70 INSERT 1314 GrooveboxApp.java tUi.Readout%0020songReadout;%000A%0009private%0020Co
+KEY 90 INSERT 1350 GrooveboxApp.java mpactUi.Button%0020boleroButton;%000A%0009privat
+KEY 110 INSERT 1386 GrooveboxApp.java e%0020final%0020CompactUi.Button[]%0020voiceTogg
+KEY 130 INSERT 1422 GrooveboxApp.java les%0020=%0020new%0020CompactUi.Button[SongArran
+KEY 150 INSERT 1458 GrooveboxApp.java gement.VOICES];%000A%0009private%0020CompactUi.R
+KEY 170 INSERT 1494 GrooveboxApp.java eadout%0020presetReadout;%000A%0009private%0020Compa
+KEY 190 INSERT 1530 GrooveboxApp.java ctUi.Readout%0020transportReadout;%000A%0009priv
+KEY 210 INSERT 1566 GrooveboxApp.java ate%0020CompactUi.Readout%0020chordReadout;%000A
+KEY 230 INSERT 1602 GrooveboxApp.java %0009private%0020CompactUi.Slider%0020bpmSlider;
+KEY 250 INSERT 1638 GrooveboxApp.java %000A%0009private%0020CompactUi.Slider%0020warmthSli
+KEY 270 INSERT 1674 GrooveboxApp.java der;%000A%0009private%0020CompactUi.Slider%0020space
+KEY 290 INSERT 1710 GrooveboxApp.java Slider;%000A%0009private%0020CompactUi.Slider%0020sw
+KEY 310 INSERT 1746 GrooveboxApp.java ingSlider;%000A%0009private%0020CompactUi.TreeVi
+KEY 330 INSERT 1782 GrooveboxApp.java ew<Integer>%0020presetTree;%000A%0009private%0020Com
+KEY 350 INSERT 1818 GrooveboxApp.java pactUi.Canvas%0020scopeCanvas;%000A%0009private%0020
+KEY 370 INSERT 1854 GrooveboxApp.java CompactUi.Canvas%0020gridCanvas;%000A%0009privat
+KEY 390 INSERT 1890 GrooveboxApp.java e%0020CompactUi.Canvas%0020padsCanvas;%000A%0009priv
+KEY 410 INSERT 1926 GrooveboxApp.java ate%0020int%0020litPad%0020=%0020-1;%000A%0009private%0020long%0020l
+KEY 430 INSERT 1962 GrooveboxApp.java itPadUntilTick%0020=%00200;%000A%0009private%0020final%0020d
+KEY 450 INSERT 1998 GrooveboxApp.java ouble[]%0020spectrum%0020=%0020new%0020double[32];%000A%000A
+KEY 470 INSERT 2034 GrooveboxApp.java %0009@Override%000A%0009public%0020void%0020init(StudioC
+KEY 490 INSERT 2070 GrooveboxApp.java ontext%0020ctx)%0020{%000A%0009%0009this.ctx%0020=%0020ctx;%000A%0009%0009th
+KEY 510 INSERT 2106 GrooveboxApp.java is.audio%0020=%0020new%0020SynthAudio();%000A%0009%0009this.
+KEY 530 INSERT 2142 GrooveboxApp.java ticks%0020=%00200;%000A%0009%0009buildDockableUi();%000A%0009}%000A%000A
+KEY 550 INSERT 2178 GrooveboxApp.java %0009private%0020void%0020buildDockableUi()%0020{%000A%0009%0009
+KEY 570 INSERT 2214 GrooveboxApp.java desktop%0020=%0020CompactUi.dockDesktop();%000A%000A
+KEY 590 INSERT 2250 GrooveboxApp.java %0009%0009//%00201)%0020Anchor:%0020master%0020transport,%0020to
+KEY 610 INSERT 2286 GrooveboxApp.java ne%0020controls,%0020scope%0020and%0020presets%000A%0009%0009mas
+KEY 630 INSERT 2322 GrooveboxApp.java terPanel%0020=%0020desktop.addPanel("master"
+KEY 650 INSERT 2358 GrooveboxApp.java ,%0020"COMPACTRACK%0020MASTER",%00204,%00204,%0020236,%00202
+KEY 670 INSERT 2394 GrooveboxApp.java 96,%0020true);%000A%0009%0009masterPanel.minSize(200
+KEY 690 INSERT 2430 GrooveboxApp.java ,%0020240);%000A%0009%0009transportReadout%0020=%0020masterP
+KEY 710 INSERT 2466 GrooveboxApp.java anel.readout(8,%002021,%0020150,%002018,%0020"PLAY%0020%0020
+KEY 730 INSERT 2502 GrooveboxApp.java 82%0020BPM");%000A%0009%0009masterPanel.button(162,%0020
+KEY 750 INSERT 2538 GrooveboxApp.java 21,%002032,%002018,%0020"OUT",%0020()%0020->%0020onControl("
+KEY 770 INSERT 2574 GrooveboxApp.java cycleOutput",%0020Boolean.TRUE));%000A%0009%0009mast
+KEY 790 INSERT 2610 GrooveboxApp.java erPanel.button(8,%002043,%002044,%002016,%0020"PLAY"
+KEY 810 INSERT 2646 GrooveboxApp.java ,%0020()%0020->%0020onControl("play",%0020Boolean.TR
+KEY 830 INSERT 2682 GrooveboxApp.java UE));%000A%0009%0009masterPanel.button(56,%002043,%00204
+KEY 850 INSERT 2718 GrooveboxApp.java 4,%002016,%0020"STOP",%0020()%0020->%0020onControl("stop
+KEY 870 INSERT 2754 GrooveboxApp.java ",%0020Boolean.TRUE));%000A%0009%0009presetReadout%0020=
+KEY 890 INSERT 2790 GrooveboxApp.java %0020masterPanel.readout(104,%002043,%0020124,%00201
+KEY 910 INSERT 2826 GrooveboxApp.java 6,%0020audio.preset().name.toUpperCase()
+KEY 930 INSERT 2862 GrooveboxApp.java );%000A%000A%0009%0009scopeCanvas%0020=%0020masterPanel.canv
+KEY 950 INSERT 2898 GrooveboxApp.java as(8,%002063,%0020220,%002062,%0020this::paintScope)
+KEY 970 INSERT 2934 GrooveboxApp.java ;%000A%000A%0009%0009masterPanel.label(8,%0020130,%002052,%0020"
+KEY 990 INSERT 2970 GrooveboxApp.java BPM");%000A%0009%0009bpmSlider%0020=%0020masterPanel.sli
+KEY 1010 INSERT 3006 GrooveboxApp.java der(62,%0020129,%0020166,%002012,%0020bpmToSlider(au
+KEY 1030 INSERT 3042 GrooveboxApp.java dio.bpm()),%0020v%0020->%0020onControl("bpm",%002060
+KEY 1050 INSERT 3078 GrooveboxApp.java .0%0020+%0020v%0020*%002070.0));%000A%0009%0009masterPanel.label
+KEY 1070 INSERT 3114 GrooveboxApp.java (8,%0020146,%002052,%0020"WARMTH");%000A%0009%0009warmthSlid
+KEY 1090 INSERT 3150 GrooveboxApp.java er%0020=%0020masterPanel.slider(62,%0020145,%0020166
+KEY 1110 INSERT 3186 GrooveboxApp.java ,%002012,%0020audio.warmth(),%0020v%0020->%0020onControl
+KEY 1130 INSERT 3222 GrooveboxApp.java ("warmth",%0020v));%000A%0009%0009masterPanel.label(
+KEY 1150 INSERT 3258 GrooveboxApp.java 8,%0020162,%002052,%0020"SPACE");%000A%0009%0009spaceSlider%0020
+KEY 1170 INSERT 3294 GrooveboxApp.java =%0020masterPanel.slider(62,%0020161,%0020166,%00201
+KEY 1190 INSERT 3330 GrooveboxApp.java 2,%0020audio.space(),%0020v%0020->%0020onControl("sp
+KEY 1210 INSERT 3366 GrooveboxApp.java ace",%0020v));%000A%0009%0009masterPanel.label(8,%002017
+KEY 1230 INSERT 3402 GrooveboxApp.java 8,%002052,%0020"VOLUME");%000A%0009%0009masterPanel.slid
+KEY 1250 INSERT 3438 GrooveboxApp.java er(62,%0020177,%0020166,%002012,%0020audio.volume(),
+KEY 1270 INSERT 3474 GrooveboxApp.java %0020v%0020->%0020onControl("volume",%0020v));%000A%000A%0009%0009pr
+KEY 1290 INSERT 3510 GrooveboxApp.java esetTree%0020=%0020masterPanel.tree(8,%0020194,%0020
+KEY 1310 INSERT 3546 GrooveboxApp.java 220,%002094,%0020node%0020->%0020{%000A%0009%0009%0009if%0020(node%0020!=%0020nu
+KEY 1330 INSERT 3582 GrooveboxApp.java ll%0020&&%0020node.value%0020!=%0020null)%0020selectPres
+KEY 1350 INSERT 3618 GrooveboxApp.java et(node.value);%000A%0009%0009});%000A%0009%0009presetTree.o
+KEY 1370 INSERT 3654 GrooveboxApp.java nActivate(node%0020->%0020{%000A%0009%0009%0009if%0020(node%0020!=%0020n
+KEY 1390 INSERT 3690 GrooveboxApp.java ull%0020&&%0020node.value%0020!=%0020null)%0020selectPre
+KEY 1410 INSERT 3726 GrooveboxApp.java set(node.value);%000A%0009%0009});%000A%0009%0009populatePre
+KEY 1430 INSERT 3762 GrooveboxApp.java setTree();%000A%000A%0009%0009//%00202)%002016-step%0020groove%0020g
+KEY 1450 INSERT 3798 GrooveboxApp.java rid,%0020docked%0020to%0020the%0020right%0020of%0020the%0020mast
+KEY 1470 INSERT 3834 GrooveboxApp.java er%000A%0009%0009gridPanel%0020=%0020desktop.addPanel("g
+KEY 1490 INSERT 3870 GrooveboxApp.java rid",%0020"16-STEP%0020GROOVE%0020GRID",%0020240,%00204,
+KEY 1510 INSERT 3906 GrooveboxApp.java %0020304,%0020176,%0020false);%000A%0009%0009gridPanel.minSi
+KEY 1530 INSERT 3942 GrooveboxApp.java ze(240,%0020140);%000A%0009%0009gridPanel.dockRight(
+KEY 1550 INSERT 3978 GrooveboxApp.java masterPanel);%000A%0009%0009gridCanvas%0020=%0020gridPan
+KEY 1570 INSERT 4014 GrooveboxApp.java el.canvas(6,%002020,%0020292,%0020128,%0020this::pai
+KEY 1590 INSERT 4050 GrooveboxApp.java ntGrid);%000A%0009%0009gridCanvas.addMouseListen
+KEY 1610 INSERT 4086 GrooveboxApp.java er(new%0020MouseAdapter()%0020{%000A%0009%0009%0009@Override
+KEY 1630 INSERT 4122 GrooveboxApp.java %0020public%0020void%0020mousePressed(MouseEvent
+KEY 1650 INSERT 4158 GrooveboxApp.java %0020e)%0020{%000A%0009%0009%0009%0009int[]%0020cell%0020=%0020gridCellAt(e.
+KEY 1670 INSERT 4194 GrooveboxApp.java getX(),%0020e.getY(),%0020gridCanvas.getWidt
+KEY 1690 INSERT 4230 GrooveboxApp.java h(),%0020gridCanvas.getHeight());%000A%0009%0009%0009%0009if
+KEY 1710 INSERT 4266 GrooveboxApp.java %0020(cell%0020!=%0020null)%0020onControl("step:"%0020+%0020
+KEY 1730 INSERT 4302 GrooveboxApp.java cell[0]%0020+%0020":"%0020+%0020cell[1],%0020Boolean.TRU
+KEY 1750 INSERT 4338 GrooveboxApp.java E);%000A%0009%0009%0009}%000A%0009%0009});%000A%0009%0009gridPanel.label(6,%0020
+KEY 1770 INSERT 4374 GrooveboxApp.java 153,%002040,%0020"SWING");%000A%0009%0009swingSlider%0020=%0020g
+KEY 1790 INSERT 4410 GrooveboxApp.java ridPanel.slider(46,%0020152,%0020120,%002012,%0020au
+KEY 1810 INSERT 4446 GrooveboxApp.java dio.swing(),%0020v%0020->%0020onControl("swing",
+KEY 1830 INSERT 4482 GrooveboxApp.java %0020v));%000A%0009%0009gridPanel.button(176,%0020150,%00205
+KEY 1850 INSERT 4518 GrooveboxApp.java 8,%002016,%0020"CLEAR",%0020()%0020->%0020onControl("cle
+KEY 1870 INSERT 4554 GrooveboxApp.java ar",%0020Boolean.TRUE));%000A%0009%0009gridPanel.but
+KEY 1890 INSERT 4590 GrooveboxApp.java ton(238,%0020150,%002060,%002016,%0020"RESET",%0020()%0020->
+KEY 1910 INSERT 4626 GrooveboxApp.java %0020onControl("reset",%0020Boolean.TRUE));%000A
+KEY 1930 INSERT 4662 GrooveboxApp.java %000A%0009%0009//%00203)%0020Rhodes%0020chord%0020pads,%0020docked%0020b
+KEY 1950 INSERT 4698 GrooveboxApp.java elow%0020the%0020grid%000A%0009%0009padsPanel%0020=%0020desktop.
+KEY 1970 INSERT 4734 GrooveboxApp.java addPanel("pads",%0020"RHODES%0020CHORD%0020PADS"
+KEY 1990 INSERT 4770 GrooveboxApp.java ,%0020240,%0020180,%0020304,%0020120,%0020false);%000A%0009%0009pads
+KEY 2010 INSERT 4806 GrooveboxApp.java Panel.minSize(240,%002090);%000A%0009%0009padsPanel.
+KEY 2030 INSERT 4842 GrooveboxApp.java dockBelow(gridPanel);%000A%0009%0009chordReadout
+KEY 2050 INSERT 4878 GrooveboxApp.java %0020=%0020padsPanel.readout(6,%002020,%0020292,%002016,
+KEY 2070 INSERT 4914 GrooveboxApp.java %0020chordLine());%000A%0009%0009padsCanvas%0020=%0020padsPa
+KEY 2090 INSERT 4950 GrooveboxApp.java nel.canvas(6,%002040,%0020292,%002074,%0020this::pai
+KEY 2110 INSERT 4986 GrooveboxApp.java ntPads);%000A%0009%0009padsCanvas.addMouseListen
+KEY 2130 INSERT 5022 GrooveboxApp.java er(new%0020MouseAdapter()%0020{%000A%0009%0009%0009@Override
+KEY 2150 INSERT 5058 GrooveboxApp.java %0020public%0020void%0020mousePressed(MouseEvent
+KEY 2170 INSERT 5094 GrooveboxApp.java %0020e)%0020{%000A%0009%0009%0009%0009int%0020pad%0020=%0020padAt(e.getX(),%0020
+KEY 2190 INSERT 5130 GrooveboxApp.java e.getY(),%0020padsCanvas.getWidth(),%0020pad
+KEY 2210 INSERT 5166 GrooveboxApp.java sCanvas.getHeight());%000A%0009%0009%0009%0009if%0020(pad%0020>=
+KEY 2230 INSERT 5202 GrooveboxApp.java %00200)%0020{%000A%0009%0009%0009%0009%0009onControl("pad:"%0020+%0020pad,%0020B
+KEY 2250 INSERT 5238 GrooveboxApp.java oolean.TRUE);%000A%0009%0009%0009%0009%0009litPad%0020=%0020pad;%000A%0009%0009%0009
+KEY 2270 INSERT 5274 GrooveboxApp.java %0009%0009litPadUntilTick%0020=%0020ticks%0020+%002012;%000A%0009%0009%0009%0009
+KEY 2290 INSERT 5310 GrooveboxApp.java }%000A%0009%0009%0009}%000A%0009%0009});%000A%000A%0009%0009//%00204)%0020Song%0020arrangeme
+KEY 2310 INSERT 5346 GrooveboxApp.java nt%0020panel:%0020featured%0020Bolero%0020of%0020Fire%0020bu
+KEY 2330 INSERT 5382 GrooveboxApp.java tton,%0020section/bar%0020display%0020and%0020voice%0020
+KEY 2350 INSERT 5418 GrooveboxApp.java mix%0020toggles%000A%0009%0009songPanel%0020=%0020desktop.ad
+KEY 2370 INSERT 5454 GrooveboxApp.java dPanel("song",%0020"SONG%0020ARRANGEMENT",%00204
+KEY 2390 INSERT 5490 GrooveboxApp.java ,%0020300,%0020236,%0020122,%0020false);%000A%0009%0009songPanel
+KEY 2410 INSERT 5526 GrooveboxApp.java .minSize(200,%0020110);%000A%0009%0009songPanel.dock
+KEY 2430 INSERT 5562 GrooveboxApp.java Below(masterPanel);%000A%0009%0009boleroButton%0020=
+KEY 2450 INSERT 5598 GrooveboxApp.java %0020songPanel.button(8,%002021,%0020220,%002018,%0020"\
+KEY 2470 INSERT 5634 GrooveboxApp.java u266A%0020BOLERO%0020OF%0020FIRE%0020%0020(D%0020minor,%00203/4)
+KEY 2490 INSERT 5670 GrooveboxApp.java ",%0020()%0020->%0020onControl("bolero",%0020Boolean
+KEY 2510 INSERT 5706 GrooveboxApp.java .TRUE));%000A%0009%0009songReadout%0020=%0020songPanel.r
+KEY 2530 INSERT 5742 GrooveboxApp.java eadout(8,%002043,%0020220,%002016,%0020"GROOVE%0020MODE"
+KEY 2550 INSERT 5778 GrooveboxApp.java );%000A%0009%0009songPanel.label(8,%002064,%0020220,%0020"VO
+KEY 2570 INSERT 5814 GrooveboxApp.java ICE%0020MIX");%000A%0009%0009String[]%0020vn%0020=%0020SongArran
+KEY 2590 INSERT 5850 GrooveboxApp.java gement.VOICE_NAMES;%000A%0009%0009for%0020(int%0020v%0020=%00200
+KEY 2610 INSERT 5886 GrooveboxApp.java ;%0020v%0020<%0020vn.length;%0020v++)%0020{%000A%0009%0009%0009final%0020int
+KEY 2630 INSERT 5922 GrooveboxApp.java %0020voice%0020=%0020v;%000A%0009%0009%0009int%0020col%0020=%0020v%0020%0025%00203,%0020row%0020
+KEY 2650 INSERT 5958 GrooveboxApp.java =%0020v%0020/%00203;%000A%0009%0009%0009voiceToggles[v]%0020=%0020songPa
+KEY 2670 INSERT 5994 GrooveboxApp.java nel.toggle(8%0020+%0020col%0020*%002074,%002076%0020+%0020row%0020*%0020
+KEY 2690 INSERT 6030 GrooveboxApp.java 19,%002070,%002016,%0020vn[v],%0020audio.voiceEnable
+KEY 2710 INSERT 6066 GrooveboxApp.java d(v),%000A%0009%0009%0009%0009%0009on%0020->%0020onControl("voice:"%0020
+KEY 2730 INSERT 6102 GrooveboxApp.java +%0020voice,%0020on));%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void
+KEY 2750 INSERT 6138 GrooveboxApp.java %0020populatePresetTree()%0020{%000A%0009%0009List<Compa
+KEY 2770 INSERT 6174 GrooveboxApp.java ctUi.TreeNode<Integer>>%0020roots%0020=%0020new%0020
+KEY 2790 INSERT 6210 GrooveboxApp.java ArrayList<>();%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<
+KEY 2810 INSERT 6246 GrooveboxApp.java %0020SynthAudio.PRESETS.length;%0020i++)%0020{%000A%0009
+KEY 2830 INSERT 6282 GrooveboxApp.java %0009%0009SynthAudio.Preset%0020p%0020=%0020SynthAudio.P
+KEY 2850 INSERT 6318 GrooveboxApp.java RESETS[i];%000A%0009%0009%0009CompactUi.TreeNode<Int
+KEY 2870 INSERT 6354 GrooveboxApp.java eger>%0020folder%0020=%0020null;%000A%0009%0009%0009for%0020(Compact
+KEY 2890 INSERT 6390 GrooveboxApp.java Ui.TreeNode<Integer>%0020r%0020:%0020roots)%0020if%0020(
+KEY 2910 INSERT 6426 GrooveboxApp.java r.label.equals(p.group))%0020folder%0020=%0020r;
+KEY 2930 INSERT 6462 GrooveboxApp.java %000A%0009%0009%0009if%0020(folder%0020==%0020null)%0020{%000A%0009%0009%0009%0009folder
+KEY 2950 INSERT 6498 GrooveboxApp.java %0020=%0020CompactUi.node(p.group,%0020null);%000A%0009%0009
+KEY 2970 INSERT 6534 GrooveboxApp.java %0009%0009roots.add(folder);%000A%0009%0009%0009}%000A%0009%0009%0009folder.
+KEY 2990 INSERT 6570 GrooveboxApp.java add(CompactUi.node(p.name%0020+%0020"%0020%0020("%0020+%0020
+KEY 3010 INSERT 6606 GrooveboxApp.java (int)%0020p.bpm%0020+%0020"%0020BPM)",%0020i));%000A%0009%0009}%000A%0009%0009pr
+KEY 3030 INSERT 6642 GrooveboxApp.java esetTree.roots(roots).expandAll().hi
+KEY 3050 INSERT 6678 GrooveboxApp.java ghlightValue(audio.presetIndex());%000A%0009
+KEY 3070 INSERT 6714 GrooveboxApp.java }%000A%000A%0009private%0020static%0020double%0020bpmToSlide
+KEY 3090 INSERT 6750 GrooveboxApp.java r(double%0020bpm)%0020{%000A%0009%0009return%0020Math.max(0.
+KEY 3110 INSERT 6786 GrooveboxApp.java 0,%0020Math.min(1.0,%0020(bpm%0020-%002060.0)%0020/%002070.0
+KEY 3130 INSERT 6822 GrooveboxApp.java ));%000A%0009}%000A%000A%0009private%0020void%0020selectPreset(i
+KEY 3150 INSERT 6858 GrooveboxApp.java nt%0020idx)%0020{%000A%0009%0009audio.selectPreset(idx);
+KEY 3170 INSERT 6894 GrooveboxApp.java %000A%0009%0009syncControls();%000A%0009}%000A%000A%0009private%0020void
+KEY 3190 INSERT 6930 GrooveboxApp.java %0020syncControls()%0020{%000A%0009%0009if%0020(audio%0020==%0020nul
+KEY 3210 INSERT 6966 GrooveboxApp.java l)%0020return;%000A%0009%0009if%0020(presetReadout%0020!=%0020nu
+KEY 3230 INSERT 7002 GrooveboxApp.java ll)%0020presetReadout.text(audio.preset(
+KEY 3250 INSERT 7038 GrooveboxApp.java ).name.toUpperCase());%000A%0009%0009if%0020(bpmSlid
+KEY 3270 INSERT 7074 GrooveboxApp.java er%0020!=%0020null)%0020bpmSlider.value(bpmToSli
+KEY 3290 INSERT 7110 GrooveboxApp.java der(audio.bpm()));%000A%0009%0009if%0020(warmthSlide
+KEY 3310 INSERT 7146 GrooveboxApp.java r%0020!=%0020null)%0020warmthSlider.value(audio.
+KEY 3330 INSERT 7182 GrooveboxApp.java warmth());%000A%0009%0009if%0020(spaceSlider%0020!=%0020null
+KEY 3350 INSERT 7218 GrooveboxApp.java )%0020spaceSlider.value(audio.space());%000A
+KEY 3370 INSERT 7254 GrooveboxApp.java %0009%0009if%0020(swingSlider%0020!=%0020null)%0020swingSlid
+KEY 3390 INSERT 7290 GrooveboxApp.java er.value(audio.swing());%000A%0009%0009if%0020(chord
+KEY 3410 INSERT 7326 GrooveboxApp.java Readout%0020!=%0020null)%0020chordReadout.text(c
+KEY 3430 INSERT 7362 GrooveboxApp.java hordLine());%000A%0009%0009if%0020(presetTree%0020!=%0020nul
+KEY 3450 INSERT 7398 GrooveboxApp.java l)%0020presetTree.highlightValue(audio.p
+KEY 3470 INSERT 7434 GrooveboxApp.java resetIndex());%000A%0009%0009if%0020(songReadout%0020!=%0020
+KEY 3490 INSERT 7470 GrooveboxApp.java null)%0020{%000A%0009%0009%0009if%0020(audio.isSongPreset())
+KEY 3510 INSERT 7506 GrooveboxApp.java %0020{%000A%0009%0009%0009%0009SongArrangement.Song%0020sg%0020=%0020aud
+KEY 3530 INSERT 7542 GrooveboxApp.java io.song();%000A%0009%0009%0009%0009int%0020bar%0020=%0020Math.max(0,
+KEY 3550 INSERT 7578 GrooveboxApp.java %0020audio.currentBar())%0020+%00201;%000A%0009%0009%0009%0009double
+KEY 3570 INSERT 7614 GrooveboxApp.java %0020beat%0020=%0020audio.songPositionBeats()%0020%0025%0020
+KEY 3590 INSERT 7650 GrooveboxApp.java sg.beatsPerBar%0020+%00201.0;%000A%0009%0009%0009%0009songReadou
+KEY 3610 INSERT 7686 GrooveboxApp.java t.text((audio.isPlaying()%0020?%0020"\u25B6%0020
+KEY 3630 INSERT 7722 GrooveboxApp.java "%0020:%0020"\u275A\u275A%0020")%0020+%0020audio.current
+KEY 3650 INSERT 7758 GrooveboxApp.java SectionName()%000A%0009%0009%0009%0009%0009%0009+%0020"%0020%0020BAR%0020"%0020+%0020bar
+KEY 3670 INSERT 7794 GrooveboxApp.java %0020+%0020"/"%0020+%0020sg.bars()%0020+%0020"%0020%0020BEAT%0020"%0020+%0020(in
+KEY 3690 INSERT 7830 GrooveboxApp.java t)%0020beat);%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009songReadou
+KEY 3710 INSERT 7866 GrooveboxApp.java t.text("GROOVE%0020MODE%0020%0020(16-STEP%0020LOOP)"
+KEY 3730 INSERT 7902 GrooveboxApp.java );%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(boleroButton%0020!=%0020nu
+KEY 3750 INSERT 7938 GrooveboxApp.java ll)%0020boleroButton.on(audio.isSongPres
+KEY 3770 INSERT 7974 GrooveboxApp.java et());%000A%0009%0009if%0020(transportReadout%0020!=%0020nul
+KEY 3790 INSERT 8010 GrooveboxApp.java l)%0020{%000A%0009%0009%0009int%0020st%0020=%0020audio.currentStep()
+KEY 3810 INSERT 8046 GrooveboxApp.java ;%000A%0009%0009%0009transportReadout.text((audio.is
+KEY 3830 INSERT 8082 GrooveboxApp.java Playing()%0020?%0020"PLAY%0020"%0020:%0020"STOP%0020")%0020+%0020(in
+KEY 3850 INSERT 8118 GrooveboxApp.java t)%0020Math.round(audio.bpm())%0020+%0020"%0020BPM%0020"
+KEY 3870 INSERT 8154 GrooveboxApp.java %000A%0009%0009%0009%0009%0009+%0020(st%0020<%00200%0020?%0020"--"%0020:%0020String.form
+KEY 3890 INSERT 8190 GrooveboxApp.java at("%002502d",%0020st%0020+%00201)));%000A%0009%0009}%000A%0009}%000A%000A%0009priva
+KEY 3910 INSERT 8226 GrooveboxApp.java te%0020String%0020chordLine()%0020{%000A%0009%0009SynthAudio
+KEY 3930 INSERT 8262 GrooveboxApp.java .Preset%0020p%0020=%0020audio.preset();%000A%0009%0009int%0020ba
+KEY 3950 INSERT 8298 GrooveboxApp.java r%0020=%0020Math.max(0,%0020audio.currentBar())%0020
+KEY 3970 INSERT 8334 GrooveboxApp.java %0025%0020p.chordNames.length;%000A%0009%0009StringBuild
+KEY 3990 INSERT 8370 GrooveboxApp.java er%0020sb%0020=%0020new%0020StringBuilder(audio.isPl
+KEY 4010 INSERT 8406 GrooveboxApp.java aying()%0020?%0020">%0020"%0020:%0020"%0020%0020");%000A%0009%0009for%0020(int%0020i
+KEY 4030 INSERT 8442 GrooveboxApp.java %0020=%00200;%0020i%0020<%0020p.chordNames.length;%0020i++)%0020
+KEY 4050 INSERT 8478 GrooveboxApp.java {%000A%0009%0009%0009if%0020(i%0020>%00200)%0020sb.append("%0020-%0020");%000A%0009%0009
+KEY 4070 INSERT 8514 GrooveboxApp.java %0009sb.append(i%0020==%0020bar%0020&&%0020audio.isPlayi
+KEY 4090 INSERT 8550 GrooveboxApp.java ng()%0020?%0020"["%0020+%0020p.chordNames[i]%0020+%0020"]"%0020:
+KEY 4110 INSERT 8586 GrooveboxApp.java %0020p.chordNames[i]);%000A%0009%0009}%000A%0009%0009return%0020sb.t
+KEY 4130 INSERT 8622 GrooveboxApp.java oString();%000A%0009}%000A%000A%0009//%0020-----------------
+KEY 4150 INSERT 8658 GrooveboxApp.java ------------------------------------
+KEY 4170 INSERT 8694 GrooveboxApp.java -------------%0020painting%000A%0009private%0020void
+KEY 4190 INSERT 8730 GrooveboxApp.java %0020paintScope(Graphics2D%0020g,%0020int%0020w,%0020int
+KEY 4210 INSERT 8766 GrooveboxApp.java %0020h)%0020{%000A%0009%0009g.setColor(CompactUi.LCD_BG)
+KEY 4230 INSERT 8802 GrooveboxApp.java ;%000A%0009%0009g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009Compac
+KEY 4250 INSERT 8838 GrooveboxApp.java tUi.bevel(g,%00200,%00200,%0020w,%0020h,%0020true);%000A%0009%0009in
+KEY 4270 INSERT 8874 GrooveboxApp.java t%0020half%0020=%0020h%0020/%00202;%000A%0009%0009//%0020Spectrum%0020bars%0020a
+KEY 4290 INSERT 8910 GrooveboxApp.java long%0020the%0020bottom%0020half,%0020warm%0020colours%000A%0009
+KEY 4310 INSERT 8946 GrooveboxApp.java %0009double[]%0020pcm%0020=%0020audio.pcmFrame();%000A%0009%0009
+KEY 4330 INSERT 8982 GrooveboxApp.java int%0020bins%0020=%0020spectrum.length;%000A%0009%0009for%0020(i
+KEY 4350 INSERT 9018 GrooveboxApp.java nt%0020b%0020=%00200;%0020b%0020<%0020bins;%0020b++)%0020{%000A%0009%0009%0009double
+KEY 4370 INSERT 9054 GrooveboxApp.java %0020re%0020=%00200,%0020im%0020=%00200;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020
+KEY 4390 INSERT 9090 GrooveboxApp.java i%0020<%0020pcm.length;%0020i++)%0020{%000A%0009%0009%0009%0009double%0020wi
+KEY 4410 INSERT 9126 GrooveboxApp.java n%0020=%00200.5%0020-%00200.5%0020*%0020Math.cos(2%0020*%0020Math.PI
+KEY 4430 INSERT 9162 GrooveboxApp.java %0020*%0020i%0020/%0020(pcm.length%0020-%00201));%000A%0009%0009%0009%0009double
+KEY 4450 INSERT 9198 GrooveboxApp.java %0020ang%0020=%00202%0020*%0020Math.PI%0020*%0020(b%0020+%00201)%0020*%00201.5%0020*
+KEY 4470 INSERT 9234 GrooveboxApp.java %0020i%0020/%0020pcm.length;%000A%0009%0009%0009%0009re%0020+=%0020pcm[i]%0020*%0020
+KEY 4490 INSERT 9270 GrooveboxApp.java win%0020*%0020Math.cos(ang);%000A%0009%0009%0009%0009im%0020-=%0020pcm[i
+KEY 4510 INSERT 9306 GrooveboxApp.java ]%0020*%0020win%0020*%0020Math.sin(ang);%000A%0009%0009%0009}%000A%0009%0009%0009dou
+KEY 4530 INSERT 9342 GrooveboxApp.java ble%0020mag%0020=%0020Math.sqrt(re%0020*%0020re%0020+%0020im%0020*%0020i
+KEY 4550 INSERT 9378 GrooveboxApp.java m)%0020/%0020pcm.length%0020*%002014.0;%000A%0009%0009%0009double%0020ta
+KEY 4570 INSERT 9414 GrooveboxApp.java rget%0020=%0020Math.min(1.0,%0020Math.sqrt(mag))
+KEY 4590 INSERT 9450 GrooveboxApp.java ;%000A%0009%0009%0009spectrum[b]%0020=%0020target%0020>%0020spectrum
+KEY 4610 INSERT 9486 GrooveboxApp.java [b]%0020?%0020target%0020:%0020spectrum[b]%0020*%00200.82%0020+%0020
+KEY 4630 INSERT 9522 GrooveboxApp.java target%0020*%00200.18;%000A%0009%0009}%000A%0009%0009int%0020bw%0020=%0020(w%0020-%00204
+KEY 4650 INSERT 9558 GrooveboxApp.java )%0020/%0020bins;%000A%0009%0009for%0020(int%0020b%0020=%00200;%0020b%0020<%0020bins
+KEY 4670 INSERT 9594 GrooveboxApp.java ;%0020b++)%0020{%000A%0009%0009%0009int%0020bh%0020=%0020(int)%0020Math.roun
+KEY 4690 INSERT 9630 GrooveboxApp.java d(spectrum[b]%0020*%0020(h%0020-%00206));%000A%0009%0009%0009float%0020t
+KEY 4710 INSERT 9666 GrooveboxApp.java %0020=%0020b%0020/%0020(float)%0020bins;%000A%0009%0009%0009g.setColor(C
+KEY 4730 INSERT 9702 GrooveboxApp.java ompactUi.blend(WARM,%0020new%0020Color(0xB56
+KEY 4750 INSERT 9738 GrooveboxApp.java 54A),%0020t));%000A%0009%0009%0009g.fillRect(2%0020+%0020b%0020*%0020bw,
+KEY 4770 INSERT 9774 GrooveboxApp.java %0020h%0020-%00203%0020-%0020bh,%0020Math.max(1,%0020bw%0020-%00201),%0020bh
+KEY 4790 INSERT 9810 GrooveboxApp.java );%000A%0009%0009}%000A%0009%0009//%0020Oscilloscope%0020trace%000A%0009%0009g.s
+KEY 4810 INSERT 9846 GrooveboxApp.java etColor(new%0020Color(0xF3D9A4));%000A%0009%0009int%0020
+KEY 4830 INSERT 9882 GrooveboxApp.java prevY%0020=%0020half;%000A%0009%0009for%0020(int%0020x%0020=%00202;%0020x%0020<%0020
+KEY 4850 INSERT 9918 GrooveboxApp.java w%0020-%00202;%0020x++)%0020{%000A%0009%0009%0009int%0020idx%0020=%0020(x%0020-%00202)%0020*
+KEY 4870 INSERT 9954 GrooveboxApp.java %0020(pcm.length%0020-%00201)%0020/%0020Math.max(1,%0020w%0020-%0020
+KEY 4890 INSERT 9990 GrooveboxApp.java 5);%000A%0009%0009%0009int%0020y%0020=%0020half%0020-%0020(int)%0020Math.rou
+KEY 4910 INSERT 10026 GrooveboxApp.java nd(pcm[idx]%0020*%0020(half%0020-%00204)%0020*%00201.6);%000A%0009%0009%0009
+KEY 4930 INSERT 10062 GrooveboxApp.java y%0020=%0020Math.max(2,%0020Math.min(h%0020-%00203,%0020y));
+KEY 4950 INSERT 10098 GrooveboxApp.java %000A%0009%0009%0009if%0020(x%0020>%00202)%0020g.drawLine(x%0020-%00201,%0020pre
+KEY 4970 INSERT 10134 GrooveboxApp.java vY,%0020x,%0020y);%000A%0009%0009%0009prevY%0020=%0020y;%000A%0009%0009}%000A%0009}%000A%000A%0009pr
+KEY 4990 INSERT 10170 GrooveboxApp.java ivate%0020static%0020final%0020int%0020GRID_LABEL_W%0020
+KEY 5010 INSERT 10206 GrooveboxApp.java =%002046;%000A%000A%0009private%0020int[]%0020gridCellAt(int
+KEY 5030 INSERT 10242 GrooveboxApp.java %0020mx,%0020int%0020my,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009int%0020t
+KEY 5050 INSERT 10278 GrooveboxApp.java op%0020=%002012;%000A%0009%0009int%0020cw%0020=%0020(w%0020-%0020GRID_LABEL_
+KEY 5070 INSERT 10314 GrooveboxApp.java W%0020-%00202)%0020/%0020SynthAudio.STEPS;%000A%0009%0009int%0020ch%0020
+KEY 5090 INSERT 10350 GrooveboxApp.java =%0020(h%0020-%0020top%0020-%00202)%0020/%0020SynthAudio.LANES;%000A
+KEY 5110 INSERT 10386 GrooveboxApp.java %0009%0009if%0020(mx%0020<%0020GRID_LABEL_W%0020||%0020my%0020<%0020top%0020
+KEY 5130 INSERT 10422 GrooveboxApp.java ||%0020cw%0020<=%00200%0020||%0020ch%0020<=%00200)%0020return%0020null;%000A
+KEY 5150 INSERT 10458 GrooveboxApp.java %0009%0009int%0020s%0020=%0020(mx%0020-%0020GRID_LABEL_W)%0020/%0020cw;%000A
+KEY 5170 INSERT 10494 GrooveboxApp.java %0009%0009int%0020l%0020=%0020(my%0020-%0020top)%0020/%0020ch;%000A%0009%0009if%0020(s%0020<
+KEY 5190 INSERT 10530 GrooveboxApp.java %00200%0020||%0020s%0020>=%0020SynthAudio.STEPS%0020||%0020l%0020<%00200
+KEY 5210 INSERT 10566 GrooveboxApp.java %0020||%0020l%0020>=%0020SynthAudio.LANES)%0020return%0020nu
+KEY 5230 INSERT 10602 GrooveboxApp.java ll;%000A%0009%0009return%0020new%0020int[]{l,%0020s};%000A%0009}%000A%000A%0009p
+KEY 5250 INSERT 10638 GrooveboxApp.java rivate%0020void%0020paintGrid(Graphics2D%0020g,%0020
+KEY 5270 INSERT 10674 GrooveboxApp.java int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Col
+KEY 5290 INSERT 10710 GrooveboxApp.java or(0x14171C));%000A%0009%0009g.fillRect(0,%00200,%0020w,
+KEY 5310 INSERT 10746 GrooveboxApp.java %0020h);%000A%0009%0009CompactUi.bevel(g,%00200,%00200,%0020w,%0020h
+KEY 5330 INSERT 10782 GrooveboxApp.java ,%0020true);%000A%0009%0009int%0020top%0020=%002012;%000A%0009%0009int%0020cw%0020=%0020
+KEY 5350 INSERT 10818 GrooveboxApp.java (w%0020-%0020GRID_LABEL_W%0020-%00202)%0020/%0020SynthAudio.
+KEY 5370 INSERT 10854 GrooveboxApp.java STEPS;%000A%0009%0009int%0020ch%0020=%0020(h%0020-%0020top%0020-%00202)%0020/%0020Sy
+KEY 5390 INSERT 10890 GrooveboxApp.java nthAudio.LANES;%000A%0009%0009int%0020playStep%0020=%0020aud
+KEY 5410 INSERT 10926 GrooveboxApp.java io.isPlaying()%0020?%0020audio.currentStep()
+KEY 5430 INSERT 10962 GrooveboxApp.java %0020:%0020-1;%000A%0009%0009g.setFont(CompactUi.font(8,
+KEY 5450 INSERT 10998 GrooveboxApp.java %0020false));%000A%0009%0009for%0020(int%0020s%0020=%00200;%0020s%0020<%0020Synt
+KEY 5470 INSERT 11034 GrooveboxApp.java hAudio.STEPS;%0020s++)%0020{%000A%0009%0009%0009g.setColor(s
+KEY 5490 INSERT 11070 GrooveboxApp.java %0020==%0020playStep%0020?%0020PLAYHEAD%0020:%0020(s%0020%0025%00204%0020==%0020
+KEY 5510 INSERT 11106 GrooveboxApp.java 0%0020?%0020CompactUi.TEXT%0020:%0020CompactUi.TEXT_
+KEY 5530 INSERT 11142 GrooveboxApp.java DIM));%000A%0009%0009%0009String%0020n%0020=%0020Integer.toStrin
+KEY 5550 INSERT 11178 GrooveboxApp.java g(s%0020+%00201);%000A%0009%0009%0009g.drawString(n,%0020GRID_LA
+KEY 5570 INSERT 11214 GrooveboxApp.java BEL_W%0020+%0020s%0020*%0020cw%0020+%0020(cw%0020-%0020g.getFontMetr
+KEY 5590 INSERT 11250 GrooveboxApp.java ics().stringWidth(n))%0020/%00202,%00209);%000A%0009%0009}%000A%0009
+KEY 5610 INSERT 11286 GrooveboxApp.java %0009g.setFont(CompactUi.font(9,%0020true));
+KEY 5630 INSERT 11322 GrooveboxApp.java %000A%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020SynthAudio.LA
+KEY 5650 INSERT 11358 GrooveboxApp.java NES;%0020l++)%0020{%000A%0009%0009%0009int%0020y%0020=%0020top%0020+%0020l%0020*%0020ch;
+KEY 5670 INSERT 11394 GrooveboxApp.java %000A%0009%0009%0009g.setColor(LANE_COLORS[l]);%000A%0009%0009%0009g
+KEY 5690 INSERT 11430 GrooveboxApp.java .drawString(SynthAudio.LANE_NAMES[l]
+KEY 5710 INSERT 11466 GrooveboxApp.java ,%00205,%0020y%0020+%0020ch%0020/%00202%0020+%00203);%000A%0009%0009%0009for%0020(int%0020s%0020
+KEY 5730 INSERT 11502 GrooveboxApp.java =%00200;%0020s%0020<%0020SynthAudio.STEPS;%0020s++)%0020{%000A%0009%0009
+KEY 5750 INSERT 11538 GrooveboxApp.java %0009%0009int%0020x%0020=%0020GRID_LABEL_W%0020+%0020s%0020*%0020cw;%000A%0009%0009%0009
+KEY 5770 INSERT 11574 GrooveboxApp.java %0009boolean%0020on%0020=%0020audio.stepOn(l,%0020s);%000A%0009%0009
+KEY 5790 INSERT 11610 GrooveboxApp.java %0009%0009if%0020(on)%0020{%000A%0009%0009%0009%0009%0009g.setColor(s%0020==%0020pla
+KEY 5810 INSERT 11646 GrooveboxApp.java yStep%0020?%0020CompactUi.blend(LANE_COLORS[
+KEY 5830 INSERT 11682 GrooveboxApp.java l],%0020Color.WHITE,%00200.45f)%0020:%0020LANE_COLOR
+KEY 5850 INSERT 11718 GrooveboxApp.java S[l]);%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009g.setColor(
+KEY 5870 INSERT 11754 GrooveboxApp.java s%0020%0025%00204%0020==%00200%0020?%0020CELL_OFF_BEAT%0020:%0020CELL_OF
+KEY 5890 INSERT 11790 GrooveboxApp.java F);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009g.fillRect(x%0020+%00201,%0020y%0020+%0020
+KEY 5910 INSERT 11826 GrooveboxApp.java 1,%0020cw%0020-%00202,%0020ch%0020-%00202);%000A%0009%0009%0009%0009if%0020(s%0020==%0020pla
+KEY 5930 INSERT 11862 GrooveboxApp.java yStep)%0020{%000A%0009%0009%0009%0009%0009g.setColor(PLAYHEAD);%000A
+KEY 5950 INSERT 11898 GrooveboxApp.java %0009%0009%0009%0009%0009g.drawRect(x,%0020y,%0020cw%0020-%00201,%0020ch%0020-%00201
+KEY 5970 INSERT 11934 GrooveboxApp.java );%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009g.setColor(new%0020
+KEY 5990 INSERT 11970 GrooveboxApp.java Color(0x0D0F13));%000A%0009%0009%0009%0009%0009g.drawRect(x%0020
+KEY 6010 INSERT 12006 GrooveboxApp.java +%00201,%0020y%0020+%00201,%0020cw%0020-%00203,%0020ch%0020-%00203);%000A%0009%0009%0009%0009}%000A%0009
+KEY 6030 INSERT 12042 GrooveboxApp.java %0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020int%0020padAt(int%0020m
+KEY 6050 INSERT 12078 GrooveboxApp.java x,%0020int%0020my,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009int%0020col
+KEY 6070 INSERT 12114 GrooveboxApp.java s%0020=%00204,%0020rows%0020=%00202;%000A%0009%0009int%0020pw%0020=%0020w%0020/%0020cols
+KEY 6090 INSERT 12150 GrooveboxApp.java ,%0020ph%0020=%0020h%0020/%0020rows;%000A%0009%0009if%0020(mx%0020<%00200%0020||%0020my%0020
+KEY 6110 INSERT 12186 GrooveboxApp.java <%00200%0020||%0020pw%0020<=%00200%0020||%0020ph%0020<=%00200)%0020return%0020-1
+KEY 6130 INSERT 12222 GrooveboxApp.java ;%000A%0009%0009int%0020c%0020=%0020mx%0020/%0020pw,%0020r%0020=%0020my%0020/%0020ph;%000A%0009%0009
+KEY 6150 INSERT 12258 GrooveboxApp.java if%0020(c%0020>=%0020cols%0020||%0020r%0020>=%0020rows)%0020return%0020-
+KEY 6170 INSERT 12294 GrooveboxApp.java 1;%000A%0009%0009return%0020r%0020*%0020cols%0020+%0020c;%000A%0009}%000A%000A%0009priva
+KEY 6190 INSERT 12330 GrooveboxApp.java te%0020void%0020paintPads(Graphics2D%0020g,%0020int%0020
+KEY 6210 INSERT 12366 GrooveboxApp.java w,%0020int%0020h)%0020{%000A%0009%0009SynthAudio.Preset%0020p%0020=%0020
+KEY 6230 INSERT 12402 GrooveboxApp.java audio.preset();%000A%0009%0009int%0020cols%0020=%00204,%0020rows
+KEY 6250 INSERT 12438 GrooveboxApp.java %0020=%00202;%000A%0009%0009int%0020pw%0020=%0020w%0020/%0020cols,%0020ph%0020=%0020h%0020/%0020
+KEY 6270 INSERT 12474 GrooveboxApp.java rows;%000A%0009%0009g.setFont(CompactUi.font(10,
+KEY 6290 INSERT 12510 GrooveboxApp.java %0020true));%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020cols%0020
+KEY 6310 INSERT 12546 GrooveboxApp.java *%0020rows;%0020i++)%0020{%000A%0009%0009%0009int%0020c%0020=%0020i%0020%0025%0020cols,%0020
+KEY 6330 INSERT 12582 GrooveboxApp.java r%0020=%0020i%0020/%0020cols;%000A%0009%0009%0009int%0020x%0020=%0020c%0020*%0020pw,%0020y%0020=
+KEY 6350 INSERT 12618 GrooveboxApp.java %0020r%0020*%0020ph;%000A%0009%0009%0009boolean%0020lit%0020=%0020i%0020==%0020litPa
+KEY 6370 INSERT 12654 GrooveboxApp.java d%0020&&%0020ticks%0020<%0020litPadUntilTick;%000A%0009%0009%0009Col
+KEY 6390 INSERT 12690 GrooveboxApp.java or%0020base%0020=%0020r%0020==%00200%0020?%0020new%0020Color(0x5A463
+KEY 6410 INSERT 12726 GrooveboxApp.java 2)%0020:%0020new%0020Color(0x3E3A4A);%000A%0009%0009%0009g.setCo
+KEY 6430 INSERT 12762 GrooveboxApp.java lor(lit%0020?%0020CompactUi.blend(base,%0020WARM
+KEY 6450 INSERT 12798 GrooveboxApp.java ,%00200.6f)%0020:%0020base);%000A%0009%0009%0009g.fillRect(x%0020+%00202
+KEY 6470 INSERT 12834 GrooveboxApp.java ,%0020y%0020+%00202,%0020pw%0020-%00204,%0020ph%0020-%00204);%000A%0009%0009%0009Compact
+KEY 6490 INSERT 12870 GrooveboxApp.java Ui.bevel(g,%0020x%0020+%00202,%0020y%0020+%00202,%0020pw%0020-%00204,%0020ph
+KEY 6510 INSERT 12906 GrooveboxApp.java %0020-%00204,%0020lit);%000A%0009%0009%0009String%0020label%0020=%0020r%0020==%00200
+KEY 6530 INSERT 12942 GrooveboxApp.java %0020?%0020p.chordNames[c]%0020:%0020p.chordNames[c]
+KEY 6550 INSERT 12978 GrooveboxApp.java %0020+%0020"%0020^";%000A%0009%0009%0009g.setColor(lit%0020?%0020Compact
+KEY 6570 INSERT 13014 GrooveboxApp.java Ui.INK%0020:%0020WARM);%000A%0009%0009%0009g.drawString(labe
+KEY 6590 INSERT 13050 GrooveboxApp.java l,%0020x%0020+%0020(pw%0020-%0020g.getFontMetrics().stri
+KEY 6610 INSERT 13086 GrooveboxApp.java ngWidth(label))%0020/%00202,%0020y%0020+%0020ph%0020/%00202%0020+%00204)
+KEY 6630 INSERT 13122 GrooveboxApp.java ;%000A%0009%0009}%000A%0009}%000A%000A%0009@Override%000A%0009public%0020JCompon
+KEY 6650 INSERT 13158 GrooveboxApp.java ent%0020createView()%0020{%000A%0009%0009return%0020desktop;
+KEY 6670 INSERT 13194 GrooveboxApp.java %000A%0009}%000A%000A%0009@Override%000A%0009public%0020void%0020onContr
+KEY 6690 INSERT 13230 GrooveboxApp.java ol(String%0020id,%0020Object%0020value)%0020{%000A%0009%0009if%0020(
+KEY 6710 INSERT 13266 GrooveboxApp.java audio%0020==%0020null%0020||%0020id%0020==%0020null)%0020return;
+KEY 6730 INSERT 13302 GrooveboxApp.java %000A%0009%0009switch%0020(id)%0020{%000A%0009%0009%0009case%0020"play"%0020->%0020a
+KEY 6750 INSERT 13338 GrooveboxApp.java udio.play();%000A%0009%0009%0009case%0020"pause"%0020->%0020audi
+KEY 6770 INSERT 13374 GrooveboxApp.java o.pause();%000A%0009%0009%0009case%0020"stop"%0020->%0020audio.s
+KEY 6790 INSERT 13410 GrooveboxApp.java top();%000A%0009%0009%0009case%0020"volume"%0020->%0020{%0020if%0020(val
+KEY 6810 INSERT 13446 GrooveboxApp.java ue%0020instanceof%0020Number%0020n)%0020audio.setVol
+KEY 6830 INSERT 13482 GrooveboxApp.java ume(n.doubleValue());%0020}%000A%0009%0009%0009case%0020"war
+KEY 6850 INSERT 13518 GrooveboxApp.java mth"%0020->%0020{%0020if%0020(value%0020instanceof%0020Numbe
+KEY 6870 INSERT 13554 GrooveboxApp.java r%0020n)%0020audio.setWarmth(n.doubleValue()
+KEY 6890 INSERT 13590 GrooveboxApp.java );%0020}%000A%0009%0009%0009case%0020"space"%0020->%0020{%0020if%0020(value%0020
+KEY 6910 INSERT 13626 GrooveboxApp.java instanceof%0020Number%0020n)%0020audio.setSpace(
+KEY 6930 INSERT 13662 GrooveboxApp.java n.doubleValue());%0020}%000A%0009%0009%0009case%0020"bpm"%0020->
+KEY 6950 INSERT 13698 GrooveboxApp.java %0020{%0020if%0020(value%0020instanceof%0020Number%0020n)%0020au
+KEY 6970 INSERT 13734 GrooveboxApp.java dio.setBpm(n.doubleValue());%0020}%000A%0009%0009%0009ca
+KEY 6990 INSERT 13770 GrooveboxApp.java se%0020"swing"%0020->%0020{%0020if%0020(value%0020instanceof
+KEY 7010 INSERT 13806 GrooveboxApp.java %0020Number%0020n)%0020audio.setSwing(n.doubleVa
+KEY 7030 INSERT 13842 GrooveboxApp.java lue());%0020}%000A%0009%0009%0009case%0020"preset"%0020->%0020{%0020if%0020(
+KEY 7050 INSERT 13878 GrooveboxApp.java value%0020instanceof%0020Number%0020n)%0020audio.sel
+KEY 7070 INSERT 13914 GrooveboxApp.java ectPreset(n.intValue());%0020}%000A%0009%0009%0009case%0020"
+KEY 7090 INSERT 13950 GrooveboxApp.java nextPreset"%0020->%0020audio.selectPreset(au
+KEY 7110 INSERT 13986 GrooveboxApp.java dio.presetIndex()%0020+%00201);%000A%0009%0009%0009case%0020"bol
+KEY 7130 INSERT 14022 GrooveboxApp.java ero"%0020->%0020{%0020if%0020(SynthAudio.boleroPrese
+KEY 7150 INSERT 14058 GrooveboxApp.java tIndex()%0020>=%00200)%0020audio.selectPreset(Sy
+KEY 7170 INSERT 14094 GrooveboxApp.java nthAudio.boleroPresetIndex());%0020}%000A%0009%0009%0009
+KEY 7190 INSERT 14130 GrooveboxApp.java case%0020"song"%0020->%0020{%0020if%0020(SynthAudio.bole
+KEY 7210 INSERT 14166 GrooveboxApp.java roPresetIndex()%0020>=%00200)%0020audio.selectPr
+KEY 7230 INSERT 14202 GrooveboxApp.java eset(SynthAudio.boleroPresetIndex())
+KEY 7250 INSERT 14238 GrooveboxApp.java ;%0020}%000A%0009%0009%0009case%0020"clear"%0020->%0020audio.clearPa
+KEY 7270 INSERT 14274 GrooveboxApp.java ttern();%000A%0009%0009%0009case%0020"reset"%0020->%0020audio.re
+KEY 7290 INSERT 14310 GrooveboxApp.java setPattern();%000A%0009%0009%0009case%0020"cycleOutput"%0020
+KEY 7310 INSERT 14346 GrooveboxApp.java ->%0020audio.cycleMixer();%000A%0009%0009%0009default%0020->
+KEY 7330 INSERT 14382 GrooveboxApp.java %0020{%000A%0009%0009%0009%0009//%0020"step:<lane>:<step>"%0020toggl
+KEY 7350 INSERT 14418 GrooveboxApp.java es%0020one%0020cell%0020of%0020the%002016-step%0020groove%0020gr
+KEY 7370 INSERT 14454 GrooveboxApp.java id;%0020"pad:<n>"%0020plays%0020a%0020chord%0020pad.%000A%0009%0009%0009
+KEY 7390 INSERT 14490 GrooveboxApp.java %0009if%0020(id.startsWith("step:"))%0020{%000A%0009%0009%0009%0009%0009
+KEY 7410 INSERT 14526 GrooveboxApp.java String[]%0020parts%0020=%0020id.split(":");%000A%0009%0009%0009%0009
+KEY 7430 INSERT 14562 GrooveboxApp.java %0009if%0020(parts.length%0020==%00203)%0020{%000A%0009%0009%0009%0009%0009%0009try%0020
+KEY 7450 INSERT 14598 GrooveboxApp.java {%000A%0009%0009%0009%0009%0009%0009%0009int%0020lane%0020=%0020Integer.parseInt
+KEY 7470 INSERT 14634 GrooveboxApp.java (parts[1]);%000A%0009%0009%0009%0009%0009%0009%0009int%0020st%0020=%0020Integer.
+KEY 7490 INSERT 14670 GrooveboxApp.java parseInt(parts[2]);%000A%0009%0009%0009%0009%0009%0009%0009if%0020(lane%0020
+KEY 7510 INSERT 14706 GrooveboxApp.java >=%00200%0020&&%0020lane%0020<%0020SynthAudio.LANES%0020&&%0020s
+KEY 7530 INSERT 14742 GrooveboxApp.java t%0020>=%00200%0020&&%0020st%0020<%0020SynthAudio.STEPS)%0020aud
+KEY 7550 INSERT 14778 GrooveboxApp.java io.toggleStep(lane,%0020st);%000A%0009%0009%0009%0009%0009%0009}%0020cat
+KEY 7570 INSERT 14814 GrooveboxApp.java ch%0020(NumberFormatException%0020ignored)%0020{
+KEY 7590 INSERT 14850 GrooveboxApp.java %000A%0009%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%0020else%0020if%0020(id.st
+KEY 7610 INSERT 14886 GrooveboxApp.java artsWith("voice:"))%0020{%000A%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009
+KEY 7630 INSERT 14922 GrooveboxApp.java %0009%0009%0009int%0020v%0020=%0020Integer.parseInt(id.subst
+KEY 7650 INSERT 14958 GrooveboxApp.java ring(6));%000A%0009%0009%0009%0009%0009%0009boolean%0020on%0020=%0020value%0020i
+KEY 7670 INSERT 14994 GrooveboxApp.java nstanceof%0020Boolean%0020b%0020?%0020b%0020:%0020!audio.voi
+KEY 7690 INSERT 15030 GrooveboxApp.java ceEnabled(v);%000A%0009%0009%0009%0009%0009%0009audio.setVoiceEn
+KEY 7710 INSERT 15066 GrooveboxApp.java abled(v,%0020on);%000A%0009%0009%0009%0009%0009}%0020catch%0020(NumberFo
+KEY 7730 INSERT 15102 GrooveboxApp.java rmatException%0020ignored)%0020{
+KEY 7760 DELETE 27687 SynthAudio.java //%0020Stereo%0020room%0020reverb%0020(Freeverb-style),%0020amount%0020follows%0020the%0020SPACE%0020control.%000A%0009%0009%0009
+COMMIT_END

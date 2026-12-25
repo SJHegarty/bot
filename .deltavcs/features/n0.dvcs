@@ -1,0 +1,297 @@
+FORMAT 1
+FEATURE n0
+NAME root
+DESC Core%0020StudioApp%0020&%0020StudioContext%0020contracts
+COMMIT_BEGIN c-n0 1798088400000 the-moon Core%0020StudioApp%0020&%0020StudioContext%0020contracts
+PATCH_BEGIN studio/StudioApp.java
+HUNK_BEGIN 0 0 0 47
+AD package%0020studio;
+AD ~
+AD import%0020java.awt.Graphics2D;
+AD ~
+AD /**
+AD %0020*%0020Generic%0020contract%0020between%0020CompactUi%0020Studio%0020and%0020any%0020live-compiled%0020on-disk%0020Java%0020project.
+AD %0020*/
+AD public%0020interface%0020StudioApp%0020{
+AD ~
+AD %0009void%0020init(StudioContext%0020ctx);
+AD ~
+AD %0009void%0020step(double%0020dt);
+AD ~
+AD %0009void%0020render(Graphics2D%0020g,%0020int%0020width,%0020int%0020height);
+AD ~
+AD %0009default%0020void%0020onControl(String%0020id,%0020Object%0020value)%0020{
+AD %0009}
+AD ~
+AD %0009default%0020void%0020onKey(int%0020keyCode,%0020boolean%0020pressed)%0020{
+AD %0009}
+AD ~
+AD %0009default%0020void%0020onPointer(int%0020x,%0020int%0020y,%0020boolean%0020pressed)%0020{
+AD %0009}
+AD ~
+AD %0009default%0020String%0020statusLine()%0020{
+AD %0009%0009return%0020"RUNNING";
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Optional%0020numeric%0020inspection%0020hook%0020for%0020HUD%0020readouts%0020and%0020generic%0020automated%0020tests.
+AD %0009%0020*/
+AD %0009default%0020double%0020metric(String%0020key)%0020{
+AD %0009%0009return%0020Double.NaN;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Optional%0020project-defined%0020invariant%0020check%0020used%0020by%0020generic%0020Classic%0020vs%0020Fix-Aware%0020Bisect.
+AD %0009%0020*%0020Return%0020{@code%0020null}%0020when%0020healthy,%0020or%0020{@code%0020"CATEGORY:%0020reason"}%0020on%0020failure.
+AD %0009%0020*/
+AD %0009default%0020String%0020selfCheck()%0020{
+AD %0009%0009return%0020null;
+AD %0009}
+AD ~
+AD %0009default%0020void%0020dispose()%0020{
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN studio/StudioContext.java
+HUNK_BEGIN 0 0 0 123
+AD package%0020studio;
+AD ~
+AD import%0020java.nio.file.Path;
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.Collections;
+AD import%0020java.util.LinkedHashMap;
+AD import%0020java.util.List;
+AD import%0020java.util.Map;
+AD import%0020java.util.Set;
+AD import%0020java.util.concurrent.ConcurrentHashMap;
+AD import%0020java.util.function.BiConsumer;
+AD ~
+AD /**
+AD %0020*%0020Generic%0020runtime%0020context%0020passed%0020to%0020any%0020live-compiled%0020{@link%0020StudioApp}.
+AD %0020*%0020Provides%0020project-owned%0020asset%0020paths,%0020dynamic%0020UI%0020widget%0020state,%0020keyboard%0020state,%0020and%0020logging.
+AD %0020*/
+AD public%0020final%0020class%0020StudioContext%0020{
+AD ~
+AD %0009private%0020final%0020Path%0020projectDir;
+AD %0009private%0020final%0020Path%0020assetsDir;
+AD %0009private%0020final%0020long%0020seed;
+AD %0009private%0020final%0020Map<String,%0020String>%0020readouts%0020=%0020new%0020ConcurrentHashMap<>();
+AD %0009private%0020final%0020Map<String,%0020Double>%0020sliders%0020=%0020new%0020ConcurrentHashMap<>();
+AD %0009private%0020final%0020Map<String,%0020Boolean>%0020toggles%0020=%0020new%0020ConcurrentHashMap<>();
+AD %0009private%0020final%0020Set<Integer>%0020keysDown%0020=%0020ConcurrentHashMap.newKeySet();
+AD %0009private%0020final%0020List<String>%0020logs%0020=%0020Collections.synchronizedList(new%0020ArrayList<>());
+AD %0009private%0020BiConsumer<String,%0020Object>%0020uiSyncListener;
+AD ~
+AD %0009public%0020StudioContext(Path%0020projectDir,%0020long%0020seed)%0020{
+AD %0009%0009this.projectDir%0020=%0020projectDir;
+AD %0009%0009this.assetsDir%0020=%0020projectDir.resolve("assets");
+AD %0009%0009this.seed%0020=%0020seed;
+AD %0009}
+AD ~
+AD %0009public%0020Path%0020projectDir()%0020{
+AD %0009%0009return%0020projectDir;
+AD %0009}
+AD ~
+AD %0009public%0020Path%0020assetsDir()%0020{
+AD %0009%0009return%0020assetsDir;
+AD %0009}
+AD ~
+AD %0009public%0020Path%0020assetPath(String%0020relative)%0020{
+AD %0009%0009return%0020assetsDir.resolve(relative);
+AD %0009}
+AD ~
+AD %0009public%0020long%0020seed()%0020{
+AD %0009%0009return%0020seed;
+AD %0009}
+AD ~
+AD %0009public%0020void%0020setUiSyncListener(BiConsumer<String,%0020Object>%0020listener)%0020{
+AD %0009%0009this.uiSyncListener%0020=%0020listener;
+AD %0009}
+AD ~
+AD %0009public%0020void%0020setReadout(String%0020id,%0020String%0020text)%0020{
+AD %0009%0009if%0020(id%0020==%0020null)%0020return;
+AD %0009%0009String%0020val%0020=%0020text%0020==%0020null%0020?%0020""%0020:%0020text;
+AD %0009%0009readouts.put(id,%0020val);
+AD %0009%0009if%0020(uiSyncListener%0020!=%0020null)%0020uiSyncListener.accept("readout:"%0020+%0020id,%0020val);
+AD %0009}
+AD ~
+AD %0009public%0020String%0020readout(String%0020id,%0020String%0020defaultText)%0020{
+AD %0009%0009return%0020readouts.getOrDefault(id,%0020defaultText);
+AD %0009}
+AD ~
+AD %0009public%0020Map<String,%0020String>%0020readoutsSnapshot()%0020{
+AD %0009%0009return%0020new%0020LinkedHashMap<>(readouts);
+AD %0009}
+AD ~
+AD %0009public%0020void%0020setSlider(String%0020id,%0020double%0020value)%0020{
+AD %0009%0009if%0020(id%0020==%0020null)%0020return;
+AD %0009%0009sliders.put(id,%0020value);
+AD %0009%0009if%0020(uiSyncListener%0020!=%0020null)%0020uiSyncListener.accept("slider:"%0020+%0020id,%0020value);
+AD %0009}
+AD ~
+AD %0009public%0020double%0020slider(String%0020id,%0020double%0020defaultValue)%0020{
+AD %0009%0009return%0020sliders.getOrDefault(id,%0020defaultValue);
+AD %0009}
+AD ~
+AD %0009public%0020Map<String,%0020Double>%0020slidersSnapshot()%0020{
+AD %0009%0009return%0020new%0020LinkedHashMap<>(sliders);
+AD %0009}
+AD ~
+AD %0009public%0020void%0020setToggle(String%0020id,%0020boolean%0020on)%0020{
+AD %0009%0009if%0020(id%0020==%0020null)%0020return;
+AD %0009%0009toggles.put(id,%0020on);
+AD %0009%0009if%0020(uiSyncListener%0020!=%0020null)%0020uiSyncListener.accept("toggle:"%0020+%0020id,%0020on);
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020toggle(String%0020id,%0020boolean%0020defaultValue)%0020{
+AD %0009%0009return%0020toggles.getOrDefault(id,%0020defaultValue);
+AD %0009}
+AD ~
+AD %0009public%0020Map<String,%0020Boolean>%0020togglesSnapshot()%0020{
+AD %0009%0009return%0020new%0020LinkedHashMap<>(toggles);
+AD %0009}
+AD ~
+AD %0009public%0020void%0020setKeyDown(int%0020keyCode,%0020boolean%0020down)%0020{
+AD %0009%0009if%0020(down)%0020{
+AD %0009%0009%0009keysDown.add(keyCode);
+AD %0009%0009}%0020else%0020{
+AD %0009%0009%0009keysDown.remove(keyCode);
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020isKeyDown(int%0020keyCode)%0020{
+AD %0009%0009return%0020keysDown.contains(keyCode);
+AD %0009}
+AD ~
+AD %0009public%0020void%0020log(String%0020message)%0020{
+AD %0009%0009if%0020(logs.size()%0020>%0020200)%0020{
+AD %0009%0009%0009logs.remove(0);
+AD %0009%0009}
+AD %0009%0009logs.add(message);
+AD %0009}
+AD ~
+AD %0009public%0020List<String>%0020logs()%0020{
+AD %0009%0009synchronized%0020(logs)%0020{
+AD %0009%0009%0009return%0020List.copyOf(logs);
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 studio/StudioApp.java package%0020studio;%000A%000Aimport%0020java.awt.Gra
+KEY 40 INSERT 36 studio/StudioApp.java phics2D;%000A%000A/**%000A%0020*%0020Generic%0020contract%0020be
+KEY 60 INSERT 72 studio/StudioApp.java tween%0020CompactUi%0020Studio%0020and%0020any%0020live-
+KEY 80 INSERT 108 studio/StudioApp.java compiled%0020on-disk%0020Java%0020project.%000A%0020*/%000Ap
+KEY 100 INSERT 144 studio/StudioApp.java ublic%0020interface%0020StudioApp%0020{%000A%000A%0009void%0020i
+KEY 120 INSERT 180 studio/StudioApp.java nit(StudioContext%0020ctx);%000A%000A%0009void%0020step(
+KEY 140 INSERT 216 studio/StudioApp.java double%0020dt);%000A%000A%0009void%0020render(Graphics2D
+KEY 160 INSERT 252 studio/StudioApp.java %0020g,%0020int%0020width,%0020int%0020height);%000A%000A%0009defaul
+KEY 180 INSERT 288 studio/StudioApp.java t%0020void%0020onControl(String%0020id,%0020Object%0020v
+KEY 200 INSERT 324 studio/StudioApp.java alue)%0020{%000A%0009}%000A%000A%0009default%0020void%0020onKey(int%0020
+KEY 220 INSERT 360 studio/StudioApp.java keyCode,%0020boolean%0020pressed)%0020{%000A%0009}%000A%000A%0009def
+KEY 240 INSERT 396 studio/StudioApp.java ault%0020void%0020onPointer(int%0020x,%0020int%0020y,%0020bo
+KEY 260 INSERT 432 studio/StudioApp.java olean%0020pressed)%0020{%000A%0009}%000A%000A%0009default%0020String
+KEY 280 INSERT 468 studio/StudioApp.java %0020statusLine()%0020{%000A%0009%0009return%0020"RUNNING";%000A
+KEY 300 INSERT 504 studio/StudioApp.java %0009}%000A%000A%0009/**%000A%0009%0020*%0020Optional%0020numeric%0020inspec
+KEY 320 INSERT 540 studio/StudioApp.java tion%0020hook%0020for%0020HUD%0020readouts%0020and%0020gener
+KEY 340 INSERT 576 studio/StudioApp.java ic%0020automated%0020tests.%000A%0009%0020*/%000A%0009default%0020do
+KEY 360 INSERT 612 studio/StudioApp.java uble%0020metric(String%0020key)%0020{%000A%0009%0009return%0020D
+KEY 380 INSERT 648 studio/StudioApp.java ouble.NaN;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Optional%0020pro
+KEY 400 INSERT 684 studio/StudioApp.java ject-defined%0020invariant%0020check%0020used%0020by
+KEY 420 INSERT 720 studio/StudioApp.java %0020generic%0020Classic%0020vs%0020Fix-Aware%0020Bisect
+KEY 440 INSERT 756 studio/StudioApp.java .%000A%0009%0020*%0020Return%0020{@code%0020null}%0020when%0020healt
+KEY 460 INSERT 792 studio/StudioApp.java hy,%0020or%0020{@code%0020"CATEGORY:%0020reason"}%0020on
+KEY 480 INSERT 828 studio/StudioApp.java %0020failure.%000A%0009%0020*/%000A%0009default%0020String%0020selfC
+KEY 500 INSERT 864 studio/StudioApp.java heck()%0020{%000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009default
+KEY 520 INSERT 900 studio/StudioApp.java %0020void%0020dispose()%0020{%000A%0009}%000A}%000A
+KEY 540 INSERT 0 studio/StudioContext.java package%0020studio;%000A%000Aimport%0020java.nio.fil
+KEY 560 INSERT 36 studio/StudioContext.java e.Path;%000Aimport%0020java.util.ArrayList;%000A
+KEY 580 INSERT 72 studio/StudioContext.java import%0020java.util.Collections;%000Aimport
+KEY 600 INSERT 108 studio/StudioContext.java %0020java.util.LinkedHashMap;%000Aimport%0020jav
+KEY 620 INSERT 144 studio/StudioContext.java a.util.List;%000Aimport%0020java.util.Map;%000Ai
+KEY 640 INSERT 180 studio/StudioContext.java mport%0020java.util.Set;%000Aimport%0020java.uti
+KEY 660 INSERT 216 studio/StudioContext.java l.concurrent.ConcurrentHashMap;%000Aimpo
+KEY 680 INSERT 252 studio/StudioContext.java rt%0020java.util.function.BiConsumer;%000A%000A/
+KEY 700 INSERT 288 studio/StudioContext.java **%000A%0020*%0020Generic%0020runtime%0020context%0020passed
+KEY 720 INSERT 324 studio/StudioContext.java %0020to%0020any%0020live-compiled%0020{@link%0020StudioA
+KEY 740 INSERT 360 studio/StudioContext.java pp}.%000A%0020*%0020Provides%0020project-owned%0020asset
+KEY 760 INSERT 396 studio/StudioContext.java %0020paths,%0020dynamic%0020UI%0020widget%0020state,%0020key
+KEY 780 INSERT 432 studio/StudioContext.java board%0020state,%0020and%0020logging.%000A%0020*/%000Apublic
+KEY 800 INSERT 468 studio/StudioContext.java %0020final%0020class%0020StudioContext%0020{%000A%000A%0009priva
+KEY 820 INSERT 504 studio/StudioContext.java te%0020final%0020Path%0020projectDir;%000A%0009private%0020f
+KEY 840 INSERT 540 studio/StudioContext.java inal%0020Path%0020assetsDir;%000A%0009private%0020final%0020
+KEY 860 INSERT 576 studio/StudioContext.java long%0020seed;%000A%0009private%0020final%0020Map<String
+KEY 880 INSERT 612 studio/StudioContext.java ,%0020String>%0020readouts%0020=%0020new%0020ConcurrentH
+KEY 900 INSERT 648 studio/StudioContext.java ashMap<>();%000A%0009private%0020final%0020Map<Strin
+KEY 920 INSERT 684 studio/StudioContext.java g,%0020Double>%0020sliders%0020=%0020new%0020ConcurrentH
+KEY 940 INSERT 720 studio/StudioContext.java ashMap<>();%000A%0009private%0020final%0020Map<Strin
+KEY 960 INSERT 756 studio/StudioContext.java g,%0020Boolean>%0020toggles%0020=%0020new%0020Concurrent
+KEY 980 INSERT 792 studio/StudioContext.java HashMap<>();%000A%0009private%0020final%0020Set<Inte
+KEY 1000 INSERT 828 studio/StudioContext.java ger>%0020keysDown%0020=%0020ConcurrentHashMap.ne
+KEY 1020 INSERT 864 studio/StudioContext.java wKeySet();%000A%0009private%0020final%0020List<Strin
+KEY 1040 INSERT 900 studio/StudioContext.java g>%0020logs%0020=%0020Collections.synchronizedLi
+KEY 1060 INSERT 936 studio/StudioContext.java st(new%0020ArrayList<>());%000A%0009private%0020BiCo
+KEY 1080 INSERT 972 studio/StudioContext.java nsumer<String,%0020Object>%0020uiSyncListene
+KEY 1100 INSERT 1008 studio/StudioContext.java r;%000A%000A%0009public%0020StudioContext(Path%0020proje
+KEY 1120 INSERT 1044 studio/StudioContext.java ctDir,%0020long%0020seed)%0020{%000A%0009%0009this.projectDi
+KEY 1140 INSERT 1080 studio/StudioContext.java r%0020=%0020projectDir;%000A%0009%0009this.assetsDir%0020=%0020p
+KEY 1160 INSERT 1116 studio/StudioContext.java rojectDir.resolve("assets");%000A%0009%0009this.
+KEY 1180 INSERT 1152 studio/StudioContext.java seed%0020=%0020seed;%000A%0009}%000A%000A%0009public%0020Path%0020projec
+KEY 1200 INSERT 1188 studio/StudioContext.java tDir()%0020{%000A%0009%0009return%0020projectDir;%000A%0009}%000A%000A%0009p
+KEY 1220 INSERT 1224 studio/StudioContext.java ublic%0020Path%0020assetsDir()%0020{%000A%0009%0009return%0020as
+KEY 1240 INSERT 1260 studio/StudioContext.java setsDir;%000A%0009}%000A%000A%0009public%0020Path%0020assetPath(
+KEY 1260 INSERT 1296 studio/StudioContext.java String%0020relative)%0020{%000A%0009%0009return%0020assetsDi
+KEY 1280 INSERT 1332 studio/StudioContext.java r.resolve(relative);%000A%0009}%000A%000A%0009public%0020lon
+KEY 1300 INSERT 1368 studio/StudioContext.java g%0020seed()%0020{%000A%0009%0009return%0020seed;%000A%0009}%000A%000A%0009publi
+KEY 1320 INSERT 1404 studio/StudioContext.java c%0020void%0020setUiSyncListener(BiConsumer<
+KEY 1340 INSERT 1440 studio/StudioContext.java String,%0020Object>%0020listener)%0020{%000A%0009%0009this.u
+KEY 1360 INSERT 1476 studio/StudioContext.java iSyncListener%0020=%0020listener;%000A%0009}%000A%000A%0009publi
+KEY 1380 INSERT 1512 studio/StudioContext.java c%0020void%0020setReadout(String%0020id,%0020String%0020
+KEY 1400 INSERT 1548 studio/StudioContext.java text)%0020{%000A%0009%0009if%0020(id%0020==%0020null)%0020return;%000A%0009%0009
+KEY 1420 INSERT 1584 studio/StudioContext.java String%0020val%0020=%0020text%0020==%0020null%0020?%0020""%0020:%0020tex
+KEY 1440 INSERT 1620 studio/StudioContext.java t;%000A%0009%0009readouts.put(id,%0020val);%000A%0009%0009if%0020(ui
+KEY 1460 INSERT 1656 studio/StudioContext.java SyncListener%0020!=%0020null)%0020uiSyncListener
+KEY 1480 INSERT 1692 studio/StudioContext.java .accept("readout:"%0020+%0020id,%0020val);%000A%0009}%000A%000A%0009
+KEY 1500 INSERT 1728 studio/StudioContext.java public%0020String%0020readout(String%0020id,%0020Str
+KEY 1520 INSERT 1764 studio/StudioContext.java ing%0020defaultText)%0020{%000A%0009%0009return%0020readouts
+KEY 1540 INSERT 1800 studio/StudioContext.java .getOrDefault(id,%0020defaultText);%000A%0009}%000A%000A
+KEY 1560 INSERT 1836 studio/StudioContext.java %0009public%0020Map<String,%0020String>%0020readouts
+KEY 1580 INSERT 1872 studio/StudioContext.java Snapshot()%0020{%000A%0009%0009return%0020new%0020LinkedHash
+KEY 1600 INSERT 1908 studio/StudioContext.java Map<>(readouts);%000A%0009}%000A%000A%0009public%0020void%0020se
+KEY 1620 INSERT 1944 studio/StudioContext.java tSlider(String%0020id,%0020double%0020value)%0020{%000A%0009
+KEY 1640 INSERT 1980 studio/StudioContext.java %0009if%0020(id%0020==%0020null)%0020return;%000A%0009%0009sliders.p
+KEY 1660 INSERT 2016 studio/StudioContext.java ut(id,%0020value);%000A%0009%0009if%0020(uiSyncListener%0020
+KEY 1680 INSERT 2052 studio/StudioContext.java !=%0020null)%0020uiSyncListener.accept("slid
+KEY 1700 INSERT 2088 studio/StudioContext.java er:"%0020+%0020id,%0020value);%000A%0009}%000A%000A%0009public%0020doubl
+KEY 1720 INSERT 2124 studio/StudioContext.java e%0020slider(String%0020id,%0020double%0020defaultVa
+KEY 1740 INSERT 2160 studio/StudioContext.java lue)%0020{%000A%0009%0009return%0020sliders.getOrDefault
+KEY 1760 INSERT 2196 studio/StudioContext.java (id,%0020defaultValue);%000A%0009}%000A%000A%0009public%0020Map<
+KEY 1780 INSERT 2232 studio/StudioContext.java String,%0020Double>%0020slidersSnapshot()%0020{%000A
+KEY 1800 INSERT 2268 studio/StudioContext.java %0009%0009return%0020new%0020LinkedHashMap<>(sliders
+KEY 1820 INSERT 2304 studio/StudioContext.java );%000A%0009}%000A%000A%0009public%0020void%0020setToggle(String
+KEY 1840 INSERT 2340 studio/StudioContext.java %0020id,%0020boolean%0020on)%0020{%000A%0009%0009if%0020(id%0020==%0020null)
+KEY 1860 INSERT 2376 studio/StudioContext.java %0020return;%000A%0009%0009toggles.put(id,%0020on);%000A%0009%0009if
+KEY 1880 INSERT 2412 studio/StudioContext.java %0020(uiSyncListener%0020!=%0020null)%0020uiSyncList
+KEY 1900 INSERT 2448 studio/StudioContext.java ener.accept("toggle:"%0020+%0020id,%0020on);%000A%0009}%000A
+KEY 1920 INSERT 2484 studio/StudioContext.java %000A%0009public%0020boolean%0020toggle(String%0020id,%0020b
+KEY 1940 INSERT 2520 studio/StudioContext.java oolean%0020defaultValue)%0020{%000A%0009%0009return%0020togg
+KEY 1960 INSERT 2556 studio/StudioContext.java les.getOrDefault(id,%0020defaultValue);%000A
+KEY 1980 INSERT 2592 studio/StudioContext.java %0009}%000A%000A%0009public%0020Map<String,%0020Boolean>%0020tog
+KEY 2000 INSERT 2628 studio/StudioContext.java glesSnapshot()%0020{%000A%0009%0009return%0020new%0020Linked
+KEY 2020 INSERT 2664 studio/StudioContext.java HashMap<>(toggles);%000A%0009}%000A%000A%0009public%0020void
+KEY 2040 INSERT 2700 studio/StudioContext.java %0020setKeyDown(int%0020keyCode,%0020boolean%0020dow
+KEY 2060 INSERT 2736 studio/StudioContext.java n)%0020{%000A%0009%0009if%0020(down)%0020{%000A%0009%0009%0009keysDown.add(k
+KEY 2080 INSERT 2772 studio/StudioContext.java eyCode);%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009keysDown.remo
+KEY 2100 INSERT 2808 studio/StudioContext.java ve(keyCode);%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020boolean
+KEY 2120 INSERT 2844 studio/StudioContext.java %0020isKeyDown(int%0020keyCode)%0020{%000A%0009%0009return%0020k
+KEY 2140 INSERT 2880 studio/StudioContext.java eysDown.contains(keyCode);%000A%0009}%000A%000A%0009publ
+KEY 2160 INSERT 2916 studio/StudioContext.java ic%0020void%0020log(String%0020message)%0020{%000A%0009%0009if%0020(
+KEY 2180 INSERT 2952 studio/StudioContext.java logs.size()%0020>%0020200)%0020{%000A%0009%0009%0009logs.remove(
+KEY 2200 INSERT 2988 studio/StudioContext.java 0);%000A%0009%0009}%000A%0009%0009logs.add(message);%000A%0009}%000A%000A%0009pu
+KEY 2220 INSERT 3024 studio/StudioContext.java blic%0020List<String>%0020logs()%0020{%000A%0009%0009synchro
+KEY 2240 INSERT 3060 studio/StudioContext.java nized%0020(logs)%0020{%000A%0009%0009%0009return%0020List.copyOf
+KEY 2260 INSERT 3096 studio/StudioContext.java (logs);%000A%0009%0009}%000A%0009}%000A}%000A
+COMMIT_END

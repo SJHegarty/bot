@@ -1,0 +1,424 @@
+FORMAT 1
+FIX n7
+TARGET n1
+SUMMARY fix/treeview-selection
+CREATED 1798089200000
+COMMIT_BEGIN c-n7 1798089200000 the-moon Fix%0020TreeView%0020layout,%0020viewport%0020sizing,%0020hit-testing,%0020and%0020scroll%0020selection
+PATCH_BEGIN compactui/CompactUi.java
+HUNK_BEGIN 407 0 407 1
+CB %0009}
+CB %0009public%0020static%0020<T>%0020TreeNode<T>%0020node(String%0020label,%0020T%0020value)%0020{%0020return%0020new%0020TreeNode<>(label,%0020value);%0020}
+AD %0009public%0020static%0020<T>%0020TreeView<T>%0020treeView(Consumer<TreeNode<T>>%0020onSelect)%0020{%0020return%0020new%0020TreeView<>(onSelect);%0020}
+CA ~
+CA %0009/**
+HUNK_END
+HUNK_BEGIN 419 1 420 1
+CB %0009%0009TreeNode<T>%0020selected;
+CB %0009%0009Consumer<TreeNode<T>>%0020onSelect,%0020onActivate;
+RM %0009%0009static%0020final%0020int%0020ROW_H%0020=%002013,%0020INDENT%0020=%002011;
+AD %0009%0009public%0020static%0020final%0020int%0020ROW_H%0020=%002016,%0020INDENT%0020=%002012;
+CA ~
+CA %0009%0009TreeView(Consumer<TreeNode<T>>%0020onSelect)%0020{
+HUNK_END
+HUNK_BEGIN 424 0 425 1
+CB %0009%0009%0009this.onSelect%0020=%0020onSelect;
+CB %0009%0009%0009setLayout(new%0020BorderLayout());
+AD %0009%0009%0009setBorder(BorderFactory.createEmptyBorder(2,%00202,%00202,%00202));
+CA %0009%0009%0009rows.setBackground(LCD_BG);
+CA %0009%0009%0009sp%0020=%0020scroll(rows);
+HUNK_END
+HUNK_BEGIN 431 7 433 1
+CB %0009%0009%0009rows.addMouseListener(new%0020MouseAdapter()%0020{
+CB %0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{
+RM %0009%0009%0009%0009%0009rows.requestFocusInWindow();
+RM %0009%0009%0009%0009%0009TreeNode<T>%0020n%0020=%0020rowAt(e.getY());
+RM %0009%0009%0009%0009%0009if%0020(n%0020==%0020null)%0020return;
+RM %0009%0009%0009%0009%0009select(n);
+RM %0009%0009%0009%0009%0009int%0020markerX%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;
+RM %0009%0009%0009%0009%0009if%0020(n.branch%0020&&%0020e.getX()%0020>=%0020markerX%0020-%00202%0020&&%0020e.getX()%0020<%0020markerX%0020+%002010)%0020toggle(n);
+RM %0009%0009%0009%0009%0009else%0020if%0020(e.getClickCount()%0020==%00202)%0020activate(n);
+AD %0009%0009%0009%0009%0009handlePointer(e.getX(),%0020e.getY(),%0020e.getClickCount());
+CA %0009%0009%0009%0009}
+CA %0009%0009%0009});
+HUNK_END
+HUNK_BEGIN 445 0 441 14
+CB %0009%0009}
+CB ~
+AD %0009%0009void%0020handlePointer(int%0020x,%0020int%0020y,%0020int%0020clickCount)%0020{
+AD %0009%0009%0009rows.requestFocusInWindow();
+AD %0009%0009%0009TreeNode<T>%0020n%0020=%0020rowAt(y);
+AD %0009%0009%0009if%0020(n%0020==%0020null)%0020return;
+AD %0009%0009%0009int%0020markerX%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;
+AD %0009%0009%0009if%0020(n.branch%0020&&%0020x%0020>=%0020markerX%0020-%00202%0020&&%0020x%0020<%0020markerX%0020+%002011)%0020{
+AD %0009%0009%0009%0009select(n);
+AD %0009%0009%0009%0009toggle(n);
+AD %0009%0009%0009%0009return;
+AD %0009%0009%0009}
+AD %0009%0009%0009select(n);
+AD %0009%0009%0009if%0020(clickCount%0020>=%00202)%0020activate(n);
+AD %0009%0009}
+AD ~
+CA %0009%0009//%0020----%0020data
+CA %0009%0009public%0020TreeView<T>%0020roots(List<TreeNode<T>>%0020nodes)%0020{
+HUNK_END
+HUNK_BEGIN 470 1 480 1
+CB %0009%0009%0009if%0020(n%0020!=%0020null)%0020{
+CB %0009%0009%0009%0009int%0020i%0020=%0020visible.indexOf(n);
+RM %0009%0009%0009%0009if%0020(i%0020>=%00200)%0020rows.scrollRectToVisible(new%0020Rectangle(0,%0020i%0020*%0020ROW_H,%00201,%0020ROW_H));
+AD %0009%0009%0009%0009if%0020(i%0020>=%00200)%0020rows.scrollRectToVisible(new%0020Rectangle(0,%0020i%0020*%0020ROW_H%0020+%00201,%00201,%0020ROW_H));
+CA %0009%0009%0009%0009if%0020(onSelect%0020!=%0020null)%0020onSelect.accept(n);
+CA %0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 475 0 485 12
+CB %0009%0009%0009return%0020this;
+CB %0009%0009}
+AD %0009%0009/**%0020Highlight%0020the%0020visible%0020node%0020matching%0020{@code%0020value}%0020without%0020firing%0020{@code%0020onSelect}.%0020*/
+AD %0009%0009public%0020TreeView<T>%0020highlightValue(T%0020value)%0020{
+AD %0009%0009%0009if%0020(value%0020==%0020null)%0020return%0020this;
+AD %0009%0009%0009for%0020(TreeNode<T>%0020n%0020:%0020visible)%0020{
+AD %0009%0009%0009%0009if%0020(Objects.equals(n.value,%0020value))%0020{
+AD %0009%0009%0009%0009%0009selected%0020=%0020n;
+AD %0009%0009%0009%0009%0009rows.repaint();
+AD %0009%0009%0009%0009%0009return%0020this;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+CA %0009%0009/**%0020Select%0020the%0020i-th%0020visible%0020row.%0020*/
+CA %0009%0009public%0020TreeView<T>%0020selectRow(int%0020i)%0020{%0020if%0020(i%0020>=%00200%0020&&%0020i%0020<%0020visible.size())%0020select(visible.get(i));%0020return%0020this;%0020}
+HUNK_END
+HUNK_BEGIN 509 1 531 3
+CB %0009%0009%0009visible.clear();
+CB %0009%0009%0009for%0020(TreeNode<T>%0020r%0020:%0020roots)%0020flatten(r,%00200);
+RM %0009%0009%0009rows.revalidate();%0020rows.repaint();
+AD %0009%0009%0009rows.revalidate();
+AD %0009%0009%0009sp.revalidate();
+AD %0009%0009%0009rows.repaint();
+CA %0009%0009}
+CA %0009%0009void%0020flatten(TreeNode<T>%0020n,%0020int%0020depth)%0020{
+HUNK_END
+HUNK_BEGIN 516 1 540 5
+CB %0009%0009%0009if%0020(n.expanded)%0020for%0020(TreeNode<T>%0020c%0020:%0020n.children)%0020flatten(c,%0020depth%0020+%00201);
+CB %0009%0009}
+RM %0009%0009TreeNode<T>%0020rowAt(int%0020y)%0020{%0020int%0020i%0020=%0020y%0020/%0020ROW_H;%0020return%0020i%0020>=%00200%0020&&%0020i%0020<%0020visible.size()%0020?%0020visible.get(i)%0020:%0020null;%0020}
+AD %0009%0009public%0020TreeNode<T>%0020rowAt(int%0020y)%0020{
+AD %0009%0009%0009if%0020(y%0020<%00200)%0020return%0020null;
+AD %0009%0009%0009int%0020i%0020=%0020Math.max(0,%0020y%0020-%00201)%0020/%0020ROW_H;
+AD %0009%0009%0009return%0020i%0020>=%00200%0020&&%0020i%0020<%0020visible.size()%0020?%0020visible.get(i)%0020:%0020null;
+AD %0009%0009}
+CA ~
+CA %0009%0009void%0020key(KeyEvent%0020e)%0020{
+HUNK_END
+HUNK_BEGIN 533 0 561 10
+CB %0009%0009/**%0020Programmatic%0020key%0020press,%0020handy%0020for%0020tests.%0020*/
+CB %0009%0009public%0020void%0020pressKey(int%0020keyCode)%0020{%0020key(new%0020KeyEvent(rows,%0020KeyEvent.KEY_PRESSED,%00200,%00200,%0020keyCode,%0020KeyEvent.CHAR_UNDEFINED));%0020}
+AD %0009%0009/**%0020Programmatic%0020mouse%0020click%0020at%0020rows-local%0020coordinates,%0020handy%0020for%0020tests.%0020*/
+AD %0009%0009public%0020void%0020clickAt(int%0020x,%0020int%0020y,%0020int%0020clickCount)%0020{
+AD %0009%0009%0009MouseEvent%0020ev%0020=%0020new%0020MouseEvent(rows,%0020MouseEvent.MOUSE_PRESSED,%0020System.currentTimeMillis(),%00200,%0020x,%0020y,%0020clickCount,%0020false,%0020MouseEvent.BUTTON1);
+AD %0009%0009%0009for%0020(MouseListener%0020ml%0020:%0020rows.getMouseListeners())%0020ml.mousePressed(ev);
+AD %0009%0009}
+AD %0009%0009/**%0020Scroll%0020viewport%0020vertically%0020to%0020{@code%0020viewY}%0020pixels.%0020*/
+AD %0009%0009public%0020void%0020scrollToY(int%0020viewY)%0020{
+AD %0009%0009%0009sp.getViewport().setViewPosition(new%0020Point(0,%0020Math.max(0,%0020viewY)));
+AD %0009%0009}
+AD %0009%0009public%0020JScrollPane%0020scrollPane()%0020{%0020return%0020sp;%0020}
+CA ~
+CA %0009%0009final%0020class%0020Rows%0020extends%0020JPanel%0020implements%0020Scrollable%0020{
+HUNK_END
+HUNK_BEGIN 535 1 573 5
+CB ~
+CB %0009%0009final%0020class%0020Rows%0020extends%0020JPanel%0020implements%0020Scrollable%0020{
+RM %0009%0009%0009@Override%0020public%0020Dimension%0020getPreferredSize()%0020{%0020return%0020new%0020Dimension(Math.max(10,%0020getParent()%0020==%0020null%0020?%002010%0020:%0020getParent().getWidth()),%0020Math.max(1,%0020visible.size())%0020*%0020ROW_H%0020+%00202);%0020}
+AD %0009%0009%0009@Override%0020public%0020Dimension%0020getPreferredSize()%0020{
+AD %0009%0009%0009%0009int%0020w%0020=%0020Math.max(10,%0020getParent()%0020==%0020null%0020?%002010%0020:%0020getParent().getWidth());
+AD %0009%0009%0009%0009int%0020h%0020=%0020Math.max(1,%0020visible.size())%0020*%0020ROW_H%0020+%00204;
+AD %0009%0009%0009%0009return%0020new%0020Dimension(w,%0020h);
+AD %0009%0009%0009}
+CA %0009%0009%0009@Override%0020public%0020Dimension%0020getPreferredScrollableViewportSize()%0020{%0020return%0020getPreferredSize();%0020}
+CA %0009%0009%0009@Override%0020public%0020int%0020getScrollableUnitIncrement(Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020return%0020ROW_H;%0020}
+HUNK_END
+HUNK_BEGIN 540 1 582 3
+CB %0009%0009%0009@Override%0020public%0020int%0020getScrollableBlockIncrement(Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020return%0020Math.max(ROW_H,%0020r.height%0020-%0020ROW_H);%0020}
+CB %0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportWidth()%0020{%0020return%0020true;%0020}
+RM %0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportHeight()%0020{%0020return%0020false;%0020}
+AD %0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportHeight()%0020{
+AD %0009%0009%0009%0009return%0020getParent()%0020instanceof%0020JViewport%0020vp%0020&&%0020vp.getHeight()%0020>%0020getPreferredSize().height;
+AD %0009%0009%0009}
+CA ~
+CA %0009%0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+HUNK_END
+HUNK_BEGIN 560 3 604 3
+CB %0009%0009%0009%0009%0009if%0020(n.branch)%0020{%0020%0020%0020//%0020[+]%0020/%0020[-]%0020marker
+CB %0009%0009%0009%0009%0009%0009g.setColor(ACCENT);
+RM %0009%0009%0009%0009%0009%0009g.drawRect(x,%0020y%0020+%00203,%00207,%00207);
+RM %0009%0009%0009%0009%0009%0009g.drawLine(x%0020+%00202,%0020y%0020+%00206,%0020x%0020+%00205,%0020y%0020+%00206);
+RM %0009%0009%0009%0009%0009%0009if%0020(!n.expanded)%0020g.drawLine(x%0020+%00203,%0020y%0020+%00205,%0020x%0020+%00203,%0020y%0020+%00208);
+AD %0009%0009%0009%0009%0009%0009g.drawRect(x,%0020y%0020+%00204,%00208,%00208);
+AD %0009%0009%0009%0009%0009%0009g.drawLine(x%0020+%00202,%0020y%0020+%00208,%0020x%0020+%00206,%0020y%0020+%00208);
+AD %0009%0009%0009%0009%0009%0009if%0020(!n.expanded)%0020g.drawLine(x%0020+%00204,%0020y%0020+%00206,%0020x%0020+%00204,%0020y%0020+%002010);
+CA %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009%0009g.setColor(sel%0020?%0020Color.WHITE%0020:%0020n.branch%0020?%0020c(0x9BE8FF)%0020:%0020LED);
+HUNK_END
+HUNK_BEGIN 565 1 609 1
+CB %0009%0009%0009%0009%0009}
+CB %0009%0009%0009%0009%0009g.setColor(sel%0020?%0020Color.WHITE%0020:%0020n.branch%0020?%0020c(0x9BE8FF)%0020:%0020LED);
+RM %0009%0009%0009%0009%0009g.drawString(n.label,%0020x%0020+%002011,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202%0020-%00201);
+AD %0009%0009%0009%0009%0009g.drawString(n.label,%0020x%0020+%002012,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202%0020-%00201);
+CA %0009%0009%0009%0009}
+CA %0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 572 1 616 0
+CB %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g)%0020{%0020g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020getHeight());%0020}
+CB %0009%0009@Override%0020protected%0020void%0020paintBorder(Graphics%0020g)%0020{%0020bevel((Graphics2D)%0020g,%00200,%00200,%0020getWidth(),%0020getHeight(),%0020true);%0020}
+RM %0009%0009@Override%0020public%0020void%0020doLayout()%0020{%0020super.doLayout();%0020sp.setBounds(2,%00202,%0020getWidth()%0020-%00204,%0020getHeight()%0020-%00204);%0020}
+CA %0009%0009public%0020JComponent%0020widget()%0020{%0020return%0020rows;%0020}
+CA %0009}
+HUNK_END
+PATCH_END
+KEY 1798089200030 DELETE 21017 compactui/CompactUi.java %000A%0009/**%000A%0009%0020*%0020Compact%0020retro%0020tree%0020with%0020expand/collapse%0020markers,%0020indent%0020guides,%0020keyboard%0020navigation%0020and%0020a%0020compact%0020scrollbar.%000A%0009%0020*%0020A%0020flat%0020list%0020is%0020simply%0020a%0020tree%0020whose%0020roots%0020are%0020all%0020leaves%0020(see%0020{@code%0020list(...)}).%000A%0009%0020*/%000A%0009public%0020static%0020class%0020TreeView<T>%0020extends%0020JComponent%0020{%000A%0009%0009final%0020List<TreeNode<T>>%0020roots%0020=%0020new%0020ArrayList<>();%000A%0009%0009final%0020List<TreeNode<T>>%0020visible%0020=%0020new%0020ArrayList<>();%000A%0009%0009final%0020JPanel%0020rows%0020=%0020new%0020Rows();%000A%0009%0009final%0020JScrollPane%0020sp;%000A%0009%0009TreeNode<T>%0020selected;%000A%0009%0009Consumer<TreeNode<T>>%0020onSelect,%0020onActivate;%000A%0009%0009static%0020final%0020int%0020ROW_H%0020=%002013,%0020INDENT%0020=%002011;%000A%000A%0009%0009TreeView(Consumer<TreeNode<T>>%0020onSelect)%0020{%000A%0009%0009%0009this.onSelect%0020=%0020onSelect;%000A%0009%0009%0009setLayout(new%0020BorderLayout());%000A%0009%0009%0009rows.setBackground(LCD_BG);%000A%0009%0009%0009sp%0020=%0020scroll(rows);%000A%0009%0009%0009sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);%000A%0009%0009%0009add(sp,%0020BorderLayout.CENTER);%000A%0009%0009%0009rows.setFocusable(true);%000A%0009%0009%0009rows.addMouseListener(new%0020MouseAdapter()%0020{%000A%0009%0009%0009%0009public%0020void%0020mousePressed(MouseEvent%0020e)%0020{%000A%0009%0009%0009%0009%0009rows.requestFocusInWindow();%000A%0009%0009%0009%0009%0009TreeNode<T>%0020n%0020=%0020rowAt(e.getY());%000A%0009%0009%0009%0009%0009if%0020(n%0020==%0020null)%0020return;%000A%0009%0009%0009%0009%0009select(n);%000A%0009%0009%0009%0009%0009int%0020markerX%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;%000A%0009%0009%0009%0009%0009if%0020(n.branch%0020&&%0020e.getX()%0020>=%0020markerX%0020-%00202%0020&&%0020e.getX()%0020<%0020markerX%0020+%002010)%0020toggle(n);%000A%0009%0009%0009%0009%0009else%0020if%0020(e.getClickCount()%0020==%00202)%0020activate(n);%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A%0009%0009%0009rows.addKeyListener(new%0020KeyAdapter()%0020{%000A%0009%0009%0009%0009public%0020void%0020keyPressed(KeyEvent%0020e)%0020{%0020key(e);%0020}%000A%0009%0009%0009});%000A%0009%0009}%000A%000A%0009%0009//%0020----%0020data%000A%0009%0009public%0020TreeView<T>%0020roots(List<TreeNode<T>>%0020nodes)%0020{%000A%0009%0009%0009roots.clear();%000A%0009%0009%0009for%0020(TreeNode<T>%0020n%0020:%0020nodes)%0020{%0020n.parent%0020=%0020null;%0020roots.add(n);%0020}%000A%0009%0009%0009selected%0020=%0020null;%000A%0009%0009%0009rebuild();%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009/**%0020Replace%0020contents%0020with%0020flat%0020leaf%0020rows%0020(list%0020mode).%0020*/%000A%0009%0009public%0020TreeView<T>%0020items(List<String>%0020labels,%0020List<T>%0020values)%0020{%000A%0009%0009%0009List<TreeNode<T>>%0020nodes%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020labels.size();%0020i++)%0020nodes.add(node(labels.get(i),%0020values.get(i)));%000A%0009%0009%0009return%0020roots(nodes);%000A%0009%0009}%000A%0009%0009public%0020List<TreeNode<T>>%0020roots()%0020{%0020return%0020roots;%0020}%000A%0009%0009public%0020int%0020visibleCount()%0020{%0020return%0020visible.size();%0020}%000A%0009%0009public%0020TreeNode<T>%0020visibleAt(int%0020i)%0020{%0020return%0020visible.get(i);%0020}%000A%0009%0009public%0020TreeNode<T>%0020selected()%0020{%0020return%0020selected;%0020}%000A%0009%0009public%0020T%0020selectedValue()%0020{%0020return%0020selected%0020==%0020null%0020?%0020null%0020:%0020selected.value;%0020}%000A%000A%0009%0009public%0020TreeView<T>%0020select(TreeNode<T>%0020n)%0020{%000A%0009%0009%0009selected%0020=%0020n;%000A%0009%0009%0009rows.repaint();%000A%0009%0009%0009if%0020(n%0020!=%0020null)%0020{%000A%0009%0009%0009%0009int%0020i%0020=%0020visible.indexOf(n);%000A%0009%0009%0009%0009if%0020(i%0020>=%00200)%0020rows.scrollRectToVisible(new%0020Rectangle(0,%0020i%0020*%0020ROW_H,%00201,%0020ROW_H));%000A%0009%0009%0009%0009if%0020(onSelect%0020!=%0020null)%0020onSelect.accept(n);%000A%0009%0009%0009}%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009/**%0020Select%0020the%0020i-th%0020visible%0020row.%0020*/%000A%0009%0009public%0020TreeView<T>%0020selectRow(int%0020i)%0020{%0020if%0020(i%0020>=%00200%0020&&%0020i%0020<%0020visible.size())%0020select(visible.get(i));%0020return%0020this;%0020}%000A%0009%0009public%0020int%0020selectedRow()%0020{%0020return%0020selected%0020==%0020null%0020?%0020-1%0020:%0020visible.indexOf(selected);%0020}%000A%000A%0009%0009public%0020TreeView<T>%0020expand(TreeNode<T>%0020n)%0020{%000A%0009%0009%0009if%0020(n%0020==%0020null%0020||%0020!n.branch)%0020return%0020this;%000A%0009%0009%0009if%0020(!n.loaded)%0020{%000A%0009%0009%0009%0009n.loaded%0020=%0020true;%000A%0009%0009%0009%0009if%0020(n.lazy%0020!=%0020null)%0020for%0020(TreeNode<T>%0020c%0020:%0020n.lazy.apply(n))%0020{%0020c.parent%0020=%0020n;%0020n.children.add(c);%0020}%000A%0009%0009%0009}%000A%0009%0009%0009n.expanded%0020=%0020true;%000A%0009%0009%0009rebuild();%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009public%0020TreeView<T>%0020collapse(TreeNode<T>%0020n)%0020{%000A%0009%0009%0009if%0020(n%0020==%0020null)%0020return%0020this;%000A%0009%0009%0009n.expanded%0020=%0020false;%000A%0009%0009%0009if%0020(selected%0020!=%0020null%0020&&%0020isDescendant(selected,%0020n))%0020selected%0020=%0020n;%000A%0009%0009%0009rebuild();%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009public%0020TreeView<T>%0020toggle(TreeNode<T>%0020n)%0020{%0020return%0020n%0020!=%0020null%0020&&%0020n.expanded%0020?%0020collapse(n)%0020:%0020expand(n);%0020}%000A%0009%0009public%0020TreeView<T>%0020expandAll()%0020{%0020for%0020(TreeNode<T>%0020n%0020:%0020new%0020ArrayList<>(roots))%0020expandDeep(n);%0020return%0020this;%0020}%000A%0009%0009private%0020void%0020expandDeep(TreeNode<T>%0020n)%0020{%0020expand(n);%0020for%0020(TreeNode<T>%0020c%0020:%0020n.children)%0020expandDeep(c);%0020}%000A%000A%0009%0009public%0020TreeView<T>%0020onSelect(Consumer<TreeNode<T>>%0020cb)%0020{%0020onSelect%0020=%0020cb;%0020return%0020this;%0020}%000A%0009%0009public%0020TreeView<T>%0020onActivate(Consumer<TreeNode<T>>%0020cb)%0020{%0020onActivate%0020=%0020cb;%0020return%0020this;%0020}%000A%0009%0009void%0020activate(TreeNode<T>%0020n)%0020{%0020if%0020(n.branch)%0020toggle(n);%0020if%0020(onActivate%0020!=%0020null)%0020onActivate.accept(n);%0020}%000A%000A%0009%0009static%0020<T>%0020boolean%0020isDescendant(TreeNode<T>%0020n,%0020TreeNode<T>%0020of)%0020{%0020for%0020(TreeNode<T>%0020p%0020=%0020n.parent;%0020p%0020!=%0020null;%0020p%0020=%0020p.parent)%0020if%0020(p%0020==%0020of)%0020return%0020true;%0020return%0020false;%0020}%000A%000A%0009%0009void%0020rebuild()%0020{%000A%0009%0009%0009visible.clear();%000A%0009%0009%0009for%0020(TreeNode<T>%0020r%0020:%0020roots)%0020flatten(r,%00200);%000A%0009%0009%0009rows.revalidate();%0020rows.repaint();%000A%0009%0009}%000A%0009%0009void%0020flatten(TreeNode<T>%0020n,%0020int%0020depth)%0020{%000A%0009%0009%0009n.depth%0020=%0020depth;%000A%0009%0009%0009visible.add(n);%000A%0009%0009%0009if%0020(n.expanded)%0020for%0020(TreeNode<T>%0020c%0020:%0020n.children)%0020flatten(c,%0020depth%0020+%00201);%000A%0009%0009}%000A%0009%0009TreeNode<T>%0020rowAt(int%0020y)%0020{%0020int%0020i%0020=%0020y%0020/%0020ROW_H;%0020return%0020i%0020>=%00200%0020&&%0020i%0020<%0020visible.size()%0020?%0020visible.get(i)%0020:%0020null;%0020}%000A%000A%0009%0009void%0020key(KeyEvent%0020e)%0020{%000A%0009%0009%0009int%0020i%0020=%0020selectedRow();%000A%0009%0009%0009switch%0020(e.getKeyCode())%0020{%000A%0009%0009%0009%0009case%0020KeyEvent.VK_DOWN%0020->%0020selectRow(Math.min(visible.size()%0020-%00201,%0020i%0020+%00201));%000A%0009%0009%0009%0009case%0020KeyEvent.VK_UP%0020->%0020selectRow(Math.max(0,%0020i%0020<%00200%0020?%00200%0020:%0020i%0020-%00201));%000A%0009%0009%0009%0009case%0020KeyEvent.VK_RIGHT%0020->%0020{%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.branch%0020&&%0020!selected.expanded)%0020expand(selected);%0020else%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.expanded%0020&&%0020!selected.children.isEmpty())%0020select(selected.children.get(0));%0020}%000A%0009%0009%0009%0009case%0020KeyEvent.VK_LEFT%0020->%0020{%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.expanded)%0020collapse(selected);%0020else%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.parent%0020!=%0020null)%0020select(selected.parent);%0020}%000A%0009%0009%0009%0009case%0020KeyEvent.VK_ENTER%0020->%0020{%0020if%0020(selected%0020!=%0020null)%0020activate(selected);%0020}%000A%0009%0009%0009%0009default%0020->%0020{%0020return;%0020}%000A%0009%0009%0009}%000A%0009%0009%0009e.consume();%000A%0009%0009}%000A%000A%0009%0009/**%0020Programmatic%0020key%0020press,%0020handy%0020for%0020tests.%0020*/%000A%0009%0009public%0020void%0020pressKey(int%0020keyCode)%0020{%0020key(new%0020KeyEvent(rows,%0020KeyEvent.KEY_PRESSED,%00200,%00200,%0020keyCode,%0020KeyEvent.CHAR_UNDEFINED));%0020}%000A%000A%0009%0009final%0020class%0020Rows%0020extends%0020JPanel%0020implements%0020Scrollable%0020{%000A%0009%0009%0009@Override%0020public%0020Dimension%0020getPreferredSize()%0020{%0020return%0020new%0020Dimension(Math.max(10,%0020getParent()%0020==%0020null%0020?%002010%0020:%0020getParent().getWidth()),%0020Math.max(1,%0020visible.size())%0020*%0020ROW_H%0020+%00202);%0020}%000A%0009%0009%0009@Override%0020public%0020Dimension%0020getPreferredScrollableViewportSize()%0020{%0020return%0020getPreferredSize();%0020}%000A%0009%0009%0009@Override%0020public%0020int%0020getScrollableUnitIncrement(Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020return%0020ROW_H;%0020}%000A%0009%0009%0009@Override%0020public%0020int%0020getScrollableBlockIncrement(Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020return%0020Math.max(ROW_H,%0020r.height%0020-%0020ROW_H);%0020}%000A%0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportWidth()%0020{%0020return%0020true;%0020}%000A%0009%0009%0009@Override%0020public%0020boolean%0020getScrollableTracksViewportHeight()%0020{%0020return%0020false;%0020}%000A%000A%0009%0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{%000A%0009%0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0;%000A%0009%0009%0009%0009g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020getHeight());%000A%0009%0009%0009%0009g.setFont(font(10,%0020false));%000A%0009%0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFontMetrics();%000A%0009%0009%0009%0009Rectangle%0020clip%0020=%0020g.getClipBounds();%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020visible.size();%0020i++)%0020{%000A%0009%0009%0009%0009%0009int%0020y%0020=%0020i%0020*%0020ROW_H%0020+%00201;%000A%0009%0009%0009%0009%0009if%0020(clip%0020!=%0020null%0020&&%0020(y%0020+%0020ROW_H%0020<%0020clip.y%0020||%0020y%0020>%0020clip.y%0020+%0020clip.height))%0020continue;%000A%0009%0009%0009%0009%0009TreeNode<T>%0020n%0020=%0020visible.get(i);%000A%0009%0009%0009%0009%0009boolean%0020sel%0020=%0020n%0020==%0020selected;%000A%0009%0009%0009%0009%0009if%0020(sel)%0020{%0020g.setColor(SEL);%0020g.fillRect(0,%0020y,%0020getWidth(),%0020ROW_H);%0020}%000A%0009%0009%0009%0009%0009int%0020x%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;%000A%0009%0009%0009%0009%0009//%0020indent%0020guides%000A%0009%0009%0009%0009%0009g.setColor(c(0x1E3A28));%000A%0009%0009%0009%0009%0009for%0020(int%0020d%0020=%00200;%0020d%0020<%0020n.depth;%0020d++)%0020{%0020int%0020gx%0020=%00203%0020+%0020d%0020*%0020INDENT%0020+%00204;%0020g.drawLine(gx,%0020y,%0020gx,%0020y%0020+%0020ROW_H%0020-%00201);%0020}%000A%0009%0009%0009%0009%0009if%0020(n.branch)%0020{%0020%0020%0020//%0020[+]%0020/%0020[-]%0020marker%000A%0009%0009%0009%0009%0009%0009g.setColor(ACCENT);%000A%0009%0009%0009%0009%0009%0009g.drawRect(x,%0020y%0020+%00203,%00207,%00207);%000A%0009%0009%0009%0009%0009%0009g.drawLine(x%0020+%00202,%0020y%0020+%00206,%0020x%0020+%00205,%0020y%0020+%00206);%000A%0009%0009%0009%0009%0009%0009if%0020(!n.expanded)%0020g.drawLine(x%0020+%00203,%0020y%0020+%00205,%0020x%0020+%00203,%0020y%0020+%00208);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009g.setColor(sel%0020?%0020Color.WHITE%0020:%0020n.branch%0020?%0020c(0x9BE8FF)%0020:%0020LED);%000A%0009%0009%0009%0009%0009g.drawString(n.label,%0020x%0020+%002011,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent()%0020-%0020fm.getDescent())%0020/%00202%0020-%00201);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g)%0020{%0020g.setColor(LCD_BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020getHeight());%0020}%000A%0009%0009@Override%0020protected%0020void%0020paintBorder(Graphics%0020g)%0020{%0020bevel((Graphics2D)%0020g,%00200,%00200,%0020getWidth(),%0020getHeight(),%0020true);%0020}%000A%0009%0009@Override%0020public%0020void%0020doLayout()%0020{%0020super.doLayout();%0020sp.setBounds(2,%00202,%0020getWidth()%0020-%00204,%0020getHeight()%0020-%00204
+KEY 1798089200050 INSERT 21017 compactui/CompactUi.java %0009public%0020static%0020<T>%0020TreeView<T>%0020treeV
+KEY 1798089200070 INSERT 21053 compactui/CompactUi.java iew(Consumer<TreeNode<T>>%0020onSelect)%0020
+KEY 1798089200090 INSERT 21089 compactui/CompactUi.java {%0020return%0020new%0020TreeView<>(onSelect);%0020}
+KEY 1798089200110 INSERT 21125 compactui/CompactUi.java %000A%000A%0009/**%000A%0009%0020*%0020Compact%0020retro%0020tree%0020with%0020e
+KEY 1798089200130 INSERT 21161 compactui/CompactUi.java xpand/collapse%0020markers,%0020indent%0020guide
+KEY 1798089200150 INSERT 21197 compactui/CompactUi.java s,%0020keyboard%0020navigation%0020and%0020a%0020compact
+KEY 1798089200170 INSERT 21233 compactui/CompactUi.java %0020scrollbar.%000A%0009%0020*%0020A%0020flat%0020list%0020is%0020simpl
+KEY 1798089200190 INSERT 21269 compactui/CompactUi.java y%0020a%0020tree%0020whose%0020roots%0020are%0020all%0020leaves%0020
+KEY 1798089200210 INSERT 21305 compactui/CompactUi.java (see%0020{@code%0020list(...)}).%000A%0009%0020*/%000A%0009publi
+KEY 1798089200230 INSERT 21341 compactui/CompactUi.java c%0020static%0020class%0020TreeView<T>%0020extends%0020J
+KEY 1798089200250 INSERT 21377 compactui/CompactUi.java Component%0020{%000A%0009%0009final%0020List<TreeNode<T>
+KEY 1798089200270 INSERT 21413 compactui/CompactUi.java >%0020roots%0020=%0020new%0020ArrayList<>();%000A%0009%0009final
+KEY 1798089200290 INSERT 21449 compactui/CompactUi.java %0020List<TreeNode<T>>%0020visible%0020=%0020new%0020Arr
+KEY 1798089200310 INSERT 21485 compactui/CompactUi.java ayList<>();%000A%0009%0009final%0020JPanel%0020rows%0020=%0020ne
+KEY 1798089200330 INSERT 21521 compactui/CompactUi.java w%0020Rows();%000A%0009%0009final%0020JScrollPane%0020sp;%000A%0009%0009
+KEY 1798089200350 INSERT 21557 compactui/CompactUi.java TreeNode<T>%0020selected;%000A%0009%0009Consumer<Tre
+KEY 1798089200370 INSERT 21593 compactui/CompactUi.java eNode<T>>%0020onSelect,%0020onActivate;%000A%0009%0009pu
+KEY 1798089200390 INSERT 21629 compactui/CompactUi.java blic%0020static%0020final%0020int%0020ROW_H%0020=%002016,%0020IN
+KEY 1798089200410 INSERT 21665 compactui/CompactUi.java DENT%0020=%002012;%000A%000A%0009%0009TreeView(Consumer<Tree
+KEY 1798089200430 INSERT 21701 compactui/CompactUi.java Node<T>>%0020onSelect)%0020{%000A%0009%0009%0009this.onSelec
+KEY 1798089200450 INSERT 21737 compactui/CompactUi.java t%0020=%0020onSelect;%000A%0009%0009%0009setLayout(new%0020Borde
+KEY 1798089200470 INSERT 21773 compactui/CompactUi.java rLayout());%000A%0009%0009%0009setBorder(BorderFacto
+KEY 1798089200490 INSERT 21809 compactui/CompactUi.java ry.createEmptyBorder(2,%00202,%00202,%00202));%000A%0009
+KEY 1798089200510 INSERT 21845 compactui/CompactUi.java %0009%0009rows.setBackground(LCD_BG);%000A%0009%0009%0009sp%0020
+KEY 1798089200530 INSERT 21881 compactui/CompactUi.java =%0020scroll(rows);%000A%0009%0009%0009sp.setHorizontalS
+KEY 1798089200550 INSERT 21917 compactui/CompactUi.java crollBarPolicy(ScrollPaneConstants.H
+KEY 1798089200570 INSERT 21953 compactui/CompactUi.java ORIZONTAL_SCROLLBAR_NEVER);%000A%0009%0009%0009add(s
+KEY 1798089200590 INSERT 21989 compactui/CompactUi.java p,%0020BorderLayout.CENTER);%000A%0009%0009%0009rows.set
+KEY 1798089200610 INSERT 22025 compactui/CompactUi.java Focusable(true);%000A%0009%0009%0009rows.addMouseLis
+KEY 1798089200630 INSERT 22061 compactui/CompactUi.java tener(new%0020MouseAdapter()%0020{%000A%0009%0009%0009%0009publi
+KEY 1798089200650 INSERT 22097 compactui/CompactUi.java c%0020void%0020mousePressed(MouseEvent%0020e)%0020{%000A
+KEY 1798089200670 INSERT 22133 compactui/CompactUi.java %0009%0009%0009%0009%0009handlePointer(e.getX(),%0020e.getY(
+KEY 1798089200690 INSERT 22169 compactui/CompactUi.java ),%0020e.getClickCount());%000A%0009%0009%0009%0009}%000A%0009%0009%0009});%000A
+KEY 1798089200710 INSERT 22205 compactui/CompactUi.java %0009%0009%0009rows.addKeyListener(new%0020KeyAdapte
+KEY 1798089200730 INSERT 22241 compactui/CompactUi.java r()%0020{%000A%0009%0009%0009%0009public%0020void%0020keyPressed(Key
+KEY 1798089200750 INSERT 22277 compactui/CompactUi.java Event%0020e)%0020{%0020key(e);%0020}%000A%0009%0009%0009});%000A%0009%0009}%000A%000A%0009%0009v
+KEY 1798089200770 INSERT 22313 compactui/CompactUi.java oid%0020handlePointer(int%0020x,%0020int%0020y,%0020int%0020
+KEY 1798089200790 INSERT 22349 compactui/CompactUi.java clickCount)%0020{%000A%0009%0009%0009rows.requestFocusIn
+KEY 1798089200810 INSERT 22385 compactui/CompactUi.java Window();%000A%0009%0009%0009TreeNode<T>%0020n%0020=%0020rowAt(y
+KEY 1798089200830 INSERT 22421 compactui/CompactUi.java );%000A%0009%0009%0009if%0020(n%0020==%0020null)%0020return;%000A%0009%0009%0009int%0020
+KEY 1798089200850 INSERT 22457 compactui/CompactUi.java markerX%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;%000A%0009%0009%0009i
+KEY 1798089200870 INSERT 22493 compactui/CompactUi.java f%0020(n.branch%0020&&%0020x%0020>=%0020markerX%0020-%00202%0020&&%0020x
+KEY 1798089200890 INSERT 22529 compactui/CompactUi.java %0020<%0020markerX%0020+%002011)%0020{%000A%0009%0009%0009%0009select(n);%000A%0009%0009
+KEY 1798089200910 INSERT 22565 compactui/CompactUi.java %0009%0009toggle(n);%000A%0009%0009%0009%0009return;%000A%0009%0009%0009}%000A%0009%0009%0009sel
+KEY 1798089200930 INSERT 22601 compactui/CompactUi.java ect(n);%000A%0009%0009%0009if%0020(clickCount%0020>=%00202)%0020acti
+KEY 1798089200950 INSERT 22637 compactui/CompactUi.java vate(n);%000A%0009%0009}%000A%000A%0009%0009//%0020----%0020data%000A%0009%0009publi
+KEY 1798089200970 INSERT 22673 compactui/CompactUi.java c%0020TreeView<T>%0020roots(List<TreeNode<T>
+KEY 1798089200990 INSERT 22709 compactui/CompactUi.java >%0020nodes)%0020{%000A%0009%0009%0009roots.clear();%000A%0009%0009%0009for%0020
+KEY 1798089201010 INSERT 22745 compactui/CompactUi.java (TreeNode<T>%0020n%0020:%0020nodes)%0020{%0020n.parent%0020=
+KEY 1798089201030 INSERT 22781 compactui/CompactUi.java %0020null;%0020roots.add(n);%0020}%000A%0009%0009%0009selected%0020=
+KEY 1798089201050 INSERT 22817 compactui/CompactUi.java %0020null;%000A%0009%0009%0009rebuild();%000A%0009%0009%0009return%0020this;
+KEY 1798089201070 INSERT 22853 compactui/CompactUi.java %000A%0009%0009}%000A%0009%0009/**%0020Replace%0020contents%0020with%0020fla
+KEY 1798089201090 INSERT 22889 compactui/CompactUi.java t%0020leaf%0020rows%0020(list%0020mode).%0020*/%000A%0009%0009public
+KEY 1798089201110 INSERT 22925 compactui/CompactUi.java %0020TreeView<T>%0020items(List<String>%0020labe
+KEY 1798089201130 INSERT 22961 compactui/CompactUi.java ls,%0020List<T>%0020values)%0020{%000A%0009%0009%0009List<TreeNo
+KEY 1798089201150 INSERT 22997 compactui/CompactUi.java de<T>>%0020nodes%0020=%0020new%0020ArrayList<>();%000A%0009%0009
+KEY 1798089201170 INSERT 23033 compactui/CompactUi.java %0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020labels.size();%0020
+KEY 1798089201190 INSERT 23069 compactui/CompactUi.java i++)%0020nodes.add(node(labels.get(i),%0020v
+KEY 1798089201210 INSERT 23105 compactui/CompactUi.java alues.get(i)));%000A%0009%0009%0009return%0020roots(node
+KEY 1798089201230 INSERT 23141 compactui/CompactUi.java s);%000A%0009%0009}%000A%0009%0009public%0020List<TreeNode<T>>%0020r
+KEY 1798089201250 INSERT 23177 compactui/CompactUi.java oots()%0020{%0020return%0020roots;%0020}%000A%0009%0009public%0020in
+KEY 1798089201270 INSERT 23213 compactui/CompactUi.java t%0020visibleCount()%0020{%0020return%0020visible.si
+KEY 1798089201290 INSERT 23249 compactui/CompactUi.java ze();%0020}%000A%0009%0009public%0020TreeNode<T>%0020visible
+KEY 1798089201310 INSERT 23285 compactui/CompactUi.java At(int%0020i)%0020{%0020return%0020visible.get(i);%0020}
+KEY 1798089201330 INSERT 23321 compactui/CompactUi.java %000A%0009%0009public%0020TreeNode<T>%0020selected()%0020{%0020r
+KEY 1798089201350 INSERT 23357 compactui/CompactUi.java eturn%0020selected;%0020}%000A%0009%0009public%0020T%0020selecte
+KEY 1798089201370 INSERT 23393 compactui/CompactUi.java dValue()%0020{%0020return%0020selected%0020==%0020null%0020?
+KEY 1798089201390 INSERT 23429 compactui/CompactUi.java %0020null%0020:%0020selected.value;%0020}%000A%000A%0009%0009public%0020
+KEY 1798089201410 INSERT 23465 compactui/CompactUi.java TreeView<T>%0020select(TreeNode<T>%0020n)%0020{%000A
+KEY 1798089201430 INSERT 23501 compactui/CompactUi.java %0009%0009%0009selected%0020=%0020n;%000A%0009%0009%0009rows.repaint();%000A
+KEY 1798089201450 INSERT 23537 compactui/CompactUi.java %0009%0009%0009if%0020(n%0020!=%0020null)%0020{%000A%0009%0009%0009%0009int%0020i%0020=%0020visi
+KEY 1798089201470 INSERT 23573 compactui/CompactUi.java ble.indexOf(n);%000A%0009%0009%0009%0009if%0020(i%0020>=%00200)%0020rows
+KEY 1798089201490 INSERT 23609 compactui/CompactUi.java .scrollRectToVisible(new%0020Rectangle(0
+KEY 1798089201510 INSERT 23645 compactui/CompactUi.java ,%0020i%0020*%0020ROW_H%0020+%00201,%00201,%0020ROW_H));%000A%0009%0009%0009%0009if%0020
+KEY 1798089201530 INSERT 23681 compactui/CompactUi.java (onSelect%0020!=%0020null)%0020onSelect.accept(n
+KEY 1798089201550 INSERT 23717 compactui/CompactUi.java );%000A%0009%0009%0009}%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009/**%0020Hi
+KEY 1798089201570 INSERT 23753 compactui/CompactUi.java ghlight%0020the%0020visible%0020node%0020matching%0020{@
+KEY 1798089201590 INSERT 23789 compactui/CompactUi.java code%0020value}%0020without%0020firing%0020{@code%0020on
+KEY 1798089201610 INSERT 23825 compactui/CompactUi.java Select}.%0020*/%000A%0009%0009public%0020TreeView<T>%0020hig
+KEY 1798089201630 INSERT 23861 compactui/CompactUi.java hlightValue(T%0020value)%0020{%000A%0009%0009%0009if%0020(value%0020
+KEY 1798089201650 INSERT 23897 compactui/CompactUi.java ==%0020null)%0020return%0020this;%000A%0009%0009%0009for%0020(TreeNo
+KEY 1798089201670 INSERT 23933 compactui/CompactUi.java de<T>%0020n%0020:%0020visible)%0020{%000A%0009%0009%0009%0009if%0020(Objects
+KEY 1798089201690 INSERT 23969 compactui/CompactUi.java .equals(n.value,%0020value))%0020{%000A%0009%0009%0009%0009%0009sele
+KEY 1798089201710 INSERT 24005 compactui/CompactUi.java cted%0020=%0020n;%000A%0009%0009%0009%0009%0009rows.repaint();%000A%0009%0009%0009%0009%0009
+KEY 1798089201730 INSERT 24041 compactui/CompactUi.java return%0020this;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009return%0020th
+KEY 1798089201750 INSERT 24077 compactui/CompactUi.java is;%000A%0009%0009}%000A%0009%0009/**%0020Select%0020the%0020i-th%0020visibl
+KEY 1798089201770 INSERT 24113 compactui/CompactUi.java e%0020row.%0020*/%000A%0009%0009public%0020TreeView<T>%0020selec
+KEY 1798089201790 INSERT 24149 compactui/CompactUi.java tRow(int%0020i)%0020{%0020if%0020(i%0020>=%00200%0020&&%0020i%0020<%0020visi
+KEY 1798089201810 INSERT 24185 compactui/CompactUi.java ble.size())%0020select(visible.get(i));%0020
+KEY 1798089201830 INSERT 24221 compactui/CompactUi.java return%0020this;%0020}%000A%0009%0009public%0020int%0020selected
+KEY 1798089201850 INSERT 24257 compactui/CompactUi.java Row()%0020{%0020return%0020selected%0020==%0020null%0020?%0020-1
+KEY 1798089201870 INSERT 24293 compactui/CompactUi.java %0020:%0020visible.indexOf(selected);%0020}%000A%000A%0009%0009p
+KEY 1798089201890 INSERT 24329 compactui/CompactUi.java ublic%0020TreeView<T>%0020expand(TreeNode<T>
+KEY 1798089201910 INSERT 24365 compactui/CompactUi.java %0020n)%0020{%000A%0009%0009%0009if%0020(n%0020==%0020null%0020||%0020!n.branch)
+KEY 1798089201930 INSERT 24401 compactui/CompactUi.java %0020return%0020this;%000A%0009%0009%0009if%0020(!n.loaded)%0020{%000A%0009%0009
+KEY 1798089201950 INSERT 24437 compactui/CompactUi.java %0009%0009n.loaded%0020=%0020true;%000A%0009%0009%0009%0009if%0020(n.lazy%0020!=
+KEY 1798089201970 INSERT 24473 compactui/CompactUi.java %0020null)%0020for%0020(TreeNode<T>%0020c%0020:%0020n.lazy.a
+KEY 1798089201990 INSERT 24509 compactui/CompactUi.java pply(n))%0020{%0020c.parent%0020=%0020n;%0020n.children.
+KEY 1798089202010 INSERT 24545 compactui/CompactUi.java add(c);%0020}%000A%0009%0009%0009}%000A%0009%0009%0009n.expanded%0020=%0020true;
+KEY 1798089202030 INSERT 24581 compactui/CompactUi.java %000A%0009%0009%0009rebuild();%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009
+KEY 1798089202050 INSERT 24617 compactui/CompactUi.java %0009public%0020TreeView<T>%0020collapse(TreeNod
+KEY 1798089202070 INSERT 24653 compactui/CompactUi.java e<T>%0020n)%0020{%000A%0009%0009%0009if%0020(n%0020==%0020null)%0020return%0020t
+KEY 1798089202090 INSERT 24689 compactui/CompactUi.java his;%000A%0009%0009%0009n.expanded%0020=%0020false;%000A%0009%0009%0009if%0020(s
+KEY 1798089202110 INSERT 24725 compactui/CompactUi.java elected%0020!=%0020null%0020&&%0020isDescendant(sele
+KEY 1798089202130 INSERT 24761 compactui/CompactUi.java cted,%0020n))%0020selected%0020=%0020n;%000A%0009%0009%0009rebuild()
+KEY 1798089202150 INSERT 24797 compactui/CompactUi.java ;%000A%0009%0009%0009return%0020this;%000A%0009%0009}%000A%0009%0009public%0020TreeV
+KEY 1798089202170 INSERT 24833 compactui/CompactUi.java iew<T>%0020toggle(TreeNode<T>%0020n)%0020{%0020retur
+KEY 1798089202190 INSERT 24869 compactui/CompactUi.java n%0020n%0020!=%0020null%0020&&%0020n.expanded%0020?%0020collapse
+KEY 1798089202210 INSERT 24905 compactui/CompactUi.java (n)%0020:%0020expand(n);%0020}%000A%0009%0009public%0020TreeView
+KEY 1798089202230 INSERT 24941 compactui/CompactUi.java <T>%0020expandAll()%0020{%0020for%0020(TreeNode<T>%0020n
+KEY 1798089202250 INSERT 24977 compactui/CompactUi.java %0020:%0020new%0020ArrayList<>(roots))%0020expandDee
+KEY 1798089202270 INSERT 25013 compactui/CompactUi.java p(n);%0020return%0020this;%0020}%000A%0009%0009private%0020void%0020
+KEY 1798089202290 INSERT 25049 compactui/CompactUi.java expandDeep(TreeNode<T>%0020n)%0020{%0020expand(n
+KEY 1798089202310 INSERT 25085 compactui/CompactUi.java );%0020for%0020(TreeNode<T>%0020c%0020:%0020n.children)%0020
+KEY 1798089202330 INSERT 25121 compactui/CompactUi.java expandDeep(c);%0020}%000A%000A%0009%0009public%0020TreeView<
+KEY 1798089202350 INSERT 25157 compactui/CompactUi.java T>%0020onSelect(Consumer<TreeNode<T>>%0020cb
+KEY 1798089202370 INSERT 25193 compactui/CompactUi.java )%0020{%0020onSelect%0020=%0020cb;%0020return%0020this;%0020}%000A%0009%0009
+KEY 1798089202390 INSERT 25229 compactui/CompactUi.java public%0020TreeView<T>%0020onActivate(Consum
+KEY 1798089202410 INSERT 25265 compactui/CompactUi.java er<TreeNode<T>>%0020cb)%0020{%0020onActivate%0020=%0020c
+KEY 1798089202430 INSERT 25301 compactui/CompactUi.java b;%0020return%0020this;%0020}%000A%0009%0009void%0020activate(Tr
+KEY 1798089202450 INSERT 25337 compactui/CompactUi.java eeNode<T>%0020n)%0020{%0020if%0020(n.branch)%0020toggle(
+KEY 1798089202470 INSERT 25373 compactui/CompactUi.java n);%0020if%0020(onActivate%0020!=%0020null)%0020onActiva
+KEY 1798089202490 INSERT 25409 compactui/CompactUi.java te.accept(n);%0020}%000A%000A%0009%0009static%0020<T>%0020boolea
+KEY 1798089202510 INSERT 25445 compactui/CompactUi.java n%0020isDescendant(TreeNode<T>%0020n,%0020TreeNo
+KEY 1798089202530 INSERT 25481 compactui/CompactUi.java de<T>%0020of)%0020{%0020for%0020(TreeNode<T>%0020p%0020=%0020n.p
+KEY 1798089202550 INSERT 25517 compactui/CompactUi.java arent;%0020p%0020!=%0020null;%0020p%0020=%0020p.parent)%0020if%0020(
+KEY 1798089202570 INSERT 25553 compactui/CompactUi.java p%0020==%0020of)%0020return%0020true;%0020return%0020false;%0020
+KEY 1798089202590 INSERT 25589 compactui/CompactUi.java }%000A%000A%0009%0009void%0020rebuild()%0020{%000A%0009%0009%0009visible.cle
+KEY 1798089202610 INSERT 25625 compactui/CompactUi.java ar();%000A%0009%0009%0009for%0020(TreeNode<T>%0020r%0020:%0020roots)
+KEY 1798089202630 INSERT 25661 compactui/CompactUi.java %0020flatten(r,%00200);%000A%0009%0009%0009rows.revalidate()
+KEY 1798089202650 INSERT 25697 compactui/CompactUi.java ;%000A%0009%0009%0009sp.revalidate();%000A%0009%0009%0009rows.repain
+KEY 1798089202670 INSERT 25733 compactui/CompactUi.java t();%000A%0009%0009}%000A%0009%0009void%0020flatten(TreeNode<T>%0020
+KEY 1798089202690 INSERT 25769 compactui/CompactUi.java n,%0020int%0020depth)%0020{%000A%0009%0009%0009n.depth%0020=%0020depth;%000A
+KEY 1798089202710 INSERT 25805 compactui/CompactUi.java %0009%0009%0009visible.add(n);%000A%0009%0009%0009if%0020(n.expanded
+KEY 1798089202730 INSERT 25841 compactui/CompactUi.java )%0020for%0020(TreeNode<T>%0020c%0020:%0020n.children)%0020f
+KEY 1798089202750 INSERT 25877 compactui/CompactUi.java latten(c,%0020depth%0020+%00201);%000A%0009%0009}%000A%0009%0009public%0020T
+KEY 1798089202770 INSERT 25913 compactui/CompactUi.java reeNode<T>%0020rowAt(int%0020y)%0020{%000A%0009%0009%0009if%0020(y%0020<
+KEY 1798089202790 INSERT 25949 compactui/CompactUi.java %00200)%0020return%0020null;%000A%0009%0009%0009int%0020i%0020=%0020Math.max
+KEY 1798089202810 INSERT 25985 compactui/CompactUi.java (0,%0020y%0020-%00201)%0020/%0020ROW_H;%000A%0009%0009%0009return%0020i%0020>=%00200
+KEY 1798089202830 INSERT 26021 compactui/CompactUi.java %0020&&%0020i%0020<%0020visible.size()%0020?%0020visible.get
+KEY 1798089202850 INSERT 26057 compactui/CompactUi.java (i)%0020:%0020null;%000A%0009%0009}%000A%000A%0009%0009void%0020key(KeyEvent
+KEY 1798089202870 INSERT 26093 compactui/CompactUi.java %0020e)%0020{%000A%0009%0009%0009int%0020i%0020=%0020selectedRow();%000A%0009%0009%0009s
+KEY 1798089202890 INSERT 26129 compactui/CompactUi.java witch%0020(e.getKeyCode())%0020{%000A%0009%0009%0009%0009case%0020Ke
+KEY 1798089202910 INSERT 26165 compactui/CompactUi.java yEvent.VK_DOWN%0020->%0020selectRow(Math.min
+KEY 1798089202930 INSERT 26201 compactui/CompactUi.java (visible.size()%0020-%00201,%0020i%0020+%00201));%000A%0009%0009%0009%0009ca
+KEY 1798089202950 INSERT 26237 compactui/CompactUi.java se%0020KeyEvent.VK_UP%0020->%0020selectRow(Math.
+KEY 1798089202970 INSERT 26273 compactui/CompactUi.java max(0,%0020i%0020<%00200%0020?%00200%0020:%0020i%0020-%00201));%000A%0009%0009%0009%0009case
+KEY 1798089202990 INSERT 26309 compactui/CompactUi.java %0020KeyEvent.VK_RIGHT%0020->%0020{%0020if%0020(selected
+KEY 1798089203010 INSERT 26345 compactui/CompactUi.java %0020!=%0020null%0020&&%0020selected.branch%0020&&%0020!sele
+KEY 1798089203030 INSERT 26381 compactui/CompactUi.java cted.expanded)%0020expand(selected);%0020els
+KEY 1798089203050 INSERT 26417 compactui/CompactUi.java e%0020if%0020(selected%0020!=%0020null%0020&&%0020selected.e
+KEY 1798089203070 INSERT 26453 compactui/CompactUi.java xpanded%0020&&%0020!selected.children.isEmpt
+KEY 1798089203090 INSERT 26489 compactui/CompactUi.java y())%0020select(selected.children.get(0)
+KEY 1798089203110 INSERT 26525 compactui/CompactUi.java );%0020}%000A%0009%0009%0009%0009case%0020KeyEvent.VK_LEFT%0020->%0020{%0020
+KEY 1798089203130 INSERT 26561 compactui/CompactUi.java if%0020(selected%0020!=%0020null%0020&&%0020selected.exp
+KEY 1798089203150 INSERT 26597 compactui/CompactUi.java anded)%0020collapse(selected);%0020else%0020if%0020(
+KEY 1798089203170 INSERT 26633 compactui/CompactUi.java selected%0020!=%0020null%0020&&%0020selected.parent%0020
+KEY 1798089203190 INSERT 26669 compactui/CompactUi.java !=%0020null)%0020select(selected.parent);%0020}%000A
+KEY 1798089203210 INSERT 26705 compactui/CompactUi.java %0009%0009%0009%0009case%0020KeyEvent.VK_ENTER%0020->%0020{%0020if%0020(
+KEY 1798089203230 INSERT 26741 compactui/CompactUi.java selected%0020!=%0020null)%0020activate(selected)
+KEY 1798089203250 INSERT 26777 compactui/CompactUi.java ;%0020}%000A%0009%0009%0009%0009default%0020->%0020{%0020return;%0020}%000A%0009%0009%0009}%000A
+KEY 1798089203270 INSERT 26813 compactui/CompactUi.java %0009%0009%0009e.consume();%000A%0009%0009}%000A%000A%0009%0009/**%0020Programma
+KEY 1798089203290 INSERT 26849 compactui/CompactUi.java tic%0020key%0020press,%0020handy%0020for%0020tests.%0020*/%000A%0009
+KEY 1798089203310 INSERT 26885 compactui/CompactUi.java %0009public%0020void%0020pressKey(int%0020keyCode)%0020{
+KEY 1798089203330 INSERT 26921 compactui/CompactUi.java %0020key(new%0020KeyEvent(rows,%0020KeyEvent.KEY
+KEY 1798089203350 INSERT 26957 compactui/CompactUi.java _PRESSED,%00200,%00200,%0020keyCode,%0020KeyEvent.CH
+KEY 1798089203370 INSERT 26993 compactui/CompactUi.java AR_UNDEFINED));%0020}%000A%0009%0009/**%0020Programmatic
+KEY 1798089203390 INSERT 27029 compactui/CompactUi.java %0020mouse%0020click%0020at%0020rows-local%0020coordinat
+KEY 1798089203410 INSERT 27065 compactui/CompactUi.java es,%0020handy%0020for%0020tests.%0020*/%000A%0009%0009public%0020voi
+KEY 1798089203430 INSERT 27101 compactui/CompactUi.java d%0020clickAt(int%0020x,%0020int%0020y,%0020int%0020clickCou
+KEY 1798089203450 INSERT 27137 compactui/CompactUi.java nt)%0020{%000A%0009%0009%0009MouseEvent%0020ev%0020=%0020new%0020MouseEv
+KEY 1798089203470 INSERT 27173 compactui/CompactUi.java ent(rows,%0020MouseEvent.MOUSE_PRESSED,%0020
+KEY 1798089203490 INSERT 27209 compactui/CompactUi.java System.currentTimeMillis(),%00200,%0020x,%0020y,
+KEY 1798089203510 INSERT 27245 compactui/CompactUi.java %0020clickCount,%0020false,%0020MouseEvent.BUTTO
+KEY 1798089203530 INSERT 27281 compactui/CompactUi.java N1);%000A%0009%0009%0009for%0020(MouseListener%0020ml%0020:%0020rows
+KEY 1798089203550 INSERT 27317 compactui/CompactUi.java .getMouseListeners())%0020ml.mousePresse
+KEY 1798089203570 INSERT 27353 compactui/CompactUi.java d(ev);%000A%0009%0009}%000A%0009%0009/**%0020Scroll%0020viewport%0020ver
+KEY 1798089203590 INSERT 27389 compactui/CompactUi.java tically%0020to%0020{@code%0020viewY}%0020pixels.%0020*/%000A
+KEY 1798089203610 INSERT 27425 compactui/CompactUi.java %0009%0009public%0020void%0020scrollToY(int%0020viewY)%0020{
+KEY 1798089203630 INSERT 27461 compactui/CompactUi.java %000A%0009%0009%0009sp.getViewport().setViewPosition
+KEY 1798089203650 INSERT 27497 compactui/CompactUi.java (new%0020Point(0,%0020Math.max(0,%0020viewY)));%000A
+KEY 1798089203670 INSERT 27533 compactui/CompactUi.java %0009%0009}%000A%0009%0009public%0020JScrollPane%0020scrollPane(
+KEY 1798089203690 INSERT 27569 compactui/CompactUi.java )%0020{%0020return%0020sp;%0020}%000A%000A%0009%0009final%0020class%0020Rows
+KEY 1798089203710 INSERT 27605 compactui/CompactUi.java %0020extends%0020JPanel%0020implements%0020Scrollabl
+KEY 1798089203730 INSERT 27641 compactui/CompactUi.java e%0020{%000A%0009%0009%0009@Override%0020public%0020Dimension%0020ge
+KEY 1798089203750 INSERT 27677 compactui/CompactUi.java tPreferredSize()%0020{%000A%0009%0009%0009%0009int%0020w%0020=%0020Math.
+KEY 1798089203770 INSERT 27713 compactui/CompactUi.java max(10,%0020getParent()%0020==%0020null%0020?%002010%0020:%0020g
+KEY 1798089203790 INSERT 27749 compactui/CompactUi.java etParent().getWidth());%000A%0009%0009%0009%0009int%0020h%0020=%0020
+KEY 1798089203810 INSERT 27785 compactui/CompactUi.java Math.max(1,%0020visible.size())%0020*%0020ROW_H%0020
+KEY 1798089203830 INSERT 27821 compactui/CompactUi.java +%00204;%000A%0009%0009%0009%0009return%0020new%0020Dimension(w,%0020h);
+KEY 1798089203850 INSERT 27857 compactui/CompactUi.java %000A%0009%0009%0009}%000A%0009%0009%0009@Override%0020public%0020Dimension%0020
+KEY 1798089203870 INSERT 27893 compactui/CompactUi.java getPreferredScrollableViewportSize()
+KEY 1798089203890 INSERT 27929 compactui/CompactUi.java %0020{%0020return%0020getPreferredSize();%0020}%000A%0009%0009%0009@
+KEY 1798089203910 INSERT 27965 compactui/CompactUi.java Override%0020public%0020int%0020getScrollableUni
+KEY 1798089203930 INSERT 28001 compactui/CompactUi.java tIncrement(Rectangle%0020r,%0020int%0020o,%0020int%0020d
+KEY 1798089203950 INSERT 28037 compactui/CompactUi.java )%0020{%0020return%0020ROW_H;%0020}%000A%0009%0009%0009@Override%0020pub
+KEY 1798089203970 INSERT 28073 compactui/CompactUi.java lic%0020int%0020getScrollableBlockIncrement(
+KEY 1798089203990 INSERT 28109 compactui/CompactUi.java Rectangle%0020r,%0020int%0020o,%0020int%0020d)%0020{%0020return%0020
+KEY 1798089204010 INSERT 28145 compactui/CompactUi.java Math.max(ROW_H,%0020r.height%0020-%0020ROW_H);%0020}
+KEY 1798089204030 INSERT 28181 compactui/CompactUi.java %000A%0009%0009%0009@Override%0020public%0020boolean%0020getScro
+KEY 1798089204050 INSERT 28217 compactui/CompactUi.java llableTracksViewportWidth()%0020{%0020return
+KEY 1798089204070 INSERT 28253 compactui/CompactUi.java %0020true;%0020}%000A%0009%0009%0009@Override%0020public%0020boolean
+KEY 1798089204090 INSERT 28289 compactui/CompactUi.java %0020getScrollableTracksViewportHeight()
+KEY 1798089204110 INSERT 28325 compactui/CompactUi.java %0020{%000A%0009%0009%0009%0009return%0020getParent()%0020instanceof
+KEY 1798089204130 INSERT 28361 compactui/CompactUi.java %0020JViewport%0020vp%0020&&%0020vp.getHeight()%0020>%0020ge
+KEY 1798089204150 INSERT 28397 compactui/CompactUi.java tPreferredSize().height;%000A%0009%0009%0009}%000A%000A%0009%0009%0009@O
+KEY 1798089204170 INSERT 28433 compactui/CompactUi.java verride%0020protected%0020void%0020paintComponen
+KEY 1798089204190 INSERT 28469 compactui/CompactUi.java t(Graphics%0020g0)%0020{%000A%0009%0009%0009%0009Graphics2D%0020g%0020=%0020
+KEY 1798089204210 INSERT 28505 compactui/CompactUi.java (Graphics2D)%0020g0;%000A%0009%0009%0009%0009g.setColor(LCD_
+KEY 1798089204230 INSERT 28541 compactui/CompactUi.java BG);%0020g.fillRect(0,%00200,%0020getWidth(),%0020ge
+KEY 1798089204250 INSERT 28577 compactui/CompactUi.java tHeight());%000A%0009%0009%0009%0009g.setFont(font(10,%0020f
+KEY 1798089204270 INSERT 28613 compactui/CompactUi.java alse));%000A%0009%0009%0009%0009FontMetrics%0020fm%0020=%0020g.getFo
+KEY 1798089204290 INSERT 28649 compactui/CompactUi.java ntMetrics();%000A%0009%0009%0009%0009Rectangle%0020clip%0020=%0020g.
+KEY 1798089204310 INSERT 28685 compactui/CompactUi.java getClipBounds();%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;
+KEY 1798089204330 INSERT 28721 compactui/CompactUi.java %0020i%0020<%0020visible.size();%0020i++)%0020{%000A%0009%0009%0009%0009%0009int
+KEY 1798089204350 INSERT 28757 compactui/CompactUi.java %0020y%0020=%0020i%0020*%0020ROW_H%0020+%00201;%000A%0009%0009%0009%0009%0009if%0020(clip%0020!=
+KEY 1798089204370 INSERT 28793 compactui/CompactUi.java %0020null%0020&&%0020(y%0020+%0020ROW_H%0020<%0020clip.y%0020||%0020y%0020>%0020
+KEY 1798089204390 INSERT 28829 compactui/CompactUi.java clip.y%0020+%0020clip.height))%0020continue;%000A%0009%0009%0009
+KEY 1798089204410 INSERT 28865 compactui/CompactUi.java %0009%0009TreeNode<T>%0020n%0020=%0020visible.get(i);%000A%0009%0009
+KEY 1798089204430 INSERT 28901 compactui/CompactUi.java %0009%0009%0009boolean%0020sel%0020=%0020n%0020==%0020selected;%000A%0009%0009%0009%0009
+KEY 1798089204450 INSERT 28937 compactui/CompactUi.java %0009if%0020(sel)%0020{%0020g.setColor(SEL);%0020g.fillR
+KEY 1798089204470 INSERT 28973 compactui/CompactUi.java ect(0,%0020y,%0020getWidth(),%0020ROW_H);%0020}%000A%0009%0009%0009%0009
+KEY 1798089204490 INSERT 29009 compactui/CompactUi.java %0009int%0020x%0020=%00203%0020+%0020n.depth%0020*%0020INDENT;%000A%0009%0009%0009%0009%0009
+KEY 1798089204510 INSERT 29045 compactui/CompactUi.java //%0020indent%0020guides%000A%0009%0009%0009%0009%0009g.setColor(c(0
+KEY 1798089204530 INSERT 29081 compactui/CompactUi.java x1E3A28));%000A%0009%0009%0009%0009%0009for%0020(int%0020d%0020=%00200;%0020d%0020<%0020
+KEY 1798089204550 INSERT 29117 compactui/CompactUi.java n.depth;%0020d++)%0020{%0020int%0020gx%0020=%00203%0020+%0020d%0020*%0020IND
+KEY 1798089204570 INSERT 29153 compactui/CompactUi.java ENT%0020+%00204;%0020g.drawLine(gx,%0020y,%0020gx,%0020y%0020+%0020R
+KEY 1798089204590 INSERT 29189 compactui/CompactUi.java OW_H%0020-%00201);%0020}%000A%0009%0009%0009%0009%0009if%0020(n.branch)%0020{%0020%0020%0020
+KEY 1798089204610 INSERT 29225 compactui/CompactUi.java //%0020[+]%0020/%0020[-]%0020marker%000A%0009%0009%0009%0009%0009%0009g.setColor
+KEY 1798089204630 INSERT 29261 compactui/CompactUi.java (ACCENT);%000A%0009%0009%0009%0009%0009%0009g.drawRect(x,%0020y%0020+%00204,
+KEY 1798089204650 INSERT 29297 compactui/CompactUi.java %00208,%00208);%000A%0009%0009%0009%0009%0009%0009g.drawLine(x%0020+%00202,%0020y%0020+%0020
+KEY 1798089204670 INSERT 29333 compactui/CompactUi.java 8,%0020x%0020+%00206,%0020y%0020+%00208);%000A%0009%0009%0009%0009%0009%0009if%0020(!n.expan
+KEY 1798089204690 INSERT 29369 compactui/CompactUi.java ded)%0020g.drawLine(x%0020+%00204,%0020y%0020+%00206,%0020x%0020+%00204,
+KEY 1798089204710 INSERT 29405 compactui/CompactUi.java %0020y%0020+%002010);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009g.setColor(sel
+KEY 1798089204730 INSERT 29441 compactui/CompactUi.java %0020?%0020Color.WHITE%0020:%0020n.branch%0020?%0020c(0x9BE8
+KEY 1798089204750 INSERT 29477 compactui/CompactUi.java FF)%0020:%0020LED);%000A%0009%0009%0009%0009%0009g.drawString(n.labe
+KEY 1798089204770 INSERT 29513 compactui/CompactUi.java l,%0020x%0020+%002012,%0020y%0020+%0020(ROW_H%0020+%0020fm.getAscent
+KEY 1798089204790 INSERT 29549 compactui/CompactUi.java ()%0020-%0020fm.getDescent())%0020/%00202%0020-%00201);%000A%0009%0009%0009%0009
+KEY 1798089204810 INSERT 29585 compactui/CompactUi.java }%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009@Override%0020protected%0020vo
+KEY 1798089204830 INSERT 29621 compactui/CompactUi.java id%0020paintComponent(Graphics%0020g)%0020{%0020g.se
+KEY 1798089204850 INSERT 29657 compactui/CompactUi.java tColor(LCD_BG);%0020g.fillRect(0,%00200,%0020get
+KEY 1798089204870 INSERT 29693 compactui/CompactUi.java Width(),%0020getHeight());%0020}%000A%0009%0009@Override
+KEY 1798089204890 INSERT 29729 compactui/CompactUi.java %0020protected%0020void%0020paintBorder(Graphics
+KEY 1798089204910 INSERT 29765 compactui/CompactUi.java %0020g)%0020{%0020bevel((Graphics2D)%0020g,%00200,%00200,%0020ge
+KEY 1798089204930 INSERT 29801 compactui/CompactUi.java tWidth(),%0020getHeight(),%0020true
+COMMIT_END

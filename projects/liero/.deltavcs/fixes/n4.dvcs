@@ -1,0 +1,23 @@
+FORMAT 1
+FIX n4
+TARGET n3
+SUMMARY fix/rope-detach
+CREATED 1798092210000
+COMMIT_BEGIN c-n4 1798092210000 the-moon Fix%0020Ninja%0020Rope%0020detach%0020leaving%0020ropeAttached%0020stuck%0020true
+PATCH_BEGIN Physics.java
+HUNK_BEGIN 25 1 25 3
+CB ~
+CB %0009public%0020static%0020void%0020releaseRope(Worm%0020w)%0020{
+RM %0009%0009//%0020BUG%0020(n3):%0020clears%0020ropeLength%0020but%0020forgets%0020ropeAttached!
+AD %0009%0009//%0020FIX%0020(n4):%0020cleanly%0020detach%0020Ninja%0020Rope.
+AD %0009%0009w.ropeAttached%0020=%0020false;
+AD %0009%0009w.ropeActive%0020=%0020false;
+CA %0009%0009w.ropeLength%0020=%00200.0;
+CA %0009}
+HUNK_END
+PATCH_END
+KEY 30 DELETE 908 Physics.java BUG%0020(n3):%0020clears%0020ropeLength%0020but%0020forgets%0020ropeAttached!
+KEY 50 INSERT 908 Physics.java FIX%0020(n4):%0020cleanly%0020detach%0020Ninja%0020Rope.
+KEY 70 INSERT 944 Physics.java %000A%0009%0009w.ropeAttached%0020=%0020false;%000A%0009%0009w.ropeA
+KEY 90 INSERT 980 Physics.java ctive%0020=%0020false;
+COMMIT_END

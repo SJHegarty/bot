@@ -1,0 +1,781 @@
+FORMAT 1
+FEATURE n5
+NAME feature/song-arrangement-sequencer
+DESC Multi-bar%0020song%0020arrangements%0020on%0020a%0020fractional%0020beat%0020timeline%0020with%0020triplet%0020subdivisions,%0020per-note%0020velocity%0020and%0020gate,%0020and%0020per-voice%0020enable
+BASE n4
+COMMIT_BEGIN c-n5 1798163333782 the-moon Song%0020arrangement%0020sequencer:%0020multi-bar%0020timeline,%0020triplet%0020timing,%0020velocity%0020and%0020gate
+PATCH_BEGIN SongArrangement.java
+HUNK_BEGIN 0 0 0 114
+AD package%0020project;
+AD ~
+AD import%0020java.util.ArrayList;
+AD import%0020java.util.Comparator;
+AD import%0020java.util.List;
+AD ~
+AD /**
+AD %0020*%0020Multi-bar%0020/%0020multi-section%0020song%0020arrangements%0020for%0020CompactRack.
+AD %0020*
+AD %0020*%0020Unlike%0020the%002016-step%0020groove%0020grid%0020(one%0020looping%0020bar%0020of%0020on/off%0020cells),%0020a%0020{@link%0020Song}%0020is%0020a%0020timeline%0020of
+AD %0020*%0020note%0020events%0020placed%0020on%0020a%0020beat%0020axis.%0020Positions%0020and%0020durations%0020are%0020measured%0020in%0020quarter-note%0020beats%0020and%0020may
+AD %0020*%0020be%0020fractional,%0020so%0020triplet%0020subdivisions%0020(1/3%0020beat),%0020eighths%0020(1/2)%0020and%0020sixteenths%0020(1/4)%0020all%0020sit%0020on%0020the
+AD %0020*%0020same%0020timeline;%0020a%00203/4%0020bolero%0020bar%0020is%0020simply%0020three%0020beats.%0020Every%0020event%0020carries%0020its%0020own%0020velocity%0020and
+AD %0020*%0020gate%0020(sounding%0020length%0020as%0020a%0020fraction%0020of%0020the%0020written%0020duration),%0020and%0020names%0020the%0020voice%0020that%0020plays%0020it.
+AD %0020*/
+AD public%0020final%0020class%0020SongArrangement%0020{
+AD %0009private%0020SongArrangement()%0020{}
+AD ~
+AD %0009//%0020Voices%0020an%0020arrangement%0020can%0020address.
+AD %0009public%0020static%0020final%0020int%0020V_HARP%0020=%00200;
+AD %0009public%0020static%0020final%0020int%0020V_LEAD%0020=%00201;
+AD %0009public%0020static%0020final%0020int%0020V_STRINGS%0020=%00202;
+AD %0009public%0020static%0020final%0020int%0020V_SNARE%0020=%00203;
+AD %0009public%0020static%0020final%0020int%0020V_TIMPANI%0020=%00204;
+AD %0009public%0020static%0020final%0020int%0020V_BASS%0020=%00205;
+AD %0009public%0020static%0020final%0020int%0020VOICES%0020=%00206;
+AD %0009public%0020static%0020final%0020String[]%0020VOICE_NAMES%0020=%0020{"HARP",%0020"OCARINA",%0020"STRINGS",%0020"SNARE",%0020"TIMPANI",%0020"BASS"};
+AD ~
+AD %0009/**%0020One%0020note%0020(or%0020drum%0020hit)%0020on%0020the%0020song%0020timeline.%0020*/
+AD %0009public%0020static%0020final%0020class%0020Event%0020{
+AD %0009%0009public%0020final%0020double%0020beat;
+AD %0009%0009public%0020final%0020double%0020dur;
+AD %0009%0009public%0020final%0020int%0020voice;
+AD %0009%0009public%0020final%0020int%0020midi;
+AD %0009%0009public%0020final%0020double%0020vel;
+AD %0009%0009public%0020final%0020double%0020gate;
+AD %0009%0009public%0020final%0020double%0020pan;
+AD ~
+AD %0009%0009public%0020Event(double%0020beat,%0020double%0020dur,%0020int%0020voice,%0020int%0020midi,%0020double%0020vel,%0020double%0020gate,%0020double%0020pan)%0020{
+AD %0009%0009%0009this.beat%0020=%0020beat;
+AD %0009%0009%0009this.dur%0020=%0020dur;
+AD %0009%0009%0009this.voice%0020=%0020voice;
+AD %0009%0009%0009this.midi%0020=%0020midi;
+AD %0009%0009%0009this.vel%0020=%0020vel;
+AD %0009%0009%0009this.gate%0020=%0020gate;
+AD %0009%0009%0009this.pan%0020=%0020pan;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Sounding%0020length%0020in%0020beats%0020(written%0020duration%0020times%0020gate).%0020*/
+AD %0009%0009public%0020double%0020soundingBeats()%0020{%0020return%0020dur%0020*%0020gate;%0020}
+AD %0009}
+AD ~
+AD %0009/**%0020A%0020named%0020span%0020of%0020the%0020arrangement,%0020e.g.%0020"INTRO"%0020or%0020"THEME".%0020*/
+AD %0009public%0020record%0020Section(String%0020name,%0020double%0020startBeat)%0020{}
+AD ~
+AD %0009/**%0020A%0020complete%0020arrangement:%0020tempo,%0020meter,%0020length,%0020sections%0020and%0020a%0020time-sorted%0020event%0020list.%0020*/
+AD %0009public%0020static%0020final%0020class%0020Song%0020{
+AD %0009%0009public%0020final%0020String%0020name;
+AD %0009%0009public%0020final%0020double%0020bpm;
+AD %0009%0009public%0020final%0020int%0020beatsPerBar;
+AD %0009%0009public%0020final%0020double%0020lengthBeats;
+AD %0009%0009public%0020final%0020Section[]%0020sections;
+AD %0009%0009public%0020final%0020Event[]%0020events;
+AD %0009%0009public%0020final%0020String[]%0020barChords;
+AD ~
+AD %0009%0009public%0020Song(String%0020name,%0020double%0020bpm,%0020int%0020beatsPerBar,%0020double%0020lengthBeats,%0020Section[]%0020sections,
+AD %0009%0009%0009%0009List<Event>%0020events,%0020String[]%0020barChords)%0020{
+AD %0009%0009%0009this.name%0020=%0020name;
+AD %0009%0009%0009this.bpm%0020=%0020bpm;
+AD %0009%0009%0009this.beatsPerBar%0020=%0020beatsPerBar;
+AD %0009%0009%0009this.lengthBeats%0020=%0020lengthBeats;
+AD %0009%0009%0009this.sections%0020=%0020sections;
+AD %0009%0009%0009List<Event>%0020sorted%0020=%0020new%0020ArrayList<>(events);
+AD %0009%0009%0009sorted.sort(Comparator.comparingDouble((Event%0020e)%0020->%0020e.beat).thenComparingInt(e%0020->%0020e.voice));
+AD %0009%0009%0009this.events%0020=%0020sorted.toArray(new%0020Event[0]);
+AD %0009%0009%0009this.barChords%0020=%0020barChords;
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020int%0020bars()%0020{%0020return%0020(int)%0020Math.round(lengthBeats%0020/%0020beatsPerBar);%0020}
+AD ~
+AD %0009%0009public%0020int%0020barAt(double%0020beat)%0020{
+AD %0009%0009%0009double%0020b%0020=%0020beat%0020%0025%0020lengthBeats;
+AD %0009%0009%0009if%0020(b%0020<%00200)%0020b%0020+=%0020lengthBeats;
+AD %0009%0009%0009return%0020(int)%0020Math.floor(b%0020/%0020beatsPerBar);
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020int%0020sectionAt(double%0020beat)%0020{
+AD %0009%0009%0009double%0020b%0020=%0020beat%0020%0025%0020lengthBeats;
+AD %0009%0009%0009if%0020(b%0020<%00200)%0020b%0020+=%0020lengthBeats;
+AD %0009%0009%0009int%0020s%0020=%00200;
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020sections.length;%0020i++)%0020if%0020(sections[i].startBeat()%0020<=%0020b%0020+%00201e-9)%0020s%0020=%0020i;
+AD %0009%0009%0009return%0020s;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**%0020Collects%0020events%0020while%0020an%0020arrangement%0020is%0020written%0020bar%0020by%0020bar.%0020*/
+AD %0009public%0020static%0020final%0020class%0020Writer%0020{
+AD %0009%0009public%0020final%0020List<Event>%0020events%0020=%0020new%0020ArrayList<>();
+AD ~
+AD %0009%0009public%0020Writer%0020add(double%0020beat,%0020double%0020dur,%0020int%0020voice,%0020int%0020midi,%0020double%0020vel,%0020double%0020gate,%0020double%0020pan)%0020{
+AD %0009%0009%0009events.add(new%0020Event(beat,%0020dur,%0020voice,%0020midi,%0020vel,%0020gate,%0020pan));
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Adds%0020a%0020run%0020of%0020equal-length%0020notes;%0020{@code%0020midis}%0020may%0020contain%0020rests%0020encoded%0020as%0020-1.%0020*/
+AD %0009%0009public%0020Writer%0020run(double%0020start,%0020double%0020step,%0020double%0020dur,%0020int%0020voice,%0020int[]%0020midis,%0020double%0020vel,%0020double%0020gate,%0020double%0020pan)%0020{
+AD %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020midis.length;%0020i++)%0020{
+AD %0009%0009%0009%0009if%0020(midis[i]%0020>=%00200)%0020add(start%0020+%0020i%0020*%0020step,%0020dur,%0020voice,%0020midis[i],%0020vel,%0020gate,%0020pan);
+AD %0009%0009%0009}
+AD %0009%0009%0009return%0020this;
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN SynthAudio.java
+HUNK_BEGIN 63 0 63 2
+CB %0009%0009public%0020final%0020double%0020warmth;
+CB %0009%0009public%0020final%0020double%0020space;
+AD %0009%0009/**%0020Multi-bar%0020song%0020arrangement,%0020or%0020{@code%0020null}%0020for%0020a%002016-step%0020groove%0020preset.%0020*/
+AD %0009%0009public%0020final%0020SongArrangement.Song%0020song;
+CA ~
+CA %0009%0009Preset(String%0020name,%0020String%0020group,%0020double%0020bpm,%0020String[]%0020chordNames,%0020int[][]%0020chords,%0020int[]%0020bassRoots,
+HUNK_END
+HUNK_BEGIN 66 0 68 6
+CB %0009%0009Preset(String%0020name,%0020String%0020group,%0020double%0020bpm,%0020String[]%0020chordNames,%0020int[][]%0020chords,%0020int[]%0020bassRoots,
+CB %0009%0009%0009%0009boolean%0020arpeggio,%0020String[]%0020pattern,%0020double%0020swing,%0020double%0020warmth,%0020double%0020space)%0020{
+AD %0009%0009%0009this(name,%0020group,%0020bpm,%0020chordNames,%0020chords,%0020bassRoots,%0020arpeggio,%0020pattern,%0020swing,%0020warmth,%0020space,%0020null);
+AD %0009%0009}
+AD ~
+AD %0009%0009Preset(String%0020name,%0020String%0020group,%0020double%0020bpm,%0020String[]%0020chordNames,%0020int[][]%0020chords,%0020int[]%0020bassRoots,
+AD %0009%0009%0009%0009boolean%0020arpeggio,%0020String[]%0020pattern,%0020double%0020swing,%0020double%0020warmth,%0020double%0020space,%0020SongArrangement.Song%0020song)%0020{
+AD %0009%0009%0009this.song%0020=%0020song;
+CA %0009%0009%0009this.name%0020=%0020name;
+CA %0009%0009%0009this.group%0020=%0020group;
+HUNK_END
+HUNK_BEGIN 130 0 138 1
+CB %0009private%0020volatile%0020double%0020volume%0020=%00200.80;
+CB %0009private%0020volatile%0020long%0020patternVersion%0020=%00200;
+AD %0009private%0020final%0020boolean[]%0020voiceEnabled%0020=%0020{true,%0020true,%0020true,%0020true,%0020true,%0020true};
+CA %0009private%0020final%0020boolean[][]%0020pattern%0020=%0020new%0020boolean[LANES][STEPS];
+CA ~
+HUNK_END
+HUNK_BEGIN 276 0 285 15
+CB %0009}
+CB ~
+AD %0009/**%0020True%0020when%0020the%0020selected%0020preset%0020is%0020a%0020multi-bar%0020song%0020arrangement%0020rather%0020than%0020a%002016-step%0020groove.%0020*/
+AD %0009public%0020boolean%0020isSongPreset()%0020{%0020return%0020PRESETS[presetIndex].song%0020!=%0020null;%0020}
+AD %0009public%0020SongArrangement.Song%0020song()%0020{%0020return%0020PRESETS[presetIndex].song;%0020}
+AD ~
+AD %0009/**%0020Enables%0020or%0020mutes%0020one%0020arrangement%0020voice%0020({@link%0020SongArrangement#V_HARP}%0020etc.).%0020*/
+AD %0009public%0020void%0020setVoiceEnabled(int%0020voice,%0020boolean%0020on)%0020{
+AD %0009%0009if%0020(voice%0020<%00200%0020||%0020voice%0020>=%0020SongArrangement.VOICES)%0020return;
+AD %0009%0009submit(()%0020->%0020engine.voiceOn[voice]%0020=%0020on);
+AD %0009%0009voiceEnabled[voice]%0020=%0020on;
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020voiceEnabled(int%0020voice)%0020{
+AD %0009%0009return%0020voice%0020>=%00200%0020&&%0020voice%0020<%0020SongArrangement.VOICES%0020&&%0020voiceEnabled[voice];
+AD %0009}
+AD ~
+CA %0009public%0020int%0020currentStep()%0020{%0020return%0020playing%0020?%0020currentStep%0020:%0020currentStep;%0020}
+CA %0009public%0020int%0020currentBar()%0020{%0020return%0020currentBar;%0020}
+HUNK_END
+HUNK_BEGIN 340 0 364 7
+CB %0009%0009double%0020outL%0020=%00200,%0020outR%0020=%00200;
+CB ~
+AD %0009%0009//%0020song%0020arrangement%0020transport
+AD %0009%0009SongArrangement.Song%0020song%0020=%0020null;
+AD %0009%0009double%0020songBeat%0020=%00200.0;
+AD %0009%0009int%0020songNext%0020=%00200;
+AD %0009%0009int%0020songLoops%0020=%00200;
+AD %0009%0009final%0020boolean[]%0020voiceOn%0020=%0020{true,%0020true,%0020true,%0020true,%0020true,%0020true};
+AD ~
+CA %0009%0009Engine()%0020{
+CA %0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020keys.length;%0020i++)%0020keys[i]%0020=%0020new%0020Rhodes();
+HUNK_END
+HUNK_BEGIN 352 0 383 2
+CB %0009%0009%0009space%0020=%0020p.space;
+CB %0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020System.arraycopy(pat[l],%00200,%0020pattern[l],%00200,%0020STEPS);
+AD %0009%0009%0009song%0020=%0020p.song;
+AD %0009%0009%0009rewindSong();
+CA %0009%0009%0009releaseAllKeys(0.25);
+CA %0009%0009%0009bass.release(0.08);
+HUNK_END
+HUNK_BEGIN 356 1 389 8
+CB %0009%0009}
+CB ~
+RM %0009%0009void%0020rewind()%0020{
+AD %0009%0009void%0020rewindSong()%0020{
+AD %0009%0009%0009songBeat%0020=%00200.0;
+AD %0009%0009%0009songNext%0020=%00200;
+AD %0009%0009%0009songLoops%0020=%00200;
+AD %0009%0009}
+AD ~
+AD %0009%0009void%0020rewind()%0020{
+AD %0009%0009%0009rewindSong();
+CA %0009%0009%0009nextStep%0020=%00200;
+CA %0009%0009%0009nextStepSample%0020=%0020sampleClock;
+HUNK_END
+HUNK_BEGIN 444 0 484 30
+CB %0009%0009}
+CB ~
+AD %0009%0009/**%0020Advances%0020the%0020song%0020timeline%0020by%0020one%0020sample%0020and%0020fires%0020every%0020event%0020that%0020has%0020become%0020due.%0020*/
+AD %0009%0009void%0020advanceSong()%0020{
+AD %0009%0009%0009SongArrangement.Song%0020sg%0020=%0020song;
+AD %0009%0009%0009SongArrangement.Event[]%0020ev%0020=%0020sg.events;
+AD %0009%0009%0009while%0020(songNext%0020<%0020ev.length%0020&&%0020ev[songNext].beat%0020<=%0020songBeat%0020+%00201e-9)%0020{
+AD %0009%0009%0009%0009triggerSongEvent(ev[songNext]);
+AD %0009%0009%0009%0009songNext++;
+AD %0009%0009%0009}
+AD %0009%0009%0009songBeat%0020+=%0020bpm%0020/%002060.0%0020/%0020SAMPLE_RATE;
+AD %0009%0009%0009if%0020(songBeat%0020>=%0020sg.lengthBeats)%0020{
+AD %0009%0009%0009%0009songBeat%0020-=%0020sg.lengthBeats;
+AD %0009%0009%0009%0009songNext%0020=%00200;
+AD %0009%0009%0009%0009songLoops++;
+AD %0009%0009%0009}
+AD %0009%0009%0009bar%0020=%0020sg.barAt(songBeat);
+AD %0009%0009%0009step%0020=%0020(int)%0020Math.floor((songBeat%0020%0025%0020sg.beatsPerBar)%0020*%002012.0);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020Placeholder%0020routing%0020onto%0020the%0020groove%0020instruments%0020until%0020the%0020acoustic%0020voices%0020are%0020added.%0020*/
+AD %0009%0009void%0020triggerSongEvent(SongArrangement.Event%0020e)%0020{
+AD %0009%0009%0009if%0020(!voiceOn[e.voice])%0020return;
+AD %0009%0009%0009double%0020hold%0020=%0020Math.max(0.03,%0020e.soundingBeats()%0020*%002060.0%0020/%0020bpm);
+AD %0009%0009%0009switch%0020(e.voice)%0020{
+AD %0009%0009%0009%0009case%0020SongArrangement.V_SNARE%0020->%0020snare.trigger(e.vel);
+AD %0009%0009%0009%0009case%0020SongArrangement.V_TIMPANI%0020->%0020kick.trigger(e.vel);
+AD %0009%0009%0009%0009case%0020SongArrangement.V_BASS%0020->%0020bass.note(midiHz(e.midi),%0020e.vel,%0020hold);
+AD %0009%0009%0009%0009default%0020->%0020noteOn(e.midi,%0020e.vel%0020*%00200.8,%0020hold,%0020e.pan);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+CA %0009%0009void%0020renderSample(boolean%0020active,%0020double%0020vol)%0020{
+CA %0009%0009%0009//%0020Transport
+HUNK_END
+HUNK_BEGIN 446 1 516 4
+CB %0009%0009void%0020renderSample(boolean%0020active,%0020double%0020vol)%0020{
+CB %0009%0009%0009//%0020Transport
+RM %0009%0009%0009if%0020(active)%0020{
+AD %0009%0009%0009if%0020(active%0020&&%0020song%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009advanceSong();
+AD %0009%0009%0009%0009sampleClock++;
+AD %0009%0009%0009}%0020else%0020if%0020(active)%0020{
+CA %0009%0009%0009%0009while%0020(!pending.isEmpty())%0020{
+CA %0009%0009%0009%0009%0009Pending%0020pd%0020=%0020null;
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 SongArrangement.java package%0020project;%000A%000Aimport%0020java.util.A
+KEY 40 INSERT 36 SongArrangement.java rrayList;%000Aimport%0020java.util.Comparato
+KEY 60 INSERT 72 SongArrangement.java r;%000Aimport%0020java.util.List;%000A%000A/**%000A%0020*%0020Mu
+KEY 80 INSERT 108 SongArrangement.java lti-bar%0020/%0020multi-section%0020song%0020arrange
+KEY 100 INSERT 144 SongArrangement.java ments%0020for%0020CompactRack.%000A%0020*%000A%0020*%0020Unlike%0020
+KEY 120 INSERT 180 SongArrangement.java the%002016-step%0020groove%0020grid%0020(one%0020looping
+KEY 140 INSERT 216 SongArrangement.java %0020bar%0020of%0020on/off%0020cells),%0020a%0020{@link%0020Song
+KEY 160 INSERT 252 SongArrangement.java }%0020is%0020a%0020timeline%0020of%000A%0020*%0020note%0020events%0020pl
+KEY 180 INSERT 288 SongArrangement.java aced%0020on%0020a%0020beat%0020axis.%0020Positions%0020and%0020d
+KEY 200 INSERT 324 SongArrangement.java urations%0020are%0020measured%0020in%0020quarter-not
+KEY 220 INSERT 360 SongArrangement.java e%0020beats%0020and%0020may%000A%0020*%0020be%0020fractional,%0020so
+KEY 240 INSERT 396 SongArrangement.java %0020triplet%0020subdivisions%0020(1/3%0020beat),%0020ei
+KEY 260 INSERT 432 SongArrangement.java ghths%0020(1/2)%0020and%0020sixteenths%0020(1/4)%0020all
+KEY 280 INSERT 468 SongArrangement.java %0020sit%0020on%0020the%000A%0020*%0020same%0020timeline;%0020a%00203/4%0020
+KEY 300 INSERT 504 SongArrangement.java bolero%0020bar%0020is%0020simply%0020three%0020beats.%0020Ev
+KEY 320 INSERT 540 SongArrangement.java ery%0020event%0020carries%0020its%0020own%0020velocity%0020a
+KEY 340 INSERT 576 SongArrangement.java nd%000A%0020*%0020gate%0020(sounding%0020length%0020as%0020a%0020fra
+KEY 360 INSERT 612 SongArrangement.java ction%0020of%0020the%0020written%0020duration),%0020and%0020
+KEY 380 INSERT 648 SongArrangement.java names%0020the%0020voice%0020that%0020plays%0020it.%000A%0020*/%000Ap
+KEY 400 INSERT 684 SongArrangement.java ublic%0020final%0020class%0020SongArrangement%0020{%000A
+KEY 420 INSERT 720 SongArrangement.java %0009private%0020SongArrangement()%0020{}%000A%000A%0009//%0020V
+KEY 440 INSERT 756 SongArrangement.java oices%0020an%0020arrangement%0020can%0020address.%000A%0009p
+KEY 460 INSERT 792 SongArrangement.java ublic%0020static%0020final%0020int%0020V_HARP%0020=%00200;%000A%0009
+KEY 480 INSERT 828 SongArrangement.java public%0020static%0020final%0020int%0020V_LEAD%0020=%00201;%000A
+KEY 500 INSERT 864 SongArrangement.java %0009public%0020static%0020final%0020int%0020V_STRINGS%0020=
+KEY 520 INSERT 900 SongArrangement.java %00202;%000A%0009public%0020static%0020final%0020int%0020V_SNARE
+KEY 540 INSERT 936 SongArrangement.java %0020=%00203;%000A%0009public%0020static%0020final%0020int%0020V_TIM
+KEY 560 INSERT 972 SongArrangement.java PANI%0020=%00204;%000A%0009public%0020static%0020final%0020int%0020V
+KEY 580 INSERT 1008 SongArrangement.java _BASS%0020=%00205;%000A%0009public%0020static%0020final%0020int%0020
+KEY 600 INSERT 1044 SongArrangement.java VOICES%0020=%00206;%000A%0009public%0020static%0020final%0020Str
+KEY 620 INSERT 1080 SongArrangement.java ing[]%0020VOICE_NAMES%0020=%0020{"HARP",%0020"OCARIN
+KEY 640 INSERT 1116 SongArrangement.java A",%0020"STRINGS",%0020"SNARE",%0020"TIMPANI",%0020"
+KEY 660 INSERT 1152 SongArrangement.java BASS"};%000A%000A%0009/**%0020One%0020note%0020(or%0020drum%0020hit)
+KEY 680 INSERT 1188 SongArrangement.java %0020on%0020the%0020song%0020timeline.%0020*/%000A%0009public%0020st
+KEY 700 INSERT 1224 SongArrangement.java atic%0020final%0020class%0020Event%0020{%000A%0009%0009public%0020fi
+KEY 720 INSERT 1260 SongArrangement.java nal%0020double%0020beat;%000A%0009%0009public%0020final%0020doub
+KEY 740 INSERT 1296 SongArrangement.java le%0020dur;%000A%0009%0009public%0020final%0020int%0020voice;%000A%0009%0009
+KEY 760 INSERT 1332 SongArrangement.java public%0020final%0020int%0020midi;%000A%0009%0009public%0020fina
+KEY 780 INSERT 1368 SongArrangement.java l%0020double%0020vel;%000A%0009%0009public%0020final%0020double%0020
+KEY 800 INSERT 1404 SongArrangement.java gate;%000A%0009%0009public%0020final%0020double%0020pan;%000A%000A%0009%0009
+KEY 820 INSERT 1440 SongArrangement.java public%0020Event(double%0020beat,%0020double%0020dur
+KEY 840 INSERT 1476 SongArrangement.java ,%0020int%0020voice,%0020int%0020midi,%0020double%0020vel,%0020d
+KEY 860 INSERT 1512 SongArrangement.java ouble%0020gate,%0020double%0020pan)%0020{%000A%0009%0009%0009this.be
+KEY 880 INSERT 1548 SongArrangement.java at%0020=%0020beat;%000A%0009%0009%0009this.dur%0020=%0020dur;%000A%0009%0009%0009thi
+KEY 900 INSERT 1584 SongArrangement.java s.voice%0020=%0020voice;%000A%0009%0009%0009this.midi%0020=%0020midi
+KEY 920 INSERT 1620 SongArrangement.java ;%000A%0009%0009%0009this.vel%0020=%0020vel;%000A%0009%0009%0009this.gate%0020=%0020
+KEY 940 INSERT 1656 SongArrangement.java gate;%000A%0009%0009%0009this.pan%0020=%0020pan;%000A%0009%0009}%000A%000A%0009%0009/**%0020
+KEY 960 INSERT 1692 SongArrangement.java Sounding%0020length%0020in%0020beats%0020(written%0020du
+KEY 980 INSERT 1728 SongArrangement.java ration%0020times%0020gate).%0020*/%000A%0009%0009public%0020doub
+KEY 1000 INSERT 1764 SongArrangement.java le%0020soundingBeats()%0020{%0020return%0020dur%0020*%0020ga
+KEY 1020 INSERT 1800 SongArrangement.java te;%0020}%000A%0009}%000A%000A%0009/**%0020A%0020named%0020span%0020of%0020the%0020a
+KEY 1040 INSERT 1836 SongArrangement.java rrangement,%0020e.g.%0020"INTRO"%0020or%0020"THEME".
+KEY 1060 INSERT 1872 SongArrangement.java %0020*/%000A%0009public%0020record%0020Section(String%0020na
+KEY 1080 INSERT 1908 SongArrangement.java me,%0020double%0020startBeat)%0020{}%000A%000A%0009/**%0020A%0020com
+KEY 1100 INSERT 1944 SongArrangement.java plete%0020arrangement:%0020tempo,%0020meter,%0020len
+KEY 1120 INSERT 1980 SongArrangement.java gth,%0020sections%0020and%0020a%0020time-sorted%0020even
+KEY 1140 INSERT 2016 SongArrangement.java t%0020list.%0020*/%000A%0009public%0020static%0020final%0020clas
+KEY 1160 INSERT 2052 SongArrangement.java s%0020Song%0020{%000A%0009%0009public%0020final%0020String%0020name;
+KEY 1180 INSERT 2088 SongArrangement.java %000A%0009%0009public%0020final%0020double%0020bpm;%000A%0009%0009public
+KEY 1200 INSERT 2124 SongArrangement.java %0020final%0020int%0020beatsPerBar;%000A%0009%0009public%0020fin
+KEY 1220 INSERT 2160 SongArrangement.java al%0020double%0020lengthBeats;%000A%0009%0009public%0020fina
+KEY 1240 INSERT 2196 SongArrangement.java l%0020Section[]%0020sections;%000A%0009%0009public%0020final
+KEY 1260 INSERT 2232 SongArrangement.java %0020Event[]%0020events;%000A%0009%0009public%0020final%0020Stri
+KEY 1280 INSERT 2268 SongArrangement.java ng[]%0020barChords;%000A%000A%0009%0009public%0020Song(Strin
+KEY 1300 INSERT 2304 SongArrangement.java g%0020name,%0020double%0020bpm,%0020int%0020beatsPerBar,
+KEY 1320 INSERT 2340 SongArrangement.java %0020double%0020lengthBeats,%0020Section[]%0020secti
+KEY 1340 INSERT 2376 SongArrangement.java ons,%000A%0009%0009%0009%0009List<Event>%0020events,%0020String[
+KEY 1360 INSERT 2412 SongArrangement.java ]%0020barChords)%0020{%000A%0009%0009%0009this.name%0020=%0020name;%000A
+KEY 1380 INSERT 2448 SongArrangement.java %0009%0009%0009this.bpm%0020=%0020bpm;%000A%0009%0009%0009this.beatsPerB
+KEY 1400 INSERT 2484 SongArrangement.java ar%0020=%0020beatsPerBar;%000A%0009%0009%0009this.lengthBeat
+KEY 1420 INSERT 2520 SongArrangement.java s%0020=%0020lengthBeats;%000A%0009%0009%0009this.sections%0020=%0020
+KEY 1440 INSERT 2556 SongArrangement.java sections;%000A%0009%0009%0009List<Event>%0020sorted%0020=%0020ne
+KEY 1460 INSERT 2592 SongArrangement.java w%0020ArrayList<>(events);%000A%0009%0009%0009sorted.sor
+KEY 1480 INSERT 2628 SongArrangement.java t(Comparator.comparingDouble((Event%0020
+KEY 1500 INSERT 2664 SongArrangement.java e)%0020->%0020e.beat).thenComparingInt(e%0020->%0020
+KEY 1520 INSERT 2700 SongArrangement.java e.voice));%000A%0009%0009%0009this.events%0020=%0020sorted.t
+KEY 1540 INSERT 2736 SongArrangement.java oArray(new%0020Event[0]);%000A%0009%0009%0009this.barCho
+KEY 1560 INSERT 2772 SongArrangement.java rds%0020=%0020barChords;%000A%0009%0009}%000A%000A%0009%0009public%0020int%0020b
+KEY 1580 INSERT 2808 SongArrangement.java ars()%0020{%0020return%0020(int)%0020Math.round(leng
+KEY 1600 INSERT 2844 SongArrangement.java thBeats%0020/%0020beatsPerBar);%0020}%000A%000A%0009%0009public%0020
+KEY 1620 INSERT 2880 SongArrangement.java int%0020barAt(double%0020beat)%0020{%000A%0009%0009%0009double%0020b
+KEY 1640 INSERT 2916 SongArrangement.java %0020=%0020beat%0020%0025%0020lengthBeats;%000A%0009%0009%0009if%0020(b%0020<%00200)
+KEY 1660 INSERT 2952 SongArrangement.java %0020b%0020+=%0020lengthBeats;%000A%0009%0009%0009return%0020(int)%0020M
+KEY 1680 INSERT 2988 SongArrangement.java ath.floor(b%0020/%0020beatsPerBar);%000A%0009%0009}%000A%000A%0009%0009p
+KEY 1700 INSERT 3024 SongArrangement.java ublic%0020int%0020sectionAt(double%0020beat)%0020{%000A%0009
+KEY 1720 INSERT 3060 SongArrangement.java %0009%0009double%0020b%0020=%0020beat%0020%0025%0020lengthBeats;%000A%0009%0009%0009
+KEY 1740 INSERT 3096 SongArrangement.java if%0020(b%0020<%00200)%0020b%0020+=%0020lengthBeats;%000A%0009%0009%0009int%0020
+KEY 1760 INSERT 3132 SongArrangement.java s%0020=%00200;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020sectio
+KEY 1780 INSERT 3168 SongArrangement.java ns.length;%0020i++)%0020if%0020(sections[i].star
+KEY 1800 INSERT 3204 SongArrangement.java tBeat()%0020<=%0020b%0020+%00201e-9)%0020s%0020=%0020i;%000A%0009%0009%0009retur
+KEY 1820 INSERT 3240 SongArrangement.java n%0020s;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Collects%0020events%0020wh
+KEY 1840 INSERT 3276 SongArrangement.java ile%0020an%0020arrangement%0020is%0020written%0020bar%0020by
+KEY 1860 INSERT 3312 SongArrangement.java %0020bar.%0020*/%000A%0009public%0020static%0020final%0020class%0020
+KEY 1880 INSERT 3348 SongArrangement.java Writer%0020{%000A%0009%0009public%0020final%0020List<Event>%0020
+KEY 1900 INSERT 3384 SongArrangement.java events%0020=%0020new%0020ArrayList<>();%000A%000A%0009%0009publi
+KEY 1920 INSERT 3420 SongArrangement.java c%0020Writer%0020add(double%0020beat,%0020double%0020dur
+KEY 1940 INSERT 3456 SongArrangement.java ,%0020int%0020voice,%0020int%0020midi,%0020double%0020vel,%0020d
+KEY 1960 INSERT 3492 SongArrangement.java ouble%0020gate,%0020double%0020pan)%0020{%000A%0009%0009%0009events.
+KEY 1980 INSERT 3528 SongArrangement.java add(new%0020Event(beat,%0020dur,%0020voice,%0020midi
+KEY 2000 INSERT 3564 SongArrangement.java ,%0020vel,%0020gate,%0020pan));%000A%0009%0009%0009return%0020this;%000A
+KEY 2020 INSERT 3600 SongArrangement.java %0009%0009}%000A%000A%0009%0009/**%0020Adds%0020a%0020run%0020of%0020equal-lengt
+KEY 2040 INSERT 3636 SongArrangement.java h%0020notes;%0020{@code%0020midis}%0020may%0020contain%0020r
+KEY 2060 INSERT 3672 SongArrangement.java ests%0020encoded%0020as%0020-1.%0020*/%000A%0009%0009public%0020Writ
+KEY 2080 INSERT 3708 SongArrangement.java er%0020run(double%0020start,%0020double%0020step,%0020do
+KEY 2100 INSERT 3744 SongArrangement.java uble%0020dur,%0020int%0020voice,%0020int[]%0020midis,%0020do
+KEY 2120 INSERT 3780 SongArrangement.java uble%0020vel,%0020double%0020gate,%0020double%0020pan)%0020{
+KEY 2140 INSERT 3816 SongArrangement.java %000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020midis.length
+KEY 2160 INSERT 3852 SongArrangement.java ;%0020i++)%0020{%000A%0009%0009%0009%0009if%0020(midis[i]%0020>=%00200)%0020add(
+KEY 2180 INSERT 3888 SongArrangement.java start%0020+%0020i%0020*%0020step,%0020dur,%0020voice,%0020midis[
+KEY 2200 INSERT 3924 SongArrangement.java i],%0020vel,%0020gate,%0020pan);%000A%0009%0009%0009}%000A%0009%0009%0009return%0020
+KEY 2220 INSERT 3960 SongArrangement.java this;%000A%0009%0009}%000A%0009}%000A}%000A
+KEY 2250 DELETE 2805 SynthAudio.java %000A%0009%0009Preset(String%0020name,%0020String%0020group,%0020double%0020bpm,%0020String[]%0020chordNames,%0020int[][]%0020chords,%0020int[]%0020bassRoots,%000A%0009%0009%0009%0009boolean%0020arpeggio,%0020String[]%0020pattern,%0020double%0020swing,%0020double%0020warmth,%0020double%0020space)%0020{%000A%0009%0009%0009this.name%0020=%0020name;%000A%0009%0009%0009this.group%0020=%0020group;%000A%0009%0009%0009this.bpm%0020=%0020bpm;%000A%0009%0009%0009this.chordNames%0020=%0020chordNames;%000A%0009%0009%0009this.chords%0020=%0020chords;%000A%0009%0009%0009this.bassRoots%0020=%0020bassRoots;%000A%0009%0009%0009this.arpeggio%0020=%0020arpeggio;%000A%0009%0009%0009this.pattern%0020=%0020pattern;%000A%0009%0009%0009this.swing%0020=%0020swing;%000A%0009%0009%0009this.warmth%0020=%0020warmth;%000A%0009%0009%0009this.space%0020=%0020space;%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020static%0020final%0020Preset[]%0020PRESETS%0020=%0020{%000A%0009%0009%0009new%0020Preset("Midnight%0020Rhodes",%0020"Lo-Fi%0020Keys",%002082.0,%000A%0009%0009%0009%0009%0009new%0020String[]{"Fmaj7",%0020"Em7",%0020"Dm7",%0020"Cmaj7"},%000A%0009%0009%0009%0009%0009new%0020int[][]{{53,%002057,%002060,%002064},%0020{52,%002055,%002059,%002062},%0020{50,%002053,%002057,%002060},%0020{52,%002055,%002059,%002060}},%000A%0009%0009%0009%0009%0009new%0020int[]{41,%002040,%002038,%002036},%0020false,%000A%0009%0009%0009%0009%0009new%0020String[]{%000A%0009%0009%0009%0009%0009%0009%0009"x-----x---x-----",%000A%0009%0009%0009%0009%0009%0009%0009"----x-------x---",%000A%0009%0009%0009%0009%0009%0009%0009"--x---x-x-x---x-",%000A%0009%0009%0009%0009%0009%0009%0009"x-----x-x-------",%000A%0009%0009%0009%0009%0009%0009%0009"x-------x--x----"},%000A%0009%0009%0009%0009%00090.22,%00200.55,%00200.35),%000A%0009%0009%0009new%0020Preset("Rainy%0020Tape",%0020"Lo-Fi%0020Keys",%002076.0,%000A%0009%0009%0009%0009%0009new%0020String[]{"Dmaj9",%0020"Bm7",%0020"Gmaj7",%0020"A13"},%000A%0009%0009%0009%0009%0009new%0020int[][]{{54,%002057,%002061,%002064},%0020{54,%002057,%002059,%002062},%0020{54,%002055,%002059,%002062},%0020{55,%002057,%002061,%002064}},%000A%0009%0009%0009%0009%0009new%0020int[]{38,%002035,%002043,%002033},%0020false,%000A%0009%0009%0009%0009%0009new%0020String[]{%000A%0009%0009%0009%0009%0009%0009%0009"x-------x-x-----",%000A%0009%0009%0009%0009%0009%0009%0009"----x-------x--x",%000A%0009%0009%0009%0009%0009%0009%0009"x-x-x-xxx-x-x-x-",%000A%0009%0009%0009%0009%0009%0009%0009"x-------x----x--",%000A%0009%0009%0009%0009%0009%0009%0009"x-------x-------"},%000A%0009%0009%0009%0009%00090.30,%00200.70,%00200.45),%000A%0009%0009%0009new%0020Preset("Warm%0020Arpeggio",%0020"Arpeggios",%002090.0,%000A%0009%0009%0009%0009%0009new%0020String[]{"Am9",%0020"Fmaj7",%0020"Cmaj7",%0020"G6"},%000A%0009%0009%0009%0009%0009new%0020int[][]{{57,%002060,%002064,%002067,%002071},%0020{57,%002060,%002064,%002065},%0020{55,%002059,%002060,%002064},%0020{55,%002059,%002062,%002064}},%000A%0009%0009%0009%0009%0009new%0020int[]{33,%002041,%002036,%002043},%0020true,%000A%0009%0009%0009%0009%0009new%0020String[]{%000A%0009%0009%0009%0009%0009%0009%0009"x-------x-------",%000A%0009%0009%0009%0009%0009%0009%0009"----x-------x---",%000A%0009%0009%0009%0009%0009%0009%0009"--x---x---x---x-",%000A%0009%0009%0009%0009%0009%0009%0009"x-------x-------",%000A%0009%0009%0009%0009%0009%0009%0009"x-x-xxx-x-xxx-x-"},%000A%0009%0009%0009%0009%00090.12,%00200.45,%00200.40)%000A%0009};%000A%000A%0009//%0020------------------------------------------------------------------%0020engine%0020state%000A%0009private%0020final%0020Engine%0020engine%0020=%0020new%0020Engine();%000A%0009private%0020final%0020ConcurrentLinkedQueue<Runnable>%0020commands%0020=%0020new%0020ConcurrentLinkedQueue<>();%000A%0009private%0020volatile%0020boolean%0020playing%0020=%0020true;%000A%0009private%0020volatile%0020boolean%0020closed%0020=%0020false;%000A%0009private%0020volatile%0020int%0020currentStep%0020=%0020-1;%000A%0009private%0020volatile%0020int%0020currentBar%0020=%00200;%000A%0009private%0020volatile%0020int%0020presetIndex%0020=%00200;%000A%0009private%0020volatile%0020double%0020bpm%0020=%0020PRESETS[0].bpm;%000A%0009private%0020volatile%0020double%0020swing%0020=%0020PRESETS[0].swing;%000A%0009private%0020volatile%0020double%0020warmth%0020=%0020PRESETS[0].warmth;%000A%0009private%0020volatile%0020double%0020space%0020=%0020PRESETS[0].space;%000A%0009private%0020volatile%0020double%0020volume%0020=%00200.80;%000A%0009private%0020volatile%0020long%0020patternVersion%0020=%00200;%000A%0009private%0020final%0020boolean[][]%0020pattern%0020=%0020new%0020boolean[LANES][STEPS];%000A%000A%0009//%0020output%000A%0009private%0020volatile%0020boolean%0020audioLineActive%0020=%0020false;%000A%0009private%0020volatile%0020boolean%0020headless%0020=%0020false;%000A%0009private%0020volatile%0020String%0020selectedMixerName%0020=%0020"headless";%000A%0009private%0020volatile%0020String%0020lastError%0020=%0020"not%0020started";%000A%0009private%0020volatile%0020int%0020outputChannels%0020=%0020CHANNELS;%000A%0009private%0020volatile%0020int%0020outputRate%0020=%0020SAMPLE_RATE;%000A%0009private%0020volatile%0020int%0020outputGeneration%0020=%00200;%000A%0009private%0020volatile%0020int%0020preferredOutput%0020=%00200;%000A%0009private%0020final%0020double[]%0020pcm%0020=%0020new%0020double[FRAME_SAMPLES];%000A%0009private%0020final%0020Object%0020outputLock%0020=%0020new%0020Object();%000A%0009private%0020SourceDataLine%0020line;%000A%0009private%0020Process%0020pulseProcess;%000A%0009private%0020OutputStream%0020pulseOut;%000A%0009private%0020Thread%0020audioThread;%000A%000A%0009@FunctionalInterface%000A%0009public%0020interface%0020LineOpener%0020{%000A%0009%0009SourceDataLine%0020open()%0020throws%0020Exception;%000A%0009}%000A%000A%0009public%0020record%0020OpenResult(SourceDataLine%0020line,%0020int%0020index,%0020String%0020errors)%0020{}%000A%000A%0009public%0020SynthAudio()%0020{%000A%0009%0009selectPresetQuiet(0);%000A%0009%0009startAudioOutput();%000A%0009}%000A%000A%0009//%0020------------------------------------------------------------------%0020controls%000A%0009private%0020void%0020submit(Runnable%0020r)%0020{%000A%0009%0009if%0020(audioThread%0020!=%0020null%0020&&%0020audioThread.isAlive())%0020{%000A%0009%0009%0009commands.add(r);%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009synchronized%0020(engine)%0020{%000A%0009%0009%0009%0009r.run();%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020play()%0020{%0020playing%0020=%0020true;%0020}%000A%0009public%0020void%0020pause()%0020{%0020playing%0020=%0020false;%0020}%000A%0009public%0020void%0020stop()%0020{%000A%0009%0009playing%0020=%0020false;%000A%0009%0009submit(()%0020->%0020engine.rewind());%000A%0009}%000A%0009public%0020boolean%0020isPlaying()%0020{%0020return%0020playing;%0020}%000A%0009public%0020void%0020setPlaybackActive(boolean%0020active)%0020{%0020playing%0020=%0020active;%0020}%000A%000A%0009private%0020void%0020selectPresetQuiet(int%0020idx)%0020{%000A%0009%0009presetIndex%0020=%0020idx;%000A%0009%0009Preset%0020p%0020=%0020PRESETS[idx];%000A%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020{%000A%0009%0009%0009for%0020(int%0020st%0020=%00200;%0020st%0020<%0020STEPS;%0020st++)%0020pattern[l][st]%0020=%0020p.pattern[l].charAt(st)%0020==%0020'x';%000A%0009%0009}%000A%0009%0009engine.loadPreset(idx,%0020pattern);%000A%0009}%000A%000A%0009public%0020void%0020selectPreset(int%0020idx)%0020{%000A%0009%0009int%0020i%0020=%0020Math.floorMod(idx,%0020PRESETS.length);%000A%0009%0009presetIndex%0020=%0020i;%000A%0009%0009Preset%0020p%0020=%0020PRESETS[i];%000A%0009%0009bpm%0020=%0020p.bpm;%000A%0009%0009swing%0020=%0020p.swing;%000A%0009%0009warmth%0020=%0020p.warmth;%000A%0009%0009space%0020=%0020p.space;%000A%0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020{%000A%0009%0009%0009%0009for%0020(int%0020s%0020=%00200;%0020s%0020<%0020STEPS;%0020s++)%0020pattern[l][s]%0020=%0020p.pattern[l].charAt(s)%0020==%0020'x';%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009patternVersion++;%000A%0009%0009submit(()%0020->%0020engine.loadPreset(i,%0020copyPattern()));%000A%0009}%000A%000A%0009public%0020int%0020presetIndex()%0020{%0020return%0020presetIndex;%0020}%000A%0009public%0020Preset%0020preset()%0020{%0020return%0020PRESETS[presetIndex];%0020}%000A%000A%0009private%0020boolean[][]%0020copyPattern()%0020{%000A%0009%0009boolean[][]%0020c%0020=%0020new%0020boolean[LANES][STEPS];%000A%0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020System.arraycopy(pattern[l],%00200,%0020c[l],%00200,%0020STEPS);%000A%0009%0009}%000A%0009%0009return%0020c;%000A%0009}%000A%000A%0009public%0020boolean%0020stepOn(int%0020lane,%0020int%0020step)%0020{%000A%0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009return%0020pattern[lane][step];%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020toggleStep(int%0020lane,%0020int%0020step)%0020{%000A%0009%0009boolean%0020on;%000A%0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009on%0020=%0020!pattern[lane][step];%000A%0009%0009%0009pattern[lane][step]%0020=%0020on;%000A%0009%0009}%000A%0009%0009patternVersion++;%000A%0009%0009submit(()%0020->%0020engine.pattern[lane][step]%0020=%0020on);%000A%0009}%000A%000A%0009public%0020void%0020clearPattern()%0020{%000A%0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020java.util.Arrays.fill(pattern[l],%0020false);%000A%0009%0009}%000A%0009%0009patternVersion++;%000A%0009%0009submit(()%0020->%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020java.util.Arrays.fill(engine.pattern[l],%0020false);%000A%0009%0009});%000A%0009}%000A%000A%0009public%0020void%0020resetPattern()%0020{%000A%0009%0009Preset%0020p%0020=%0020PRESETS[presetIndex];%000A%0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020{%000A%0009%0009%0009%0009for%0020(int%0020s%0020=%00200;%0020s%0020<%0020STEPS;%0020s++)%0020pattern[l][s]%0020=%0020p.pattern[l].charAt(s)%0020==%0020'x';%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009patternVersion++;%000A%0009%0009boolean[][]%0020c%0020=%0020copyPattern();%000A%0009%0009submit(()%0020->%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020System.arraycopy(c[l],%00200,%0020engine.pattern[l],%00200,%0020STEPS);%000A%0009%0009});%000A%0009}%000A%000A%0009public%0020long%0020patternVersion()%0020{%0020return%0020patternVersion;%0020}%000A%000A%0009public%0020void%0020setBpm(double%0020v)%0020{%0020bpm%0020=%0020clamp(v,%002050.0,%0020160.0);%0020double%0020b%0020=%0020bpm;%0020submit(()%0020->%0020engine.bpm%0020=%0020b);%0020}%000A%0009public%0020double%0020bpm()%0020{%0020return%0020bpm;%0020}%000A%0009public%0020void%0020setSwing(double%0020v)%0020{%0020swing%0020=%0020clamp(v,%00200.0,%00201.0);%0020double%0020s%0020=%0020swing;%0020submit(()%0020->%0020engine.swing%0020=%0020s);%0020}%000A%0009public%0020double%0020swing()%0020{%0020return%0020swing;%0020}%000A%0009public%0020void%0020setWarmth(double%0020v)%0020{%0020warmth%0020=%0020clamp(v,%00200.0,%00201.0);%0020double%0020x%0020=%0020warmth;%0020submit(()%0020->%0020engine.warmth%0020=%0020x);%0020}%000A%0009public%0020double%0020warmth()%0020{%0020return%0020warmth;%0020}%000A%0009public%0020void%0020setSpace(double%0020v)%0020{%0020space%0020=%0020clamp(v,%00200.0,%00201.0);%0020double%0020x%0020=%0020space;%0020submit(()%0020->%0020engine.space%0020=%0020x);%0020}%000A%0009public%0020double%0020space()%0020{%0020return%0020space;%0020}%000A%0009public%0020void%0020setVolume(double%0020v)%0020{%0020volume%0020=%0020clamp(v,%00200.0,%00201.0);%0020}%000A%0009public%0020double%0020volume()%0020{%0020return%0020volume;%0020}%000A%000A%0009/**%0020Plays%0020a%0020chord%0020pad%0020live%0020(0..3%0020=%0020progression%0020chords,%00204..7%0020=%0020the%0020same%0020chords%0020one%0020octave%0020up%0020as%0020single%0020tones).%0020*/%000A%0009public%0020void%0020triggerPad(int%0020pad)%0020{%000A%0009%0009int%0020p%0020=%0020Math.floorMod(pad,%00208);%000A%0009%0009submit(()%0020->%0020engine.playPad(p));%000A%0009}%000A%000A%0009public%0020int%0020currentStep()%0020{%0020return%0020playing%0020?%0020currentStep%0020:%0020currentStep;%0020}%000A%0009public%0020int%0020currentBar()%0020{%0020return%0020currentBar;%0020}%000A%000A%0009public%0020double[]%0020pcmFrame()%0020{%0020return%0020pcm;%0020}%000A%000A%0009private%0020static%0020double%0020clamp(double%0020v,%0020double%0020lo,%0020double%0020hi)%0020{%0020return%0020Math.max(lo,%0020Math.min(hi,%0020v));%0020}%000A%000A%0009/**%0020Renders%0020{@code%0020seconds}%0020of%0020audio%0020offline%0020(interleaved%0020stereo%0020floats)%0020without%0020touching%0020any%0020audio%0020device.%0020*/%000A%0009public%0020float[]%0020renderOffline(double%0020seconds)%0020{%000A%0009%0009int%0020frames%0020=%0020(int)%0020Math.round(seconds%0020*%0020SAMPLE_RATE);%000A%0009%0009float[]%0020out%0020=%0020new%0020float[frames%0020*%00202];%000A%0009%0009synchronized%0020(engine)%0020{%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020frames;%0020i++)%0020{%000A%0009%0009%0009%0009engine.renderSample(true,%0020volume);%000A%0009%0009%0009%0009out[i%0020*%00202]%0020=%0020(float)%0020engine.outL;%000A%0009%0009%0009%0009out[i%0020*%00202%0020+%00201]%0020=%0020(float)%0020engine.outR;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020out;%000A%0009}%000A%000A%0009//%0020------------------------------------------------------------------%0020synthesis%0020engine%000A%0009static%0020double%0020midiHz(double%0020m)%0020{%000A%0009%0009return%0020440.0%0020*%0020Math.pow(2.0,%0020(m%0020-%002069.0)%0020/%002012.0);%000A%0009}%000A%000A%0009static%0020final%0020class%0020Engine%0020{%000A%0009%0009final%0020boolean[][]%0020pattern%0020=%0020new%0020boolean[LANES][STEPS];%000A%0009%0009int%0020preset%0020=%00200;%000A%0009%0009double%0020bpm%0020=%0020PRESETS[0].bpm;%000A%0009%0009double%0020swing%0020=%0020PRESETS[0].swing;%000A%0009%0009double%0020warmth%0020=%0020PRESETS[0].warmth;%000A%0009%0009double%0020space%0020=%0020PRESETS[0].space;%000A%000A%0009%0009long%0020sampleClock%0020=%00200;%000A%0009%0009int%0020nextStep%0020=%00200;%000A%0009%0009long%0020nextStepSample%0020=%00200;%000A%0009%0009int%0020bar%0020=%00200;%000A%0009%0009int%0020step%0020=%0020-1;%000A%0009%0009final%0020List<Pending>%0020pending%0020=%0020new%0020ArrayList<>();%000A%000A%0009%0009final%0020Rhodes[]%0020keys%0020=%0020new%0020Rhodes[16];%000A%0009%0009final%0020Bass%0020bass%0020=%0020new%0020Bass();%000A%0009%0009final%0020Kick%0020kick%0020=%0020new%0020Kick();%000A%0009%0009final%0020Snare%0020snare%0020=%0020new%0020Snare();%000A%0009%0009final%0020Shaker%0020shaker%0020=%0020new%0020Shaker();%000A%0009%0009final%0020Random%0020rng%0020=%0020new%0020Random(20261225L);%000A%000A%0009%0009//%0020master%0020chain%000A%0009%0009final%0020double[]%0020chorusBufL%0020=%0020new%0020double[2048];%000A%0009%0009final%0020double[]%0020chorusBufR%0020=%0020new%0020double[2048];%000A%0009%0009int%0020chorusPos%0020=%00200;%000A%0009%0009double%0020chorusPhase%0020=%00200;%000A%0009%0009final%0020double[]%0020delayL%0020=%0020new%0020double[SAMPLE_RATE%0020*%00202];%000A%0009%0009final%0020double[]%0020delayR%0020=%0020new%0020double[SAMPLE_RATE%0020*%00202];%000A%0009%0009int%0020delayPos%0020=%00200;%000A%0009%0009double%0020dlyLpL%0020=%00200,%0020dlyLpR%0020=%00200;%000A%0009%0009double%0020warmL1%0020=%00200,%0020warmL2%0020=%00200,%0020warmR1%0020=%00200,%0020warmR2%0020=%00200;%000A%0009%0009double%0020dcInL%0020=%00200,%0020dcOutL%0020=%00200,%0020dcInR%0020=%00200,%0020dcOutR%0020=%00200;%000A%0009%0009double%0020postL%0020=%00200,%0020postR%0020=%00200;%000A%0009%0009double%0020gate%0020=%00200.0;%000A%0009%0009double%0020masterFade%0020=%00200.0;%000A%0009%0009double%0020outL%0020=%00200,%0020outR%0020=%00200;%000A%000A%0009%0009Engine()%0020{%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020keys.length;%0020i++)%0020keys[i]%0020=%0020new%0020Rhodes();%000A%0009%0009}%000A%000A%0009%0009void%0020loadPreset(int%0020idx,%0020boolean[][]%0020pat)%0020{%000A%0009%0009%0009preset%0020=%0020idx;%000A%0009%0009%0009Preset%0020p%0020=%0020PRESETS[idx];%000A%0009%0009%0009bpm%0020=%0020p.bpm;%000A%0009%0009%0009swing%0020=%0020p.swing;%000A%0009%0009%0009warmth%0020=%0020p.warmth;%000A%0009%0009%0009space%0020=%0020p.space;%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020System.arraycopy(pat[l],%00200,%0020pattern[l],%00200,%0020STEPS);%000A%0009%0009%0009releaseAllKeys(0.25);%000A%0009%0009%0009bass.release(0.08);%000A%0009%0009}%000A%000A%0009%0009void%0020rewind()%0020{%000A%0009%0009%0009nextStep%0020=%00200;%000A%0009%0009%0009nextStepSample%0020=%0020sampleClock;%000A%0009%0009%0009bar%0020=%00200;%000A%0009%0009%0009step%0020=%0020-1;%000A%0009%0009%0009pending.clear();%000A%0009%0009%0009releaseAllKeys(0.12);%000A%0009%0009%0009bass.release(0.06);%000A%0009%0009}%000A%000A%0009%0009void%0020releaseAllKeys(double%0020tau)%0020{%000A%0009%0009%0009for%0020(Rhodes%0020k%0020:%0020keys)%0020if%0020(k.active)%0020k.release(tau);%000A%0009%0009}%000A%000A%0009%0009double%0020stepLen()%0020{%000A%0009%0009%0009return%0020SAMPLE_RATE%0020*%002060.0%0020/%0020bpm%0020/%00204.0;%000A%0009%0009}%000A%000A%0009%0009void%0020scheduleStep(int%0020s,%0020long%0020at)%0020{%000A%0009%0009%0009Preset%0020p%0020=%0020PRESETS[preset];%000A%0009%0009%0009int%0020chordIdx%0020=%0020bar%0020%0025%0020p.chords.length;%000A%0009%0009%0009double%0020human%0020=%00201.0;%000A%0009%0009%0009if%0020(pattern[LANE_KICK][s])%0020kick.trigger(0.95);%000A%0009%0009%0009if%0020(pattern[LANE_SNARE][s])%0020snare.trigger(0.8);%000A%0009%0009%0009if%0020(pattern[LANE_HAT][s])%0020shaker.trigger((s%0020%0025%00204%0020==%00202%0020?%00200.9%0020:%00200.6)%0020*%0020human);%000A%0009%0009%0009if%0020(pattern[LANE_BASS][s])%0020{%000A%0009%0009%0009%0009int%0020root%0020=%0020p.bassRoots[chordIdx];%000A%0009%0009%0009%0009//%0020A%0020fifth%0020on%0020later%0020bass%0020hits%0020adds%0020a%0020little%0020movement.%000A%0009%0009%0009%0009if%0020(s%0020>=%00208%0020&&%0020(s%0020%0025%00203%0020==%00200))%0020root%0020+=%00207;%000A%0009%0009%0009%0009bass.note(midiHz(root),%00200.9,%0020stepLen()%0020*%00203.2%0020/%0020SAMPLE_RATE);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(pattern[LANE_CHORD][s])%0020{%000A%0009%0009%0009%0009int[]%0020chord%0020=%0020p.chords[chordIdx];%000A%0009%0009%0009%0009if%0020(p.arpeggio)%0020{%000A%0009%0009%0009%0009%0009int%0020n%0020=%0020chord[(s%0020/%00201)%0020%0025%0020chord.length];%000A%0009%0009%0009%0009%0009int%0020order%0020=%0020countChordStepsBefore(s);%000A%0009%0009%0009%0009%0009n%0020=%0020chord[order%0020%0025%0020chord.length];%000A%0009%0009%0009%0009%0009noteOn(n,%00200.62,%00201.1,%0020-0.2%0020+%00200.4%0020*%0020((order%0020%0025%00203)%0020/%00202.0));%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009releaseAllKeys(0.35);%000A%0009%0009%0009%0009%0009double%0020hold%0020=%002060.0%0020/%0020bpm%0020*%00203.4;%000A%0009%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020chord.length;%0020i++)%0020{%000A%0009%0009%0009%0009%0009%0009double%0020pan%0020=%0020-0.35%0020+%00200.7%0020*%0020i%0020/%0020Math.max(1,%0020chord.length%0020-%00201);%000A%0009%0009%0009%0009%0009%0009//%0020Roll%0020the%0020chord%0020slightly%0020(strum)%0020for%0020a%0020human%0020feel.%000A%0009%0009%0009%0009%0009%0009pending.add(new%0020Pending(sampleClockSafe(at)%0020+%0020(long)%0020(i%0020*%00200.011%0020*%0020SAMPLE_RATE),%0020chord[i],%00200.55%0020-%00200.03%0020*%0020i,%0020hold,%0020pan));%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009step%0020=%0020s;%000A%0009%0009}%000A%000A%0009%0009long%0020sampleClockSafe(long%0020at)%0020{%0020return%0020Math.max(at,%0020sampleClock);%0020}%000A%000A%0009%0009int%0020countChordStepsBefore(int%0020s)%0020{%000A%0009%0009%0009int%0020c%0020=%00200;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020s;%0020i++)%0020if%0020(pattern[LANE_CHORD][i])%0020c++;%000A%0009%0009%0009return%0020c;%000A%0009%0009}%000A%000A%0009%0009void%0020playPad(int%0020pad)%0020{%000A%0009%0009%0009Preset%0020p%0020=%0020PRESETS[preset];%000A%0009%0009%0009int[]%0020chord%0020=%0020p.chords[pad%0020%0025%00204];%000A%0009%0009%0009if%0020(pad%0020<%00204)%0020{%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020chord.length;%0020i++)%0020{%000A%0009%0009%0009%0009%0009double%0020pan%0020=%0020-0.35%0020+%00200.7%0020*%0020i%0020/%0020Math.max(1,%0020chord.length%0020-%00201);%000A%0009%0009%0009%0009%0009noteOn(chord[i],%00200.6,%00201.6,%0020pan);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009noteOn(chord[chord.length%0020-%00201]%0020+%002012,%00200.6,%00201.2,%00200.1);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009void%0020noteOn(int%0020midi,%0020double%0020vel,%0020double%0020holdSec,%0020double%0020pan)%0020{%000A%0009%0009%0009Rhodes%0020best%0020=%0020null;%000A%0009%0009%0009for%0020(Rhodes%0020k%0020:%0020keys)%0020{%000A%0009%0009%0009%0009if%0020(!k.active)%0020{%0020best%0020=%0020k;%0020break;%0020}%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(best%0020==%0020null)%0020{%000A%0009%0009%0009%0009double%0020quietest%0020=%0020Double.MAX_VALUE;%000A%0009%0009%0009%0009for%0020(Rhodes%0020k%0020:%0020keys)%0020{%000A%0009%0009%0009%0009%0009double%0020lvl%0020=%0020k.vel%0020*%0020k.rel%0020*%0020k.stealGain%0020*%0020(k.releasing%0020?%00200.5%0020:%00201.0);%000A%0009%0009%0009%0009%0009if%0020(lvl%0020<%0020quietest)%0020{%0020quietest%0020=%0020lvl;%0020best%0020=%0020k;%0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009best.steal();%000A%0009%0009%0009}%000A%0009%0009%0009best.start(midiHz(midi),%0020vel,%0020holdSec,%0020pan,%0020rng);%000A%0009%0009}%000A%000A%0009%0009void%0020renderSample(boolean%0020active,%0020double%0020vol)%0020{%000A%0009%0009%0009//%0020Transport%000A%0009%0009%0009
+KEY 2270 INSERT 2805 SynthAudio.java %0009%0009/**%0020Multi-bar%0020song%0020arrangement,%0020or
+KEY 2290 INSERT 2841 SynthAudio.java %0020{@code%0020null}%0020for%0020a%002016-step%0020groove%0020p
+KEY 2310 INSERT 2877 SynthAudio.java reset.%0020*/%000A%0009%0009public%0020final%0020SongArrange
+KEY 2330 INSERT 2913 SynthAudio.java ment.Song%0020song;%000A%000A%0009%0009Preset(String%0020nam
+KEY 2350 INSERT 2949 SynthAudio.java e,%0020String%0020group,%0020double%0020bpm,%0020String[
+KEY 2370 INSERT 2985 SynthAudio.java ]%0020chordNames,%0020int[][]%0020chords,%0020int[]%0020
+KEY 2390 INSERT 3021 SynthAudio.java bassRoots,%000A%0009%0009%0009%0009boolean%0020arpeggio,%0020Str
+KEY 2410 INSERT 3057 SynthAudio.java ing[]%0020pattern,%0020double%0020swing,%0020double%0020
+KEY 2430 INSERT 3093 SynthAudio.java warmth,%0020double%0020space)%0020{%000A%0009%0009%0009this(name
+KEY 2450 INSERT 3129 SynthAudio.java ,%0020group,%0020bpm,%0020chordNames,%0020chords,%0020ba
+KEY 2470 INSERT 3165 SynthAudio.java ssRoots,%0020arpeggio,%0020pattern,%0020swing,%0020w
+KEY 2490 INSERT 3201 SynthAudio.java armth,%0020space,%0020null);%000A%0009%0009}%000A%000A%0009%0009Preset(S
+KEY 2510 INSERT 3237 SynthAudio.java tring%0020name,%0020String%0020group,%0020double%0020bpm
+KEY 2530 INSERT 3273 SynthAudio.java ,%0020String[]%0020chordNames,%0020int[][]%0020chord
+KEY 2550 INSERT 3309 SynthAudio.java s,%0020int[]%0020bassRoots,%000A%0009%0009%0009%0009boolean%0020arpe
+KEY 2570 INSERT 3345 SynthAudio.java ggio,%0020String[]%0020pattern,%0020double%0020swing
+KEY 2590 INSERT 3381 SynthAudio.java ,%0020double%0020warmth,%0020double%0020space,%0020SongA
+KEY 2610 INSERT 3417 SynthAudio.java rrangement.Song%0020song)%0020{%000A%0009%0009%0009this.song
+KEY 2630 INSERT 3453 SynthAudio.java %0020=%0020song;%000A%0009%0009%0009this.name%0020=%0020name;%000A%0009%0009%0009thi
+KEY 2650 INSERT 3489 SynthAudio.java s.group%0020=%0020group;%000A%0009%0009%0009this.bpm%0020=%0020bpm;%000A
+KEY 2670 INSERT 3525 SynthAudio.java %0009%0009%0009this.chordNames%0020=%0020chordNames;%000A%0009%0009%0009
+KEY 2690 INSERT 3561 SynthAudio.java this.chords%0020=%0020chords;%000A%0009%0009%0009this.bassRo
+KEY 2710 INSERT 3597 SynthAudio.java ots%0020=%0020bassRoots;%000A%0009%0009%0009this.arpeggio%0020=%0020
+KEY 2730 INSERT 3633 SynthAudio.java arpeggio;%000A%0009%0009%0009this.pattern%0020=%0020pattern;
+KEY 2750 INSERT 3669 SynthAudio.java %000A%0009%0009%0009this.swing%0020=%0020swing;%000A%0009%0009%0009this.warm
+KEY 2770 INSERT 3705 SynthAudio.java th%0020=%0020warmth;%000A%0009%0009%0009this.space%0020=%0020space;%000A
+KEY 2790 INSERT 3741 SynthAudio.java %0009%0009}%000A%0009}%000A%000A%0009public%0020static%0020final%0020Preset[
+KEY 2810 INSERT 3777 SynthAudio.java ]%0020PRESETS%0020=%0020{%000A%0009%0009%0009new%0020Preset("Midnigh
+KEY 2830 INSERT 3813 SynthAudio.java t%0020Rhodes",%0020"Lo-Fi%0020Keys",%002082.0,%000A%0009%0009%0009%0009%0009
+KEY 2850 INSERT 3849 SynthAudio.java new%0020String[]{"Fmaj7",%0020"Em7",%0020"Dm7",%0020
+KEY 2870 INSERT 3885 SynthAudio.java "Cmaj7"},%000A%0009%0009%0009%0009%0009new%0020int[][]{{53,%002057,%0020
+KEY 2890 INSERT 3921 SynthAudio.java 60,%002064},%0020{52,%002055,%002059,%002062},%0020{50,%002053,%0020
+KEY 2910 INSERT 3957 SynthAudio.java 57,%002060},%0020{52,%002055,%002059,%002060}},%000A%0009%0009%0009%0009%0009new
+KEY 2930 INSERT 3993 SynthAudio.java %0020int[]{41,%002040,%002038,%002036},%0020false,%000A%0009%0009%0009%0009%0009
+KEY 2950 INSERT 4029 SynthAudio.java new%0020String[]{%000A%0009%0009%0009%0009%0009%0009%0009"x-----x---x---
+KEY 2970 INSERT 4065 SynthAudio.java --",%000A%0009%0009%0009%0009%0009%0009%0009"----x-------x---",%000A%0009%0009%0009%0009
+KEY 2990 INSERT 4101 SynthAudio.java %0009%0009%0009"--x---x-x-x---x-",%000A%0009%0009%0009%0009%0009%0009%0009"x----
+KEY 3010 INSERT 4137 SynthAudio.java -x-x-------",%000A%0009%0009%0009%0009%0009%0009%0009"x-------x--x--
+KEY 3030 INSERT 4173 SynthAudio.java --"},%000A%0009%0009%0009%0009%00090.22,%00200.55,%00200.35),%000A%0009%0009%0009new
+KEY 3050 INSERT 4209 SynthAudio.java %0020Preset("Rainy%0020Tape",%0020"Lo-Fi%0020Keys",%0020
+KEY 3070 INSERT 4245 SynthAudio.java 76.0,%000A%0009%0009%0009%0009%0009new%0020String[]{"Dmaj9",%0020"Bm
+KEY 3090 INSERT 4281 SynthAudio.java 7",%0020"Gmaj7",%0020"A13"},%000A%0009%0009%0009%0009%0009new%0020int[][
+KEY 3110 INSERT 4317 SynthAudio.java ]{{54,%002057,%002061,%002064},%0020{54,%002057,%002059,%002062}
+KEY 3130 INSERT 4353 SynthAudio.java ,%0020{54,%002055,%002059,%002062},%0020{55,%002057,%002061,%002064}
+KEY 3150 INSERT 4389 SynthAudio.java },%000A%0009%0009%0009%0009%0009new%0020int[]{38,%002035,%002043,%002033},%0020f
+KEY 3170 INSERT 4425 SynthAudio.java alse,%000A%0009%0009%0009%0009%0009new%0020String[]{%000A%0009%0009%0009%0009%0009%0009%0009"x--
+KEY 3190 INSERT 4461 SynthAudio.java -----x-x-----",%000A%0009%0009%0009%0009%0009%0009%0009"----x-------
+KEY 3210 INSERT 4497 SynthAudio.java x--x",%000A%0009%0009%0009%0009%0009%0009%0009"x-x-x-xxx-x-x-x-",%000A%0009%0009
+KEY 3230 INSERT 4533 SynthAudio.java %0009%0009%0009%0009%0009"x-------x----x--",%000A%0009%0009%0009%0009%0009%0009%0009"x--
+KEY 3250 INSERT 4569 SynthAudio.java -----x-------"},%000A%0009%0009%0009%0009%00090.30,%00200.70,%00200.
+KEY 3270 INSERT 4605 SynthAudio.java 45),%000A%0009%0009%0009new%0020Preset("Warm%0020Arpeggio",%0020
+KEY 3290 INSERT 4641 SynthAudio.java "Arpeggios",%002090.0,%000A%0009%0009%0009%0009%0009new%0020String[]
+KEY 3310 INSERT 4677 SynthAudio.java {"Am9",%0020"Fmaj7",%0020"Cmaj7",%0020"G6"},%000A%0009%0009%0009
+KEY 3330 INSERT 4713 SynthAudio.java %0009%0009new%0020int[][]{{57,%002060,%002064,%002067,%002071},%0020
+KEY 3350 INSERT 4749 SynthAudio.java {57,%002060,%002064,%002065},%0020{55,%002059,%002060,%002064},%0020
+KEY 3370 INSERT 4785 SynthAudio.java {55,%002059,%002062,%002064}},%000A%0009%0009%0009%0009%0009new%0020int[]{33
+KEY 3390 INSERT 4821 SynthAudio.java ,%002041,%002036,%002043},%0020true,%000A%0009%0009%0009%0009%0009new%0020String
+KEY 3410 INSERT 4857 SynthAudio.java []{%000A%0009%0009%0009%0009%0009%0009%0009"x-------x-------",%000A%0009%0009%0009%0009%0009
+KEY 3430 INSERT 4893 SynthAudio.java %0009%0009"----x-------x---",%000A%0009%0009%0009%0009%0009%0009%0009"--x---
+KEY 3450 INSERT 4929 SynthAudio.java x---x---x-",%000A%0009%0009%0009%0009%0009%0009%0009"x-------x------
+KEY 3470 INSERT 4965 SynthAudio.java -",%000A%0009%0009%0009%0009%0009%0009%0009"x-x-xxx-x-xxx-x-"},%000A%0009%0009%0009%0009
+KEY 3490 INSERT 5001 SynthAudio.java %00090.12,%00200.45,%00200.40)%000A%0009};%000A%000A%0009//%0020--------
+KEY 3510 INSERT 5037 SynthAudio.java ------------------------------------
+KEY 3530 INSERT 5073 SynthAudio.java ----------------------%0020engine%0020state%000A
+KEY 3550 INSERT 5109 SynthAudio.java %0009private%0020final%0020Engine%0020engine%0020=%0020new%0020E
+KEY 3570 INSERT 5145 SynthAudio.java ngine();%000A%0009private%0020final%0020ConcurrentLi
+KEY 3590 INSERT 5181 SynthAudio.java nkedQueue<Runnable>%0020commands%0020=%0020new%0020C
+KEY 3610 INSERT 5217 SynthAudio.java oncurrentLinkedQueue<>();%000A%0009private%0020v
+KEY 3630 INSERT 5253 SynthAudio.java olatile%0020boolean%0020playing%0020=%0020true;%000A%0009pri
+KEY 3650 INSERT 5289 SynthAudio.java vate%0020volatile%0020boolean%0020closed%0020=%0020false
+KEY 3670 INSERT 5325 SynthAudio.java ;%000A%0009private%0020volatile%0020int%0020currentStep%0020
+KEY 3690 INSERT 5361 SynthAudio.java =%0020-1;%000A%0009private%0020volatile%0020int%0020currentB
+KEY 3710 INSERT 5397 SynthAudio.java ar%0020=%00200;%000A%0009private%0020volatile%0020int%0020preset
+KEY 3730 INSERT 5433 SynthAudio.java Index%0020=%00200;%000A%0009private%0020volatile%0020double%0020
+KEY 3750 INSERT 5469 SynthAudio.java bpm%0020=%0020PRESETS[0].bpm;%000A%0009private%0020volat
+KEY 3770 INSERT 5505 SynthAudio.java ile%0020double%0020swing%0020=%0020PRESETS[0].swing;
+KEY 3790 INSERT 5541 SynthAudio.java %000A%0009private%0020volatile%0020double%0020warmth%0020=%0020P
+KEY 3810 INSERT 5577 SynthAudio.java RESETS[0].warmth;%000A%0009private%0020volatile%0020
+KEY 3830 INSERT 5613 SynthAudio.java double%0020space%0020=%0020PRESETS[0].space;%000A%0009pr
+KEY 3850 INSERT 5649 SynthAudio.java ivate%0020volatile%0020double%0020volume%0020=%00200.80;
+KEY 3870 INSERT 5685 SynthAudio.java %000A%0009private%0020volatile%0020long%0020patternVersi
+KEY 3890 INSERT 5721 SynthAudio.java on%0020=%00200;%000A%0009private%0020final%0020boolean[]%0020voi
+KEY 3910 INSERT 5757 SynthAudio.java ceEnabled%0020=%0020{true,%0020true,%0020true,%0020true,
+KEY 3930 INSERT 5793 SynthAudio.java %0020true,%0020true};%000A%0009private%0020final%0020boolean
+KEY 3950 INSERT 5829 SynthAudio.java [][]%0020pattern%0020=%0020new%0020boolean[LANES][ST
+KEY 3970 INSERT 5865 SynthAudio.java EPS];%000A%000A%0009//%0020output%000A%0009private%0020volatile%0020
+KEY 3990 INSERT 5901 SynthAudio.java boolean%0020audioLineActive%0020=%0020false;%000A%0009pr
+KEY 4010 INSERT 5937 SynthAudio.java ivate%0020volatile%0020boolean%0020headless%0020=%0020fa
+KEY 4030 INSERT 5973 SynthAudio.java lse;%000A%0009private%0020volatile%0020String%0020select
+KEY 4050 INSERT 6009 SynthAudio.java edMixerName%0020=%0020"headless";%000A%0009private%0020v
+KEY 4070 INSERT 6045 SynthAudio.java olatile%0020String%0020lastError%0020=%0020"not%0020star
+KEY 4090 INSERT 6081 SynthAudio.java ted";%000A%0009private%0020volatile%0020int%0020outputCh
+KEY 4110 INSERT 6117 SynthAudio.java annels%0020=%0020CHANNELS;%000A%0009private%0020volatile
+KEY 4130 INSERT 6153 SynthAudio.java %0020int%0020outputRate%0020=%0020SAMPLE_RATE;%000A%0009priv
+KEY 4150 INSERT 6189 SynthAudio.java ate%0020volatile%0020int%0020outputGeneration%0020=%0020
+KEY 4170 INSERT 6225 SynthAudio.java 0;%000A%0009private%0020volatile%0020int%0020preferredOu
+KEY 4190 INSERT 6261 SynthAudio.java tput%0020=%00200;%000A%0009private%0020final%0020double[]%0020pc
+KEY 4210 INSERT 6297 SynthAudio.java m%0020=%0020new%0020double[FRAME_SAMPLES];%000A%0009priv
+KEY 4230 INSERT 6333 SynthAudio.java ate%0020final%0020Object%0020outputLock%0020=%0020new%0020Ob
+KEY 4250 INSERT 6369 SynthAudio.java ject();%000A%0009private%0020SourceDataLine%0020line
+KEY 4270 INSERT 6405 SynthAudio.java ;%000A%0009private%0020Process%0020pulseProcess;%000A%0009pr
+KEY 4290 INSERT 6441 SynthAudio.java ivate%0020OutputStream%0020pulseOut;%000A%0009privat
+KEY 4310 INSERT 6477 SynthAudio.java e%0020Thread%0020audioThread;%000A%000A%0009@FunctionalI
+KEY 4330 INSERT 6513 SynthAudio.java nterface%000A%0009public%0020interface%0020LineOpene
+KEY 4350 INSERT 6549 SynthAudio.java r%0020{%000A%0009%0009SourceDataLine%0020open()%0020throws%0020E
+KEY 4370 INSERT 6585 SynthAudio.java xception;%000A%0009}%000A%000A%0009public%0020record%0020OpenRes
+KEY 4390 INSERT 6621 SynthAudio.java ult(SourceDataLine%0020line,%0020int%0020index,%0020
+KEY 4410 INSERT 6657 SynthAudio.java String%0020errors)%0020{}%000A%000A%0009public%0020SynthAudi
+KEY 4430 INSERT 6693 SynthAudio.java o()%0020{%000A%0009%0009selectPresetQuiet(0);%000A%0009%0009star
+KEY 4450 INSERT 6729 SynthAudio.java tAudioOutput();%000A%0009}%000A%000A%0009//%0020------------
+KEY 4470 INSERT 6765 SynthAudio.java ------------------------------------
+KEY 4490 INSERT 6801 SynthAudio.java ------------------%0020controls%000A%0009private
+KEY 4510 INSERT 6837 SynthAudio.java %0020void%0020submit(Runnable%0020r)%0020{%000A%0009%0009if%0020(aud
+KEY 4530 INSERT 6873 SynthAudio.java ioThread%0020!=%0020null%0020&&%0020audioThread.isAl
+KEY 4550 INSERT 6909 SynthAudio.java ive())%0020{%000A%0009%0009%0009commands.add(r);%000A%0009%0009}%0020els
+KEY 4570 INSERT 6945 SynthAudio.java e%0020{%000A%0009%0009%0009synchronized%0020(engine)%0020{%000A%0009%0009%0009%0009r
+KEY 4590 INSERT 6981 SynthAudio.java .run();%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020pl
+KEY 4610 INSERT 7017 SynthAudio.java ay()%0020{%0020playing%0020=%0020true;%0020}%000A%0009public%0020voi
+KEY 4630 INSERT 7053 SynthAudio.java d%0020pause()%0020{%0020playing%0020=%0020false;%0020}%000A%0009publ
+KEY 4650 INSERT 7089 SynthAudio.java ic%0020void%0020stop()%0020{%000A%0009%0009playing%0020=%0020false;%000A
+KEY 4670 INSERT 7125 SynthAudio.java %0009%0009submit(()%0020->%0020engine.rewind());%000A%0009}%000A
+KEY 4690 INSERT 7161 SynthAudio.java %0009public%0020boolean%0020isPlaying()%0020{%0020return
+KEY 4710 INSERT 7197 SynthAudio.java %0020playing;%0020}%000A%0009public%0020void%0020setPlayback
+KEY 4730 INSERT 7233 SynthAudio.java Active(boolean%0020active)%0020{%0020playing%0020=%0020a
+KEY 4750 INSERT 7269 SynthAudio.java ctive;%0020}%000A%000A%0009private%0020void%0020selectPreset
+KEY 4770 INSERT 7305 SynthAudio.java Quiet(int%0020idx)%0020{%000A%0009%0009presetIndex%0020=%0020idx
+KEY 4790 INSERT 7341 SynthAudio.java ;%000A%0009%0009Preset%0020p%0020=%0020PRESETS[idx];%000A%0009%0009for%0020(
+KEY 4810 INSERT 7377 SynthAudio.java int%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020{%000A%0009%0009%0009for%0020
+KEY 4830 INSERT 7413 SynthAudio.java (int%0020st%0020=%00200;%0020st%0020<%0020STEPS;%0020st++)%0020patte
+KEY 4850 INSERT 7449 SynthAudio.java rn[l][st]%0020=%0020p.pattern[l].charAt(st)%0020
+KEY 4870 INSERT 7485 SynthAudio.java ==%0020'x';%000A%0009%0009}%000A%0009%0009engine.loadPreset(idx,
+KEY 4890 INSERT 7521 SynthAudio.java %0020pattern);%000A%0009}%000A%000A%0009public%0020void%0020selectPr
+KEY 4910 INSERT 7557 SynthAudio.java eset(int%0020idx)%0020{%000A%0009%0009int%0020i%0020=%0020Math.floor
+KEY 4930 INSERT 7593 SynthAudio.java Mod(idx,%0020PRESETS.length);%000A%0009%0009presetIn
+KEY 4950 INSERT 7629 SynthAudio.java dex%0020=%0020i;%000A%0009%0009Preset%0020p%0020=%0020PRESETS[i];%000A%0009%0009
+KEY 4970 INSERT 7665 SynthAudio.java bpm%0020=%0020p.bpm;%000A%0009%0009swing%0020=%0020p.swing;%000A%0009%0009wa
+KEY 4990 INSERT 7701 SynthAudio.java rmth%0020=%0020p.warmth;%000A%0009%0009space%0020=%0020p.space;%000A
+KEY 5010 INSERT 7737 SynthAudio.java %0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009for%0020(i
+KEY 5030 INSERT 7773 SynthAudio.java nt%0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020{%000A%0009%0009%0009%0009for%0020
+KEY 5050 INSERT 7809 SynthAudio.java (int%0020s%0020=%00200;%0020s%0020<%0020STEPS;%0020s++)%0020pattern[
+KEY 5070 INSERT 7845 SynthAudio.java l][s]%0020=%0020p.pattern[l].charAt(s)%0020==%0020'x
+KEY 5090 INSERT 7881 SynthAudio.java ';%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009patternVersion++;%000A%0009%0009su
+KEY 5110 INSERT 7917 SynthAudio.java bmit(()%0020->%0020engine.loadPreset(i,%0020copy
+KEY 5130 INSERT 7953 SynthAudio.java Pattern()));%000A%0009}%000A%000A%0009public%0020int%0020presetI
+KEY 5150 INSERT 7989 SynthAudio.java ndex()%0020{%0020return%0020presetIndex;%0020}%000A%0009publ
+KEY 5170 INSERT 8025 SynthAudio.java ic%0020Preset%0020preset()%0020{%0020return%0020PRESETS[
+KEY 5190 INSERT 8061 SynthAudio.java presetIndex];%0020}%000A%000A%0009private%0020boolean[][
+KEY 5210 INSERT 8097 SynthAudio.java ]%0020copyPattern()%0020{%000A%0009%0009boolean[][]%0020c%0020=%0020
+KEY 5230 INSERT 8133 SynthAudio.java new%0020boolean[LANES][STEPS];%000A%0009%0009synchro
+KEY 5250 INSERT 8169 SynthAudio.java nized%0020(pattern)%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;
+KEY 5270 INSERT 8205 SynthAudio.java %0020l%0020<%0020LANES;%0020l++)%0020System.arraycopy(pa
+KEY 5290 INSERT 8241 SynthAudio.java ttern[l],%00200,%0020c[l],%00200,%0020STEPS);%000A%0009%0009}%000A%0009%0009
+KEY 5310 INSERT 8277 SynthAudio.java return%0020c;%000A%0009}%000A%000A%0009public%0020boolean%0020stepOn
+KEY 5330 INSERT 8313 SynthAudio.java (int%0020lane,%0020int%0020step)%0020{%000A%0009%0009synchronize
+KEY 5350 INSERT 8349 SynthAudio.java d%0020(pattern)%0020{%000A%0009%0009%0009return%0020pattern[lane
+KEY 5370 INSERT 8385 SynthAudio.java ][step];%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020toggle
+KEY 5390 INSERT 8421 SynthAudio.java Step(int%0020lane,%0020int%0020step)%0020{%000A%0009%0009boolean
+KEY 5410 INSERT 8457 SynthAudio.java %0020on;%000A%0009%0009synchronized%0020(pattern)%0020{%000A%0009%0009%0009o
+KEY 5430 INSERT 8493 SynthAudio.java n%0020=%0020!pattern[lane][step];%000A%0009%0009%0009pattern
+KEY 5450 INSERT 8529 SynthAudio.java [lane][step]%0020=%0020on;%000A%0009%0009}%000A%0009%0009patternVers
+KEY 5470 INSERT 8565 SynthAudio.java ion++;%000A%0009%0009submit(()%0020->%0020engine.pattern
+KEY 5490 INSERT 8601 SynthAudio.java [lane][step]%0020=%0020on);%000A%0009}%000A%000A%0009public%0020void
+KEY 5510 INSERT 8637 SynthAudio.java %0020clearPattern()%0020{%000A%0009%0009synchronized%0020(pa
+KEY 5530 INSERT 8673 SynthAudio.java ttern)%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANE
+KEY 5550 INSERT 8709 SynthAudio.java S;%0020l++)%0020java.util.Arrays.fill(patter
+KEY 5570 INSERT 8745 SynthAudio.java n[l],%0020false);%000A%0009%0009}%000A%0009%0009patternVersion++
+KEY 5590 INSERT 8781 SynthAudio.java ;%000A%0009%0009submit(()%0020->%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200
+KEY 5610 INSERT 8817 SynthAudio.java ;%0020l%0020<%0020LANES;%0020l++)%0020java.util.Arrays.f
+KEY 5630 INSERT 8853 SynthAudio.java ill(engine.pattern[l],%0020false);%000A%0009%0009});
+KEY 5650 INSERT 8889 SynthAudio.java %000A%0009}%000A%000A%0009public%0020void%0020resetPattern()%0020{%000A%0009
+KEY 5670 INSERT 8925 SynthAudio.java %0009Preset%0020p%0020=%0020PRESETS[presetIndex];%000A%0009%0009
+KEY 5690 INSERT 8961 SynthAudio.java synchronized%0020(pattern)%0020{%000A%0009%0009%0009for%0020(int
+KEY 5710 INSERT 8997 SynthAudio.java %0020l%0020=%00200;%0020l%0020<%0020LANES;%0020l++)%0020{%000A%0009%0009%0009%0009for%0020(i
+KEY 5730 INSERT 9033 SynthAudio.java nt%0020s%0020=%00200;%0020s%0020<%0020STEPS;%0020s++)%0020pattern[l]
+KEY 5750 INSERT 9069 SynthAudio.java [s]%0020=%0020p.pattern[l].charAt(s)%0020==%0020'x';
+KEY 5770 INSERT 9105 SynthAudio.java %000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009patternVersion++;%000A%0009%0009bool
+KEY 5790 INSERT 9141 SynthAudio.java ean[][]%0020c%0020=%0020copyPattern();%000A%0009%0009submit(
+KEY 5810 INSERT 9177 SynthAudio.java ()%0020->%0020{%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020<%0020LANES
+KEY 5830 INSERT 9213 SynthAudio.java ;%0020l++)%0020System.arraycopy(c[l],%00200,%0020eng
+KEY 5850 INSERT 9249 SynthAudio.java ine.pattern[l],%00200,%0020STEPS);%000A%0009%0009});%000A%0009}%000A
+KEY 5870 INSERT 9285 SynthAudio.java %000A%0009public%0020long%0020patternVersion()%0020{%0020ret
+KEY 5890 INSERT 9321 SynthAudio.java urn%0020patternVersion;%0020}%000A%000A%0009public%0020void%0020
+KEY 5910 INSERT 9357 SynthAudio.java setBpm(double%0020v)%0020{%0020bpm%0020=%0020clamp(v,%002050
+KEY 5930 INSERT 9393 SynthAudio.java .0,%0020160.0);%0020double%0020b%0020=%0020bpm;%0020submit((
+KEY 5950 INSERT 9429 SynthAudio.java )%0020->%0020engine.bpm%0020=%0020b);%0020}%000A%0009public%0020doub
+KEY 5970 INSERT 9465 SynthAudio.java le%0020bpm()%0020{%0020return%0020bpm;%0020}%000A%0009public%0020voi
+KEY 5990 INSERT 9501 SynthAudio.java d%0020setSwing(double%0020v)%0020{%0020swing%0020=%0020clamp
+KEY 6010 INSERT 9537 SynthAudio.java (v,%00200.0,%00201.0);%0020double%0020s%0020=%0020swing;%0020sub
+KEY 6030 INSERT 9573 SynthAudio.java mit(()%0020->%0020engine.swing%0020=%0020s);%0020}%000A%0009publ
+KEY 6050 INSERT 9609 SynthAudio.java ic%0020double%0020swing()%0020{%0020return%0020swing;%0020}%000A
+KEY 6070 INSERT 9645 SynthAudio.java %0009public%0020void%0020setWarmth(double%0020v)%0020{%0020w
+KEY 6090 INSERT 9681 SynthAudio.java armth%0020=%0020clamp(v,%00200.0,%00201.0);%0020double%0020x
+KEY 6110 INSERT 9717 SynthAudio.java %0020=%0020warmth;%0020submit(()%0020->%0020engine.warmt
+KEY 6130 INSERT 9753 SynthAudio.java h%0020=%0020x);%0020}%000A%0009public%0020double%0020warmth()%0020{%0020
+KEY 6150 INSERT 9789 SynthAudio.java return%0020warmth;%0020}%000A%0009public%0020void%0020setSpa
+KEY 6170 INSERT 9825 SynthAudio.java ce(double%0020v)%0020{%0020space%0020=%0020clamp(v,%00200.0,
+KEY 6190 INSERT 9861 SynthAudio.java %00201.0);%0020double%0020x%0020=%0020space;%0020submit(()%0020-
+KEY 6210 INSERT 9897 SynthAudio.java >%0020engine.space%0020=%0020x);%0020}%000A%0009public%0020doubl
+KEY 6230 INSERT 9933 SynthAudio.java e%0020space()%0020{%0020return%0020space;%0020}%000A%0009public%0020
+KEY 6250 INSERT 9969 SynthAudio.java void%0020setVolume(double%0020v)%0020{%0020volume%0020=%0020
+KEY 6270 INSERT 10005 SynthAudio.java clamp(v,%00200.0,%00201.0);%0020}%000A%0009public%0020double
+KEY 6290 INSERT 10041 SynthAudio.java %0020volume()%0020{%0020return%0020volume;%0020}%000A%000A%0009/**%0020P
+KEY 6310 INSERT 10077 SynthAudio.java lays%0020a%0020chord%0020pad%0020live%0020(0..3%0020=%0020progre
+KEY 6330 INSERT 10113 SynthAudio.java ssion%0020chords,%00204..7%0020=%0020the%0020same%0020chords
+KEY 6350 INSERT 10149 SynthAudio.java %0020one%0020octave%0020up%0020as%0020single%0020tones).%0020*/%000A
+KEY 6370 INSERT 10185 SynthAudio.java %0009public%0020void%0020triggerPad(int%0020pad)%0020{%000A%0009
+KEY 6390 INSERT 10221 SynthAudio.java %0009int%0020p%0020=%0020Math.floorMod(pad,%00208);%000A%0009%0009su
+KEY 6410 INSERT 10257 SynthAudio.java bmit(()%0020->%0020engine.playPad(p));%000A%0009}%000A%000A%0009
+KEY 6430 INSERT 10293 SynthAudio.java /**%0020True%0020when%0020the%0020selected%0020preset%0020is
+KEY 6450 INSERT 10329 SynthAudio.java %0020a%0020multi-bar%0020song%0020arrangement%0020rather
+KEY 6470 INSERT 10365 SynthAudio.java %0020than%0020a%002016-step%0020groove.%0020*/%000A%0009public%0020b
+KEY 6490 INSERT 10401 SynthAudio.java oolean%0020isSongPreset()%0020{%0020return%0020PRESE
+KEY 6510 INSERT 10437 SynthAudio.java TS[presetIndex].song%0020!=%0020null;%0020}%000A%0009pub
+KEY 6530 INSERT 10473 SynthAudio.java lic%0020SongArrangement.Song%0020song()%0020{%0020re
+KEY 6550 INSERT 10509 SynthAudio.java turn%0020PRESETS[presetIndex].song;%0020}%000A%000A%0009
+KEY 6570 INSERT 10545 SynthAudio.java /**%0020Enables%0020or%0020mutes%0020one%0020arrangement
+KEY 6590 INSERT 10581 SynthAudio.java %0020voice%0020({@link%0020SongArrangement#V_HAR
+KEY 6610 INSERT 10617 SynthAudio.java P}%0020etc.).%0020*/%000A%0009public%0020void%0020setVoiceEn
+KEY 6630 INSERT 10653 SynthAudio.java abled(int%0020voice,%0020boolean%0020on)%0020{%000A%0009%0009if%0020
+KEY 6650 INSERT 10689 SynthAudio.java (voice%0020<%00200%0020||%0020voice%0020>=%0020SongArrangeme
+KEY 6670 INSERT 10725 SynthAudio.java nt.VOICES)%0020return;%000A%0009%0009submit(()%0020->%0020en
+KEY 6690 INSERT 10761 SynthAudio.java gine.voiceOn[voice]%0020=%0020on);%000A%0009%0009voiceEn
+KEY 6710 INSERT 10797 SynthAudio.java abled[voice]%0020=%0020on;%000A%0009}%000A%000A%0009public%0020boole
+KEY 6730 INSERT 10833 SynthAudio.java an%0020voiceEnabled(int%0020voice)%0020{%000A%0009%0009retur
+KEY 6750 INSERT 10869 SynthAudio.java n%0020voice%0020>=%00200%0020&&%0020voice%0020<%0020SongArrangem
+KEY 6770 INSERT 10905 SynthAudio.java ent.VOICES%0020&&%0020voiceEnabled[voice];%000A%0009
+KEY 6790 INSERT 10941 SynthAudio.java }%000A%000A%0009public%0020int%0020currentStep()%0020{%0020retur
+KEY 6810 INSERT 10977 SynthAudio.java n%0020playing%0020?%0020currentStep%0020:%0020currentSte
+KEY 6830 INSERT 11013 SynthAudio.java p;%0020}%000A%0009public%0020int%0020currentBar()%0020{%0020retu
+KEY 6850 INSERT 11049 SynthAudio.java rn%0020currentBar;%0020}%000A%000A%0009public%0020double[]%0020p
+KEY 6870 INSERT 11085 SynthAudio.java cmFrame()%0020{%0020return%0020pcm;%0020}%000A%000A%0009private%0020
+KEY 6890 INSERT 11121 SynthAudio.java static%0020double%0020clamp(double%0020v,%0020double
+KEY 6910 INSERT 11157 SynthAudio.java %0020lo,%0020double%0020hi)%0020{%0020return%0020Math.max(lo
+KEY 6930 INSERT 11193 SynthAudio.java ,%0020Math.min(hi,%0020v));%0020}%000A%000A%0009/**%0020Renders%0020
+KEY 6950 INSERT 11229 SynthAudio.java {@code%0020seconds}%0020of%0020audio%0020offline%0020(in
+KEY 6970 INSERT 11265 SynthAudio.java terleaved%0020stereo%0020floats)%0020without%0020tou
+KEY 6990 INSERT 11301 SynthAudio.java ching%0020any%0020audio%0020device.%0020*/%000A%0009public%0020f
+KEY 7010 INSERT 11337 SynthAudio.java loat[]%0020renderOffline(double%0020seconds)
+KEY 7030 INSERT 11373 SynthAudio.java %0020{%000A%0009%0009int%0020frames%0020=%0020(int)%0020Math.round(s
+KEY 7050 INSERT 11409 SynthAudio.java econds%0020*%0020SAMPLE_RATE);%000A%0009%0009float[]%0020out
+KEY 7070 INSERT 11445 SynthAudio.java %0020=%0020new%0020float[frames%0020*%00202];%000A%0009%0009synchron
+KEY 7090 INSERT 11481 SynthAudio.java ized%0020(engine)%0020{%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i
+KEY 7110 INSERT 11517 SynthAudio.java %0020<%0020frames;%0020i++)%0020{%000A%0009%0009%0009%0009engine.renderS
+KEY 7130 INSERT 11553 SynthAudio.java ample(true,%0020volume);%000A%0009%0009%0009%0009out[i%0020*%00202]%0020
+KEY 7150 INSERT 11589 SynthAudio.java =%0020(float)%0020engine.outL;%000A%0009%0009%0009%0009out[i%0020*%00202
+KEY 7170 INSERT 11625 SynthAudio.java %0020+%00201]%0020=%0020(float)%0020engine.outR;%000A%0009%0009%0009}%000A%0009%0009
+KEY 7190 INSERT 11661 SynthAudio.java }%000A%0009%0009return%0020out;%000A%0009}%000A%000A%0009//%0020------------
+KEY 7210 INSERT 11697 SynthAudio.java ------------------------------------
+KEY 7230 INSERT 11733 SynthAudio.java ------------------%0020synthesis%0020engine%000A
+KEY 7250 INSERT 11769 SynthAudio.java %0009static%0020double%0020midiHz(double%0020m)%0020{%000A%0009%0009
+KEY 7270 INSERT 11805 SynthAudio.java return%0020440.0%0020*%0020Math.pow(2.0,%0020(m%0020-%002069
+KEY 7290 INSERT 11841 SynthAudio.java .0)%0020/%002012.0);%000A%0009}%000A%000A%0009static%0020final%0020class
+KEY 7310 INSERT 11877 SynthAudio.java %0020Engine%0020{%000A%0009%0009final%0020boolean[][]%0020patter
+KEY 7330 INSERT 11913 SynthAudio.java n%0020=%0020new%0020boolean[LANES][STEPS];%000A%0009%0009int
+KEY 7350 INSERT 11949 SynthAudio.java %0020preset%0020=%00200;%000A%0009%0009double%0020bpm%0020=%0020PRESETS[
+KEY 7370 INSERT 11985 SynthAudio.java 0].bpm;%000A%0009%0009double%0020swing%0020=%0020PRESETS[0].
+KEY 7390 INSERT 12021 SynthAudio.java swing;%000A%0009%0009double%0020warmth%0020=%0020PRESETS[0].
+KEY 7410 INSERT 12057 SynthAudio.java warmth;%000A%0009%0009double%0020space%0020=%0020PRESETS[0].
+KEY 7430 INSERT 12093 SynthAudio.java space;%000A%000A%0009%0009long%0020sampleClock%0020=%00200;%000A%0009%0009in
+KEY 7450 INSERT 12129 SynthAudio.java t%0020nextStep%0020=%00200;%000A%0009%0009long%0020nextStepSampl
+KEY 7470 INSERT 12165 SynthAudio.java e%0020=%00200;%000A%0009%0009int%0020bar%0020=%00200;%000A%0009%0009int%0020step%0020=%0020-
+KEY 7490 INSERT 12201 SynthAudio.java 1;%000A%0009%0009final%0020List<Pending>%0020pending%0020=%0020n
+KEY 7510 INSERT 12237 SynthAudio.java ew%0020ArrayList<>();%000A%000A%0009%0009final%0020Rhodes[]%0020
+KEY 7530 INSERT 12273 SynthAudio.java keys%0020=%0020new%0020Rhodes[16];%000A%0009%0009final%0020Bass%0020
+KEY 7550 INSERT 12309 SynthAudio.java bass%0020=%0020new%0020Bass();%000A%0009%0009final%0020Kick%0020kick
+KEY 7570 INSERT 12345 SynthAudio.java %0020=%0020new%0020Kick();%000A%0009%0009final%0020Snare%0020snare%0020=
+KEY 7590 INSERT 12381 SynthAudio.java %0020new%0020Snare();%000A%0009%0009final%0020Shaker%0020shaker%0020
+KEY 7610 INSERT 12417 SynthAudio.java =%0020new%0020Shaker();%000A%0009%0009final%0020Random%0020rng%0020=
+KEY 7630 INSERT 12453 SynthAudio.java %0020new%0020Random(20261225L);%000A%000A%0009%0009//%0020master
+KEY 7650 INSERT 12489 SynthAudio.java %0020chain%000A%0009%0009final%0020double[]%0020chorusBufL%0020=
+KEY 7670 INSERT 12525 SynthAudio.java %0020new%0020double[2048];%000A%0009%0009final%0020double[]%0020
+KEY 7690 INSERT 12561 SynthAudio.java chorusBufR%0020=%0020new%0020double[2048];%000A%0009%0009int
+KEY 7710 INSERT 12597 SynthAudio.java %0020chorusPos%0020=%00200;%000A%0009%0009double%0020chorusPhase
+KEY 7730 INSERT 12633 SynthAudio.java %0020=%00200;%000A%0009%0009final%0020double[]%0020delayL%0020=%0020new%0020
+KEY 7750 INSERT 12669 SynthAudio.java double[SAMPLE_RATE%0020*%00202];%000A%0009%0009final%0020dou
+KEY 7770 INSERT 12705 SynthAudio.java ble[]%0020delayR%0020=%0020new%0020double[SAMPLE_RAT
+KEY 7790 INSERT 12741 SynthAudio.java E%0020*%00202];%000A%0009%0009int%0020delayPos%0020=%00200;%000A%0009%0009double
+KEY 7810 INSERT 12777 SynthAudio.java %0020dlyLpL%0020=%00200,%0020dlyLpR%0020=%00200;%000A%0009%0009double%0020wa
+KEY 7830 INSERT 12813 SynthAudio.java rmL1%0020=%00200,%0020warmL2%0020=%00200,%0020warmR1%0020=%00200,%0020wa
+KEY 7850 INSERT 12849 SynthAudio.java rmR2%0020=%00200;%000A%0009%0009double%0020dcInL%0020=%00200,%0020dcOutL
+KEY 7870 INSERT 12885 SynthAudio.java %0020=%00200,%0020dcInR%0020=%00200,%0020dcOutR%0020=%00200;%000A%0009%0009doubl
+KEY 7890 INSERT 12921 SynthAudio.java e%0020postL%0020=%00200,%0020postR%0020=%00200;%000A%0009%0009double%0020gat
+KEY 7910 INSERT 12957 SynthAudio.java e%0020=%00200.0;%000A%0009%0009double%0020masterFade%0020=%00200.0;%000A
+KEY 7930 INSERT 12993 SynthAudio.java %0009%0009double%0020outL%0020=%00200,%0020outR%0020=%00200;%000A%000A%0009%0009//%0020s
+KEY 7950 INSERT 13029 SynthAudio.java ong%0020arrangement%0020transport%000A%0009%0009SongArra
+KEY 7970 INSERT 13065 SynthAudio.java ngement.Song%0020song%0020=%0020null;%000A%0009%0009double%0020s
+KEY 7990 INSERT 13101 SynthAudio.java ongBeat%0020=%00200.0;%000A%0009%0009int%0020songNext%0020=%00200;%000A%0009
+KEY 8010 INSERT 13137 SynthAudio.java %0009int%0020songLoops%0020=%00200;%000A%0009%0009final%0020boolean[
+KEY 8030 INSERT 13173 SynthAudio.java ]%0020voiceOn%0020=%0020{true,%0020true,%0020true,%0020true,
+KEY 8050 INSERT 13209 SynthAudio.java %0020true,%0020true};%000A%000A%0009%0009Engine()%0020{%000A%0009%0009%0009for%0020(
+KEY 8070 INSERT 13245 SynthAudio.java int%0020i%0020=%00200;%0020i%0020<%0020keys.length;%0020i++)%0020key
+KEY 8090 INSERT 13281 SynthAudio.java s[i]%0020=%0020new%0020Rhodes();%000A%0009%0009}%000A%000A%0009%0009void%0020loa
+KEY 8110 INSERT 13317 SynthAudio.java dPreset(int%0020idx,%0020boolean[][]%0020pat)%0020{%000A
+KEY 8130 INSERT 13353 SynthAudio.java %0009%0009%0009preset%0020=%0020idx;%000A%0009%0009%0009Preset%0020p%0020=%0020PRESE
+KEY 8150 INSERT 13389 SynthAudio.java TS[idx];%000A%0009%0009%0009bpm%0020=%0020p.bpm;%000A%0009%0009%0009swing%0020=%0020
+KEY 8170 INSERT 13425 SynthAudio.java p.swing;%000A%0009%0009%0009warmth%0020=%0020p.warmth;%000A%0009%0009%0009sp
+KEY 8190 INSERT 13461 SynthAudio.java ace%0020=%0020p.space;%000A%0009%0009%0009for%0020(int%0020l%0020=%00200;%0020l%0020
+KEY 8210 INSERT 13497 SynthAudio.java <%0020LANES;%0020l++)%0020System.arraycopy(pat[l
+KEY 8230 INSERT 13533 SynthAudio.java ],%00200,%0020pattern[l],%00200,%0020STEPS);%000A%0009%0009%0009song
+KEY 8250 INSERT 13569 SynthAudio.java %0020=%0020p.song;%000A%0009%0009%0009rewindSong();%000A%0009%0009%0009relea
+KEY 8270 INSERT 13605 SynthAudio.java seAllKeys(0.25);%000A%0009%0009%0009bass.release(0.0
+KEY 8290 INSERT 13641 SynthAudio.java 8);%000A%0009%0009}%000A%000A%0009%0009void%0020rewindSong()%0020{%000A%0009%0009%0009so
+KEY 8310 INSERT 13677 SynthAudio.java ngBeat%0020=%00200.0;%000A%0009%0009%0009songNext%0020=%00200;%000A%0009%0009%0009so
+KEY 8330 INSERT 13713 SynthAudio.java ngLoops%0020=%00200;%000A%0009%0009}%000A%000A%0009%0009void%0020rewind()%0020{%000A
+KEY 8350 INSERT 13749 SynthAudio.java %0009%0009%0009rewindSong();%000A%0009%0009%0009nextStep%0020=%00200;%000A%0009%0009
+KEY 8370 INSERT 13785 SynthAudio.java %0009nextStepSample%0020=%0020sampleClock;%000A%0009%0009%0009ba
+KEY 8390 INSERT 13821 SynthAudio.java r%0020=%00200;%000A%0009%0009%0009step%0020=%0020-1;%000A%0009%0009%0009pending.clea
+KEY 8410 INSERT 13857 SynthAudio.java r();%000A%0009%0009%0009releaseAllKeys(0.12);%000A%0009%0009%0009bas
+KEY 8430 INSERT 13893 SynthAudio.java s.release(0.06);%000A%0009%0009}%000A%000A%0009%0009void%0020release
+KEY 8450 INSERT 13929 SynthAudio.java AllKeys(double%0020tau)%0020{%000A%0009%0009%0009for%0020(Rhodes
+KEY 8470 INSERT 13965 SynthAudio.java %0020k%0020:%0020keys)%0020if%0020(k.active)%0020k.release(t
+KEY 8490 INSERT 14001 SynthAudio.java au);%000A%0009%0009}%000A%000A%0009%0009double%0020stepLen()%0020{%000A%0009%0009%0009re
+KEY 8510 INSERT 14037 SynthAudio.java turn%0020SAMPLE_RATE%0020*%002060.0%0020/%0020bpm%0020/%00204.0;
+KEY 8530 INSERT 14073 SynthAudio.java %000A%0009%0009}%000A%000A%0009%0009void%0020scheduleStep(int%0020s,%0020lon
+KEY 8550 INSERT 14109 SynthAudio.java g%0020at)%0020{%000A%0009%0009%0009Preset%0020p%0020=%0020PRESETS[preset
+KEY 8570 INSERT 14145 SynthAudio.java ];%000A%0009%0009%0009int%0020chordIdx%0020=%0020bar%0020%0025%0020p.chords.
+KEY 8590 INSERT 14181 SynthAudio.java length;%000A%0009%0009%0009double%0020human%0020=%00201.0;%000A%0009%0009%0009if
+KEY 8610 INSERT 14217 SynthAudio.java %0020(pattern[LANE_KICK][s])%0020kick.trigge
+KEY 8630 INSERT 14253 SynthAudio.java r(0.95);%000A%0009%0009%0009if%0020(pattern[LANE_SNARE][
+KEY 8650 INSERT 14289 SynthAudio.java s])%0020snare.trigger(0.8);%000A%0009%0009%0009if%0020(patte
+KEY 8670 INSERT 14325 SynthAudio.java rn[LANE_HAT][s])%0020shaker.trigger((s%0020%0025
+KEY 8690 INSERT 14361 SynthAudio.java %00204%0020==%00202%0020?%00200.9%0020:%00200.6)%0020*%0020human);%000A%0009%0009%0009if
+KEY 8710 INSERT 14397 SynthAudio.java %0020(pattern[LANE_BASS][s])%0020{%000A%0009%0009%0009%0009int%0020r
+KEY 8730 INSERT 14433 SynthAudio.java oot%0020=%0020p.bassRoots[chordIdx];%000A%0009%0009%0009%0009//%0020
+KEY 8750 INSERT 14469 SynthAudio.java A%0020fifth%0020on%0020later%0020bass%0020hits%0020adds%0020a%0020li
+KEY 8770 INSERT 14505 SynthAudio.java ttle%0020movement.%000A%0009%0009%0009%0009if%0020(s%0020>=%00208%0020&&%0020(s%0020
+KEY 8790 INSERT 14541 SynthAudio.java %0025%00203%0020==%00200))%0020root%0020+=%00207;%000A%0009%0009%0009%0009bass.note(
+KEY 8810 INSERT 14577 SynthAudio.java midiHz(root),%00200.9,%0020stepLen()%0020*%00203.2%0020/
+KEY 8830 INSERT 14613 SynthAudio.java %0020SAMPLE_RATE);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(pattern[L
+KEY 8850 INSERT 14649 SynthAudio.java ANE_CHORD][s])%0020{%000A%0009%0009%0009%0009int[]%0020chord%0020=%0020p
+KEY 8870 INSERT 14685 SynthAudio.java .chords[chordIdx];%000A%0009%0009%0009%0009if%0020(p.arpeggi
+KEY 8890 INSERT 14721 SynthAudio.java o)%0020{%000A%0009%0009%0009%0009%0009int%0020n%0020=%0020chord[(s%0020/%00201)%0020%0025%0020ch
+KEY 8910 INSERT 14757 SynthAudio.java ord.length];%000A%0009%0009%0009%0009%0009int%0020order%0020=%0020countC
+KEY 8930 INSERT 14793 SynthAudio.java hordStepsBefore(s);%000A%0009%0009%0009%0009%0009n%0020=%0020chord[o
+KEY 8950 INSERT 14829 SynthAudio.java rder%0020%0025%0020chord.length];%000A%0009%0009%0009%0009%0009noteOn(n,
+KEY 8970 INSERT 14865 SynthAudio.java %00200.62,%00201.1,%0020-0.2%0020+%00200.4%0020*%0020((order%0020%0025%00203
+KEY 8990 INSERT 14901 SynthAudio.java )%0020/%00202.0));%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009release
+KEY 9010 INSERT 14937 SynthAudio.java AllKeys(0.35);%000A%0009%0009%0009%0009%0009double%0020hold%0020=%002060
+KEY 9030 INSERT 14973 SynthAudio.java .0%0020/%0020bpm%0020*%00203.4;%000A%0009%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;
+KEY 9050 INSERT 15009 SynthAudio.java %0020i%0020<%0020chord.length;%0020i++)%0020{%000A%0009%0009%0009%0009%0009%0009doub
+KEY 9070 INSERT 15045 SynthAudio.java le%0020pan%0020=%0020-0.35%0020+%00200.7%0020*%0020i%0020/%0020Math.max(
+KEY 9090 INSERT 15081 SynthAudio.java 1,%0020chord.length%0020-%00201);%000A%0009%0009%0009%0009%0009%0009//%0020Roll%0020
+KEY 9110 INSERT 15117 SynthAudio.java the%0020chord%0020slightly%0020(strum)%0020for%0020a%0020hum
+KEY 9130 INSERT 15153 SynthAudio.java an%0020feel.%000A%0009%0009%0009%0009%0009%0009pending.add(new%0020Pendi
+KEY 9150 INSERT 15189 SynthAudio.java ng(sampleClockSafe(at)%0020+%0020(long)%0020(i%0020*
+KEY 9170 INSERT 15225 SynthAudio.java %00200.011%0020*%0020SAMPLE_RATE),%0020chord[i],%00200.5
+KEY 9190 INSERT 15261 SynthAudio.java 5%0020-%00200.03%0020*%0020i,%0020hold,%0020pan));%000A%0009%0009%0009%0009%0009}%000A%0009%0009
+KEY 9210 INSERT 15297 SynthAudio.java %0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009step%0020=%0020s;%000A%0009%0009}%000A%000A%0009%0009long%0020sa
+KEY 9230 INSERT 15333 SynthAudio.java mpleClockSafe(long%0020at)%0020{%0020return%0020Math
+KEY 9250 INSERT 15369 SynthAudio.java .max(at,%0020sampleClock);%0020}%000A%000A%0009%0009int%0020coun
+KEY 9270 INSERT 15405 SynthAudio.java tChordStepsBefore(int%0020s)%0020{%000A%0009%0009%0009int%0020c%0020
+KEY 9290 INSERT 15441 SynthAudio.java =%00200;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020s;%0020i++)%0020
+KEY 9310 INSERT 15477 SynthAudio.java if%0020(pattern[LANE_CHORD][i])%0020c++;%000A%0009%0009%0009
+KEY 9330 INSERT 15513 SynthAudio.java return%0020c;%000A%0009%0009}%000A%000A%0009%0009void%0020playPad(int%0020pa
+KEY 9350 INSERT 15549 SynthAudio.java d)%0020{%000A%0009%0009%0009Preset%0020p%0020=%0020PRESETS[preset];%000A
+KEY 9370 INSERT 15585 SynthAudio.java %0009%0009%0009int[]%0020chord%0020=%0020p.chords[pad%0020%0025%00204];%000A
+KEY 9390 INSERT 15621 SynthAudio.java %0009%0009%0009if%0020(pad%0020<%00204)%0020{%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200
+KEY 9410 INSERT 15657 SynthAudio.java ;%0020i%0020<%0020chord.length;%0020i++)%0020{%000A%0009%0009%0009%0009%0009doub
+KEY 9430 INSERT 15693 SynthAudio.java le%0020pan%0020=%0020-0.35%0020+%00200.7%0020*%0020i%0020/%0020Math.max(
+KEY 9450 INSERT 15729 SynthAudio.java 1,%0020chord.length%0020-%00201);%000A%0009%0009%0009%0009%0009noteOn(ch
+KEY 9470 INSERT 15765 SynthAudio.java ord[i],%00200.6,%00201.6,%0020pan);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020e
+KEY 9490 INSERT 15801 SynthAudio.java lse%0020{%000A%0009%0009%0009%0009noteOn(chord[chord.length%0020
+KEY 9510 INSERT 15837 SynthAudio.java -%00201]%0020+%002012,%00200.6,%00201.2,%00200.1);%000A%0009%0009%0009}%000A%0009%0009}%000A
+KEY 9530 INSERT 15873 SynthAudio.java %000A%0009%0009void%0020noteOn(int%0020midi,%0020double%0020vel,
+KEY 9550 INSERT 15909 SynthAudio.java %0020double%0020holdSec,%0020double%0020pan)%0020{%000A%0009%0009%0009Rh
+KEY 9570 INSERT 15945 SynthAudio.java odes%0020best%0020=%0020null;%000A%0009%0009%0009for%0020(Rhodes%0020k%0020:
+KEY 9590 INSERT 15981 SynthAudio.java %0020keys)%0020{%000A%0009%0009%0009%0009if%0020(!k.active)%0020{%0020best%0020=
+KEY 9610 INSERT 16017 SynthAudio.java %0020k;%0020break;%0020}%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(best%0020==%0020nul
+KEY 9630 INSERT 16053 SynthAudio.java l)%0020{%000A%0009%0009%0009%0009double%0020quietest%0020=%0020Double.MA
+KEY 9650 INSERT 16089 SynthAudio.java X_VALUE;%000A%0009%0009%0009%0009for%0020(Rhodes%0020k%0020:%0020keys)%0020{
+KEY 9670 INSERT 16125 SynthAudio.java %000A%0009%0009%0009%0009%0009double%0020lvl%0020=%0020k.vel%0020*%0020k.rel%0020*%0020k
+KEY 9690 INSERT 16161 SynthAudio.java .stealGain%0020*%0020(k.releasing%0020?%00200.5%0020:%00201.
+KEY 9710 INSERT 16197 SynthAudio.java 0);%000A%0009%0009%0009%0009%0009if%0020(lvl%0020<%0020quietest)%0020{%0020quiet
+KEY 9730 INSERT 16233 SynthAudio.java est%0020=%0020lvl;%0020best%0020=%0020k;%0020}%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009bes
+KEY 9750 INSERT 16269 SynthAudio.java t.steal();%000A%0009%0009%0009}%000A%0009%0009%0009best.start(midiHz
+KEY 9770 INSERT 16305 SynthAudio.java (midi),%0020vel,%0020holdSec,%0020pan,%0020rng);%000A%0009%0009}
+KEY 9790 INSERT 16341 SynthAudio.java %000A%000A%0009%0009/**%0020Advances%0020the%0020song%0020timeline%0020b
+KEY 9810 INSERT 16377 SynthAudio.java y%0020one%0020sample%0020and%0020fires%0020every%0020event%0020t
+KEY 9830 INSERT 16413 SynthAudio.java hat%0020has%0020become%0020due.%0020*/%000A%0009%0009void%0020advanc
+KEY 9850 INSERT 16449 SynthAudio.java eSong()%0020{%000A%0009%0009%0009SongArrangement.Song%0020sg
+KEY 9870 INSERT 16485 SynthAudio.java %0020=%0020song;%000A%0009%0009%0009SongArrangement.Event[]%0020
+KEY 9890 INSERT 16521 SynthAudio.java ev%0020=%0020sg.events;%000A%0009%0009%0009while%0020(songNext%0020<
+KEY 9910 INSERT 16557 SynthAudio.java %0020ev.length%0020&&%0020ev[songNext].beat%0020<=%0020s
+KEY 9930 INSERT 16593 SynthAudio.java ongBeat%0020+%00201e-9)%0020{%000A%0009%0009%0009%0009triggerSongEve
+KEY 9950 INSERT 16629 SynthAudio.java nt(ev[songNext]);%000A%0009%0009%0009%0009songNext++;%000A%0009%0009
+KEY 9970 INSERT 16665 SynthAudio.java %0009}%000A%0009%0009%0009songBeat%0020+=%0020bpm%0020/%002060.0%0020/%0020SAMPL
+KEY 9990 INSERT 16701 SynthAudio.java E_RATE;%000A%0009%0009%0009if%0020(songBeat%0020>=%0020sg.length
+KEY 10010 INSERT 16737 SynthAudio.java Beats)%0020{%000A%0009%0009%0009%0009songBeat%0020-=%0020sg.lengthBe
+KEY 10030 INSERT 16773 SynthAudio.java ats;%000A%0009%0009%0009%0009songNext%0020=%00200;%000A%0009%0009%0009%0009songLoops
+KEY 10050 INSERT 16809 SynthAudio.java ++;%000A%0009%0009%0009}%000A%0009%0009%0009bar%0020=%0020sg.barAt(songBeat)
+KEY 10070 INSERT 16845 SynthAudio.java ;%000A%0009%0009%0009step%0020=%0020(int)%0020Math.floor((songBe
+KEY 10090 INSERT 16881 SynthAudio.java at%0020%0025%0020sg.beatsPerBar)%0020*%002012.0);%000A%0009%0009}%000A%000A%0009
+KEY 10110 INSERT 16917 SynthAudio.java %0009/**%0020Placeholder%0020routing%0020onto%0020the%0020gr
+KEY 10130 INSERT 16953 SynthAudio.java oove%0020instruments%0020until%0020the%0020acoustic%0020
+KEY 10150 INSERT 16989 SynthAudio.java voices%0020are%0020added.%0020*/%000A%0009%0009void%0020triggerS
+KEY 10170 INSERT 17025 SynthAudio.java ongEvent(SongArrangement.Event%0020e)%0020{%000A
+KEY 10190 INSERT 17061 SynthAudio.java %0009%0009%0009if%0020(!voiceOn[e.voice])%0020return;%000A%0009%0009
+KEY 10210 INSERT 17097 SynthAudio.java %0009double%0020hold%0020=%0020Math.max(0.03,%0020e.soun
+KEY 10230 INSERT 17133 SynthAudio.java dingBeats()%0020*%002060.0%0020/%0020bpm);%000A%0009%0009%0009switch
+KEY 10250 INSERT 17169 SynthAudio.java %0020(e.voice)%0020{%000A%0009%0009%0009%0009case%0020SongArrangemen
+KEY 10270 INSERT 17205 SynthAudio.java t.V_SNARE%0020->%0020snare.trigger(e.vel);%000A%0009
+KEY 10290 INSERT 17241 SynthAudio.java %0009%0009%0009case%0020SongArrangement.V_TIMPANI%0020->
+KEY 10310 INSERT 17277 SynthAudio.java %0020kick.trigger(e.vel);%000A%0009%0009%0009%0009case%0020SongA
+KEY 10330 INSERT 17313 SynthAudio.java rrangement.V_BASS%0020->%0020bass.note(midiH
+KEY 10350 INSERT 17349 SynthAudio.java z(e.midi),%0020e.vel,%0020hold);%000A%0009%0009%0009%0009default
+KEY 10370 INSERT 17385 SynthAudio.java %0020->%0020noteOn(e.midi,%0020e.vel%0020*%00200.8,%0020hold
+KEY 10390 INSERT 17421 SynthAudio.java ,%0020e.pan);%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009void%0020renderSam
+KEY 10410 INSERT 17457 SynthAudio.java ple(boolean%0020active,%0020double%0020vol)%0020{%000A%0009%0009
+KEY 10430 INSERT 17493 SynthAudio.java %0009//%0020Transport%000A%0009%0009%0009if%0020(active%0020&&%0020song%0020
+KEY 10450 INSERT 17529 SynthAudio.java !=%0020null)%0020{%000A%0009%0009%0009%0009advanceSong();%000A%0009%0009%0009%0009sa
+KEY 10470 INSERT 17565 SynthAudio.java mpleClock++;%000A%0009%0009%0009}%0020else%0020
+COMMIT_END

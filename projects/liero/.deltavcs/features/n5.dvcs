@@ -1,0 +1,298 @@
+FORMAT 1
+FEATURE n5
+NAME feature/weapons
+DESC Add%0020Bazooka,%0020Minigun,%0020Shotgun%0020&%0020Cluster%0020Bomb
+BASE n3
+COMMIT_BEGIN c-n5 1798092240000 the-moon Add%0020Bazooka,%0020Minigun,%0020Shotgun%0020&%0020Cluster%0020Bomb
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 5 1 5 1
+CB import%0020java.awt.*;
+CB public%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{
+RM %0009private%0020Arena%0020arena;%0020private%0020LieroSprites%0020sprites;%0020private%0020Worm[]%0020worms;%0020private%0020int%0020ticks;
+AD %0009private%0020Arena%0020arena;%0020private%0020LieroSprites%0020sprites;%0020private%0020Worm[]%0020worms;%0020private%0020Weapons%0020weapons;%0020private%0020int%0020ticks;
+CA %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{
+CA %0009%0009try%0020{%0020sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.assetPath("palette.dat"));%0020}%0020catch%0020(Exception%0020ignored)%0020{%0020}
+HUNK_END
+HUNK_BEGIN 10 1 10 1
+CB %0009%0009arena%0020=%0020new%0020Arena(ctx.seed());
+CB %0009%0009worms%0020=%0020new%0020Worm[]%0020{%0020new%0020Worm(0,%002064,%002070,%00201),%0020new%0020Worm(1,%0020256,%002070,%00200)%0020};
+RM %0009%0009ticks%0020=%00200;
+AD %0009%0009weapons%0020=%0020new%0020Weapons();%0020ticks%0020=%00200;
+CA %0009}
+CA %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{
+HUNK_END
+HUNK_BEGIN 14 4 14 9
+CB %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{
+CB %0009%0009ticks++;
+RM %0009%0009Physics.stepWorm(worms[0],%0020arena,%0020dt,%00200.25,%0020ticks%0020%0025%002045%0020==%00200,%00201.0);
+RM %0009%0009Physics.stepWorm(worms[1],%0020arena,%0020dt,%0020-0.25,%0020ticks%0020%0025%002055%0020==%00200,%00201.0);
+RM %0009}
+RM %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020arena.render(g,%0020w,%0020h);%0020}
+AD %0009%0009if%0020(ticks%0020==%00206)%0020weapons.fire(worms[0]);
+AD %0009%0009Physics.stepWorm(worms[0],%0020arena,%0020dt,%00200.2,%0020ticks%0020%0025%002050%0020==%00200,%00201.0);
+AD %0009%0009Physics.stepWorm(worms[1],%0020arena,%0020dt,%0020-0.2,%0020ticks%0020%0025%002060%0020==%00200,%00201.0);
+AD %0009%0009weapons.step(arena,%0020worms,%0020dt);
+AD %0009}
+AD %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+AD %0009%0009arena.render(g,%0020w,%0020h);
+AD %0009%0009weapons.render(g,%0020sprites,%0020w%0020/%0020(double)%0020Arena.W,%0020h%0020/%0020(double)%0020Arena.H);
+AD %0009}
+CA %0009@Override%0020public%0020String%0020selfCheck()%0020{
+CA %0009%0009Worm%0020test%0020=%0020new%0020Worm(0,%002064,%002070,%00201);%0020test.ropeActive%0020=%0020true;%0020test.ropeAttached%0020=%0020true;%0020test.ropeLength%0020=%002040;
+HUNK_END
+PATCH_END
+PATCH_BEGIN Weapons.java
+HUNK_BEGIN 0 0 0 103
+AD package%0020project;
+AD ~
+AD import%0020project.Physics.Worm;
+AD import%0020java.awt.Color;
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.awt.image.BufferedImage;
+AD import%0020java.util.*;
+AD ~
+AD public%0020final%0020class%0020Weapons%0020{
+AD %0009public%0020static%0020final%0020int%0020BAZOOKA_DAMAGE%0020=%002034;
+AD %0009public%0020static%0020final%0020int%0020MINIGUN_DAMAGE%0020=%00209;
+AD %0009public%0020static%0020final%0020int%0020SHOTGUN_DAMAGE%0020=%002014;
+AD %0009public%0020static%0020final%0020int%0020CLUSTER_DAMAGE%0020=%002028;
+AD %0009public%0020static%0020final%0020String[]%0020NAMES%0020=%0020{"BAZOOKA",%0020"MINIGUN",%0020"SHOTGUN",%0020"CLUSTER"};
+AD ~
+AD %0009public%0020static%0020final%0020class%0020Projectile%0020{
+AD %0009%0009public%0020final%0020int%0020ownerId,%0020kind,%0020damage,%0020blastRadius;
+AD %0009%0009public%0020double%0020x,%0020y,%0020vx,%0020vy,%0020life%0020=%00202.6;
+AD %0009%0009Projectile(int%0020o,%0020int%0020k,%0020double%0020x,%0020double%0020y,%0020double%0020vx,%0020double%0020vy,%0020int%0020d,%0020int%0020r)%0020{
+AD %0009%0009%0009this.ownerId%0020=%0020o;%0020this.kind%0020=%0020k;%0020this.x%0020=%0020x;%0020this.y%0020=%0020y;%0020this.vx%0020=%0020vx;%0020this.vy%0020=%0020vy;%0020this.damage%0020=%0020d;%0020this.blastRadius%0020=%0020r;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020static%0020final%0020class%0020Explosion%0020{
+AD %0009%0009public%0020final%0020double%0020x,%0020y;%0020public%0020int%0020frame%0020=%00200;%0020public%0020double%0020timer%0020=%00200;
+AD %0009%0009Explosion(double%0020x,%0020double%0020y)%0020{%0020this.x%0020=%0020x;%0020this.y%0020=%0020y;%0020}
+AD %0009}
+AD ~
+AD %0009public%0020final%0020List<Projectile>%0020projectiles%0020=%0020new%0020ArrayList<>();
+AD %0009public%0020final%0020List<Explosion>%0020explosions%0020=%0020new%0020ArrayList<>();
+AD %0009public%0020int%0020craterCount%0020=%00200;
+AD ~
+AD %0009public%0020void%0020fire(Worm%0020w)%0020{
+AD %0009%0009if%0020(w.reloadTimer%0020>%00200)%0020return;
+AD %0009%0009double%0020cx%0020=%0020Math.cos(w.aimAngle),%0020sy%0020=%0020Math.sin(w.aimAngle);
+AD %0009%0009switch%0020(w.weaponIdx%0020%0025%00204)%0020{
+AD %0009%0009%0009case%00200%0020->%0020{%0020projectiles.add(new%0020Projectile(w.id,%00200,%0020w.x%0020+%0020cx%0020*%00206,%0020w.y%0020+%0020sy%0020*%00206,%0020cx%0020*%0020185,%0020sy%0020*%0020185,%0020BAZOOKA_DAMAGE,%002014));%0020w.reloadTimer%0020=%00200.65;%0020}
+AD %0009%0009%0009case%00201%0020->%0020{%0020projectiles.add(new%0020Projectile(w.id,%00201,%0020w.x%0020+%0020cx%0020*%00206,%0020w.y%0020+%0020sy%0020*%00206,%0020cx%0020*%0020255,%0020sy%0020*%0020255,%0020MINIGUN_DAMAGE,%00205));%0020w.reloadTimer%0020=%00200.12;%0020}
+AD %0009%0009%0009case%00202%0020->%0020{
+AD %0009%0009%0009%0009for%0020(int%0020i%0020=%0020-1;%0020i%0020<=%00201;%0020i++)%0020{
+AD %0009%0009%0009%0009%0009double%0020a%0020=%0020w.aimAngle%0020+%0020i%0020*%00200.11;
+AD %0009%0009%0009%0009%0009projectiles.add(new%0020Projectile(w.id,%00202,%0020w.x%0020+%0020Math.cos(a)%0020*%00206,%0020w.y%0020+%0020Math.sin(a)%0020*%00206,%0020Math.cos(a)%0020*%0020230,%0020Math.sin(a)%0020*%0020230,%0020SHOTGUN_DAMAGE,%00206));
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009w.reloadTimer%0020=%00200.50;
+AD %0009%0009%0009}
+AD %0009%0009%0009default%0020->%0020{%0020projectiles.add(new%0020Projectile(w.id,%00203,%0020w.x%0020+%0020cx%0020*%00206,%0020w.y%0020+%0020sy%0020*%00206,%0020cx%0020*%0020150,%0020sy%0020*%0020150%0020-%002030,%0020CLUSTER_DAMAGE,%002011));%0020w.reloadTimer%0020=%00200.85;%0020}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020void%0020step(Arena%0020arena,%0020Worm[]%0020worms,%0020double%0020dt)%0020{
+AD %0009%0009List<Projectile>%0020spawned%0020=%0020new%0020ArrayList<>();
+AD %0009%0009Iterator<Projectile>%0020it%0020=%0020projectiles.iterator();
+AD %0009%0009while%0020(it.hasNext())%0020{
+AD %0009%0009%0009Projectile%0020p%0020=%0020it.next();
+AD %0009%0009%0009p.life%0020-=%0020dt;
+AD %0009%0009%0009if%0020(p.kind%0020==%00200%0020||%0020p.kind%0020==%00203%0020||%0020p.kind%0020==%00204)%0020p.vy%0020+=%0020120.0%0020*%0020dt;
+AD %0009%0009%0009p.x%0020+=%0020p.vx%0020*%0020dt;%0020p.y%0020+=%0020p.vy%0020*%0020dt;
+AD %0009%0009%0009boolean%0020hit%0020=%0020p.life%0020<=%00200%0020||%0020arena.isSolid((int)%0020p.x,%0020(int)%0020p.y);
+AD %0009%0009%0009if%0020(!hit)%0020for%0020(Worm%0020w%0020:%0020worms)%0020if%0020(w.id%0020!=%0020p.ownerId%0020&&%0020Math.hypot(w.x%0020-%0020p.x,%0020w.y%0020-%0020p.y)%0020<%00209.0)%0020{%0020hit%0020=%0020true;%0020break;%0020}
+AD %0009%0009%0009if%0020(hit)%0020{%0020detonate(p,%0020arena,%0020worms,%0020spawned);%0020it.remove();%0020}
+AD %0009%0009}
+AD %0009%0009projectiles.addAll(spawned);
+AD %0009%0009Iterator<Explosion>%0020eit%0020=%0020explosions.iterator();
+AD %0009%0009while%0020(eit.hasNext())%0020{
+AD %0009%0009%0009Explosion%0020ex%0020=%0020eit.next();%0020ex.timer%0020+=%0020dt;
+AD %0009%0009%0009if%0020(ex.timer%0020>%00200.045)%0020{%0020ex.timer%0020=%00200;%0020ex.frame++;%0020}
+AD %0009%0009%0009if%0020(ex.frame%0020>=%00208)%0020eit.remove();
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009private%0020void%0020detonate(Projectile%0020p,%0020Arena%0020arena,%0020Worm[]%0020worms,%0020List<Projectile>%0020spawned)%0020{
+AD %0009%0009arena.carve((int)%0020p.x,%0020(int)%0020p.y,%0020p.blastRadius);
+AD %0009%0009craterCount++;
+AD %0009%0009explosions.add(new%0020Explosion(p.x,%0020p.y));
+AD %0009%0009for%0020(Worm%0020w%0020:%0020worms)%0020{
+AD %0009%0009%0009double%0020d%0020=%0020Math.hypot(w.x%0020-%0020p.x,%0020w.y%0020-%0020p.y);
+AD %0009%0009%0009if%0020(d%0020<=%0020p.blastRadius%0020+%002010)%0020{
+AD %0009%0009%0009%0009int%0020dmg%0020=%0020Math.max(1,%0020(int)%0020Math.round(p.damage%0020*%0020(1.0%0020-%0020d%0020/%0020(p.blastRadius%0020+%002014.0))));
+AD %0009%0009%0009%0009w.hp%0020=%0020Math.max(0,%0020w.hp%0020-%0020dmg);
+AD %0009%0009%0009%0009if%0020(w.hp%0020==%00200)%0020{%0020worms[1%0020-%0020w.id].kills++;%0020w.hp%0020=%0020100;%0020w.x%0020=%0020w.id%0020==%00200%0020?%002064%0020:%0020256;%0020w.y%0020=%002066;%0020w.vx%0020=%00200;%0020w.vy%0020=%00200;%0020}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009if%0020(p.kind%0020==%00203)%0020for%0020(int%0020i%0020=%0020-1;%0020i%0020<=%00201;%0020i++)%0020spawned.add(new%0020Projectile(p.ownerId,%00204,%0020p.x,%0020p.y%0020-%00202,%0020i%0020*%002055,%0020-80,%0020CLUSTER_DAMAGE%0020/%00202,%00207));
+AD %0009}
+AD ~
+AD %0009public%0020void%0020render(Graphics2D%0020g,%0020LieroSprites%0020sprites,%0020double%0020sx,%0020double%0020sy)%0020{
+AD %0009%0009for%0020(Projectile%0020p%0020:%0020projectiles)%0020{
+AD %0009%0009%0009if%0020(sprites%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009BufferedImage%0020spr%0020=%0020switch%0020(p.kind)%0020{
+AD %0009%0009%0009%0009%0009case%00200%0020->%0020sprites.rocketFrame((int)%0020Math.round(((Math.atan2(p.vy,%0020p.vx)%0020+%0020Math.PI)%0020/%0020(2%0020*%0020Math.PI))%0020*%00208));
+AD %0009%0009%0009%0009%0009case%00203%0020->%0020sprites.clusterBomb();
+AD %0009%0009%0009%0009%0009case%00204%0020->%0020sprites.clusterSub();
+AD %0009%0009%0009%0009%0009default%0020->%0020sprites.bullet();
+AD %0009%0009%0009%0009};
+AD %0009%0009%0009%0009g.drawImage(spr,%0020(int)%0020((p.x%0020-%00203)%0020*%0020sx),%0020(int)%0020((p.y%0020-%00203)%0020*%0020sy),%0020(int)%0020Math.max(7,%00207%0020*%0020sx),%0020(int)%0020Math.max(7,%00207%0020*%0020sy),%0020null);
+AD %0009%0009%0009}%0020else%0020{%0020g.setColor(Color.YELLOW);%0020g.fillRect((int)%0020(p.x%0020*%0020sx)%0020-%00202,%0020(int)%0020(p.y%0020*%0020sy)%0020-%00202,%00204,%00204);%0020}
+AD %0009%0009}
+AD %0009%0009for%0020(Explosion%0020ex%0020:%0020explosions)%0020{
+AD %0009%0009%0009if%0020(sprites%0020!=%0020null)%0020g.drawImage(sprites.explosionFrame(ex.frame),%0020(int)%0020((ex.x%0020-%00208)%0020*%0020sx),%0020(int)%0020((ex.y%0020-%00208)%0020*%0020sy),%0020(int)%0020(16%0020*%0020sx),%0020(int)%0020(16%0020*%0020sy),%0020null);
+AD %0009%0009}
+AD %0009}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 30 DELETE 216 LieroGame.java int%0020ticks;%000A%0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%000A%0009%0009try%0020{%0020sprites%0020=%0020LieroSprites.load(ctx.assetPath("LIERO.CHR"),%0020ctx.assetPath("palette.dat"));%0020}%0020catch%0020(Exception%0020ignored)%0020{%0020}%000A%0009%0009arena%0020=%0020new%0020Arena(ctx.seed());%000A%0009%0009worms%0020=%0020new%0020Worm[]%0020{%0020new%0020Worm(0,%002064,%002070,%00201),%0020new%0020Worm(1,%0020256,%002070,%00200)%0020};%000A%0009%0009ticks%0020=%00200;%000A%0009}%000A%0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%000A%0009%0009ticks++;%000A%0009%0009Physics.stepWorm(worms[0],%0020arena,%0020dt,%00200.25,%0020ticks%0020%0025%002045%0020==%00200,%00201.0);%000A%0009%0009Physics.stepWorm(worms[1],%0020arena,%0020dt,%0020-0.25,%0020ticks%0020%0025%002055%0020==%00200,%00201.0);%000A%0009}%000A%0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020arena.render(g,%0020w,%0020h);%0020
+KEY 50 INSERT 216 LieroGame.java Weapons%0020weapons;%0020private%0020int%0020ticks;%000A
+KEY 70 INSERT 252 LieroGame.java %0009@Override%0020public%0020void%0020init(StudioCo
+KEY 90 INSERT 288 LieroGame.java ntext%0020ctx)%0020{%000A%0009%0009try%0020{%0020sprites%0020=%0020Liero
+KEY 110 INSERT 324 LieroGame.java Sprites.load(ctx.assetPath("LIERO.CH
+KEY 130 INSERT 360 LieroGame.java R"),%0020ctx.assetPath("palette.dat"));%0020
+KEY 150 INSERT 396 LieroGame.java }%0020catch%0020(Exception%0020ignored)%0020{%0020}%000A%0009%0009ar
+KEY 170 INSERT 432 LieroGame.java ena%0020=%0020new%0020Arena(ctx.seed());%000A%0009%0009worms
+KEY 190 INSERT 468 LieroGame.java %0020=%0020new%0020Worm[]%0020{%0020new%0020Worm(0,%002064,%002070,%0020
+KEY 210 INSERT 504 LieroGame.java 1),%0020new%0020Worm(1,%0020256,%002070,%00200)%0020};%000A%0009%0009wea
+KEY 230 INSERT 540 LieroGame.java pons%0020=%0020new%0020Weapons();%0020ticks%0020=%00200;%000A%0009}%000A
+KEY 250 INSERT 576 LieroGame.java %0009@Override%0020public%0020void%0020step(double%0020d
+KEY 270 INSERT 612 LieroGame.java t)%0020{%000A%0009%0009ticks++;%000A%0009%0009if%0020(ticks%0020==%00206)%0020we
+KEY 290 INSERT 648 LieroGame.java apons.fire(worms[0]);%000A%0009%0009Physics.step
+KEY 310 INSERT 684 LieroGame.java Worm(worms[0],%0020arena,%0020dt,%00200.2,%0020ticks
+KEY 330 INSERT 720 LieroGame.java %0020%0025%002050%0020==%00200,%00201.0);%000A%0009%0009Physics.stepWorm
+KEY 350 INSERT 756 LieroGame.java (worms[1],%0020arena,%0020dt,%0020-0.2,%0020ticks%0020%0025%0020
+KEY 370 INSERT 792 LieroGame.java 60%0020==%00200,%00201.0);%000A%0009%0009weapons.step(arena,
+KEY 390 INSERT 828 LieroGame.java %0020worms,%0020dt);%000A%0009}%000A%0009@Override%0020public%0020vo
+KEY 410 INSERT 864 LieroGame.java id%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h
+KEY 430 INSERT 900 LieroGame.java )%0020{%000A%0009%0009arena.render(g,%0020w,%0020h);%000A%0009%0009weapo
+KEY 450 INSERT 936 LieroGame.java ns.render(g,%0020sprites,%0020w%0020/%0020(double)%0020A
+KEY 470 INSERT 972 LieroGame.java rena.W,%0020h%0020/%0020(double)%0020Arena.H);%000A%0009
+KEY 490 INSERT 0 Weapons.java package%0020project;%000A%000Aimport%0020project.Phy
+KEY 510 INSERT 36 Weapons.java sics.Worm;%000Aimport%0020java.awt.Color;%000Aim
+KEY 530 INSERT 72 Weapons.java port%0020java.awt.Graphics2D;%000Aimport%0020jav
+KEY 550 INSERT 108 Weapons.java a.awt.image.BufferedImage;%000Aimport%0020ja
+KEY 570 INSERT 144 Weapons.java va.util.*;%000A%000Apublic%0020final%0020class%0020Weapo
+KEY 590 INSERT 180 Weapons.java ns%0020{%000A%0009public%0020static%0020final%0020int%0020BAZOOK
+KEY 610 INSERT 216 Weapons.java A_DAMAGE%0020=%002034;%000A%0009public%0020static%0020final%0020
+KEY 630 INSERT 252 Weapons.java int%0020MINIGUN_DAMAGE%0020=%00209;%000A%0009public%0020stat
+KEY 650 INSERT 288 Weapons.java ic%0020final%0020int%0020SHOTGUN_DAMAGE%0020=%002014;%000A%0009p
+KEY 670 INSERT 324 Weapons.java ublic%0020static%0020final%0020int%0020CLUSTER_DAMAG
+KEY 690 INSERT 360 Weapons.java E%0020=%002028;%000A%0009public%0020static%0020final%0020String[
+KEY 710 INSERT 396 Weapons.java ]%0020NAMES%0020=%0020{"BAZOOKA",%0020"MINIGUN",%0020"SH
+KEY 730 INSERT 432 Weapons.java OTGUN",%0020"CLUSTER"};%000A%000A%0009public%0020static%0020
+KEY 750 INSERT 468 Weapons.java final%0020class%0020Projectile%0020{%000A%0009%0009public%0020fi
+KEY 770 INSERT 504 Weapons.java nal%0020int%0020ownerId,%0020kind,%0020damage,%0020blast
+KEY 790 INSERT 540 Weapons.java Radius;%000A%0009%0009public%0020double%0020x,%0020y,%0020vx,%0020vy
+KEY 810 INSERT 576 Weapons.java ,%0020life%0020=%00202.6;%000A%0009%0009Projectile(int%0020o,%0020in
+KEY 830 INSERT 612 Weapons.java t%0020k,%0020double%0020x,%0020double%0020y,%0020double%0020vx,%0020
+KEY 850 INSERT 648 Weapons.java double%0020vy,%0020int%0020d,%0020int%0020r)%0020{%000A%0009%0009%0009this.o
+KEY 870 INSERT 684 Weapons.java wnerId%0020=%0020o;%0020this.kind%0020=%0020k;%0020this.x%0020=%0020
+KEY 890 INSERT 720 Weapons.java x;%0020this.y%0020=%0020y;%0020this.vx%0020=%0020vx;%0020this.vy
+KEY 910 INSERT 756 Weapons.java %0020=%0020vy;%0020this.damage%0020=%0020d;%0020this.blastRa
+KEY 930 INSERT 792 Weapons.java dius%0020=%0020r;%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020static%0020fin
+KEY 950 INSERT 828 Weapons.java al%0020class%0020Explosion%0020{%000A%0009%0009public%0020final%0020
+KEY 970 INSERT 864 Weapons.java double%0020x,%0020y;%0020public%0020int%0020frame%0020=%00200;%0020p
+KEY 990 INSERT 900 Weapons.java ublic%0020double%0020timer%0020=%00200;%000A%0009%0009Explosion(
+KEY 1010 INSERT 936 Weapons.java double%0020x,%0020double%0020y)%0020{%0020this.x%0020=%0020x;%0020th
+KEY 1030 INSERT 972 Weapons.java is.y%0020=%0020y;%0020}%000A%0009}%000A%000A%0009public%0020final%0020List<P
+KEY 1050 INSERT 1008 Weapons.java rojectile>%0020projectiles%0020=%0020new%0020ArrayLi
+KEY 1070 INSERT 1044 Weapons.java st<>();%000A%0009public%0020final%0020List<Explosion
+KEY 1090 INSERT 1080 Weapons.java >%0020explosions%0020=%0020new%0020ArrayList<>();%000A%0009p
+KEY 1110 INSERT 1116 Weapons.java ublic%0020int%0020craterCount%0020=%00200;%000A%000A%0009public%0020
+KEY 1130 INSERT 1152 Weapons.java void%0020fire(Worm%0020w)%0020{%000A%0009%0009if%0020(w.reloadTi
+KEY 1150 INSERT 1188 Weapons.java mer%0020>%00200)%0020return;%000A%0009%0009double%0020cx%0020=%0020Math.
+KEY 1170 INSERT 1224 Weapons.java cos(w.aimAngle),%0020sy%0020=%0020Math.sin(w.aim
+KEY 1190 INSERT 1260 Weapons.java Angle);%000A%0009%0009switch%0020(w.weaponIdx%0020%0025%00204)%0020{
+KEY 1210 INSERT 1296 Weapons.java %000A%0009%0009%0009case%00200%0020->%0020{%0020projectiles.add(new%0020
+KEY 1230 INSERT 1332 Weapons.java Projectile(w.id,%00200,%0020w.x%0020+%0020cx%0020*%00206,%0020w.
+KEY 1250 INSERT 1368 Weapons.java y%0020+%0020sy%0020*%00206,%0020cx%0020*%0020185,%0020sy%0020*%0020185,%0020BAZO
+KEY 1270 INSERT 1404 Weapons.java OKA_DAMAGE,%002014));%0020w.reloadTimer%0020=%00200.
+KEY 1290 INSERT 1440 Weapons.java 65;%0020}%000A%0009%0009%0009case%00201%0020->%0020{%0020projectiles.add
+KEY 1310 INSERT 1476 Weapons.java (new%0020Projectile(w.id,%00201,%0020w.x%0020+%0020cx%0020*%0020
+KEY 1330 INSERT 1512 Weapons.java 6,%0020w.y%0020+%0020sy%0020*%00206,%0020cx%0020*%0020255,%0020sy%0020*%0020255,
+KEY 1350 INSERT 1548 Weapons.java %0020MINIGUN_DAMAGE,%00205));%0020w.reloadTimer%0020
+KEY 1370 INSERT 1584 Weapons.java =%00200.12;%0020}%000A%0009%0009%0009case%00202%0020->%0020{%000A%0009%0009%0009%0009for%0020(in
+KEY 1390 INSERT 1620 Weapons.java t%0020i%0020=%0020-1;%0020i%0020<=%00201;%0020i++)%0020{%000A%0009%0009%0009%0009%0009double
+KEY 1410 INSERT 1656 Weapons.java %0020a%0020=%0020w.aimAngle%0020+%0020i%0020*%00200.11;%000A%0009%0009%0009%0009%0009pro
+KEY 1430 INSERT 1692 Weapons.java jectiles.add(new%0020Projectile(w.id,%00202,
+KEY 1450 INSERT 1728 Weapons.java %0020w.x%0020+%0020Math.cos(a)%0020*%00206,%0020w.y%0020+%0020Math.s
+KEY 1470 INSERT 1764 Weapons.java in(a)%0020*%00206,%0020Math.cos(a)%0020*%0020230,%0020Math.s
+KEY 1490 INSERT 1800 Weapons.java in(a)%0020*%0020230,%0020SHOTGUN_DAMAGE,%00206));%000A%0009%0009
+KEY 1510 INSERT 1836 Weapons.java %0009%0009}%000A%0009%0009%0009%0009w.reloadTimer%0020=%00200.50;%000A%0009%0009%0009}%000A%0009
+KEY 1530 INSERT 1872 Weapons.java %0009%0009default%0020->%0020{%0020projectiles.add(new%0020P
+KEY 1550 INSERT 1908 Weapons.java rojectile(w.id,%00203,%0020w.x%0020+%0020cx%0020*%00206,%0020w.y
+KEY 1570 INSERT 1944 Weapons.java %0020+%0020sy%0020*%00206,%0020cx%0020*%0020150,%0020sy%0020*%0020150%0020-%002030,%0020
+KEY 1590 INSERT 1980 Weapons.java CLUSTER_DAMAGE,%002011));%0020w.reloadTimer%0020
+KEY 1610 INSERT 2016 Weapons.java =%00200.85;%0020}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020step(
+KEY 1630 INSERT 2052 Weapons.java Arena%0020arena,%0020Worm[]%0020worms,%0020double%0020dt
+KEY 1650 INSERT 2088 Weapons.java )%0020{%000A%0009%0009List<Projectile>%0020spawned%0020=%0020new
+KEY 1670 INSERT 2124 Weapons.java %0020ArrayList<>();%000A%0009%0009Iterator<Projectil
+KEY 1690 INSERT 2160 Weapons.java e>%0020it%0020=%0020projectiles.iterator();%000A%0009%0009wh
+KEY 1710 INSERT 2196 Weapons.java ile%0020(it.hasNext())%0020{%000A%0009%0009%0009Projectile%0020p
+KEY 1730 INSERT 2232 Weapons.java %0020=%0020it.next();%000A%0009%0009%0009p.life%0020-=%0020dt;%000A%0009%0009%0009if
+KEY 1750 INSERT 2268 Weapons.java %0020(p.kind%0020==%00200%0020||%0020p.kind%0020==%00203%0020||%0020p.ki
+KEY 1770 INSERT 2304 Weapons.java nd%0020==%00204)%0020p.vy%0020+=%0020120.0%0020*%0020dt;%000A%0009%0009%0009p.x%0020
+KEY 1790 INSERT 2340 Weapons.java +=%0020p.vx%0020*%0020dt;%0020p.y%0020+=%0020p.vy%0020*%0020dt;%000A%0009%0009%0009b
+KEY 1810 INSERT 2376 Weapons.java oolean%0020hit%0020=%0020p.life%0020<=%00200%0020||%0020arena.is
+KEY 1830 INSERT 2412 Weapons.java Solid((int)%0020p.x,%0020(int)%0020p.y);%000A%0009%0009%0009if%0020(
+KEY 1850 INSERT 2448 Weapons.java !hit)%0020for%0020(Worm%0020w%0020:%0020worms)%0020if%0020(w.id%0020
+KEY 1870 INSERT 2484 Weapons.java !=%0020p.ownerId%0020&&%0020Math.hypot(w.x%0020-%0020p.x
+KEY 1890 INSERT 2520 Weapons.java ,%0020w.y%0020-%0020p.y)%0020<%00209.0)%0020{%0020hit%0020=%0020true;%0020br
+KEY 1910 INSERT 2556 Weapons.java eak;%0020}%000A%0009%0009%0009if%0020(hit)%0020{%0020detonate(p,%0020are
+KEY 1930 INSERT 2592 Weapons.java na,%0020worms,%0020spawned);%0020it.remove();%0020}%000A
+KEY 1950 INSERT 2628 Weapons.java %0009%0009}%000A%0009%0009projectiles.addAll(spawned);%000A%0009
+KEY 1970 INSERT 2664 Weapons.java %0009Iterator<Explosion>%0020eit%0020=%0020explosion
+KEY 1990 INSERT 2700 Weapons.java s.iterator();%000A%0009%0009while%0020(eit.hasNext()
+KEY 2010 INSERT 2736 Weapons.java )%0020{%000A%0009%0009%0009Explosion%0020ex%0020=%0020eit.next();%0020ex
+KEY 2030 INSERT 2772 Weapons.java .timer%0020+=%0020dt;%000A%0009%0009%0009if%0020(ex.timer%0020>%00200.04
+KEY 2050 INSERT 2808 Weapons.java 5)%0020{%0020ex.timer%0020=%00200;%0020ex.frame++;%0020}%000A%0009%0009%0009
+KEY 2070 INSERT 2844 Weapons.java if%0020(ex.frame%0020>=%00208)%0020eit.remove();%000A%0009%0009}
+KEY 2090 INSERT 2880 Weapons.java %000A%0009}%000A%000A%0009private%0020void%0020detonate(Projecti
+KEY 2110 INSERT 2916 Weapons.java le%0020p,%0020Arena%0020arena,%0020Worm[]%0020worms,%0020Lis
+KEY 2130 INSERT 2952 Weapons.java t<Projectile>%0020spawned)%0020{%000A%0009%0009arena.car
+KEY 2150 INSERT 2988 Weapons.java ve((int)%0020p.x,%0020(int)%0020p.y,%0020p.blastRadi
+KEY 2170 INSERT 3024 Weapons.java us);%000A%0009%0009craterCount++;%000A%0009%0009explosions.a
+KEY 2190 INSERT 3060 Weapons.java dd(new%0020Explosion(p.x,%0020p.y));%000A%0009%0009for%0020(
+KEY 2210 INSERT 3096 Weapons.java Worm%0020w%0020:%0020worms)%0020{%000A%0009%0009%0009double%0020d%0020=%0020Math
+KEY 2230 INSERT 3132 Weapons.java .hypot(w.x%0020-%0020p.x,%0020w.y%0020-%0020p.y);%000A%0009%0009%0009if%0020
+KEY 2250 INSERT 3168 Weapons.java (d%0020<=%0020p.blastRadius%0020+%002010)%0020{%000A%0009%0009%0009%0009int%0020
+KEY 2270 INSERT 3204 Weapons.java dmg%0020=%0020Math.max(1,%0020(int)%0020Math.round(p
+KEY 2290 INSERT 3240 Weapons.java .damage%0020*%0020(1.0%0020-%0020d%0020/%0020(p.blastRadius%0020
+KEY 2310 INSERT 3276 Weapons.java +%002014.0))));%000A%0009%0009%0009%0009w.hp%0020=%0020Math.max(0,%0020w
+KEY 2330 INSERT 3312 Weapons.java .hp%0020-%0020dmg);%000A%0009%0009%0009%0009if%0020(w.hp%0020==%00200)%0020{%0020wor
+KEY 2350 INSERT 3348 Weapons.java ms[1%0020-%0020w.id].kills++;%0020w.hp%0020=%0020100;%0020w.
+KEY 2370 INSERT 3384 Weapons.java x%0020=%0020w.id%0020==%00200%0020?%002064%0020:%0020256;%0020w.y%0020=%002066;%0020
+KEY 2390 INSERT 3420 Weapons.java w.vx%0020=%00200;%0020w.vy%0020=%00200;%0020}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020
+KEY 2410 INSERT 3456 Weapons.java (p.kind%0020==%00203)%0020for%0020(int%0020i%0020=%0020-1;%0020i%0020<=%0020
+KEY 2430 INSERT 3492 Weapons.java 1;%0020i++)%0020spawned.add(new%0020Projectile(p
+KEY 2450 INSERT 3528 Weapons.java .ownerId,%00204,%0020p.x,%0020p.y%0020-%00202,%0020i%0020*%002055,%0020-
+KEY 2470 INSERT 3564 Weapons.java 80,%0020CLUSTER_DAMAGE%0020/%00202,%00207));%000A%0009}%000A%000A%0009pu
+KEY 2490 INSERT 3600 Weapons.java blic%0020void%0020render(Graphics2D%0020g,%0020Liero
+KEY 2510 INSERT 3636 Weapons.java Sprites%0020sprites,%0020double%0020sx,%0020double%0020s
+KEY 2530 INSERT 3672 Weapons.java y)%0020{%000A%0009%0009for%0020(Projectile%0020p%0020:%0020projectil
+KEY 2550 INSERT 3708 Weapons.java es)%0020{%000A%0009%0009%0009if%0020(sprites%0020!=%0020null)%0020{%000A%0009%0009%0009%0009
+KEY 2570 INSERT 3744 Weapons.java BufferedImage%0020spr%0020=%0020switch%0020(p.kind)%0020
+KEY 2590 INSERT 3780 Weapons.java {%000A%0009%0009%0009%0009%0009case%00200%0020->%0020sprites.rocketFrame
+KEY 2610 INSERT 3816 Weapons.java ((int)%0020Math.round(((Math.atan2(p.vy,
+KEY 2630 INSERT 3852 Weapons.java %0020p.vx)%0020+%0020Math.PI)%0020/%0020(2%0020*%0020Math.PI))%0020*
+KEY 2650 INSERT 3888 Weapons.java %00208));%000A%0009%0009%0009%0009%0009case%00203%0020->%0020sprites.cluster
+KEY 2670 INSERT 3924 Weapons.java Bomb();%000A%0009%0009%0009%0009%0009case%00204%0020->%0020sprites.clust
+KEY 2690 INSERT 3960 Weapons.java erSub();%000A%0009%0009%0009%0009%0009default%0020->%0020sprites.bul
+KEY 2710 INSERT 3996 Weapons.java let();%000A%0009%0009%0009%0009};%000A%0009%0009%0009%0009g.drawImage(spr,%0020(
+KEY 2730 INSERT 4032 Weapons.java int)%0020((p.x%0020-%00203)%0020*%0020sx),%0020(int)%0020((p.y%0020-
+KEY 2750 INSERT 4068 Weapons.java %00203)%0020*%0020sy),%0020(int)%0020Math.max(7,%00207%0020*%0020sx)
+KEY 2770 INSERT 4104 Weapons.java ,%0020(int)%0020Math.max(7,%00207%0020*%0020sy),%0020null);%000A
+KEY 2790 INSERT 4140 Weapons.java %0009%0009%0009}%0020else%0020{%0020g.setColor(Color.YELLOW)
+KEY 2810 INSERT 4176 Weapons.java ;%0020g.fillRect((int)%0020(p.x%0020*%0020sx)%0020-%00202,%0020(
+KEY 2830 INSERT 4212 Weapons.java int)%0020(p.y%0020*%0020sy)%0020-%00202,%00204,%00204);%0020}%000A%0009%0009}%000A%0009%0009
+KEY 2850 INSERT 4248 Weapons.java for%0020(Explosion%0020ex%0020:%0020explosions)%0020{%000A%0009%0009
+KEY 2870 INSERT 4284 Weapons.java %0009if%0020(sprites%0020!=%0020null)%0020g.drawImage(sp
+KEY 2890 INSERT 4320 Weapons.java rites.explosionFrame(ex.frame),%0020(int
+KEY 2910 INSERT 4356 Weapons.java )%0020((ex.x%0020-%00208)%0020*%0020sx),%0020(int)%0020((ex.y%0020-%0020
+KEY 2930 INSERT 4392 Weapons.java 8)%0020*%0020sy),%0020(int)%0020(16%0020*%0020sx),%0020(int)%0020(16
+KEY 2950 INSERT 4428 Weapons.java %0020*%0020sy),%0020null);%000A%0009%0009}%000A%0009}%000A}%000A
+COMMIT_END

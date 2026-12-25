@@ -1,0 +1,378 @@
+FORMAT 1
+FEATURE n2
+NAME feature/arena
+DESC Add%0020LIERO.CHR%0020sprite%0020decoder%0020&%0020destructible%0020cave
+BASE n1
+COMMIT_BEGIN c-n2 1798092120000 the-moon Add%0020LIERO.CHR%0020sprite%0020decoder%0020&%0020destructible%0020cave
+PATCH_BEGIN Arena.java
+HUNK_BEGIN 0 0 0 72
+AD package%0020project;
+AD ~
+AD import%0020java.awt.Graphics2D;
+AD import%0020java.awt.image.BufferedImage;
+AD import%0020java.util.Random;
+AD ~
+AD public%0020final%0020class%0020Arena%0020{
+AD %0009public%0020static%0020final%0020int%0020W%0020=%0020320,%0020H%0020=%0020168;
+AD %0009public%0020static%0020final%0020byte%0020EMPTY%0020=%00200,%0020DIRT%0020=%00201,%0020ROCK%0020=%00202;
+AD ~
+AD %0009private%0020final%0020byte[]%0020cells%0020=%0020new%0020byte[W%0020*%0020H];
+AD %0009private%0020final%0020BufferedImage%0020img%0020=%0020new%0020BufferedImage(W,%0020H,%0020BufferedImage.TYPE_INT_RGB);
+AD %0009private%0020final%0020int[]%0020dirtShades%0020=%0020{0x6C3810,%00200x5C2C0C,%00200x7C4418,%00200x4C2408};
+AD %0009private%0020final%0020int[]%0020rockShades%0020=%0020{0x5A5E66,%00200x484C54,%00200x6A6F78};
+AD %0009private%0020int%0020dirtPixels;
+AD ~
+AD %0009public%0020Arena(long%0020seed)%0020{%0020generate(seed);%0020}
+AD ~
+AD %0009public%0020void%0020generate(long%0020seed)%0020{
+AD %0009%0009Random%0020rng%0020=%0020new%0020Random(seed);
+AD %0009%0009dirtPixels%0020=%00200;
+AD %0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020H;%0020y++)%0020{
+AD %0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%0020W;%0020x++)%0020{
+AD %0009%0009%0009%0009byte%0020mat%0020=%0020(x%0020<%00204%0020||%0020x%0020>=%0020W%0020-%00204%0020||%0020y%0020<%00204%0020||%0020y%0020>=%0020H%0020-%00204)%0020?%0020ROCK%0020:%0020DIRT;
+AD %0009%0009%0009%0009cells[y%0020*%0020W%0020+%0020x]%0020=%0020mat;
+AD %0009%0009%0009%0009if%0020(mat%0020==%0020DIRT)%0020dirtPixels++;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009carve(64,%002072,%002034);%0020carve(256,%002072,%002034);%0020carve(160,%002088,%002038);
+AD %0009%0009carve(112,%002080,%002022);%0020carve(208,%002080,%002022);%0020carve(160,%002044,%002020);%0020carve(160,%0020126,%002022);
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002014;%0020i++)%0020placeRock(24%0020+%0020rng.nextInt(W%0020-%002048),%002020%0020+%0020rng.nextInt(H%0020-%002040),%00205%0020+%0020rng.nextInt(5));
+AD %0009%0009rebuild();
+AD %0009}
+AD ~
+AD %0009private%0020void%0020placeRock(int%0020cx,%0020int%0020cy,%0020int%0020r)%0020{
+AD %0009%0009for%0020(int%0020y%0020=%0020Math.max(4,%0020cy%0020-%0020r);%0020y%0020<%0020Math.min(H%0020-%00204,%0020cy%0020+%0020r);%0020y++)
+AD %0009%0009%0009for%0020(int%0020x%0020=%0020Math.max(4,%0020cx%0020-%0020r);%0020x%0020<%0020Math.min(W%0020-%00204,%0020cx%0020+%0020r);%0020x++)
+AD %0009%0009%0009%0009if%0020((x%0020-%0020cx)%0020*%0020(x%0020-%0020cx)%0020+%0020(y%0020-%0020cy)%0020*%0020(y%0020-%0020cy)%0020<=%0020r%0020*%0020r%0020&&%0020cells[y%0020*%0020W%0020+%0020x]%0020==%0020DIRT)%0020{
+AD %0009%0009%0009%0009%0009cells[y%0020*%0020W%0020+%0020x]%0020=%0020ROCK;%0020dirtPixels--;
+AD %0009%0009%0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020void%0020carve(int%0020cx,%0020int%0020cy,%0020int%0020r)%0020{
+AD %0009%0009for%0020(int%0020y%0020=%0020Math.max(4,%0020cy%0020-%0020r);%0020y%0020<%0020Math.min(H%0020-%00204,%0020cy%0020+%0020r);%0020y++)
+AD %0009%0009%0009for%0020(int%0020x%0020=%0020Math.max(4,%0020cx%0020-%0020r);%0020x%0020<%0020Math.min(W%0020-%00204,%0020cx%0020+%0020r);%0020x++)
+AD %0009%0009%0009%0009if%0020((x%0020-%0020cx)%0020*%0020(x%0020-%0020cx)%0020+%0020(y%0020-%0020cy)%0020*%0020(y%0020-%0020cy)%0020<=%0020r%0020*%0020r%0020&&%0020cells[y%0020*%0020W%0020+%0020x]%0020==%0020DIRT)%0020{
+AD %0009%0009%0009%0009%0009cells[y%0020*%0020W%0020+%0020x]%0020=%0020EMPTY;%0020dirtPixels--;
+AD %0009%0009%0009%0009%0009img.setRGB(x,%0020y,%0020bgColor(x,%0020y));
+AD %0009%0009%0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020boolean%0020isSolid(int%0020x,%0020int%0020y)%0020{%0020return%0020x%0020<%00200%0020||%0020x%0020>=%0020W%0020||%0020y%0020<%00200%0020||%0020y%0020>=%0020H%0020||%0020cells[y%0020*%0020W%0020+%0020x]%0020!=%0020EMPTY;%0020}
+AD %0009public%0020int%0020dirtCount()%0020{%0020return%0020dirtPixels;%0020}
+AD %0009private%0020int%0020bgColor(int%0020x,%0020int%0020y)%0020{%0020return%0020(((x%0020^%0020y)%0020&%00203)%0020==%00200)%0020?%00200x2E1A0E%0020:%00200x24140A;%0020}
+AD ~
+AD %0009private%0020void%0020rebuild()%0020{
+AD %0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020H;%0020y++)%0020{
+AD %0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%0020W;%0020x++)%0020{
+AD %0009%0009%0009%0009int%0020h%0020=%0020((x%0020*%002073856093)%0020^%0020(y%0020*%002019349663))%0020&%00200xFF;
+AD %0009%0009%0009%0009int%0020rgb%0020=%0020switch%0020(cells[y%0020*%0020W%0020+%0020x])%0020{
+AD %0009%0009%0009%0009%0009case%0020DIRT%0020->%0020dirtShades[h%0020%0025%0020dirtShades.length];
+AD %0009%0009%0009%0009%0009case%0020ROCK%0020->%0020rockShades[h%0020%0025%0020rockShades.length];
+AD %0009%0009%0009%0009%0009default%0020->%0020bgColor(x,%0020y);
+AD %0009%0009%0009%0009};
+AD %0009%0009%0009%0009img.setRGB(x,%0020y,%0020rgb);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009public%0020void%0020render(Graphics2D%0020g,%0020int%0020dstW,%0020int%0020dstH)%0020{%0020g.drawImage(img,%00200,%00200,%0020dstW,%0020dstH,%0020null);%0020}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 4 9 4 4
+CB import%0020java.awt.*;
+CB public%0020final%0020class%0020LieroGame%0020implements%0020StudioApp%0020{
+RM %0009private%0020int%0020ticks;
+RM %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020=%00200;%0020}
+RM %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+RM %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{
+RM %0009%0009g.setColor(new%0020Color(0x10141B));%0020g.fillRect(0,%00200,%0020w,%0020h);
+RM %0009%0009g.setColor(new%0020Color(0x33558F));%0020g.fillRect(0,%00200,%0020w,%002018);
+RM %0009%0009g.setColor(Color.WHITE);%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));
+RM %0009%0009g.drawString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020"]",%00208,%002013);
+RM %0009}
+AD %0009private%0020Arena%0020arena;%0020private%0020int%0020ticks;
+AD %0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020arena%0020=%0020new%0020Arena(ctx.seed());%0020ticks%0020=%00200;%0020}
+AD %0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}
+AD %0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020arena.render(g,%0020w,%0020h);%0020}
+CA %0009@Override%0020public%0020double%0020metric(String%0020k)%0020{%0020return%0020"ticks".equals(k)%0020?%0020ticks%0020:%0020Double.NaN;%0020}
+CA }
+HUNK_END
+PATCH_END
+PATCH_BEGIN LieroSprites.java
+HUNK_BEGIN 0 0 0 82
+AD package%0020project;
+AD ~
+AD import%0020java.awt.image.BufferedImage;
+AD import%0020java.io.IOException;
+AD import%0020java.nio.file.Files;
+AD import%0020java.nio.file.Path;
+AD ~
+AD /**
+AD %0020*%0020Decodes%0020authentic%0020WTFPL%0020Liero%00201.33%0020graphics%0020from%0020project-owned%0020assets/LIERO.CHR%0020and%0020assets/palette.dat.
+AD %0020*/
+AD public%0020final%0020class%0020LieroSprites%0020{
+AD %0009public%0020static%0020final%0020int[]%0020WORM_ANIM_TAB%0020=%0020{0,%00207,%00200,%002014};
+AD ~
+AD %0009private%0020final%0020BufferedImage[][][]%0020worms;
+AD %0009private%0020final%0020BufferedImage[]%0020explosions;
+AD %0009private%0020final%0020BufferedImage%0020ropeHook;
+AD %0009private%0020final%0020BufferedImage[]%0020rockets;
+AD %0009private%0020final%0020BufferedImage%0020crosshairRed,%0020crosshairGreen,%0020clusterBomb,%0020clusterSub,%0020bullet;
+AD ~
+AD %0009private%0020LieroSprites(BufferedImage[][][]%0020worms,%0020BufferedImage[]%0020explosions,%0020BufferedImage%0020ropeHook,
+AD %0009%0009%0009BufferedImage[]%0020rockets,%0020BufferedImage%0020cr,%0020BufferedImage%0020cg,%0020BufferedImage%0020cb,%0020BufferedImage%0020cs,%0020BufferedImage%0020b)%0020{
+AD %0009%0009this.worms%0020=%0020worms;%0020this.explosions%0020=%0020explosions;%0020this.ropeHook%0020=%0020ropeHook;
+AD %0009%0009this.rockets%0020=%0020rockets;%0020this.crosshairRed%0020=%0020cr;%0020this.crosshairGreen%0020=%0020cg;
+AD %0009%0009this.clusterBomb%0020=%0020cb;%0020this.clusterSub%0020=%0020cs;%0020this.bullet%0020=%0020b;
+AD %0009}
+AD ~
+AD %0009public%0020static%0020LieroSprites%0020load(Path%0020chrPath,%0020Path%0020palPath)%0020throws%0020IOException%0020{
+AD %0009%0009byte[]%0020chr%0020=%0020Files.readAllBytes(chrPath);
+AD %0009%0009byte[]%0020palRaw%0020=%0020Files.readAllBytes(palPath);
+AD %0009%0009byte[]%0020palette%0020=%0020new%0020byte[768];
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020768;%0020i++)%0020{
+AD %0009%0009%0009palette[i]%0020=%0020(byte)%0020Math.min(255,%0020Math.round(((palRaw[i]%0020&%00200xFF)%0020*%0020255.0f)%0020/%002063.0f));
+AD %0009%0009}
+AD %0009%0009BufferedImage[][][]%0020worms%0020=%0020new%0020BufferedImage[2][2][21];
+AD %0009%0009for%0020(int%0020p%0020=%00200;%0020p%0020<%00202;%0020p++)%0020{
+AD %0009%0009%0009int%0020shift%0020=%0020p%0020==%00200%0020?%00200%0020:%00209;
+AD %0009%0009%0009for%0020(int%0020f%0020=%00200;%0020f%0020<%002021;%0020f++)%0020{
+AD %0009%0009%0009%0009int%0020start%0020=%002010%0020+%0020(16%0020+%0020f)%0020*%0020256;
+AD %0009%0009%0009%0009worms[p][0][f]%0020=%0020bake(chr,%0020start,%002016,%0020palette,%0020true,%0020shift);
+AD %0009%0009%0009%0009worms[p][1][f]%0020=%0020bake(chr,%0020start,%002016,%0020palette,%0020false,%0020shift);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009int[]%0020expIdx%0020=%0020{40,%002042,%002044,%002046,%002048,%002050,%002052,%002054};
+AD %0009%0009BufferedImage[]%0020exps%0020=%0020new%0020BufferedImage[expIdx.length];
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020expIdx.length;%0020i++)%0020exps[i]%0020=%0020bake(chr,%002010%0020+%0020expIdx[i]%0020*%0020256,%002016,%0020palette,%0020false,%00200);
+AD %0009%0009BufferedImage%0020hook%0020=%0020bake(chr,%002010%0020+%002084%0020*%0020256,%002016,%0020palette,%0020false,%00200);
+AD %0009%0009int%0020smallBase%0020=%002010%0020+%0020110%0020*%0020256%0020+%00204;
+AD %0009%0009BufferedImage[]%0020rockets%0020=%0020new%0020BufferedImage[8];
+AD %0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00208;%0020i++)%0020rockets[i]%0020=%0020bake(chr,%0020smallBase%0020+%0020(75%0020+%0020i)%0020*%002049,%00207,%0020palette,%0020false,%00200);
+AD %0009%0009return%0020new%0020LieroSprites(worms,%0020exps,%0020hook,%0020rockets,
+AD %0009%0009%0009%0009bake(chr,%0020smallBase%0020+%002043%0020*%002049,%00207,%0020palette,%0020false,%00200),
+AD %0009%0009%0009%0009bake(chr,%0020smallBase%0020+%002044%0020*%002049,%00207,%0020palette,%0020false,%00200),
+AD %0009%0009%0009%0009bake(chr,%0020smallBase%0020+%002092%0020*%002049,%00207,%0020palette,%0020false,%00200),
+AD %0009%0009%0009%0009bake(chr,%0020smallBase%0020+%002056%0020*%002049,%00207,%0020palette,%0020false,%00200),
+AD %0009%0009%0009%0009bake(chr,%0020smallBase%0020+%002045%0020*%002049,%00207,%0020palette,%0020false,%00200));
+AD %0009}
+AD ~
+AD %0009private%0020static%0020BufferedImage%0020bake(byte[]%0020raw,%0020int%0020off,%0020int%0020size,%0020byte[]%0020pal,%0020boolean%0020flipX,%0020int%0020shift)%0020{
+AD %0009%0009BufferedImage%0020img%0020=%0020new%0020BufferedImage(size,%0020size,%0020BufferedImage.TYPE_INT_ARGB);
+AD %0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<%0020size;%0020y++)%0020{
+AD %0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%0020size;%0020x++)%0020{
+AD %0009%0009%0009%0009int%0020idx%0020=%0020raw[off%0020+%0020y%0020*%0020size%0020+%0020x]%0020&%00200xFF;
+AD %0009%0009%0009%0009if%0020(idx%0020==%00200)%0020continue;
+AD %0009%0009%0009%0009if%0020(shift%0020!=%00200%0020&&%0020idx%0020>=%002030%0020&&%0020idx%0020<=%002034)%0020idx%0020+=%0020shift;
+AD %0009%0009%0009%0009int%0020dx%0020=%0020flipX%0020?%0020(size%0020==%002016%0020?%0020(x%0020==%002015%0020?%002015%0020:%002014%0020-%0020x)%0020:%0020size%0020-%00201%0020-%0020x)%0020:%0020x;
+AD %0009%0009%0009%0009int%0020rgb%0020=%0020(0xFF%0020<<%002024)%0020|%0020((pal[idx%0020*%00203]%0020&%00200xFF)%0020<<%002016)%0020|%0020((pal[idx%0020*%00203%0020+%00201]%0020&%00200xFF)%0020<<%00208)%0020|%0020(pal[idx%0020*%00203%0020+%00202]%0020&%00200xFF);
+AD %0009%0009%0009%0009img.setRGB(dx,%0020y,%0020rgb);
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020img;
+AD %0009}
+AD ~
+AD %0009public%0020BufferedImage%0020wormFrame(int%0020p,%0020int%0020d,%0020int%0020f)%0020{%0020return%0020worms[p%0020&%00201][d%0020<=%00200%0020?%00200%0020:%00201][Math.max(0,%0020Math.min(20,%0020f))];%0020}
+AD %0009public%0020BufferedImage%0020explosionFrame(int%0020f)%0020{%0020return%0020explosions[Math.max(0,%0020Math.min(explosions.length%0020-%00201,%0020f))];%0020}
+AD %0009public%0020BufferedImage%0020ropeHook()%0020{%0020return%0020ropeHook;%0020}
+AD %0009public%0020BufferedImage%0020rocketFrame(int%0020d)%0020{%0020return%0020rockets[Math.floorMod(d,%0020rockets.length)];%0020}
+AD %0009public%0020BufferedImage%0020crosshair(int%0020p)%0020{%0020return%0020p%0020==%00200%0020?%0020crosshairRed%0020:%0020crosshairGreen;%0020}
+AD %0009public%0020BufferedImage%0020clusterBomb()%0020{%0020return%0020clusterBomb;%0020}
+AD %0009public%0020BufferedImage%0020clusterSub()%0020{%0020return%0020clusterSub;%0020}
+AD %0009public%0020BufferedImage%0020bullet()%0020{%0020return%0020bullet;%0020}
+AD }
+AD ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 0 Arena.java package%0020project;%000A%000Aimport%0020java.awt.Gr
+KEY 40 INSERT 36 Arena.java aphics2D;%000Aimport%0020java.awt.image.Buff
+KEY 60 INSERT 72 Arena.java eredImage;%000Aimport%0020java.util.Random;%000A
+KEY 80 INSERT 108 Arena.java %000Apublic%0020final%0020class%0020Arena%0020{%000A%0009public%0020
+KEY 100 INSERT 144 Arena.java static%0020final%0020int%0020W%0020=%0020320,%0020H%0020=%0020168;%000A%0009
+KEY 120 INSERT 180 Arena.java public%0020static%0020final%0020byte%0020EMPTY%0020=%00200,%0020
+KEY 140 INSERT 216 Arena.java DIRT%0020=%00201,%0020ROCK%0020=%00202;%000A%000A%0009private%0020final%0020
+KEY 160 INSERT 252 Arena.java byte[]%0020cells%0020=%0020new%0020byte[W%0020*%0020H];%000A%0009pri
+KEY 180 INSERT 288 Arena.java vate%0020final%0020BufferedImage%0020img%0020=%0020new%0020B
+KEY 200 INSERT 324 Arena.java ufferedImage(W,%0020H,%0020BufferedImage.TYP
+KEY 220 INSERT 360 Arena.java E_INT_RGB);%000A%0009private%0020final%0020int[]%0020dir
+KEY 240 INSERT 396 Arena.java tShades%0020=%0020{0x6C3810,%00200x5C2C0C,%00200x7C4
+KEY 260 INSERT 432 Arena.java 418,%00200x4C2408};%000A%0009private%0020final%0020int[]
+KEY 280 INSERT 468 Arena.java %0020rockShades%0020=%0020{0x5A5E66,%00200x484C54,%00200
+KEY 300 INSERT 504 Arena.java x6A6F78};%000A%0009private%0020int%0020dirtPixels;%000A%000A
+KEY 320 INSERT 540 Arena.java %0009public%0020Arena(long%0020seed)%0020{%0020generate(
+KEY 340 INSERT 576 Arena.java seed);%0020}%000A%000A%0009public%0020void%0020generate(long
+KEY 360 INSERT 612 Arena.java %0020seed)%0020{%000A%0009%0009Random%0020rng%0020=%0020new%0020Random(s
+KEY 380 INSERT 648 Arena.java eed);%000A%0009%0009dirtPixels%0020=%00200;%000A%0009%0009for%0020(int%0020y
+KEY 400 INSERT 684 Arena.java %0020=%00200;%0020y%0020<%0020H;%0020y++)%0020{%000A%0009%0009%0009for%0020(int%0020x%0020=%0020
+KEY 420 INSERT 720 Arena.java 0;%0020x%0020<%0020W;%0020x++)%0020{%000A%0009%0009%0009%0009byte%0020mat%0020=%0020(x%0020<
+KEY 440 INSERT 756 Arena.java %00204%0020||%0020x%0020>=%0020W%0020-%00204%0020||%0020y%0020<%00204%0020||%0020y%0020>=%0020H%0020
+KEY 460 INSERT 792 Arena.java -%00204)%0020?%0020ROCK%0020:%0020DIRT;%000A%0009%0009%0009%0009cells[y%0020*%0020W%0020
+KEY 480 INSERT 828 Arena.java +%0020x]%0020=%0020mat;%000A%0009%0009%0009%0009if%0020(mat%0020==%0020DIRT)%0020dir
+KEY 500 INSERT 864 Arena.java tPixels++;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009carve(64,%002072,%0020
+KEY 520 INSERT 900 Arena.java 34);%0020carve(256,%002072,%002034);%0020carve(160,%0020
+KEY 540 INSERT 936 Arena.java 88,%002038);%000A%0009%0009carve(112,%002080,%002022);%0020carve
+KEY 560 INSERT 972 Arena.java (208,%002080,%002022);%0020carve(160,%002044,%002020);%0020c
+KEY 580 INSERT 1008 Arena.java arve(160,%0020126,%002022);%000A%0009%0009for%0020(int%0020i%0020=%00200
+KEY 600 INSERT 1044 Arena.java ;%0020i%0020<%002014;%0020i++)%0020placeRock(24%0020+%0020rng.ne
+KEY 620 INSERT 1080 Arena.java xtInt(W%0020-%002048),%002020%0020+%0020rng.nextInt(H%0020-%0020
+KEY 640 INSERT 1116 Arena.java 40),%00205%0020+%0020rng.nextInt(5));%000A%0009%0009rebuild(
+KEY 660 INSERT 1152 Arena.java );%000A%0009}%000A%000A%0009private%0020void%0020placeRock(int%0020c
+KEY 680 INSERT 1188 Arena.java x,%0020int%0020cy,%0020int%0020r)%0020{%000A%0009%0009for%0020(int%0020y%0020=%0020M
+KEY 700 INSERT 1224 Arena.java ath.max(4,%0020cy%0020-%0020r);%0020y%0020<%0020Math.min(H%0020-
+KEY 720 INSERT 1260 Arena.java %00204,%0020cy%0020+%0020r);%0020y++)%000A%0009%0009%0009for%0020(int%0020x%0020=%0020Ma
+KEY 740 INSERT 1296 Arena.java th.max(4,%0020cx%0020-%0020r);%0020x%0020<%0020Math.min(W%0020-%0020
+KEY 760 INSERT 1332 Arena.java 4,%0020cx%0020+%0020r);%0020x++)%000A%0009%0009%0009%0009if%0020((x%0020-%0020cx)%0020*%0020
+KEY 780 INSERT 1368 Arena.java (x%0020-%0020cx)%0020+%0020(y%0020-%0020cy)%0020*%0020(y%0020-%0020cy)%0020<=%0020r%0020
+KEY 800 INSERT 1404 Arena.java *%0020r%0020&&%0020cells[y%0020*%0020W%0020+%0020x]%0020==%0020DIRT)%0020{%000A%0009
+KEY 820 INSERT 1440 Arena.java %0009%0009%0009%0009cells[y%0020*%0020W%0020+%0020x]%0020=%0020ROCK;%0020dirtPix
+KEY 840 INSERT 1476 Arena.java els--;%000A%0009%0009%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020carve(
+KEY 860 INSERT 1512 Arena.java int%0020cx,%0020int%0020cy,%0020int%0020r)%0020{%000A%0009%0009for%0020(int%0020
+KEY 880 INSERT 1548 Arena.java y%0020=%0020Math.max(4,%0020cy%0020-%0020r);%0020y%0020<%0020Math.mi
+KEY 900 INSERT 1584 Arena.java n(H%0020-%00204,%0020cy%0020+%0020r);%0020y++)%000A%0009%0009%0009for%0020(int%0020x
+KEY 920 INSERT 1620 Arena.java %0020=%0020Math.max(4,%0020cx%0020-%0020r);%0020x%0020<%0020Math.min
+KEY 940 INSERT 1656 Arena.java (W%0020-%00204,%0020cx%0020+%0020r);%0020x++)%000A%0009%0009%0009%0009if%0020((x%0020-%0020c
+KEY 960 INSERT 1692 Arena.java x)%0020*%0020(x%0020-%0020cx)%0020+%0020(y%0020-%0020cy)%0020*%0020(y%0020-%0020cy)%0020
+KEY 980 INSERT 1728 Arena.java <=%0020r%0020*%0020r%0020&&%0020cells[y%0020*%0020W%0020+%0020x]%0020==%0020DIRT
+KEY 1000 INSERT 1764 Arena.java )%0020{%000A%0009%0009%0009%0009%0009cells[y%0020*%0020W%0020+%0020x]%0020=%0020EMPTY;%0020d
+KEY 1020 INSERT 1800 Arena.java irtPixels--;%000A%0009%0009%0009%0009%0009img.setRGB(x,%0020y,%0020b
+KEY 1040 INSERT 1836 Arena.java gColor(x,%0020y));%000A%0009%0009%0009%0009}%000A%0009}%000A%000A%0009public%0020boo
+KEY 1060 INSERT 1872 Arena.java lean%0020isSolid(int%0020x,%0020int%0020y)%0020{%0020return%0020
+KEY 1080 INSERT 1908 Arena.java x%0020<%00200%0020||%0020x%0020>=%0020W%0020||%0020y%0020<%00200%0020||%0020y%0020>=%0020H%0020|
+KEY 1100 INSERT 1944 Arena.java |%0020cells[y%0020*%0020W%0020+%0020x]%0020!=%0020EMPTY;%0020}%000A%0009publ
+KEY 1120 INSERT 1980 Arena.java ic%0020int%0020dirtCount()%0020{%0020return%0020dirtPixe
+KEY 1140 INSERT 2016 Arena.java ls;%0020}%000A%0009private%0020int%0020bgColor(int%0020x,%0020in
+KEY 1160 INSERT 2052 Arena.java t%0020y)%0020{%0020return%0020(((x%0020^%0020y)%0020&%00203)%0020==%00200)%0020?
+KEY 1180 INSERT 2088 Arena.java %00200x2E1A0E%0020:%00200x24140A;%0020}%000A%000A%0009private%0020vo
+KEY 1200 INSERT 2124 Arena.java id%0020rebuild()%0020{%000A%0009%0009for%0020(int%0020y%0020=%00200;%0020y%0020<
+KEY 1220 INSERT 2160 Arena.java %0020H;%0020y++)%0020{%000A%0009%0009%0009for%0020(int%0020x%0020=%00200;%0020x%0020<%0020W;
+KEY 1240 INSERT 2196 Arena.java %0020x++)%0020{%000A%0009%0009%0009%0009int%0020h%0020=%0020((x%0020*%002073856093)%0020
+KEY 1260 INSERT 2232 Arena.java ^%0020(y%0020*%002019349663))%0020&%00200xFF;%000A%0009%0009%0009%0009int%0020rg
+KEY 1280 INSERT 2268 Arena.java b%0020=%0020switch%0020(cells[y%0020*%0020W%0020+%0020x])%0020{%000A%0009%0009%0009%0009
+KEY 1300 INSERT 2304 Arena.java %0009case%0020DIRT%0020->%0020dirtShades[h%0020%0025%0020dirtSha
+KEY 1320 INSERT 2340 Arena.java des.length];%000A%0009%0009%0009%0009%0009case%0020ROCK%0020->%0020rockS
+KEY 1340 INSERT 2376 Arena.java hades[h%0020%0025%0020rockShades.length];%000A%0009%0009%0009%0009%0009d
+KEY 1360 INSERT 2412 Arena.java efault%0020->%0020bgColor(x,%0020y);%000A%0009%0009%0009%0009};%000A%0009%0009%0009%0009
+KEY 1380 INSERT 2448 Arena.java img.setRGB(x,%0020y,%0020rgb);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A
+KEY 1400 INSERT 2484 Arena.java %0009public%0020void%0020render(Graphics2D%0020g,%0020in
+KEY 1420 INSERT 2520 Arena.java t%0020dstW,%0020int%0020dstH)%0020{%0020g.drawImage(img,
+KEY 1440 INSERT 2556 Arena.java %00200,%00200,%0020dstW,%0020dstH,%0020null);%0020}%000A}%000A
+KEY 1470 DELETE 114 LieroGame.java int%0020ticks;%000A%0009@Override%0020public%0020void%0020init(StudioContext%0020ctx)%0020{%0020ticks%0020=%00200;%0020}%000A%0009@Override%0020public%0020void%0020step(double%0020dt)%0020{%0020ticks++;%0020}%000A%0009@Override%0020public%0020void%0020render(Graphics2D%0020g,%0020int%0020w,%0020int%0020h)%0020{%000A%0009%0009g.setColor(new%0020Color(0x10141B));%0020g.fillRect(0,%00200,%0020w,%0020h);%000A%0009%0009g.setColor(new%0020Color(0x33558F));%0020g.fillRect(0,%00200,%0020w,%002018);%000A%0009%0009g.setColor(Color.WHITE);%0020g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002011));%000A%0009%0009g.drawString(UiLayout.WINDOW_TITLE%0020+%0020"%0020[widgets="%0020+%0020UiLayout.WIDGET_COUNT%0020+%0020"]",%00208,%002013);%000A%0009
+KEY 1490 INSERT 114 LieroGame.java Arena%0020arena;%0020private%0020int%0020ticks;%000A%0009@Ov
+KEY 1510 INSERT 150 LieroGame.java erride%0020public%0020void%0020init(StudioContex
+KEY 1530 INSERT 186 LieroGame.java t%0020ctx)%0020{%0020arena%0020=%0020new%0020Arena(ctx.seed(
+KEY 1550 INSERT 222 LieroGame.java ));%0020ticks%0020=%00200;%0020}%000A%0009@Override%0020public%0020v
+KEY 1570 INSERT 258 LieroGame.java oid%0020step(double%0020dt)%0020{%0020ticks++;%0020}%000A%0009@O
+KEY 1590 INSERT 294 LieroGame.java verride%0020public%0020void%0020render(Graphics2
+KEY 1610 INSERT 330 LieroGame.java D%0020g,%0020int%0020w,%0020int%0020h)%0020{%0020arena.render(g,
+KEY 1630 INSERT 366 LieroGame.java %0020w,%0020h);%0020
+KEY 1650 INSERT 0 LieroSprites.java package%0020project;%000A%000Aimport%0020java.awt.im
+KEY 1670 INSERT 36 LieroSprites.java age.BufferedImage;%000Aimport%0020java.io.IO
+KEY 1690 INSERT 72 LieroSprites.java Exception;%000Aimport%0020java.nio.file.File
+KEY 1710 INSERT 108 LieroSprites.java s;%000Aimport%0020java.nio.file.Path;%000A%000A/**%000A%0020
+KEY 1730 INSERT 144 LieroSprites.java *%0020Decodes%0020authentic%0020WTFPL%0020Liero%00201.33
+KEY 1750 INSERT 180 LieroSprites.java %0020graphics%0020from%0020project-owned%0020assets/
+KEY 1770 INSERT 216 LieroSprites.java LIERO.CHR%0020and%0020assets/palette.dat.%000A%0020*
+KEY 1790 INSERT 252 LieroSprites.java /%000Apublic%0020final%0020class%0020LieroSprites%0020{%000A
+KEY 1810 INSERT 288 LieroSprites.java %0009public%0020static%0020final%0020int[]%0020WORM_ANIM
+KEY 1830 INSERT 324 LieroSprites.java _TAB%0020=%0020{0,%00207,%00200,%002014};%000A%000A%0009private%0020fina
+KEY 1850 INSERT 360 LieroSprites.java l%0020BufferedImage[][][]%0020worms;%000A%0009privat
+KEY 1870 INSERT 396 LieroSprites.java e%0020final%0020BufferedImage[]%0020explosions;%000A
+KEY 1890 INSERT 432 LieroSprites.java %0009private%0020final%0020BufferedImage%0020ropeHoo
+KEY 1910 INSERT 468 LieroSprites.java k;%000A%0009private%0020final%0020BufferedImage[]%0020ro
+KEY 1930 INSERT 504 LieroSprites.java ckets;%000A%0009private%0020final%0020BufferedImage%0020
+KEY 1950 INSERT 540 LieroSprites.java crosshairRed,%0020crosshairGreen,%0020cluste
+KEY 1970 INSERT 576 LieroSprites.java rBomb,%0020clusterSub,%0020bullet;%000A%000A%0009private
+KEY 1990 INSERT 612 LieroSprites.java %0020LieroSprites(BufferedImage[][][]%0020wo
+KEY 2010 INSERT 648 LieroSprites.java rms,%0020BufferedImage[]%0020explosions,%0020Buf
+KEY 2030 INSERT 684 LieroSprites.java feredImage%0020ropeHook,%000A%0009%0009%0009BufferedImag
+KEY 2050 INSERT 720 LieroSprites.java e[]%0020rockets,%0020BufferedImage%0020cr,%0020Buffe
+KEY 2070 INSERT 756 LieroSprites.java redImage%0020cg,%0020BufferedImage%0020cb,%0020Buffe
+KEY 2090 INSERT 792 LieroSprites.java redImage%0020cs,%0020BufferedImage%0020b)%0020{%000A%0009%0009th
+KEY 2110 INSERT 828 LieroSprites.java is.worms%0020=%0020worms;%0020this.explosions%0020=%0020
+KEY 2130 INSERT 864 LieroSprites.java explosions;%0020this.ropeHook%0020=%0020ropeHook
+KEY 2150 INSERT 900 LieroSprites.java ;%000A%0009%0009this.rockets%0020=%0020rockets;%0020this.cro
+KEY 2170 INSERT 936 LieroSprites.java sshairRed%0020=%0020cr;%0020this.crosshairGreen%0020
+KEY 2190 INSERT 972 LieroSprites.java =%0020cg;%000A%0009%0009this.clusterBomb%0020=%0020cb;%0020this.
+KEY 2210 INSERT 1008 LieroSprites.java clusterSub%0020=%0020cs;%0020this.bullet%0020=%0020b;%000A%0009}
+KEY 2230 INSERT 1044 LieroSprites.java %000A%000A%0009public%0020static%0020LieroSprites%0020load(P
+KEY 2250 INSERT 1080 LieroSprites.java ath%0020chrPath,%0020Path%0020palPath)%0020throws%0020IO
+KEY 2270 INSERT 1116 LieroSprites.java Exception%0020{%000A%0009%0009byte[]%0020chr%0020=%0020Files.rea
+KEY 2290 INSERT 1152 LieroSprites.java dAllBytes(chrPath);%000A%0009%0009byte[]%0020palRaw%0020
+KEY 2310 INSERT 1188 LieroSprites.java =%0020Files.readAllBytes(palPath);%000A%0009%0009byt
+KEY 2330 INSERT 1224 LieroSprites.java e[]%0020palette%0020=%0020new%0020byte[768];%000A%0009%0009for%0020(
+KEY 2350 INSERT 1260 LieroSprites.java int%0020i%0020=%00200;%0020i%0020<%0020768;%0020i++)%0020{%000A%0009%0009%0009palett
+KEY 2370 INSERT 1296 LieroSprites.java e[i]%0020=%0020(byte)%0020Math.min(255,%0020Math.rou
+KEY 2390 INSERT 1332 LieroSprites.java nd(((palRaw[i]%0020&%00200xFF)%0020*%0020255.0f)%0020/%00206
+KEY 2410 INSERT 1368 LieroSprites.java 3.0f));%000A%0009%0009}%000A%0009%0009BufferedImage[][][]%0020wo
+KEY 2430 INSERT 1404 LieroSprites.java rms%0020=%0020new%0020BufferedImage[2][2][21];%000A%0009
+KEY 2450 INSERT 1440 LieroSprites.java %0009for%0020(int%0020p%0020=%00200;%0020p%0020<%00202;%0020p++)%0020{%000A%0009%0009%0009in
+KEY 2470 INSERT 1476 LieroSprites.java t%0020shift%0020=%0020p%0020==%00200%0020?%00200%0020:%00209;%000A%0009%0009%0009for%0020(in
+KEY 2490 INSERT 1512 LieroSprites.java t%0020f%0020=%00200;%0020f%0020<%002021;%0020f++)%0020{%000A%0009%0009%0009%0009int%0020star
+KEY 2510 INSERT 1548 LieroSprites.java t%0020=%002010%0020+%0020(16%0020+%0020f)%0020*%0020256;%000A%0009%0009%0009%0009worms[p
+KEY 2530 INSERT 1584 LieroSprites.java ][0][f]%0020=%0020bake(chr,%0020start,%002016,%0020palet
+KEY 2550 INSERT 1620 LieroSprites.java te,%0020true,%0020shift);%000A%0009%0009%0009%0009worms[p][1][f]
+KEY 2570 INSERT 1656 LieroSprites.java %0020=%0020bake(chr,%0020start,%002016,%0020palette,%0020fal
+KEY 2590 INSERT 1692 LieroSprites.java se,%0020shift);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009int[]%0020expIdx%0020
+KEY 2610 INSERT 1728 LieroSprites.java =%0020{40,%002042,%002044,%002046,%002048,%002050,%002052,%002054};%000A
+KEY 2630 INSERT 1764 LieroSprites.java %0009%0009BufferedImage[]%0020exps%0020=%0020new%0020Buffere
+KEY 2650 INSERT 1800 LieroSprites.java dImage[expIdx.length];%000A%0009%0009for%0020(int%0020i%0020
+KEY 2670 INSERT 1836 LieroSprites.java =%00200;%0020i%0020<%0020expIdx.length;%0020i++)%0020exps[i]
+KEY 2690 INSERT 1872 LieroSprites.java %0020=%0020bake(chr,%002010%0020+%0020expIdx[i]%0020*%0020256,%00201
+KEY 2710 INSERT 1908 LieroSprites.java 6,%0020palette,%0020false,%00200);%000A%0009%0009BufferedIma
+KEY 2730 INSERT 1944 LieroSprites.java ge%0020hook%0020=%0020bake(chr,%002010%0020+%002084%0020*%0020256,%00201
+KEY 2750 INSERT 1980 LieroSprites.java 6,%0020palette,%0020false,%00200);%000A%0009%0009int%0020smallBa
+KEY 2770 INSERT 2016 LieroSprites.java se%0020=%002010%0020+%0020110%0020*%0020256%0020+%00204;%000A%0009%0009BufferedI
+KEY 2790 INSERT 2052 LieroSprites.java mage[]%0020rockets%0020=%0020new%0020BufferedImage[8
+KEY 2810 INSERT 2088 LieroSprites.java ];%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00208;%0020i++)%0020roc
+KEY 2830 INSERT 2124 LieroSprites.java kets[i]%0020=%0020bake(chr,%0020smallBase%0020+%0020(75%0020
+KEY 2850 INSERT 2160 LieroSprites.java +%0020i)%0020*%002049,%00207,%0020palette,%0020false,%00200);%000A%0009%0009
+KEY 2870 INSERT 2196 LieroSprites.java return%0020new%0020LieroSprites(worms,%0020exps,
+KEY 2890 INSERT 2232 LieroSprites.java %0020hook,%0020rockets,%000A%0009%0009%0009%0009bake(chr,%0020smallB
+KEY 2910 INSERT 2268 LieroSprites.java ase%0020+%002043%0020*%002049,%00207,%0020palette,%0020false,%00200)
+KEY 2930 INSERT 2304 LieroSprites.java ,%000A%0009%0009%0009%0009bake(chr,%0020smallBase%0020+%002044%0020*%002049,
+KEY 2950 INSERT 2340 LieroSprites.java %00207,%0020palette,%0020false,%00200),%000A%0009%0009%0009%0009bake(chr
+KEY 2970 INSERT 2376 LieroSprites.java ,%0020smallBase%0020+%002092%0020*%002049,%00207,%0020palette,%0020f
+KEY 2990 INSERT 2412 LieroSprites.java alse,%00200),%000A%0009%0009%0009%0009bake(chr,%0020smallBase%0020+%0020
+KEY 3010 INSERT 2448 LieroSprites.java 56%0020*%002049,%00207,%0020palette,%0020false,%00200),%000A%0009%0009%0009%0009
+KEY 3030 INSERT 2484 LieroSprites.java bake(chr,%0020smallBase%0020+%002045%0020*%002049,%00207,%0020pa
+KEY 3050 INSERT 2520 LieroSprites.java lette,%0020false,%00200));%000A%0009}%000A%000A%0009private%0020stat
+KEY 3070 INSERT 2556 LieroSprites.java ic%0020BufferedImage%0020bake(byte[]%0020raw,%0020in
+KEY 3090 INSERT 2592 LieroSprites.java t%0020off,%0020int%0020size,%0020byte[]%0020pal,%0020boolean
+KEY 3110 INSERT 2628 LieroSprites.java %0020flipX,%0020int%0020shift)%0020{%000A%0009%0009BufferedImage
+KEY 3130 INSERT 2664 LieroSprites.java %0020img%0020=%0020new%0020BufferedImage(size,%0020size,
+KEY 3150 INSERT 2700 LieroSprites.java %0020BufferedImage.TYPE_INT_ARGB);%000A%0009%0009for
+KEY 3170 INSERT 2736 LieroSprites.java %0020(int%0020y%0020=%00200;%0020y%0020<%0020size;%0020y++)%0020{%000A%0009%0009%0009for
+KEY 3190 INSERT 2772 LieroSprites.java %0020(int%0020x%0020=%00200;%0020x%0020<%0020size;%0020x++)%0020{%000A%0009%0009%0009%0009in
+KEY 3210 INSERT 2808 LieroSprites.java t%0020idx%0020=%0020raw[off%0020+%0020y%0020*%0020size%0020+%0020x]%0020&%00200x
+KEY 3230 INSERT 2844 LieroSprites.java FF;%000A%0009%0009%0009%0009if%0020(idx%0020==%00200)%0020continue;%000A%0009%0009%0009%0009
+KEY 3250 INSERT 2880 LieroSprites.java if%0020(shift%0020!=%00200%0020&&%0020idx%0020>=%002030%0020&&%0020idx%0020<
+KEY 3270 INSERT 2916 LieroSprites.java =%002034)%0020idx%0020+=%0020shift;%000A%0009%0009%0009%0009int%0020dx%0020=%0020fli
+KEY 3290 INSERT 2952 LieroSprites.java pX%0020?%0020(size%0020==%002016%0020?%0020(x%0020==%002015%0020?%002015%0020:%00201
+KEY 3310 INSERT 2988 LieroSprites.java 4%0020-%0020x)%0020:%0020size%0020-%00201%0020-%0020x)%0020:%0020x;%000A%0009%0009%0009%0009int%0020
+KEY 3330 INSERT 3024 LieroSprites.java rgb%0020=%0020(0xFF%0020<<%002024)%0020|%0020((pal[idx%0020*%00203]%0020
+KEY 3350 INSERT 3060 LieroSprites.java &%00200xFF)%0020<<%002016)%0020|%0020((pal[idx%0020*%00203%0020+%00201]%0020
+KEY 3370 INSERT 3096 LieroSprites.java &%00200xFF)%0020<<%00208)%0020|%0020(pal[idx%0020*%00203%0020+%00202]%0020&%0020
+KEY 3390 INSERT 3132 LieroSprites.java 0xFF);%000A%0009%0009%0009%0009img.setRGB(dx,%0020y,%0020rgb);%000A%0009
+KEY 3410 INSERT 3168 LieroSprites.java %0009%0009}%000A%0009%0009}%000A%0009%0009return%0020img;%000A%0009}%000A%000A%0009public%0020Bu
+KEY 3430 INSERT 3204 LieroSprites.java fferedImage%0020wormFrame(int%0020p,%0020int%0020d,%0020
+KEY 3450 INSERT 3240 LieroSprites.java int%0020f)%0020{%0020return%0020worms[p%0020&%00201][d%0020<=%00200%0020
+KEY 3470 INSERT 3276 LieroSprites.java ?%00200%0020:%00201][Math.max(0,%0020Math.min(20,%0020f)
+KEY 3490 INSERT 3312 LieroSprites.java )];%0020}%000A%0009public%0020BufferedImage%0020explosio
+KEY 3510 INSERT 3348 LieroSprites.java nFrame(int%0020f)%0020{%0020return%0020explosions[Ma
+KEY 3530 INSERT 3384 LieroSprites.java th.max(0,%0020Math.min(explosions.length
+KEY 3550 INSERT 3420 LieroSprites.java %0020-%00201,%0020f))];%0020}%000A%0009public%0020BufferedImage%0020
+KEY 3570 INSERT 3456 LieroSprites.java ropeHook()%0020{%0020return%0020ropeHook;%0020}%000A%0009pub
+KEY 3590 INSERT 3492 LieroSprites.java lic%0020BufferedImage%0020rocketFrame(int%0020d)
+KEY 3610 INSERT 3528 LieroSprites.java %0020{%0020return%0020rockets[Math.floorMod(d,%0020r
+KEY 3630 INSERT 3564 LieroSprites.java ockets.length)];%0020}%000A%0009public%0020BufferedI
+KEY 3650 INSERT 3600 LieroSprites.java mage%0020crosshair(int%0020p)%0020{%0020return%0020p%0020==%0020
+KEY 3670 INSERT 3636 LieroSprites.java 0%0020?%0020crosshairRed%0020:%0020crosshairGreen;%0020}
+KEY 3690 INSERT 3672 LieroSprites.java %000A%0009public%0020BufferedImage%0020clusterBomb()
+KEY 3710 INSERT 3708 LieroSprites.java %0020{%0020return%0020clusterBomb;%0020}%000A%0009public%0020Buf
+KEY 3730 INSERT 3744 LieroSprites.java feredImage%0020clusterSub()%0020{%0020return%0020clu
+KEY 3750 INSERT 3780 LieroSprites.java sterSub;%0020}%000A%0009public%0020BufferedImage%0020bul
+KEY 3770 INSERT 3816 LieroSprites.java let()%0020{%0020return%0020bullet;%0020}%000A}%000A
+COMMIT_END
