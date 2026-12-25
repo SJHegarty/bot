@@ -72,6 +72,7 @@ public final class TestRunner {
 		DeltaVcsResourcesTests.verifyLieroTipSnapshot(workspaceRoot);
 		DeltaVcsResourcesTests.verifyRootHistoryStillReplays(workspaceRoot);
 		DagRenderLayoutTests.verifyDagRenderLayout(workspaceRoot);
+		ExecutionDagAndIndentTreeTests.verifyExecutionDagAndIndentTree(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
 		CompactUiDockingTests.verifySingleTargetDispatch();
