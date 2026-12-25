@@ -755,13 +755,18 @@ final class LieroSplitscreenTests {
 		double pi = Math.PI;
 		double wheelL = (Double) cls("LieroSettings").getField("WHEEL_LIGHTNESS").get(null);
 		double wheelC = (Double) cls("LieroSettings").getField("WHEEL_CHROMA").get(null);
-		TestSupport.check(Math.abs(wheelL - 0.72) < 1e-12 && Math.abs(wheelC - 0.12) < 1e-12,
-				"colour wheel uses OKLCH L=0.72, C=0.12 (got " + wheelL + ", " + wheelC + ")");
+		compactui.OkLab.WheelPeak peak = compactui.OkLab.peakUniformWheel();
+		TestSupport.check(Math.abs(wheelL - peak.L()) < 1e-9 && Math.abs(wheelC - peak.C()) < 1e-9,
+				"colour wheel uses the peak uniform-chroma OKLCH wheel L=" + peak.L() + ", C=" + peak.C() + " (got " + wheelL + ", " + wheelC + ")");
+		int maxChannel = 0;
 		double minL = 9, maxL = -9, minC = 9, maxC = -9;
 		for (int k = 0; k < 360; k++) {
 			double th = k * 2 * pi / 360;
 			int[] c = sineRgb(th);
 			int rgb = (c[0] << 16) | (c[1] << 8) | c[2];
+			int mx = Math.max(c[0], Math.max(c[1], c[2]));
+			maxChannel = Math.max(maxChannel, mx);
+			TestSupport.check(mx <= 254, "colour wheel hue " + k + " deg has no channel maxed out at 255 (max " + mx + ")");
 			compactui.OkLab.Lab lab = compactui.OkLab.srgbToOkLab(rgb);
 			compactui.OkLab.Lch lch = compactui.OkLab.okLabToOkLch(lab);
 			minL = Math.min(minL, lab.L());
@@ -792,6 +797,9 @@ final class LieroSplitscreenTests {
 			sMax = Math.max(sMax, L);
 		}
 		TestSupport.check(sMax - sMin > 0.3, "old sine wheel lightness spread is large (" + (sMax - sMin) + ")");
+		TestSupport.check(maxC - minC <= 0.005, "colour wheel chroma is uniform around the wheel (spread " + (maxC - minC) + ")");
+		TestSupport.check(minC >= 0.12, "colour wheel is vibrant: minimum chroma >= 0.12 (got " + minC + ")");
+		System.out.println("  colour wheel max channel " + maxChannel);
 		System.out.println("  colour wheel OKLab L " + minL + " .. " + maxL + ", chroma " + minC + " .. " + maxC
 				+ " (old sine wheel L " + sMin + " .. " + sMax + ")");
 

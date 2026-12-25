@@ -89,21 +89,27 @@ public final class LieroSettings {
 		splitRows = rows;
 	}
 
-	/** Perceived lightness (OKLab L) shared by every hue of the worm colour wheel. */
-	public static final double WHEEL_LIGHTNESS = 0.72;
+	/**
+	 * Perceived lightness (OKLab L) of the worm colour wheel: the lightness at which the largest uniform
+	 * chroma fits around the whole wheel without any 8-bit channel reaching 255
+	 * ({@link compactui.OkLab#peakUniformWheel}, peak near L = 0.749).
+	 */
+	public static final double WHEEL_LIGHTNESS = 0.749038019101693;
 
 	/**
-	 * OKLCH chroma of the worm colour wheel. At {@link #WHEEL_LIGHTNESS} every hue can reach about 0.122
-	 * chroma inside sRGB, so 0.12 keeps the chroma (and hence the saturation) equal around the wheel too.
+	 * Uniform OKLCH chroma of the worm colour wheel: the largest single chroma that keeps every hue at
+	 * {@link #WHEEL_LIGHTNESS} inside sRGB with all channels &le; 254 (about 0.1273), so the wheel is as
+	 * vibrant as possible while every hue keeps the same chroma and perceived lightness.
 	 */
-	public static final double WHEEL_CHROMA = 0.12;
+	public static final double WHEEL_CHROMA = 0.12733858180579063;
 
 	/**
 	 * Perceptually consistent colour wheel for {@code 0 <= theta < 2*pi}: the angle {@code theta} is the
 	 * OKLCH hue, and every hue is produced at the same OKLab perceived lightness {@link #WHEEL_LIGHTNESS}
-	 * and chroma {@link #WHEEL_CHROMA} through {@link compactui.OkLab#okLchToSrgbGamutSafe}, so yellow,
+	 * and the same chroma {@link #WHEEL_CHROMA} through {@link compactui.OkLab#okLchToSrgbGamutSafe}, so yellow,
 	 * cyan, green and blue worms look equally bright (unlike the earlier three-sine-wave wheel, whose
-	 * OKLab lightness swung between about 0.51 and 0.88).
+	 * OKLab lightness swung between about 0.51 and 0.88). The (L, C) pair is the peak uniform-chroma wheel:
+	 * the most vibrant constant-lightness, constant-chroma wheel whose channels never max out at 255.
 	 *
 	 * <p>The method keeps its historical {@code sineWheel*} name so existing callers stay source-compatible.
 	 */

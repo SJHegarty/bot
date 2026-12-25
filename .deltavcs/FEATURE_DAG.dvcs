@@ -147,3 +147,12 @@ DEP feat-execution-dag-indent-tree
 CREATED_AT 1798201735821
 COMMENT 1798201735821 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n46/c-n46%0020(Feature%0020on%0020n45).
 PLANNED_END
+PLANNED_BEGIN feat-compactui-oklab-uniform-wheel-peak
+TITLE OKLab%0020largest%0020uniform-chroma%0020wheel%0020(n47%0020FEATURE%0020on%0020n46):%0020OkLab.maxUniformChroma(L)%0020binary-searches%0020the%0020largest%0020single%0020chroma%0020C%0020for%0020which%0020every%0020hue%0020of%0020the%0020OKLCH%0020wheel%0020at%0020lightness%0020L%0020stays%0020inside%0020sRGB%0020with%0020encoded%00208-bit%0020channels%0020in%0020[0,%0020254]%0020(dense%0020verification%0020grid%0020so%0020no%0020sampled-over%0020hue%0020rounds%0020up%0020to%0020255);%0020peakUniformWheel()%0020sweeps%0020L%0020over%0020[0.50,%00200.85]%0020and%0020refines%0020the%0020lightness%0020with%0020the%0020largest%0020uniform%0020chroma,%0020peaking%0020at%0020L%0020=%00200.749038,%0020C%0020=%00200.127339;%0020OkLabTests%0020checks%0020the%0020peak,%0020that%0020no%0020other%0020lightness%0020beats%0020it,%0020channels%0020<=%0020254,%0020flat%0020L%0020and%0020uniform%0020chroma
+TYPE FEATURE
+DESC OKLab%0020largest%0020uniform-chroma%0020wheel%0020(n47%0020FEATURE%0020on%0020n46):%0020OkLab.maxUniformChroma(L)%0020binary-searches%0020the%0020largest%0020single%0020chroma%0020C%0020for%0020which%0020every%0020hue%0020of%0020the%0020OKLCH%0020wheel%0020at%0020lightness%0020L%0020stays%0020inside%0020sRGB%0020with%0020encoded%00208-bit%0020channels%0020in%0020[0,%0020254]%0020(dense%0020verification%0020grid%0020so%0020no%0020sampled-over%0020hue%0020rounds%0020up%0020to%0020255);%0020peakUniformWheel()%0020sweeps%0020L%0020over%0020[0.50,%00200.85]%0020and%0020refines%0020the%0020lightness%0020with%0020the%0020largest%0020uniform%0020chroma,%0020peaking%0020at%0020L%0020=%00200.749038,%0020C%0020=%00200.127339;%0020OkLabTests%0020checks%0020the%0020peak,%0020that%0020no%0020other%0020lightness%0020beats%0020it,%0020channels%0020<=%0020254,%0020flat%0020L%0020and%0020uniform%0020chroma
+REASON Recorded%0020as%0020n47%0020(feature/oklab-uniform-wheel-peak)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-compactui-oklab
+CREATED_AT 1798204320167
+COMMENT 1798204320167 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n47/c-n47%0020(Feature%0020on%0020n46).
+PLANNED_END

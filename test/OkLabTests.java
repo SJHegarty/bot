@@ -13,6 +13,7 @@ final class OkLabTests {
 		verifyPerceptualPalette();
 		verifyGamutSafe();
 		verifyInterpolation();
+		verifyUniformWheelPeak();
 		System.out.println("  OkLab: sRGB round trips, equal-lightness OKLCH palette, gamut-safe chroma and OKLab lerp OK");
 	}
 
@@ -148,5 +149,39 @@ final class OkLabTests {
 		TestSupport.check(OkLab.lerpSrgb(0x123456, 0xABCDEF, -1) == 0x123456 && OkLab.lerpSrgb(0x123456, 0xABCDEF, 2) == 0xABCDEF, "lerpSrgb clamps t to [0, 1]");
 		Color alpha = OkLab.lerp(new Color(255, 0, 0, 0), new Color(0, 255, 255, 200), 0.5);
 		TestSupport.check(alpha.getAlpha() == 100, "lerp interpolates alpha linearly (got " + alpha.getAlpha() + ")");
+	}
+
+	/** Largest uniform chroma wheel: peak (L, C) over L in [0.50, 0.85], channels <= 254, flat lightness, uniform chroma. */
+	static void verifyUniformWheelPeak() {
+		OkLab.WheelPeak peak = OkLab.peakUniformWheel();
+		TestSupport.check(peak.L() > 0.745 && peak.L() < 0.753, "uniform-chroma peak lightness is near 0.749 (got " + peak.L() + ")");
+		TestSupport.check(peak.C() > 0.1265 && peak.C() < 0.1275, "uniform-chroma peak chroma is near 0.1273 (got " + peak.C() + ")");
+		for (double L = 0.50; L <= 0.85001; L += 0.005) {
+			if (Math.abs(L - peak.L()) < 0.006) continue;
+			TestSupport.check(OkLab.maxUniformChroma(L) <= peak.C() + 1e-9,
+					"no lightness beats the peak uniform chroma (L=" + L + " C=" + OkLab.maxUniformChroma(L) + " vs " + peak.C() + ")");
+		}
+		double minL = 9, maxL = -9, minC = 9, maxC = -9;
+		int maxCh = 0;
+		for (int k = 0; k < 3600; k++) {
+			double h = 2 * Math.PI * k / 3600;
+			int rgb = OkLab.okLchToSrgbGamutSafe(peak.L(), peak.C(), h);
+			int r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+			int mx = Math.max(r, Math.max(g, b));
+			maxCh = Math.max(maxCh, mx);
+			TestSupport.check(mx <= 254, "peak uniform wheel hue " + (k / 10.0) + " deg has no channel at 255 (max " + mx + ")");
+			OkLab.Lab lab = OkLab.srgbToOkLab(rgb);
+			double c = OkLab.okLabToOkLch(lab).C();
+			minL = Math.min(minL, lab.L());
+			maxL = Math.max(maxL, lab.L());
+			minC = Math.min(minC, c);
+			maxC = Math.max(maxC, c);
+			TestSupport.check(Math.abs(lab.L() - peak.L()) <= 0.01, "peak uniform wheel hue " + (k / 10.0) + " deg keeps L within 0.01 (got " + lab.L() + ")");
+			TestSupport.check(Math.abs(c - peak.C()) <= 0.005, "peak uniform wheel hue " + (k / 10.0) + " deg keeps uniform chroma " + peak.C() + " (got " + c + ")");
+		}
+		TestSupport.check(maxC - minC <= 0.005, "peak uniform wheel chroma spread is small (" + (maxC - minC) + ")");
+		TestSupport.check(OkLab.okLchToSrgbGamutSafe(peak.L(), peak.C(), 1.0) == (0xFFFFFF & OkLab.okLchToSrgbGamutSafe(peak.L(), peak.C(), 1.0)), "24-bit result");
+		System.out.println("  OkLab uniform wheel peak L=" + peak.L() + " C=" + peak.C() + ": measured L " + minL + " .. " + maxL
+				+ ", chroma " + minC + " .. " + maxC + ", max channel " + maxCh);
 	}
 }

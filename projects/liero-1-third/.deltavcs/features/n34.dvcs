@@ -1,0 +1,61 @@
+FORMAT 1
+FEATURE n34
+NAME feature/peak-uniform-chroma-colour-wheel
+TYPE FEATURE
+PARENT n33
+DESC Liero%00201%2153%0020most%0020vibrant%0020uniform%0020worm%0020colour%0020wheel%0020(n34%0020FEATURE%0020on%0020n33):%0020WHEEL_LIGHTNESS%0020=%00200.749038019101693%0020and%0020WHEEL_CHROMA%0020=%00200.12733858180579063,%0020the%0020peak%0020uniform-chroma%0020OKLCH%0020wheel%0020from%0020compactui.OkLab.peakUniformWheel,%0020replacing%0020the%0020washed-out%0020L%0020=%00200.72,%0020C%0020=%00200.12%0020wheel;%0020sineWheelRgb255%0020still%0020uses%0020okLchToSrgbGamutSafe%0020so%0020every%0020hue%0020keeps%0020the%0020same%0020chroma%0020and%0020perceived%0020lightness,%0020with%0020no%0020channel%0020reaching%0020255;%0020LieroSplitscreenTests%0020checks%0020the%0020peak%0020constants,%0020max%0020channel%0020<=%0020254,%0020uniform%0020chroma%0020and%002064%0020distinct%0020worm%0020colours
+COMMIT_BEGIN c-n34 1798204321361 grok-bot[prime] Liero%00201%2153%0020most%0020vibrant%0020uniform%0020worm%0020colour%0020wheel%0020(n34%0020FEATURE%0020on%0020n33):%0020WHEEL_LIGHTNESS%0020=%00200.749038019101693%0020and%0020WHEEL_CHROMA%0020=%00200.12733858180579063,%0020the%0020peak%0020uniform-chroma%0020OKLCH%0020wheel%0020from%0020compactui.OkLab.peakUniformWheel,%0020replacing%0020the%0020washed-out%0020L%0020=%00200.72,%0020C%0020=%00200.12%0020wheel;%0020sineWheelRgb255%0020still%0020uses%0020okLchToSrgbGamutSafe%0020so%0020every%0020hue%0020keeps%0020the%0020same%0020chroma%0020and%0020perceived%0020lightness,%0020with%0020no%0020channel%0020reaching%0020255;%0020LieroSplitscreenTests%0020checks%0020the%0020peak%0020constants,%0020max%0020channel%0020<=%0020254,%0020uniform%0020chroma%0020and%002064%0020distinct%0020worm%0020colours
+FEATURE_ID feat-liero13-peak-uniform-chroma-colour-wheel
+PATCH_BEGIN LieroSettings.java
+HUNK_BEGIN 91 2 91 6
+CB %0009}
+CB ~
+RM %0009/**%0020Perceived%0020lightness%0020(OKLab%0020L)%0020shared%0020by%0020every%0020hue%0020of%0020the%0020worm%0020colour%0020wheel.%0020*/
+RM %0009public%0020static%0020final%0020double%0020WHEEL_LIGHTNESS%0020=%00200.72;
+AD %0009/**
+AD %0009%0020*%0020Perceived%0020lightness%0020(OKLab%0020L)%0020of%0020the%0020worm%0020colour%0020wheel:%0020the%0020lightness%0020at%0020which%0020the%0020largest%0020uniform
+AD %0009%0020*%0020chroma%0020fits%0020around%0020the%0020whole%0020wheel%0020without%0020any%00208-bit%0020channel%0020reaching%0020255
+AD %0009%0020*%0020({@link%0020compactui.OkLab#peakUniformWheel},%0020peak%0020near%0020L%0020=%00200.749).
+AD %0009%0020*/
+AD %0009public%0020static%0020final%0020double%0020WHEEL_LIGHTNESS%0020=%00200.749038019101693;
+CA ~
+CA %0009/**
+HUNK_END
+HUNK_BEGIN 95 4 99 5
+CB ~
+CB %0009/**
+RM %0009%0020*%0020OKLCH%0020chroma%0020of%0020the%0020worm%0020colour%0020wheel.%0020At%0020{@link%0020#WHEEL_LIGHTNESS}%0020every%0020hue%0020can%0020reach%0020about%00200.122
+RM %0009%0020*%0020chroma%0020inside%0020sRGB,%0020so%00200.12%0020keeps%0020the%0020chroma%0020(and%0020hence%0020the%0020saturation)%0020equal%0020around%0020the%0020wheel%0020too.
+RM %0009%0020*/
+RM %0009public%0020static%0020final%0020double%0020WHEEL_CHROMA%0020=%00200.12;
+AD %0009%0020*%0020Uniform%0020OKLCH%0020chroma%0020of%0020the%0020worm%0020colour%0020wheel:%0020the%0020largest%0020single%0020chroma%0020that%0020keeps%0020every%0020hue%0020at
+AD %0009%0020*%0020{@link%0020#WHEEL_LIGHTNESS}%0020inside%0020sRGB%0020with%0020all%0020channels%0020&le;%0020254%0020(about%00200.1273),%0020so%0020the%0020wheel%0020is%0020as
+AD %0009%0020*%0020vibrant%0020as%0020possible%0020while%0020every%0020hue%0020keeps%0020the%0020same%0020chroma%0020and%0020perceived%0020lightness.
+AD %0009%0020*/
+AD %0009public%0020static%0020final%0020double%0020WHEEL_CHROMA%0020=%00200.12733858180579063;
+CA ~
+CA %0009/**
+HUNK_END
+HUNK_BEGIN 103 3 108 4
+CB %0009%0020*%0020Perceptually%0020consistent%0020colour%0020wheel%0020for%0020{@code%00200%0020<=%0020theta%0020<%00202*pi}:%0020the%0020angle%0020{@code%0020theta}%0020is%0020the
+CB %0009%0020*%0020OKLCH%0020hue,%0020and%0020every%0020hue%0020is%0020produced%0020at%0020the%0020same%0020OKLab%0020perceived%0020lightness%0020{@link%0020#WHEEL_LIGHTNESS}
+RM %0009%0020*%0020and%0020chroma%0020{@link%0020#WHEEL_CHROMA}%0020through%0020{@link%0020compactui.OkLab#okLchToSrgbGamutSafe},%0020so%0020yellow,
+RM %0009%0020*%0020cyan,%0020green%0020and%0020blue%0020worms%0020look%0020equally%0020bright%0020(unlike%0020the%0020earlier%0020three-sine-wave%0020wheel,%0020whose
+RM %0009%0020*%0020OKLab%0020lightness%0020swung%0020between%0020about%00200.51%0020and%00200.88).
+AD %0009%0020*%0020and%0020the%0020same%0020chroma%0020{@link%0020#WHEEL_CHROMA}%0020through%0020{@link%0020compactui.OkLab#okLchToSrgbGamutSafe},%0020so%0020yellow,
+AD %0009%0020*%0020cyan,%0020green%0020and%0020blue%0020worms%0020look%0020equally%0020bright%0020(unlike%0020the%0020earlier%0020three-sine-wave%0020wheel,%0020whose
+AD %0009%0020*%0020OKLab%0020lightness%0020swung%0020between%0020about%00200.51%0020and%00200.88).%0020The%0020(L,%0020C)%0020pair%0020is%0020the%0020peak%0020uniform-chroma%0020wheel:
+AD %0009%0020*%0020the%0020most%0020vibrant%0020constant-lightness,%0020constant-chroma%0020wheel%0020whose%0020channels%0020never%0020max%0020out%0020at%0020255.
+CA %0009%0020*
+CA %0009%0020*%0020<p>The%0020method%0020keeps%0020its%0020historical%0020{@code%0020sineWheel*}%0020name%0020so%0020existing%0020callers%0020stay%0020source-compatible.
+HUNK_END
+PATCH_END
+KEY 100 DELETE 3055 LieroSettings.java %0020Perceived%0020lightness%0020(OKLab%0020L)%0020shared%0020by%0020every%0020hue%0020of%0020the%0020worm%0020colour%0020wheel.%0020*/%000A%0009public%0020static%0020final%0020double%0020WHEEL_LIGHTNESS%0020=%00200.72;%000A%000A%0009/**%000A%0009%0020*%0020OKLCH%0020chroma%0020of%0020the%0020worm%0020colour%0020wheel.%0020At%0020{@link%0020#WHEEL_LIGHTNESS}%0020every%0020hue%0020can%0020reach%0020about%00200.122%000A%0009%0020*%0020chroma%0020inside%0020sRGB,%0020so%00200.12%0020keeps%0020the%0020chroma%0020(and%0020hence%0020the%0020saturation)%0020equal%0020around%0020the%0020wheel%0020too.%000A%0009%0020*/%000A%0009public%0020static%0020final%0020double%0020WHEEL_CHROMA%0020=%00200.12;%000A%000A%0009/**%000A%0009%0020*%0020Perceptually%0020consistent%0020colour%0020wheel%0020for%0020{@code%00200%0020<=%0020theta%0020<%00202*pi}:%0020the%0020angle%0020{@code%0020theta}%0020is%0020the%000A%0009%0020*%0020OKLCH%0020hue,%0020and%0020every%0020hue%0020is%0020produced%0020at%0020the%0020same%0020OKLab%0020perceived%0020lightness%0020{@link%0020#WHEEL_LIGHTNESS}%000A%0009%0020*%0020and%0020chroma%0020{@link%0020#WHEEL_CHROMA}%0020through%0020{@link%0020compactui.OkLab#okLchToSrgbGamutSafe},%0020so%0020yellow,%000A%0009%0020*%0020cyan,%0020green%0020and%0020blue%0020worms%0020look%0020equally%0020bright%0020(unlike%0020the%0020earlier%0020three-sine-wave%0020wheel,%0020whose%000A%0009%0020*%0020OKLab%0020lightness%0020swung%0020between%0020about%00200.51%0020and%00200.88)
+KEY 140 INSERT 3055 LieroSettings.java %000A%0009%0020*%0020Perceived%0020lightness%0020(OKLab%0020L)%0020of%0020the%0020worm%0020colour%0020wheel:%0020the%0020lightness%0020at%0020which%0020the%0020largest%0020uniform%000A%0009%0020*%0020chroma%0020fits%0020around%0020the%0020whole%0020wheel%0020without%0020any%00208-bit%0020channel%0020reaching%0020255%000A%0009%0020*%0020({@link%0020compac
+KEY 155 INSERT 3255 LieroSettings.java tui.OkLab#peakUniformWheel},%0020peak%0020near%0020L%0020=%00200.749).%000A%0009%0020*/%000A%0009public%0020static%0020final%0020double%0020WHEEL_LIGHTNESS%0020=%00200.749038019101693;%000A%000A%0009/**%000A%0009%0020*%0020Uniform%0020OKLCH%0020chroma%0020of%0020the%0020worm%0020colour%0020wheel:%0020the%0020largest%0020single%0020chr
+KEY 170 INSERT 3455 LieroSettings.java oma%0020that%0020keeps%0020every%0020hue%0020at%000A%0009%0020*%0020{@link%0020#WHEEL_LIGHTNESS}%0020inside%0020sRGB%0020with%0020all%0020channels%0020&le;%0020254%0020(about%00200.1273),%0020so%0020the%0020wheel%0020is%0020as%000A%0009%0020*%0020vibrant%0020as%0020possible%0020while%0020every%0020hue%0020keeps%0020the%0020same%0020chroma%0020and%0020per
+KEY 185 INSERT 3655 LieroSettings.java ceived%0020lightness.%000A%0009%0020*/%000A%0009public%0020static%0020final%0020double%0020WHEEL_CHROMA%0020=%00200.12733858180579063;%000A%000A%0009/**%000A%0009%0020*%0020Perceptually%0020consistent%0020colour%0020wheel%0020for%0020{@code%00200%0020<=%0020theta%0020<%00202*pi}:%0020the%0020angle%0020{@code%0020theta}%0020is%0020the%000A%0009%0020*%0020
+KEY 200 INSERT 3855 LieroSettings.java OKLCH%0020hue,%0020and%0020every%0020hue%0020is%0020produced%0020at%0020the%0020same%0020OKLab%0020perceived%0020lightness%0020{@link%0020#WHEEL_LIGHTNESS}%000A%0009%0020*%0020and%0020the%0020same%0020chroma%0020{@link%0020#WHEEL_CHROMA}%0020through%0020{@link%0020compactui.OkLab#okLchToSrgbGamutSafe},%0020
+KEY 215 INSERT 4055 LieroSettings.java so%0020yellow,%000A%0009%0020*%0020cyan,%0020green%0020and%0020blue%0020worms%0020look%0020equally%0020bright%0020(unlike%0020the%0020earlier%0020three-sine-wave%0020wheel,%0020whose%000A%0009%0020*%0020OKLab%0020lightness%0020swung%0020between%0020about%00200.51%0020and%00200.88).%0020The%0020(L,%0020C)%0020pair%0020is%0020the%0020peak%0020unifo
+KEY 230 INSERT 4255 LieroSettings.java rm-chroma%0020wheel:%000A%0009%0020*%0020the%0020most%0020vibrant%0020constant-lightness,%0020constant-chroma%0020wheel%0020whose%0020channels%0020never%0020max%0020out%0020at%0020255
+COMMIT_END

@@ -288,3 +288,12 @@ DEP feat-liero13-cpu-ai-skip-eliminated-targets
 CREATED_AT 1798201737000
 COMMENT 1798201737000 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n33/c-n33%0020(Feature%0020on%0020n32).
 PLANNED_END
+PLANNED_BEGIN feat-liero13-peak-uniform-chroma-colour-wheel
+TITLE Liero%00201%2153%0020most%0020vibrant%0020uniform%0020worm%0020colour%0020wheel%0020(n34%0020FEATURE%0020on%0020n33):%0020WHEEL_LIGHTNESS%0020=%00200.749038019101693%0020and%0020WHEEL_CHROMA%0020=%00200.12733858180579063,%0020the%0020peak%0020uniform-chroma%0020OKLCH%0020wheel%0020from%0020compactui.OkLab.peakUniformWheel,%0020replacing%0020the%0020washed-out%0020L%0020=%00200.72,%0020C%0020=%00200.12%0020wheel;%0020sineWheelRgb255%0020still%0020uses%0020okLchToSrgbGamutSafe%0020so%0020every%0020hue%0020keeps%0020the%0020same%0020chroma%0020and%0020perceived%0020lightness,%0020with%0020no%0020channel%0020reaching%0020255;%0020LieroSplitscreenTests%0020checks%0020the%0020peak%0020constants,%0020max%0020channel%0020<=%0020254,%0020uniform%0020chroma%0020and%002064%0020distinct%0020worm%0020colours
+TYPE FEATURE
+DESC Liero%00201%2153%0020most%0020vibrant%0020uniform%0020worm%0020colour%0020wheel%0020(n34%0020FEATURE%0020on%0020n33):%0020WHEEL_LIGHTNESS%0020=%00200.749038019101693%0020and%0020WHEEL_CHROMA%0020=%00200.12733858180579063,%0020the%0020peak%0020uniform-chroma%0020OKLCH%0020wheel%0020from%0020compactui.OkLab.peakUniformWheel,%0020replacing%0020the%0020washed-out%0020L%0020=%00200.72,%0020C%0020=%00200.12%0020wheel;%0020sineWheelRgb255%0020still%0020uses%0020okLchToSrgbGamutSafe%0020so%0020every%0020hue%0020keeps%0020the%0020same%0020chroma%0020and%0020perceived%0020lightness,%0020with%0020no%0020channel%0020reaching%0020255;%0020LieroSplitscreenTests%0020checks%0020the%0020peak%0020constants,%0020max%0020channel%0020<=%0020254,%0020uniform%0020chroma%0020and%002064%0020distinct%0020worm%0020colours
+REASON Recorded%0020as%0020n34%0020(feature/peak-uniform-chroma-colour-wheel)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-oklch-perceptual-colour-wheel
+CREATED_AT 1798204321361
+COMMENT 1798204321361 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n34/c-n34%0020(Feature%0020on%0020n33).
+PLANNED_END

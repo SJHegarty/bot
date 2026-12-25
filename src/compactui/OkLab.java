@@ -147,6 +147,89 @@ public final class OkLab {
 		return okLabToSrgb(lab.L(), lab.a(), lab.b());
 	}
 
+	/** Highest encoded 8-bit sRGB channel allowed on a uniform-chroma wheel (255 would be a maxed-out channel). */
+	public static final int MAX_CHANNEL_BELOW_MAX = 254;
+
+	/** Default number of hues sampled around the wheel by {@link #maxUniformChroma(double)}. */
+	public static final int UNIFORM_WHEEL_SAMPLES = 3600;
+
+	/** True when OKLCH (L, C, h) is inside linear sRGB [0, 1] and all encoded 8-bit channels are within [0, 254]. */
+	private static boolean uniformCandidateOk(double L, double C, double hRadians) {
+		Lab lab = okLchToOkLab(L, C, hRadians);
+		double[] lin = okLabToLinearSrgb(lab.L(), lab.a(), lab.b());
+		for (double v : lin) {
+			if (v < 0.0 || v > 1.0) return false;
+			int e = encodeChannel(v);
+			if (e < 0 || e > MAX_CHANNEL_BELOW_MAX) return false;
+		}
+		return true;
+	}
+
+	/** {@link #maxUniformChroma(double, int)} with {@link #UNIFORM_WHEEL_SAMPLES} hues. */
+	public static double maxUniformChroma(double L) {
+		return maxUniformChroma(L, UNIFORM_WHEEL_SAMPLES);
+	}
+
+	/**
+	 * Largest single chroma {@code C} such that every hue of the OKLCH wheel at perceived lightness
+	 * {@code L} stays inside sRGB with encoded 8-bit channels in [0, 254] (no channel maxes out at 255).
+	 * Found by binary search (40 iterations) over {@code samples} evenly spaced hues.
+	 */
+	public static double maxUniformChroma(double L, int samples) {
+		if (samples <= 0) throw new IllegalArgumentException("samples must be > 0: " + samples);
+		if (L <= 0.0 || L >= 1.0) return 0.0;
+		double lo = 0.0, hi = 0.40;
+		for (int i = 0; i < 40; i++) {
+			double mid = 0.5 * (lo + hi);
+			boolean ok = true;
+			for (int k = 0; k < samples && ok; k++) {
+				ok = uniformCandidateOk(L, mid, 2.0 * Math.PI * k / samples);
+			}
+			if (ok) lo = mid; else hi = mid;
+		}
+		// The samples can miss the hue where a channel is closest to the 254.5 rounding boundary, so verify on a
+		// grid 16x denser (and never sparser than 5760 hues) and step chroma down until every checked hue is safe.
+		int dense = Math.max(5760, samples * 16);
+		for (int guard = 0; guard < 1000 && lo > 0.0; guard++) {
+			boolean ok = true;
+			for (int k = 0; k < dense && ok; k++) {
+				ok = uniformCandidateOk(L, lo, 2.0 * Math.PI * (k + 0.5) / dense);
+			}
+			if (ok) break;
+			lo = Math.max(0.0, lo - 1e-6);
+		}
+		return lo;
+	}
+
+	/** Lightness and uniform chroma of the most vibrant constant-lightness OKLCH wheel. */
+	public record WheelPeak(double L, double C) {}
+
+	/**
+	 * Sweeps {@code L} over [0.50, 0.85] and returns the lightness whose {@link #maxUniformChroma(double)}
+	 * is largest, together with that uniform chroma (golden-section refinement after a coarse sweep).
+	 */
+	public static WheelPeak peakUniformWheel() {
+		double bestL = 0.5, bestC = -1.0;
+		for (int i = 0; i <= 350; i++) {
+			double L = 0.50 + i * 0.001;
+			double c = maxUniformChroma(L);
+			if (c > bestC) { bestC = c; bestL = L; }
+		}
+		double a = bestL - 0.001, b = bestL + 0.001;
+		double g = (Math.sqrt(5.0) - 1.0) / 2.0;
+		double x1 = b - g * (b - a), x2 = a + g * (b - a);
+		double f1 = maxUniformChroma(x1), f2 = maxUniformChroma(x2);
+		for (int i = 0; i < 40; i++) {
+			if (f1 < f2) {
+				a = x1; x1 = x2; f1 = f2; x2 = a + g * (b - a); f2 = maxUniformChroma(x2);
+			} else {
+				b = x2; x2 = x1; f2 = f1; x1 = b - g * (b - a); f1 = maxUniformChroma(x1);
+			}
+		}
+		double L = 0.5 * (a + b);
+		return new WheelPeak(L, maxUniformChroma(L));
+	}
+
 	/** Gamut-safe OKLCH to an opaque AWT {@link Color}. */
 	public static Color okLchToColorGamutSafe(double L, double C, double hRadians) {
 		return new Color(okLchToSrgbGamutSafe(L, C, hRadians));
