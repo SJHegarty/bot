@@ -69,6 +69,9 @@ public final class Arena {
 	public final List<Resource> resources = new ArrayList<>();
 	public final List<Effect> effects = new ArrayList<>();
 	public final ExecutionDag dag = new ExecutionDag();
+	/** 2D Radiance Cascades GI / visibility layer over a 160x96 world grid. */
+	public final RadianceCascades radiance = new RadianceCascades(WIDTH, HEIGHT, 160, 96);
+	public double radianceMillis;
 	public final Map<Integer, PerspectiveView> perspectives = new LinkedHashMap<>();
 	public ExecutionDag.Daemon daemon;
 	public ExecutionDag.Subscription sensorSub;
@@ -147,6 +150,7 @@ public final class Arena {
 			double dt = e.payload() instanceof Double d ? d : 1.0 / 60.0;
 			simulate(dt);
 		});
+		updateRadiance();
 		dag.fire("sensor:sweep");
 	}
 
@@ -244,6 +248,40 @@ public final class Arena {
 			}
 		}
 		effects.removeIf(fx -> (fx.life -= dt) <= 0);
+		updateRadiance();
+	}
+
+	/** Beacon colour of an actor class: warm/cool hues chosen so coloured shadows and mixing read clearly. */
+	public static java.awt.Color beaconColor(Actor.Kind k) {
+		return switch (k) {
+			case SCOUT -> new java.awt.Color(0x3CC8FF);
+			case TURRET -> new java.awt.Color(0xFFA030);
+			case FORAGER -> new java.awt.Color(0x5CFF7A);
+			case HUNTER -> new java.awt.Color(0xFF3B5C);
+		};
+	}
+
+	/** Rebuilds the obstacle + emissive fields from live entities and solves the radiance cascades. */
+	public void updateRadiance() {
+		radiance.clearScene();
+		for (Rectangle2D.Double o : obstacles) radiance.addObstacle(o.x, o.y, o.width, o.height);
+		double pulse = 0.85 + 0.15 * Math.sin(ticks * 0.11);
+		for (Actor a : actors) {
+			if (!a.alive) continue;
+			java.awt.Color c = beaconColor(a.kind);
+			double intensity = (2.6 + 2.2 * a.actionFlash) * pulse;
+			radiance.addEmitter(a.x, a.y, 34, c.getRed() / 255.0, c.getGreen() / 255.0, c.getBlue() / 255.0, intensity);
+		}
+		for (Resource r : resources) {
+			if (r.available) radiance.addEmitter(r.x, r.y, 22, 1.0, 0.86, 0.35, 1.6);
+		}
+		for (Effect fx : effects) {
+			double fade = Math.max(0, fx.life / fx.maxLife);
+			radiance.addEmitterSegment(fx.x0, fx.y0, fx.x1, fx.y1, 16,
+					fx.color.getRed() / 255.0, fx.color.getGreen() / 255.0, fx.color.getBlue() / 255.0, 3.0 * fade);
+		}
+		radiance.solve();
+		radianceMillis = radiance.lastSolveMillis();
 	}
 
 	private void move(Actor a, double dx, double dy) {
@@ -345,7 +383,14 @@ public final class Arena {
 				if (o.contains(px, py)) wallAhead = true;
 			}
 		}
-		return new PerspectiveView(observer, contacts, walls, wallAhead);
+		// Local cascaded-light sensing: only the observer's own position and immediate neighbourhood.
+		double[] glow = radiance.sampleIrradiance(observer.x, observer.y);
+		double glowBearing = PerspectiveView.wrapAngle(radiance.sampleLightDirection(observer.x, observer.y) - observer.heading);
+		double directionality = radiance.sampleDirectionality(observer.x, observer.y);
+		double reach = observer.radius + 10;
+		double ahead = radiance.sampleLuminance(observer.x + Math.cos(observer.heading) * reach, observer.y + Math.sin(observer.heading) * reach);
+		double behind = radiance.sampleLuminance(observer.x - Math.cos(observer.heading) * reach, observer.y - Math.sin(observer.heading) * reach);
+		return new PerspectiveView(observer, contacts, walls, wallAhead, glow, glowBearing, directionality, (ahead - behind) / (2 * reach));
 	}
 
 	private void buildPerspectives() {

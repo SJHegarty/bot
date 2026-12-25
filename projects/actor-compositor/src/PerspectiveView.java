@@ -32,11 +32,30 @@ public final class PerspectiveView {
 	public final double visionRange;
 	public final double visionHalfAngle;
 	public final boolean wallAhead;
+	/** Locally sensed cascaded irradiance (linear RGB) at this actor's own position. */
+	public final double glowR;
+	public final double glowG;
+	public final double glowB;
+	/** Bearing (actor-local, radians) toward the dominant incoming cascaded light. */
+	public final double glowBearing;
+	/** How directional the sensed glow is, 0 = even from all sides, 1 = from one direction. */
+	public final double glowDirectionality;
+	/** Luminance change across the actor's immediate neighbourhood toward the glow (local gradient magnitude). */
+	public final double glowGradient;
 	private final List<Contact> contacts;
 	private final List<WallPoint> walls;
 	private final List<Intent> intents = new ArrayList<>();
 
 	public PerspectiveView(Actor observer, List<Contact> contacts, List<WallPoint> walls, boolean wallAhead) {
+		this(observer, contacts, walls, wallAhead, new double[] {0, 0, 0}, 0, 0, 0);
+	}
+
+	/**
+	 * @param glow locally sampled cascaded irradiance RGB at the observer (no global field access)
+	 * @param glowBearing actor-local bearing toward the dominant incoming light
+	 */
+	public PerspectiveView(Actor observer, List<Contact> contacts, List<WallPoint> walls, boolean wallAhead,
+			double[] glow, double glowBearing, double glowDirectionality, double glowGradient) {
 		this.observerId = observer.id;
 		this.observerKind = observer.kind;
 		this.observerX = observer.x;
@@ -47,6 +66,17 @@ public final class PerspectiveView {
 		this.contacts = Collections.unmodifiableList(new ArrayList<>(contacts));
 		this.walls = Collections.unmodifiableList(new ArrayList<>(walls));
 		this.wallAhead = wallAhead;
+		this.glowR = glow[0];
+		this.glowG = glow[1];
+		this.glowB = glow[2];
+		this.glowBearing = glowBearing;
+		this.glowDirectionality = glowDirectionality;
+		this.glowGradient = glowGradient;
+	}
+
+	/** Perceived cascaded glow brightness at the actor's own position. */
+	public double glowLuminance() {
+		return 0.2126 * glowR + 0.7152 * glowG + 0.0722 * glowB;
 	}
 
 	public List<Contact> contacts() {

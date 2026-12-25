@@ -37,6 +37,10 @@ public final class ActorCompositorApp implements StudioApp {
 	private Arena arena;
 	private int selected;
 	private boolean showCones = true;
+	/** 0 = GI + Cones, 1 = Radiance GI, 2 = Cascade Probes, 3 = Cones Only. */
+	private int giMode = 0;
+	static final String[] GI_MODES = {"GI + Cones", "Radiance GI", "Cascade Probes", "Cones Only"};
+	static final int MODE_W = 104, MODE_H = 20, MODE_GAP = 4;
 	private double time;
 	private CompactUi.SplitPane split;
 	private CompactUi.Panel arenaPanel;
@@ -78,6 +82,8 @@ public final class ActorCompositorApp implements StudioApp {
 			case "prevActor" -> selected = (selected + arena.actors.size() - 1) % Math.max(1, arena.actors.size());
 			case "reset" -> reset();
 			case "cones" -> showCones = value instanceof Boolean b ? b : !showCones;
+			case "giMode" -> giMode = value instanceof Number n ? Math.floorMod(n.intValue(), GI_MODES.length) : (giMode + 1) % GI_MODES.length;
+			case "cycleGi" -> giMode = (giMode + 1) % GI_MODES.length;
 			default -> { }
 		}
 	}
@@ -95,11 +101,17 @@ public final class ActorCompositorApp implements StudioApp {
 		if (keyCode == java.awt.event.KeyEvent.VK_TAB || keyCode == java.awt.event.KeyEvent.VK_N) onControl("nextActor", null);
 		if (keyCode == java.awt.event.KeyEvent.VK_R) reset();
 		if (keyCode == java.awt.event.KeyEvent.VK_C) showCones = !showCones;
+		if (keyCode == java.awt.event.KeyEvent.VK_G) giMode = (giMode + 1) % GI_MODES.length;
 	}
 
 	@Override
 	public void onPointer(int x, int y, boolean pressed) {
 		if (!pressed || arena == null || laidW <= 0) return;
+		int hit = modeButtonAt(x, y, arenaPanel.getWidth());
+		if (hit >= 0) {
+			giMode = hit;
+			return;
+		}
 		double[] t = arenaTransform(arenaPanel.getWidth(), arenaPanel.getHeight());
 		double wx = (x - t[1]) / t[0], wy = (y - t[2]) / t[0];
 		int best = -1;
@@ -124,6 +136,9 @@ public final class ActorCompositorApp implements StudioApp {
 			case "visibleContacts" -> arena.visibleContacts();
 			case "selected" -> selected;
 			case "daemonTicks" -> arena.daemon == null ? 0 : arena.daemon.ticks();
+			case "giMode" -> giMode;
+			case "radianceMillis" -> arena.radianceMillis;
+			case "radianceSolves" -> arena.radiance.solves();
 			default -> Double.NaN;
 		};
 	}
@@ -186,12 +201,15 @@ public final class ActorCompositorApp implements StudioApp {
 		g.fillRect(0, 0, w, h);
 		g.setFont(FONT_BOLD);
 		g.setColor(CompactUi.ACCENT);
-		g.drawString("PERSPECTIVE ACTOR COMPOSITOR", 12, 22);
+		g.drawString("ACTOR COMPOSITOR", 12, 22);
 		g.setFont(FONT_SMALL);
 		g.setColor(CompactUi.TEXT_DIM);
-		String info = "tick " + arena.ticks + "   actors " + arena.actors.size() + "   visible contacts " + arena.visibleContacts()
-				+ "   [Tab] next  [R] reset  [C] cones";
-		g.drawString(info, Math.max(250, w - g.getFontMetrics().stringWidth(info) - 12), 22);
+		String info = "tick " + arena.ticks + "  actors " + arena.actors.size() + "  contacts " + arena.visibleContacts()
+				+ String.format("  GI %.1fms", arena.radianceMillis);
+		int modesLeft = modeButtonX(0, w);
+		int infoX = 150;
+		if (infoX + g.getFontMetrics().stringWidth(info) < modesLeft - 10) g.drawString(info, infoX, 19);
+		drawModeSelector(g, w);
 
 		double[] t = arenaTransform(w, h);
 		AffineTransform old = g.getTransform();
@@ -206,7 +224,11 @@ public final class ActorCompositorApp implements StudioApp {
 		for (double y = 0; y <= Arena.HEIGHT; y += 60) g.draw(new java.awt.geom.Line2D.Double(0, y, Arena.WIDTH, y));
 
 		Actor sel = arena.actors.get(selected);
-		if (showCones) {
+		if (giMode != 3) drawRadiance(g, t[0]);
+		if (giMode == 2) drawCascadeProbes(g, t[0]);
+		boolean cones = giMode == 0 ? showCones : giMode == 3 && showCones;
+		if (giMode == 2) cones = false;
+		if (cones) {
 			for (Actor a : arena.actors) {
 				if (a.alive) drawCone(g, a, a == sel);
 			}
@@ -244,6 +266,93 @@ public final class ActorCompositorApp implements StudioApp {
 		g.setStroke(new BasicStroke(2f));
 		g.draw(new Rectangle2D.Double(0, 0, Arena.WIDTH, Arena.HEIGHT));
 		g.setTransform(old);
+	}
+
+	// ---- Radiance Cascades GI rendering ------------------------------------------------------------
+
+	static int modeButtonX(int i, int w) {
+		int total = GI_MODES.length * MODE_W + (GI_MODES.length - 1) * MODE_GAP;
+		return w - 10 - total + i * (MODE_W + MODE_GAP);
+	}
+
+	int modeButtonAt(int x, int y, int w) {
+		if (y < 5 || y > 5 + MODE_H) return -1;
+		for (int i = 0; i < GI_MODES.length; i++) {
+			int bx = modeButtonX(i, w);
+			if (x >= bx && x < bx + MODE_W) return i;
+		}
+		return -1;
+	}
+
+	private void drawModeSelector(Graphics2D g, int w) {
+		g.setFont(FONT_SMALL);
+		for (int i = 0; i < GI_MODES.length; i++) {
+			int bx = modeButtonX(i, w);
+			boolean on = i == giMode;
+			g.setColor(on ? new Color(0x2E4A66) : new Color(0x1C222B));
+			g.fillRoundRect(bx, 5, MODE_W, MODE_H, 6, 6);
+			g.setColor(on ? CompactUi.ACCENT : CompactUi.EDGE_HI);
+			g.drawRoundRect(bx, 5, MODE_W, MODE_H, 6, 6);
+			g.setColor(on ? Color.WHITE : CompactUi.TEXT_DIM);
+			int tw = g.getFontMetrics().stringWidth(GI_MODES[i]);
+			g.drawString(GI_MODES[i], bx + (MODE_W - tw) / 2, 19);
+		}
+	}
+
+	/** Draws the tone-mapped cascade irradiance over the arena floor (bilinear upscale of the 160x96 grid). */
+	private void drawRadiance(Graphics2D g, double scale) {
+		java.awt.image.BufferedImage gi = arena.radiance.irradianceImage();
+		Object oldInterp = g.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+		java.awt.Composite oldComp = g.getComposite();
+		if (giMode == 1 || giMode == 2) {
+			// Pure GI view: dim the floor grid so the light field dominates.
+			g.setColor(new Color(4, 6, 9, 170));
+			g.fill(new Rectangle2D.Double(0, 0, Arena.WIDTH, Arena.HEIGHT));
+		}
+		g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, giMode == 0 ? 0.82f : 1f));
+		g.drawImage(gi, 0, 0, (int) Math.round(Arena.WIDTH), (int) Math.round(Arena.HEIGHT), null);
+		g.setComposite(oldComp);
+		if (oldInterp != null) g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
+	}
+
+	/** Overlays the cascade probe lattices: cascade 0 dense/coarse-angle, higher cascades sparse. */
+	private void drawCascadeProbes(Graphics2D g, double scale) {
+		RadianceCascades rc = arena.radiance;
+		Color[] level = {new Color(255, 255, 255, 150), new Color(120, 220, 255, 190), new Color(255, 210, 90, 220), new Color(255, 110, 200, 240)};
+		double px = 1 / scale;
+		for (int c = RadianceCascades.CASCADES - 1; c >= 0; c--) {
+			double size = (c == 0 ? 2.2 : 3.0 + c * 1.6);
+			for (int py = 0; py < rc.probesY(c); py++) {
+				for (int pxi = 0; pxi < rc.probesX(c); pxi++) {
+					double x = rc.probeWorldX(c, pxi), y = rc.probeWorldY(c, py);
+					double[] col = rc.probeColor(c, pxi, py);
+					if (c == 0) {
+						g.setColor(new Color((float) col[0], (float) col[1], (float) col[2], 0.75f));
+						g.fill(new Ellipse2D.Double(x - size / 2, y - size / 2, size, size));
+						continue;
+					}
+					g.setColor(new Color((float) col[0], (float) col[1], (float) col[2], 0.9f));
+					g.fill(new Ellipse2D.Double(x - size / 2, y - size / 2, size, size));
+					g.setColor(level[c]);
+					g.setStroke(new BasicStroke((float) px));
+					g.draw(new Ellipse2D.Double(x - size / 2, y - size / 2, size, size));
+					double dir = rc.probeDirection(c, pxi, py);
+					double len = 6 + c * 5;
+					g.draw(new java.awt.geom.Line2D.Double(x, y, x + Math.cos(dir) * len, y + Math.sin(dir) * len));
+				}
+			}
+		}
+		// Legend.
+		g.setFont(FONT_SMALL.deriveFont((float) (11 / scale)));
+		String[] names = {"c0: spacing " + RadianceCascades.probeSpacing(0) + " cells, " + RadianceCascades.angleCount(0) + " bins",
+				"c1: spacing " + RadianceCascades.probeSpacing(1) + ", " + RadianceCascades.angleCount(1) + " bins",
+				"c2: spacing " + RadianceCascades.probeSpacing(2) + ", " + RadianceCascades.angleCount(2) + " bins",
+				"c3: spacing " + RadianceCascades.probeSpacing(3) + ", " + RadianceCascades.angleCount(3) + " bins"};
+		for (int c = 0; c < 4; c++) {
+			g.setColor(level[c]);
+			g.drawString(names[c], (float) (10 / scale), (float) (Arena.HEIGHT - (10 + (3 - c) * 15) / scale));
+		}
 	}
 
 	static void drawCone(Graphics2D g, Actor a, boolean selected) {
@@ -313,7 +422,7 @@ public final class ActorCompositorApp implements StudioApp {
 		g.drawString("actor " + (selected + 1) + " / " + arena.actors.size() + "   local frame: forward = up", 14, 58);
 
 		int viewTop = 68;
-		int teleH = 250;
+		int teleH = 318;
 		int viewH = Math.max(160, h - viewTop - teleH - 10);
 		int vx = 10, vw = w - 20;
 		paintLocalView(g, sel, view, vx, viewTop, vw, viewH);
@@ -440,6 +549,40 @@ public final class ActorCompositorApp implements StudioApp {
 				Math.max(0, sel.health), sel.score, sel instanceof Actor.Forager ? "  cargo " + sel.cargo : ""), x, yy);
 		yy += 16;
 		g.drawString(String.format("vision range %.0f  cone ±%.0f°", sel.kind.visionRange, Math.toDegrees(sel.kind.visionHalfAngle)), x, yy);
+		yy += 20;
+		g.setFont(FONT_BOLD);
+		g.setColor(CompactUi.TEXT);
+		g.drawString("CASCADED GLOW (local)", x, yy);
+		yy += 16;
+		g.setFont(FONT_SMALL);
+		if (view != null && sel.alive) {
+			double lum = view.glowLuminance();
+			g.setColor(CompactUi.TEXT_DIM);
+			g.drawString(String.format("irradiance %.2f   rgb %.2f / %.2f / %.2f", lum, view.glowR, view.glowG, view.glowB), x, yy);
+			yy += 15;
+			g.drawString(String.format("glow bearing %+.0f°  directional %.2f  fwd gradient %+.4f",
+					Math.toDegrees(view.glowBearing), view.glowDirectionality, view.glowGradient), x, yy);
+			// Swatch of the sensed light colour + arrow toward the glow in the local frame.
+			double sw = Math.min(1.0, lum * 1.5);
+			int sr = (int) Math.round(255 * Math.min(1, RadianceCascades.toneMap(view.glowR * 1.35)));
+			int sg = (int) Math.round(255 * Math.min(1, RadianceCascades.toneMap(view.glowG * 1.35)));
+			int sb = (int) Math.round(255 * Math.min(1, RadianceCascades.toneMap(view.glowB * 1.35)));
+			g.setColor(new Color(sr, sg, sb));
+			g.fillRect(x + w - 70, yy - 40, 18, 18);
+			g.setColor(CompactUi.EDGE_HI);
+			g.drawRect(x + w - 70, yy - 40, 18, 18);
+			double ax = x + w - 26, ay = yy - 31;
+			double ang = view.glowBearing - Math.PI / 2; // local forward points up
+			g.setColor(sw > 0.02 ? new Color(sr, sg, sb) : CompactUi.TEXT_DIM);
+			g.setStroke(new BasicStroke(1.6f));
+			double ex = ax + Math.cos(ang) * 12, ey = ay + Math.sin(ang) * 12;
+			g.draw(new java.awt.geom.Line2D.Double(ax, ay, ex, ey));
+			g.fill(new Ellipse2D.Double(ex - 2.5, ey - 2.5, 5, 5));
+		} else {
+			g.setColor(CompactUi.TEXT_DIM);
+			g.drawString("-", x, yy);
+			yy += 15;
+		}
 		yy += 22;
 		g.setFont(FONT_BOLD);
 		g.setColor(CompactUi.TEXT);
