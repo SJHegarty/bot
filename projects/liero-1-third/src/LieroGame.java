@@ -513,7 +513,14 @@ public final class LieroGame {
 			}
 
 			double rad = Math.atan2(-ideltaX, ideltaY);
+			// Straight down is angle 0, which is the same direction as angle 128. Rounding a
+			// slightly right-of-down target yields a tiny negative angle that wraps to 0, and 0
+			// compares like "far left" below: a right-facing worm would press LEFT (while walking
+			// RIGHT toward the target, so it cannot turn) and hold UP, locking its aim at 64.
+			// While facing right, use 128 instead so straight down reads as the bottom of the
+			// right-facing arc (a left-facing worm already treats 0 as straight down).
 			int dir = ((int) Math.round(rad * 64.0 / Math.PI)) & 127;
+			if (dir == 0 && direction != 0) dir = 128;
 
 			if (!change && target.visible && realDist < maxDist) {
 				int aimDiff = Math.abs(dir - ftoi(aimingAngle));

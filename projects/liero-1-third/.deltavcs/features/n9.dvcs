@@ -1,0 +1,45 @@
+FORMAT 1
+FEATURE n9
+NAME fix/cpu-aim-straight-down-angle-wrap
+TYPE BUG_FIX
+PARENT n7
+DESC Fix%0020CPU%0020worm%0020aiming%0020locked%0020straight%0020up%0020when%0020the%0020target%0020is%0020below:%0020straight%0020down%0020is%0020angle%00200,%0020the%0020same%0020direction%0020as%0020128,%0020and%0020a%0020target%0020slightly%0020right%0020of%0020straight%0020down%0020rounds%0020to%0020a%0020tiny%0020negative%0020atan2%0020angle%0020that%0020wraps%0020to%00200;%00200%0020compared%0020like%0020far%0020left,%0020so%0020a%0020right-facing%0020CPU%0020pressed%0020LEFT%0020while%0020walking%0020RIGHT%0020(both%0020held,%0020so%0020it%0020could%0020not%0020turn)%0020and%0020held%0020UP,%0020pinning%0020aimingAngle%0020at%002064.%0020While%0020facing%0020right,%0020dir%00200%0020is%0020now%0020treated%0020as%0020128%0020so%0020the%0020CPU%0020aims%0020down%0020(116%0020facing%0020right,%002012%0020facing%0020left)%0020at%0020a%0020target%0020below%0020it
+COMMIT_BEGIN c-n9 1798178410784 grok-bot[monkey] Fix%0020CPU%0020worm%0020aiming%0020locked%0020straight%0020up%0020when%0020the%0020target%0020is%0020below:%0020straight%0020down%0020is%0020angle%00200,%0020the%0020same%0020direction%0020as%0020128,%0020and%0020a%0020target%0020slightly%0020right%0020of%0020straight%0020down%0020rounds%0020to%0020a%0020tiny%0020negative%0020atan2%0020angle%0020that%0020wraps%0020to%00200;%00200%0020compared%0020like%0020far%0020left,%0020so%0020a%0020right-facing%0020CPU%0020pressed%0020LEFT%0020while%0020walking%0020RIGHT%0020(both%0020held,%0020so%0020it%0020could%0020not%0020turn)%0020and%0020held%0020UP,%0020pinning%0020aimingAngle%0020at%002064.%0020While%0020facing%0020right,%0020dir%00200%0020is%0020now%0020treated%0020as%0020128%0020so%0020the%0020CPU%0020aims%0020down%0020(116%0020facing%0020right,%002012%0020facing%0020left)%0020at%0020a%0020target%0020below%0020it
+FEATURE_ID feat-liero13-cpu-aim-straight-down-angle-wrap
+PATCH_BEGIN LieroGame.java
+HUNK_BEGIN 515 1 515 8
+CB ~
+CB %0009%0009%0009double%0020rad%0020=%0020Math.atan2(-ideltaX,%0020ideltaY);
+RM %0009%0009%0009int%0020dir%0020=%0020((int)%0020Math.round(rad%0020*%002064.0%0020/%0020Math.PI))%0020&%0020127;
+AD %0009%0009%0009//%0020Straight%0020down%0020is%0020angle%00200,%0020which%0020is%0020the%0020same%0020direction%0020as%0020angle%0020128.%0020Rounding%0020a
+AD %0009%0009%0009//%0020slightly%0020right-of-down%0020target%0020yields%0020a%0020tiny%0020negative%0020angle%0020that%0020wraps%0020to%00200,%0020and%00200
+AD %0009%0009%0009//%0020compares%0020like%0020"far%0020left"%0020below:%0020a%0020right-facing%0020worm%0020would%0020press%0020LEFT%0020(while%0020walking
+AD %0009%0009%0009//%0020RIGHT%0020toward%0020the%0020target,%0020so%0020it%0020cannot%0020turn)%0020and%0020hold%0020UP,%0020locking%0020its%0020aim%0020at%002064.
+AD %0009%0009%0009//%0020While%0020facing%0020right,%0020use%0020128%0020instead%0020so%0020straight%0020down%0020reads%0020as%0020the%0020bottom%0020of%0020the
+AD %0009%0009%0009//%0020right-facing%0020arc%0020(a%0020left-facing%0020worm%0020already%0020treats%00200%0020as%0020straight%0020down).
+AD %0009%0009%0009int%0020dir%0020=%0020((int)%0020Math.round(rad%0020*%002064.0%0020/%0020Math.PI))%0020&%0020127;
+AD %0009%0009%0009if%0020(dir%0020==%00200%0020&&%0020direction%0020!=%00200)%0020dir%0020=%0020128;
+CA ~
+CA %0009%0009%0009if%0020(!change%0020&&%0020target.visible%0020&&%0020realDist%0020<%0020maxDist)%0020{
+HUNK_END
+PATCH_END
+KEY 30 DELETE 14513 LieroGame.java int%0020dir%0020=%0020((int)%0020Math.round(rad%0020*%002064.0%0020/%0020Math.PI))%0020&%0020127
+KEY 50 INSERT 14513 LieroGame.java //%0020Straight%0020down%0020is%0020angle%00200,%0020which%0020i
+KEY 70 INSERT 14549 LieroGame.java s%0020the%0020same%0020direction%0020as%0020angle%0020128.%0020R
+KEY 90 INSERT 14585 LieroGame.java ounding%0020a%000A%0009%0009%0009//%0020slightly%0020right-of-do
+KEY 110 INSERT 14621 LieroGame.java wn%0020target%0020yields%0020a%0020tiny%0020negative%0020ang
+KEY 130 INSERT 14657 LieroGame.java le%0020that%0020wraps%0020to%00200,%0020and%00200%000A%0009%0009%0009//%0020comp
+KEY 150 INSERT 14693 LieroGame.java ares%0020like%0020"far%0020left"%0020below:%0020a%0020right-
+KEY 170 INSERT 14729 LieroGame.java facing%0020worm%0020would%0020press%0020LEFT%0020(while%0020
+KEY 190 INSERT 14765 LieroGame.java walking%000A%0009%0009%0009//%0020RIGHT%0020toward%0020the%0020targe
+KEY 210 INSERT 14801 LieroGame.java t,%0020so%0020it%0020cannot%0020turn)%0020and%0020hold%0020UP,%0020l
+KEY 230 INSERT 14837 LieroGame.java ocking%0020its%0020aim%0020at%002064.%000A%0009%0009%0009//%0020While%0020fa
+KEY 250 INSERT 14873 LieroGame.java cing%0020right,%0020use%0020128%0020instead%0020so%0020strai
+KEY 270 INSERT 14909 LieroGame.java ght%0020down%0020reads%0020as%0020the%0020bottom%0020of%0020the%000A
+KEY 290 INSERT 14945 LieroGame.java %0009%0009%0009//%0020right-facing%0020arc%0020(a%0020left-facin
+KEY 310 INSERT 14981 LieroGame.java g%0020worm%0020already%0020treats%00200%0020as%0020straight%0020
+KEY 330 INSERT 15017 LieroGame.java down).%000A%0009%0009%0009int%0020dir%0020=%0020((int)%0020Math.roun
+KEY 350 INSERT 15053 LieroGame.java d(rad%0020*%002064.0%0020/%0020Math.PI))%0020&%0020127;%000A%0009%0009%0009i
+KEY 370 INSERT 15089 LieroGame.java f%0020(dir%0020==%00200%0020&&%0020direction%0020!=%00200)%0020dir%0020=
+KEY 390 INSERT 15125 LieroGame.java %0020128
+COMMIT_END

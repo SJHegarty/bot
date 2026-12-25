@@ -70,3 +70,11 @@ REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n6%0020in
 DEP feat-liero13-embed-liero-exe-parameters
 COMMENT 1798177091878 grok-bot[monkey] Linked%0020to%0020DeltaVCS%0020subfeature%0020n8/c-n8%0020(Bug%0020Fix%0020on%0020n6).
 PLANNED_END
+PLANNED_BEGIN feat-liero13-cpu-aim-straight-down-angle-wrap
+TITLE Fix%0020CPU%0020worm%0020aiming%0020locked%0020straight%0020up%0020when%0020the%0020target%0020is%0020below:%0020straight%0020down%0020is%0020angle%00200%0020(same%0020direction%0020as%0020128),%0020and%0020a%0020target%0020slightly%0020right%0020of%0020straight%0020down%0020rounds%0020to%0020a%0020tiny%0020negative%0020atan2%0020angle%0020that%0020wraps%0020to%00200;%0020while%0020facing%0020right%0020the%0020CPU%0020AI%0020now%0020treats%0020dir%00200%0020as%0020128,%0020so%0020it%0020aims%0020down%0020(116%0020facing%0020right,%002012%0020facing%0020left)%0020instead%0020of%0020holding%0020UP%0020and%0020locking%0020aimingAngle%0020at%002064
+TYPE BUG_FIX
+DESC Fix%0020CPU%0020worm%0020aiming%0020locked%0020straight%0020up%0020when%0020the%0020target%0020is%0020below:%0020straight%0020down%0020is%0020angle%00200%0020(same%0020direction%0020as%0020128),%0020and%0020a%0020target%0020slightly%0020right%0020of%0020straight%0020down%0020rounds%0020to%0020a%0020tiny%0020negative%0020atan2%0020angle%0020that%0020wraps%0020to%00200;%0020while%0020facing%0020right%0020the%0020CPU%0020AI%0020now%0020treats%0020dir%00200%0020as%0020128,%0020so%0020it%0020aims%0020down%0020(116%0020facing%0020right,%002012%0020facing%0020left)%0020instead%0020of%0020holding%0020UP%0020and%0020locking%0020aimingAngle%0020at%002064
+REASON Recorded%0020as%0020a%0020bug%0020fix%0020subfeature%0020of%0020n7%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-worm-aiming-sintab-interleave-and-ai-angle
+COMMENT 1798178414883 grok-bot[monkey] Linked%0020to%0020DeltaVCS%0020subfeature%0020n9/c-n9%0020(Bug%0020Fix%0020on%0020n7).
+PLANNED_END

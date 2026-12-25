@@ -51,6 +51,7 @@ public final class TestRunner {
 		CompactUiWidgetTests.verifyTabBar();
 		StudioShellTests.verifyStudioTopTabs(workspaceRoot);
 		StudioShellTests.verifyRuntimeKeyboardFocus(workspaceRoot);
+		LieroCpuAimTests.verifyCpuAimTracksTargets(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
 		CompactUiDockingTests.verifySingleTargetDispatch();
