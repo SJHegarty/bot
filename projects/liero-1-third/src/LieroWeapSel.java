@@ -8,9 +8,11 @@ package project;
 public final class LieroWeapSel {
 
 	private final LieroGame game;
-	private final LieroMenus.Menu[] menus = {new LieroMenus.Menu(false), new LieroMenus.Menu(false)};
-	private final int[] curSel = new int[2];
-	private final boolean[] isReady = new boolean[2];
+	private LieroMenus.Menu[] menus = {new LieroMenus.Menu(false), new LieroMenus.Menu(false)};
+	private int[] curSel = new int[2];
+	private boolean[] isReady = new boolean[2];
+	/** Screen x of each worm's weapon list (classic: 50 / 210 for worms 1 / 2). */
+	private int[] columnX = new int[2];
 	private int fadeValue = 0;
 
 	public LieroWeapSel(LieroGame game) {
@@ -28,7 +30,15 @@ public final class LieroWeapSel {
 		}
 		boolean enoughWeapons = enabledWeaps >= LieroSettings.SELECTABLE_WEAPONS;
 
-		for (int i = 0; i < 2; i++) {
+		int n = game.worms.size();
+		menus = new LieroMenus.Menu[n];
+		curSel = new int[n];
+		isReady = new boolean[n];
+		columnX = new int[n];
+		for (int i = 0; i < n; i++) menus[i] = new LieroMenus.Menu(false);
+		layoutColumns(n);
+
+		for (int i = 0; i < n; i++) {
 			menus[i].items.clear();
 			boolean[] weapUsed = new boolean[40];
 			LieroGame.Worm worm = game.worms.get(i);
@@ -66,19 +76,20 @@ public final class LieroWeapSel {
 			isReady[i] = (ws.controller != 0);
 		}
 
-		// Freeze backdrop over the newly generated level
-		game.renderInGame();
+		// Freeze backdrop over the newly generated level (classic 320x200 screen)
+		game.renderMenuBackdrop();
 		LieroVga vga = game.vga;
 		LieroExeData exe = game.exe;
 		String title = "SELECT YOUR WEAPONS";
 		vga.drawRoundedBox(114, 2, 0, 7, vga.getTextWidth(exe, title));
 		vga.drawText(exe, title, 116, 3, 50);
 
-		for (int i = 0; i < 2; i++) {
+		for (int i = 0; i < n; i++) {
+			if (columnX[i] < 0) continue;
 			LieroSettings.WormSettings ws = game.settings.wormSettings[i];
 			int w = vga.getTextWidth(exe, ws.name);
-			vga.drawRoundedBox(ws.selWeapX + 29 - w / 2, 18, 0, 7, w);
-			vga.drawText(exe, ws.name, ws.selWeapX + 31 - w / 2, 19, ws.colour + 1);
+			vga.drawRoundedBox(columnX[i] + 29 - w / 2, 18, 0, 7, w);
+			vga.drawText(exe, ws.name, columnX[i] + 31 - w / 2, 19, ws.colour + 1);
 		}
 		String levText = game.settings.randomLevel || game.settings.levelFile.isEmpty()
 				? "LEVEL: RANDOM"
@@ -86,6 +97,42 @@ public final class LieroWeapSel {
 		vga.drawText(exe, levText, 4, 162, 50);
 		vga.freezeScreen();
 		fadeValue = 0;
+	}
+
+	/**
+	 * Classic 2-worm matches keep the two fixed columns (50 / 210). With more worms, every human worm
+	 * gets a column (spread across the screen) while CPU worms auto-pick and are ready immediately.
+	 */
+	private void layoutColumns(int n) {
+		if (n == 2) {
+			columnX[0] = game.settings.wormSettings[0].selWeapX;
+			columnX[1] = game.settings.wormSettings[1].selWeapX;
+			return;
+		}
+		int humans = 0;
+		for (int i = 0; i < n; i++) {
+			columnX[i] = -1;
+			if (game.worms.get(i).settings.controller == 0) humans++;
+		}
+		int slot = 0;
+		for (int i = 0; i < n; i++) {
+			if (game.worms.get(i).settings.controller != 0) continue;
+			if (humans == 1) {
+				columnX[i] = 130;
+			} else if (humans == 2) {
+				columnX[i] = slot == 0 ? 50 : 210;
+			} else {
+				columnX[i] = 10 + slot * (300 - 60) / Math.max(1, humans - 1);
+			}
+			slot++;
+		}
+	}
+
+	private boolean allReady() {
+		for (boolean r : isReady) {
+			if (!r) return false;
+		}
+		return true;
 	}
 
 	/**
@@ -103,13 +150,13 @@ public final class LieroWeapSel {
 
 		// Quick-confirm with Enter if both are CPU or user hits Enter to jump straight into match
 		if (game.input.testKeyOnce(LieroInput.DOS_ENTER) || game.input.testKeyOnce(LieroInput.DOS_KP_ENTER)) {
-			isReady[0] = true;
-			isReady[1] = true;
+			java.util.Arrays.fill(isReady, true);
 			game.audio.play(27, -1, 0);
 			return true;
 		}
 
-		for (int i = 0; i < 2; i++) {
+		int players = Math.min(isReady.length, game.worms.size());
+		for (int i = 0; i < players; i++) {
 			if (isReady[i]) continue;
 			LieroGame.Worm worm = game.worms.get(i);
 			LieroSettings.WormSettings ws = worm.settings;
@@ -152,7 +199,7 @@ public final class LieroWeapSel {
 			}
 		}
 
-		return isReady[0] && isReady[1];
+		return allReady();
 	}
 
 	private void cycleSlot(int player, int slot, int delta) {
@@ -198,15 +245,32 @@ public final class LieroWeapSel {
 		LieroVga vga = game.vga;
 		LieroExeData exe = game.exe;
 		vga.restoreFrozenScreen();
-		for (int i = 0; i < 2; i++) {
-			LieroSettings.WormSettings ws = game.settings.wormSettings[i];
+		int n = Math.min(isReady.length, game.worms.size());
+		for (int i = 0; i < n; i++) {
+			if (i >= columnX.length || columnX[i] < 0) continue;
 			if (!isReady[i]) {
-				menus[i].draw(vga, exe, ws.selWeapX - 2, 28, false, curSel[i], 0, -1);
+				menus[i].draw(vga, exe, columnX[i] - 2, 28, false, curSel[i], 0, -1);
 			} else {
 				String readyTxt = "READY";
 				int w = vga.getTextWidth(exe, readyTxt);
-				vga.drawRoundedBox(ws.selWeapX + 29 - w / 2, 52, 0, 7, w);
-				vga.drawText(exe, readyTxt, ws.selWeapX + 31 - w / 2, 53, 10);
+				vga.drawRoundedBox(columnX[i] + 29 - w / 2, 52, 0, 7, w);
+				vga.drawText(exe, readyTxt, columnX[i] + 31 - w / 2, 53, 10);
+			}
+		}
+		if (n > 2) {
+			// CPU worms (and any worm without a column) are listed with their ready state under the title.
+			int x = 4;
+			int y = 186;
+			for (int i = 0; i < n; i++) {
+				if (columnX[i] >= 0) continue;
+				String t = game.worms.get(i).settings.name + (isReady[i] ? " READY" : "");
+				int w = vga.getTextWidth(exe, t);
+				if (x + w > 316) {
+					x = 4;
+					y -= 8;
+				}
+				vga.drawText(exe, t, x, y, game.worms.get(i).settings.colour + 1);
+				x += w + 8;
 			}
 		}
 	}

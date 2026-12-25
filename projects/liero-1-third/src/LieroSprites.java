@@ -17,7 +17,8 @@ public final class LieroSprites {
 	public final byte[][] small = new byte[130][7 * 7];
 	public final byte[][] text = new byte[30][4 * 4];
 	// wormSprites[wormIdx 0..1][dir 0=left,1=right][frame 0..20] -> 16x16 upright pixels
-	public final byte[][][][] worm = new byte[2][2][21][16 * 16];
+	// wormSprites[wormIdx 0..15][dir 0=left,1=right][frame 0..20] -> 16x16 upright pixels
+	public final byte[][][][] worm = new byte[LieroSettings.MAX_WORMS][2][21][16 * 16];
 	// fireCone[dir 0=left,1=right][ang 0..6] -> 16x16
 	public final byte[][][] fireCone = new byte[2][7][16 * 16];
 
@@ -83,6 +84,32 @@ public final class LieroSprites {
 		}
 	}
 
+	/**
+	 * Builds recoloured worm sprites for worms 3..16 from worm 1's frames.
+	 * Source shades 30..34 are mapped onto the worm's 3-shade palette ramp
+	 * (base-1 dark, base, base+1 light) allocated by {@link LieroSettings#wormColourBase}.
+	 */
+	public void buildExtraWormSprites() {
+		for (int wi = 2; wi < LieroSettings.MAX_WORMS; wi++) {
+			int base = LieroSettings.wormColourBase(wi);
+			for (int d = 0; d < 2; d++) {
+				for (int f = 0; f < 21; f++) {
+					byte[] src = worm[0][d][f];
+					byte[] dst = worm[wi][d][f];
+					for (int i = 0; i < src.length; i++) {
+						int pix = src[i] & 0xFF;
+						if (pix >= 30 && pix <= 34) {
+							int shade = pix <= 31 ? base - 1 : (pix == 32 ? base : base + 1);
+							dst[i] = (byte) shade;
+						} else {
+							dst[i] = (byte) pix;
+						}
+					}
+				}
+			}
+		}
+	}
+
 	private static int readSheetColumnMajor(byte[] chr, int pos, byte[][] out, int w, int h) {
 		for (int i = 0; i < out.length; i++) {
 			byte[] dst = out[i];
@@ -96,6 +123,8 @@ public final class LieroSprites {
 	}
 
 	public static LieroSprites load(Path chrPath, long seed) throws IOException {
-		return new LieroSprites(Files.readAllBytes(chrPath), seed);
+		LieroSprites sprites = new LieroSprites(Files.readAllBytes(chrPath), seed);
+		sprites.buildExtraWormSprites();
+		return sprites;
 	}
 }

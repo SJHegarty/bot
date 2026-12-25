@@ -101,6 +101,7 @@ public final class LieroOneThirdApp implements StudioApp {
 					weapSel.begin();
 					state = State.WEAPON_SELECT;
 				} else if (act == LieroMenus.Action.RESUME_GAME && game.gameStarted) {
+					game.resizeForGame();
 					state = State.IN_GAME;
 				} else if (act == LieroMenus.Action.QUIT_REQUESTED) {
 					menus.enter(game.gameStarted);
@@ -123,6 +124,7 @@ public final class LieroOneThirdApp implements StudioApp {
 						}
 					}
 					game.gameStarted = true;
+					game.resizeForGame();
 					state = State.IN_GAME;
 				}
 			}
@@ -195,7 +197,8 @@ public final class LieroOneThirdApp implements StudioApp {
 		return switch (state) {
 			case MAIN_MENU -> "LIERO 1⅓ | MAIN MENU (ENTER: PLAY, ARROWS: NAV, ESC: BACK)";
 			case WEAPON_SELECT -> "LIERO 1⅓ | WEAPON SELECT (ARROWS: PICK, SPACE/ENTER: READY)";
-			case IN_GAME -> "LIERO 1⅓ | P1 " + game.worms.get(0).kills + " - " + game.worms.get(1).kills + " P2 (ESC: MENU)";
+			case IN_GAME -> "LIERO 1⅓ | " + game.settings.splitCols + "X" + game.settings.splitRows + " | P1 "
+					+ game.worms.get(0).kills + " - " + game.worms.get(1).kills + " P2 (ESC: MENU)";
 		};
 	}
 

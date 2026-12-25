@@ -110,8 +110,12 @@ public final class LieroVga {
 		}
 	}
 
-	public final byte[] screen = new byte[WIDTH * HEIGHT];
-	public final byte[] frozenScreen = new byte[WIDTH * HEIGHT];
+	/** Current framebuffer size: 320x200 for menus, weapon select and 2x1; cols*160 x rows*200 in larger splitscreen grids. */
+	public int width = WIDTH;
+	public int height = HEIGHT;
+
+	public byte[] screen = new byte[WIDTH * HEIGHT];
+	public byte[] frozenScreen = new byte[WIDTH * HEIGHT];
 	public final Palette exepal = new Palette();
 	public final Palette origpal = new Palette();
 	public final Palette pal = new Palette();
@@ -124,8 +128,8 @@ public final class LieroVga {
 	private int clipH = HEIGHT;
 
 	private final int[] rgbLut = new int[256];
-	private final BufferedImage fb = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
-	private final int[] fbPixels = ((DataBufferInt) fb.getRaster().getDataBuffer()).getData();
+	private BufferedImage fb = new BufferedImage(WIDTH, HEIGHT, BufferedImage.TYPE_INT_RGB);
+	private int[] fbPixels = ((DataBufferInt) fb.getRaster().getDataBuffer()).getData();
 
 	public LieroVga(LieroExeData exe) {
 		exepal.loadFromExe(exe.palette6);
@@ -136,6 +140,23 @@ public final class LieroVga {
 			colourAnim[i][1] = exe.colourAnim[i][1];
 		}
 		activatePalette();
+	}
+
+	/**
+	 * Resizes the paletted framebuffer (e.g. 320x200 for menus / classic 2x1 splitscreen,
+	 * up to 640x800 for a 4x4 splitscreen). Contents are cleared; the palette is kept.
+	 */
+	public void resize(int newWidth, int newHeight) {
+		newWidth = Math.max(1, newWidth);
+		newHeight = Math.max(1, newHeight);
+		if (newWidth == width && newHeight == height) return;
+		width = newWidth;
+		height = newHeight;
+		screen = new byte[width * height];
+		frozenScreen = new byte[width * height];
+		fb = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+		fbPixels = ((DataBufferInt) fb.getRaster().getDataBuffer()).getData();
+		resetClip();
 	}
 
 	public void resetPalette(Palette newPal) {
@@ -154,15 +175,15 @@ public final class LieroVga {
 	public void setClip(int x, int y, int w, int h) {
 		this.clipX = Math.max(0, x);
 		this.clipY = Math.max(0, y);
-		this.clipW = Math.max(0, Math.min(WIDTH - this.clipX, w));
-		this.clipH = Math.max(0, Math.min(HEIGHT - this.clipY, h));
+		this.clipW = Math.max(0, Math.min(width - this.clipX, w));
+		this.clipH = Math.max(0, Math.min(height - this.clipY, h));
 	}
 
 	public void resetClip() {
 		this.clipX = 0;
 		this.clipY = 0;
-		this.clipW = WIDTH;
-		this.clipH = HEIGHT;
+		this.clipW = width;
+		this.clipH = height;
 	}
 
 	public boolean isInsideClip(int x, int y) {
@@ -183,13 +204,13 @@ public final class LieroVga {
 
 	public void putPixel(int x, int y, int colour) {
 		if (isInsideClip(x, y)) {
-			screen[y * WIDTH + x] = (byte) colour;
+			screen[y * width + x] = (byte) colour;
 		}
 	}
 
 	public int getPixel(int x, int y) {
-		if (x >= 0 && x < WIDTH && y >= 0 && y < HEIGHT) {
-			return screen[y * WIDTH + x] & 0xFF;
+		if (x >= 0 && x < width && y >= 0 && y < height) {
+			return screen[y * width + x] & 0xFF;
 		}
 		return 0;
 	}
@@ -201,7 +222,7 @@ public final class LieroVga {
 		int y1 = Math.min(clipY + clipH, y + h);
 		byte c = (byte) colour;
 		for (int cy = y0; cy < y1; cy++) {
-			int row = cy * WIDTH;
+			int row = cy * width;
 			for (int cx = x0; cx < x1; cx++) {
 				screen[row + cx] = c;
 			}
@@ -235,10 +256,10 @@ public final class LieroVga {
 		}
 		if (w <= 0 || h <= 0) return;
 
-		int dstRow = y * WIDTH + x;
+		int dstRow = y * width + x;
 		for (int cy = 0; cy < h; cy++) {
 			int s = srcOff + cy * pitch;
-			int d = dstRow + cy * WIDTH;
+			int d = dstRow + cy * width;
 			for (int cx = 0; cx < w; cx++) {
 				byte c = mem[s + cx];
 				if (c != 0) {
@@ -271,9 +292,9 @@ public final class LieroVga {
 		}
 		if (w <= 0 || h <= 0) return;
 
-		int dstRow = y * WIDTH + x;
+		int dstRow = y * width + x;
 		for (int cy = 0; cy < h; cy++) {
-			System.arraycopy(mem, srcOff + cy * pitch, screen, dstRow + cy * WIDTH, w);
+			System.arraycopy(mem, srcOff + cy * pitch, screen, dstRow + cy * width, w);
 		}
 	}
 
@@ -300,10 +321,10 @@ public final class LieroVga {
 		}
 		if (w <= 0 || h <= 0) return;
 
-		int dstRow = y * WIDTH + x;
+		int dstRow = y * width + x;
 		for (int cy = 0; cy < h; cy++) {
 			int s = srcOff + cy * pitch;
-			int d = dstRow + cy * WIDTH;
+			int d = dstRow + cy * width;
 			for (int cx = 0; cx < w; cx++) {
 				if (mem[s + cx] != 0) {
 					int cur = screen[d + cx] & 0xFF;
@@ -345,7 +366,7 @@ public final class LieroVga {
 					c -= dx;
 				}
 				if (isInsideClip(cx, cy)) {
-					screen[cy * WIDTH + cx] = (byte) colour;
+					screen[cy * width + cx] = (byte) colour;
 				}
 			}
 		} else {
@@ -358,7 +379,7 @@ public final class LieroVga {
 					c -= dy;
 				}
 				if (isInsideClip(cx, cy)) {
-					screen[cy * WIDTH + cx] = (byte) colour;
+					screen[cy * width + cx] = (byte) colour;
 				}
 			}
 		}
@@ -383,9 +404,9 @@ public final class LieroVga {
 					c -= dx;
 				}
 				if (isInsideClip(cx, cy)) {
-					int pix = screen[cy * WIDTH + cx] & 0xFF;
+					int pix = screen[cy * width + cx] & 0xFF;
 					if (exe.isSeeShadow(pix)) {
-						screen[cy * WIDTH + cx] = (byte) ((pix + 4) & 0xFF);
+						screen[cy * width + cx] = (byte) ((pix + 4) & 0xFF);
 					}
 				}
 			}
@@ -399,9 +420,9 @@ public final class LieroVga {
 					c -= dy;
 				}
 				if (isInsideClip(cx, cy)) {
-					int pix = screen[cy * WIDTH + cx] & 0xFF;
+					int pix = screen[cy * width + cx] & 0xFF;
 					if (exe.isSeeShadow(pix)) {
-						screen[cy * WIDTH + cx] = (byte) ((pix + 4) & 0xFF);
+						screen[cy * width + cx] = (byte) ((pix + 4) & 0xFF);
 					}
 				}
 			}
@@ -429,7 +450,7 @@ public final class LieroVga {
 				}
 				if (++colour == exe.nrColourEnd) colour = exe.nrColourBegin;
 				if (isInsideClip(cx, cy)) {
-					screen[cy * WIDTH + cx] = (byte) colour;
+					screen[cy * width + cx] = (byte) colour;
 				}
 			}
 		} else {
@@ -443,7 +464,7 @@ public final class LieroVga {
 				}
 				if (++colour == exe.nrColourEnd) colour = exe.nrColourBegin;
 				if (isInsideClip(cx, cy)) {
-					screen[cy * WIDTH + cx] = (byte) colour;
+					screen[cy * width + cx] = (byte) colour;
 				}
 			}
 		}
@@ -468,7 +489,7 @@ public final class LieroVga {
 					c -= dx;
 				}
 				if (randFn.applyAsInt(5) == 0 && isInsideClip(cx, cy)) {
-					screen[cy * WIDTH + cx] = (byte) (randFn.applyAsInt(2) + 83);
+					screen[cy * width + cx] = (byte) (randFn.applyAsInt(2) + 83);
 				}
 			}
 		} else {
@@ -481,18 +502,18 @@ public final class LieroVga {
 					c -= dy;
 				}
 				if (randFn.applyAsInt(5) == 0 && isInsideClip(cx, cy)) {
-					screen[cy * WIDTH + cx] = (byte) (randFn.applyAsInt(2) + 83);
+					screen[cy * width + cx] = (byte) (randFn.applyAsInt(2) + 83);
 				}
 			}
 		}
 	}
 
 	public void drawChar(LieroExeData exe, int c, int x, int y, int colour) {
-		if (c >= 0 && c < 250 && x >= 0 && x < WIDTH - 7 && y >= 0 && y < HEIGHT - 8) {
+		if (c >= 0 && c < 250 && x >= 0 && x < width - 7 && y >= 0 && y < height - 8) {
 			byte[] fnt = exe.font[c].pixels;
 			byte col = (byte) colour;
 			for (int cy = 0; cy < 8; cy++) {
-				int dstRow = (y + cy) * WIDTH + x;
+				int dstRow = (y + cy) * width + x;
 				int srcRow = cy * 7;
 				for (int cx = 0; cx < 7; cx++) {
 					if (fnt[srcRow + cx] != 0) {
@@ -505,7 +526,7 @@ public final class LieroVga {
 
 	public void drawText(LieroExeData exe, String str, int x, int y, int colour) {
 		if (str == null) return;
-		if (y < 0 || y >= HEIGHT - 8) return;
+		if (y < 0 || y >= height - 8) return;
 		int orgX = x;
 		byte col = (byte) colour;
 		for (int i = 0; i < str.length(); i++) {
@@ -513,14 +534,14 @@ public final class LieroVga {
 			if (c == 0 || c == '\n') {
 				x = orgX;
 				y += 8;
-				if (y >= HEIGHT - 8) break;
+				if (y >= height - 8) break;
 			} else if (c >= 2 && c < 252) {
 				int idx = c - 2;
 				LieroExeData.FontGlyph glyph = exe.font[idx];
-				if (x >= 0 && x < WIDTH - 7) {
+				if (x >= 0 && x < width - 7) {
 					byte[] fnt = glyph.pixels;
 					for (int cy = 0; cy < 8; cy++) {
-						int dstRow = (y + cy) * WIDTH + x;
+						int dstRow = (y + cy) * width + x;
 						int srcRow = cy * 7;
 						for (int cx = 0; cx < 7; cx++) {
 							if (fnt[srcRow + cx] != 0) {
@@ -564,14 +585,14 @@ public final class LieroVga {
 	}
 
 	public void present(Graphics2D g, int width, int height) {
-		for (int i = 0; i < WIDTH * HEIGHT; i++) {
+		for (int i = 0; i < this.width * this.height; i++) {
 			fbPixels[i] = rgbLut[screen[i] & 0xFF];
 		}
 		g.setColor(Color.BLACK);
 		g.fillRect(0, 0, width, height);
-		double scale = Math.min(width / (double) WIDTH, height / (double) HEIGHT);
-		int dw = Math.max(1, (int) Math.round(WIDTH * scale));
-		int dh = Math.max(1, (int) Math.round(HEIGHT * scale));
+		double scale = Math.min(width / (double) this.width, height / (double) this.height);
+		int dw = Math.max(1, (int) Math.round(this.width * scale));
+		int dh = Math.max(1, (int) Math.round(this.height * scale));
 		int dx = (width - dw) / 2;
 		int dy = (height - dh) / 2;
 		g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);

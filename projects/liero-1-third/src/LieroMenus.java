@@ -114,7 +114,9 @@ public final class LieroMenus {
 		for (LieroExeData.MenuEntry e : game.exe.settingsMenuEntries) {
 			settingsMenu.items.add(new MenuItem(e.colour, e.disColour, e.text));
 		}
-		for (int i = 0; i < 12; i++) {
+		settingsMenu.items.add(new MenuItem(48, 7, "SPLITSCREEN COLS"));
+		settingsMenu.items.add(new MenuItem(48, 7, "SPLITSCREEN ROWS"));
+		for (int i = 0; i < 17; i++) {
 			settingsValues.items.add(new MenuItem(48, 7, ""));
 		}
 		for (LieroExeData.MenuEntry e : game.exe.playerMenuEntries) {
@@ -132,7 +134,7 @@ public final class LieroMenus {
 		this.subScreen = SubScreen.MAIN;
 		this.fadeValue = 0;
 		this.statusNote = "";
-		game.renderInGame();
+		game.renderMenuBackdrop();
 		game.vga.fillRect(0, 151, 160, 7, 0);
 		game.vga.drawText(game.exe, "LIERO 1.33  (C) 1998-99 METSA-ELAIN", 2, 152, 19);
 		game.vga.freezeScreen();
@@ -234,6 +236,9 @@ public final class LieroMenus {
 				subScreen = SubScreen.WEAPON_OPTIONS;
 				weapSel = 0;
 				weapTop = 0;
+			} else if (optSel == OPT_SPLIT_COLS || optSel == OPT_SPLIT_ROWS) {
+				settingLeftRight(1, optSel);
+				updateSettingsMenu();
 			} else {
 				settingLeftRight(1, optSel);
 				updateSettingsMenu();
@@ -325,6 +330,30 @@ public final class LieroMenus {
 		return Action.NONE;
 	}
 
+	public static final int OPT_SPLIT_COLS = 15;
+	public static final int OPT_SPLIT_ROWS = 16;
+
+	/** Changes one splitscreen dimension, keeping at least 2 cells (1x1 becomes 2x1 / 1x2). */
+	private void changeSplit(int delta, boolean cols) {
+		LieroSettings s = game.settings;
+		if (cols) {
+			int c = s.splitCols + delta;
+			if (c > LieroSettings.MAX_SPLIT) c = 1;
+			if (c < 1) c = LieroSettings.MAX_SPLIT;
+			int r = s.splitRows;
+			if (c * r < 2) r = 2;
+			s.setSplitGrid(c, r);
+		} else {
+			int r = s.splitRows + delta;
+			if (r > LieroSettings.MAX_SPLIT) r = 1;
+			if (r < 1) r = LieroSettings.MAX_SPLIT;
+			int c = s.splitCols;
+			if (c * r < 2) c = 2;
+			s.setSplitGrid(c, r);
+		}
+		game.syncSplitGrid();
+	}
+
 	private void settingLeftRight(int delta, int item) {
 		LieroSettings s = game.settings;
 		switch (item) {
@@ -348,6 +377,8 @@ public final class LieroMenus {
 			case 9 -> s.shadow = !s.shadow;
 			case 10 -> s.screenSync = !s.screenSync;
 			case 11 -> s.loadChange = !s.loadChange;
+			case OPT_SPLIT_COLS -> changeSplit(delta, true);
+			case OPT_SPLIT_ROWS -> changeSplit(delta, false);
 			default -> {}
 		}
 	}
@@ -375,6 +406,9 @@ public final class LieroMenus {
 		settingsValues.items.get(9).text = ON_OFF[s.shadow ? 1 : 0];
 		settingsValues.items.get(10).text = ON_OFF[s.screenSync ? 1 : 0];
 		settingsValues.items.get(11).text = ON_OFF[s.loadChange ? 1 : 0];
+		settingsValues.items.get(OPT_SPLIT_COLS).text = Integer.toString(s.splitCols);
+		settingsValues.items.get(OPT_SPLIT_ROWS).text = s.splitRows + " (" + s.splitCols + "X" + s.splitRows
+				+ "=" + s.wormCount() + ")";
 	}
 
 	public void updatePlayerMenu(int player) {
@@ -404,6 +438,7 @@ public final class LieroMenus {
 		if (assetsDir == null) return;
 		if (game.settings.load(assetsDir.resolve("LIERO.OPT"), assetsDir.resolve("NAMES.DAT"), game.rand)) {
 			game.applyWormColours();
+			game.syncSplitGrid();
 			updateSettingsMenu();
 			statusNote = "LOADED LIERO.OPT";
 		}

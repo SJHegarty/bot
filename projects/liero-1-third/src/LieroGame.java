@@ -452,7 +452,7 @@ public final class LieroGame {
 						ready = true;
 					}
 					if (killedTimer > 0) killedTimer--;
-					if (killedTimer == 0) beginRespawn(game);
+					if (killedTimer == 0 && (lives > 0 || game.worms.size() <= 2)) beginRespawn(game);
 					if (killedTimer < 0) doRespawning(game);
 				}
 			}
@@ -586,7 +586,8 @@ public final class LieroGame {
 			int tempY = ftoi(y);
 			int enemyX = tempX;
 			int enemyY = tempY;
-			if (game.worms.size() == 2) {
+			boolean classicPair = game.worms.size() == 2;
+			if (classicPair) {
 				Worm enemy = game.worms.get(index ^ 1);
 				enemyX = ftoi(enemy.x);
 				enemyY = ftoi(enemy.y);
@@ -600,7 +601,9 @@ public final class LieroGame {
 					y += itof(1);
 				}
 				if (++trials >= 50000) break;
-			} while (!game.checkRespawnPosition(enemyX, enemyY, tempX, tempY, ftoi(x), ftoi(y)));
+			} while (!(classicPair
+					? game.checkRespawnPosition(enemyX, enemyY, tempX, tempY, ftoi(x), ftoi(y))
+					: game.checkRespawnPositionMulti(this, tempX, tempY, ftoi(x), ftoi(y))));
 
 			killedTimer = -1;
 		}
@@ -1367,8 +1370,9 @@ public final class LieroGame {
 	}
 
 	public static final class Viewport {
-		public final int rectX1, rectY1, rectW, rectH;
-		public final int inGameX;
+		public int rectX1, rectY1;
+		public final int rectW, rectH;
+		public int inGameX;
 		public final int maxX, maxY;
 		public final Worm worm;
 		public int x, y;
@@ -1452,13 +1456,13 @@ public final class LieroGame {
 			if (worm.visible) {
 				int lifebarW = Math.max(0, Math.min(100, worm.health * 100 / Math.max(1, worm.settings.health)));
 				if (lifebarW > 0) {
-					vga.drawBar(inGameX, 161, lifebarW, 4, lifebarW / 10 + 234);
+					vga.drawBar(inGameX, rectY1 + 161, lifebarW, 4, lifebarW / 10 + 234);
 				}
 			} else {
 				int lifebarW = 100 - (worm.killedTimer * 25) / 37;
 				if (lifebarW > 0) {
 					if (lifebarW > 100) lifebarW = 100;
-					vga.drawBar(inGameX, 161, lifebarW, 4, lifebarW / 10 + 234);
+					vga.drawBar(inGameX, rectY1 + 161, lifebarW, 4, lifebarW / 10 + 234);
 				}
 			}
 
@@ -1468,24 +1472,24 @@ public final class LieroGame {
 			if (ww.available) {
 				if (ww.ammo > 0) {
 					int ammoW = Math.max(1, Math.min(100, ww.ammo * 100 / Math.max(1, cw.ammo)));
-					vga.drawBar(inGameX, 166, ammoW, 4, ammoW / 10 + 245);
+					vga.drawBar(inGameX, rectY1 + 166, ammoW, 4, ammoW / 10 + 245);
 				}
 			} else {
 				int compLoad = game.computedLoadingTime(cw.loadingTime);
 				int ammoW = 100 - ww.loadingLeft * 100 / Math.max(1, compLoad);
 				if (ammoW > 0) {
-					vga.drawBar(inGameX, 166, Math.min(100, ammoW), 4, Math.min(100, ammoW) / 10 + 245);
+					vga.drawBar(inGameX, rectY1 + 166, Math.min(100, ammoW), 4, Math.min(100, ammoW) / 10 + 245);
 				}
 				if ((game.cycles % 20) > 10 && worm.visible) {
-					vga.drawText(game.exe, "Reloading...", inGameX, 164, 50);
+					vga.drawText(game.exe, "Reloading...", inGameX, rectY1 + 164, 50);
 				}
 			}
 
 			// 3. Kills / Lives / GOT Timer / CTF Flags
-			vga.drawText(game.exe, "Kills: " + worm.kills, inGameX, 171, 10);
+			vga.drawText(game.exe, "Kills: " + worm.kills, inGameX, rectY1 + 171, 10);
 			switch (game.settings.gameMode) {
 				case LieroSettings.GM_KILL_EM_ALL ->
-					vga.drawText(game.exe, "Lives: " + Math.max(0, worm.lives), inGameX, 178, 6);
+					vga.drawText(game.exe, "Lives: " + Math.max(0, worm.lives), inGameX, rectY1 + 178, 6);
 				case LieroSettings.GM_GAME_OF_TAG -> {
 					int[] stateCols = {6, 10, 79, 4};
 					int state = 0;
@@ -1493,10 +1497,10 @@ public final class LieroGame {
 						if (other != worm && other.timer >= worm.timer) state = 1;
 					}
 					int col = (game.lastKilled == worm) ? stateCols[state] : stateCols[state + 2];
-					vga.drawText(game.exe, timeToString(worm.timer), 106 + 84 * worm.index, 161, col);
+					vga.drawText(game.exe, timeToString(worm.timer), game.isClassicSplit() ? 106 + 84 * worm.index : rectX1 + 106, rectY1 + 161, col);
 				}
 				case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF ->
-					vga.drawText(game.exe, "Flags: " + worm.flags, inGameX, 178, 10);
+					vga.drawText(game.exe, "Flags: " + worm.flags, inGameX, rectY1 + 178, 10);
 				default -> {}
 			}
 
@@ -1510,7 +1514,7 @@ public final class LieroGame {
 				int sy = y + row;
 				if (sy < 0 || sy >= game.level.height) continue;
 				int srcPos = sy * game.level.width + x;
-				int dstPos = (rectY1 + row) * LieroVga.WIDTH + rectX1;
+				int dstPos = (rectY1 + row) * vga.width + rectX1;
 				int copyW = Math.min(rectW, game.level.width - x);
 				if (copyW > 0) {
 					System.arraycopy(game.level.data, srcPos, vga.screen, dstPos, copyW);
@@ -1686,7 +1690,7 @@ public final class LieroGame {
 					w.currentFrame = tempAng + LieroSettings.WORM_ANIM_TAB[0];
 				}
 
-				byte[] wormSpr = game.sprites.worm[w.index][w.direction][w.currentFrame];
+				byte[] wormSpr = game.sprites.worm[Math.max(0, Math.min(game.sprites.worm.length - 1, w.index))][w.direction][w.currentFrame];
 				vga.blitImage(wormSpr, tempX, tempY, 16, 16);
 				if (game.settings.shadow) {
 					vga.blitShadowImage(wormSpr, tempX - 3, tempY + 3, 16, 16, game.exe);
@@ -1748,8 +1752,8 @@ public final class LieroGame {
 	public boolean gotChanged;
 	public boolean gameStarted;
 	public boolean gameOver;
-	public final int[] flagBaseX = {60, 444};
-	public final int[] flagBaseY = {175, 175};
+	public final int[] flagBaseX = new int[LieroSettings.MAX_WORMS];
+	public final int[] flagBaseY = new int[LieroSettings.MAX_WORMS];
 
 	private int wobjCursor = 0;
 	private int nobjCursor = 0;
@@ -1775,24 +1779,68 @@ public final class LieroGame {
 		initWorms();
 	}
 
+	/** Grid the current worms/viewports were built for. */
+	private int builtCols = -1;
+	private int builtRows = -1;
+
 	private void initWorms() {
 		worms.clear();
 		viewports.clear();
-		Worm w0 = new Worm(settings.wormSettings[0], 0, 22);
-		Worm w1 = new Worm(settings.wormSettings[1], 1, 23);
-		worms.add(w0);
-		worms.add(w1);
-		Viewport vp0 = new Viewport(0, 0, 158, 158, 3, w0, level.width, level.height);
-		Viewport vp1 = new Viewport(162, 0, 158, 158, 217, w1, level.width, level.height);
-		w0.viewport = vp0;
-		w1.viewport = vp1;
-		viewports.add(vp0);
-		viewports.add(vp1);
+		int cols = Math.max(1, Math.min(LieroSettings.MAX_SPLIT, settings.splitCols));
+		int rows = Math.max(1, Math.min(LieroSettings.MAX_SPLIT, settings.splitRows));
+		int count = settings.wormCount();
+		builtCols = cols;
+		builtRows = rows;
+		for (int i = 0; i < count; i++) {
+			// wormSoundId is a mixer sound tag (not a channel index); 22/23 stay as in classic 2x1.
+			Worm w = new Worm(settings.wormSettings[i], i, 22 + i);
+			worms.add(w);
+			int col = i % cols;
+			int row = i / cols;
+			int vx = col * 160 + (col == 0 ? 0 : 2);
+			int vy = row * 200;
+			int hudX = vx + (col == 0 ? 3 : 55);
+			Viewport vp = new Viewport(vx, vy, 158, 158, hudX, w, level.width, level.height);
+			w.viewport = vp;
+			viewports.add(vp);
+		}
+	}
+
+	/** Rebuilds worms and viewports if the splitscreen grid changed since they were built. */
+	public void syncSplitGrid() {
+		int cols = Math.max(1, Math.min(LieroSettings.MAX_SPLIT, settings.splitCols));
+		int rows = Math.max(1, Math.min(LieroSettings.MAX_SPLIT, settings.splitRows));
+		if (cols != builtCols || rows != builtRows || worms.size() != settings.wormCount()) {
+			initWorms();
+		}
+	}
+
+	public boolean isClassicSplit() {
+		return builtCols == 2 && builtRows == 1;
+	}
+
+	/** Sizes the framebuffer for the in-game splitscreen: cols*160 x rows*200 (320x200 for classic 2x1). */
+	public void resizeForGame() {
+		syncSplitGrid();
+		vga.resize(builtCols * 160, builtRows * 200);
+	}
+
+	/** Restores the classic 320x200 framebuffer used by menus and weapon select. */
+	public void resizeForMenus() {
+		vga.resize(LieroVga.WIDTH, LieroVga.HEIGHT);
 	}
 
 	public void applyWormColours() {
 		vga.origpal.setWormColours(32, settings.wormSettings[0].rgb);
 		vga.origpal.setWormColours(41, settings.wormSettings[1].rgb);
+		// Worms 3..16: 3-shade ramps (dark, base, light) in the unused palette range 188..230.
+		for (int i = 2; i < LieroSettings.MAX_WORMS; i++) {
+			int base = LieroSettings.wormColourBase(i);
+			int[] c = settings.wormSettings[i].rgb;
+			vga.origpal.scaleAdd(base - 1, c, 40, 0);
+			vga.origpal.scaleAdd(base, c, 64, 0);
+			vga.origpal.scaleAdd(base + 1, c, 40, 1500);
+		}
 		vga.pal.copyFrom(vga.origpal);
 		vga.activatePalette();
 	}
@@ -1818,6 +1866,7 @@ public final class LieroGame {
 	}
 
 	public void startNewGame(Path assetsDir) {
+		syncSplitGrid();
 		clearEntities();
 		cycles = 0;
 		lastKilled = null;
@@ -1881,6 +1930,7 @@ public final class LieroGame {
 		while (fy + 4 < level.height - 10 && exe.isBackground(level.pixel(fx, fy + 4))) {
 			fy++;
 		}
+		if (teamIdx < 0 || teamIdx >= flagBaseX.length) return;
 		flagBaseX[teamIdx] = fx;
 		flagBaseY[teamIdx] = fy;
 		level.drawDirtEffect(0, fx - 7, fy - 7, exe, sprites, rand);
@@ -1958,45 +2008,127 @@ public final class LieroGame {
 	}
 
 	public void renderInGame() {
+		resizeForGame();
 		vga.clear();
-		// Vertical divider between split-screen viewports
-		vga.fillRect(158, 0, 4, 158, 0);
-		vga.fillRect(0, 158, LieroVga.WIDTH, 42, 0);
+		// Dividers between split-screen viewports and the HUD strips under each viewport row
+		for (int col = 1; col < builtCols; col++) {
+			for (int row = 0; row < builtRows; row++) {
+				vga.fillRect(col * 160 - 2, row * 200, 4, 158, 0);
+			}
+		}
+		for (int row = 0; row < builtRows; row++) {
+			vga.fillRect(0, row * 200 + 158, vga.width, 42, 0);
+		}
 
 		for (Viewport v : viewports) {
 			v.draw(this, vga);
 		}
 
-		// Center minimap (106..214, y=160..199)
+		// Center minimap (106..214, y=160..199) for classic 2x1; larger grids use the bottom-right HUD strip
 		if (settings.map) {
 			drawMinimap();
 		}
 
 		// Scoreboard overlay if match finished
 		if (gameOver) {
-			vga.drawRoundedBox(70, 62, 0, 44, 180);
+			int cx = vga.width / 2;
+			int cy = vga.height / 2;
+			vga.drawRoundedBox(cx - 90, cy - 38, 0, 44, 180);
 			Worm winner = worms.get(0);
-			if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
-				winner = worms.get(0).timer <= worms.get(1).timer ? worms.get(0) : worms.get(1);
-			} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
-				winner = worms.get(0).flags >= worms.get(1).flags ? worms.get(0) : worms.get(1);
+			if (worms.size() == 2) {
+				if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
+					winner = worms.get(0).timer <= worms.get(1).timer ? worms.get(0) : worms.get(1);
+				} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
+					winner = worms.get(0).flags >= worms.get(1).flags ? worms.get(0) : worms.get(1);
+				} else {
+					winner = worms.get(0).lives >= worms.get(1).lives ? worms.get(0) : worms.get(1);
+				}
 			} else {
-				winner = worms.get(0).lives >= worms.get(1).lives ? worms.get(0) : worms.get(1);
+				for (Worm w : worms) {
+					if (beats(w, winner)) winner = w;
+				}
 			}
 			String title = winner.settings.name + " WINS!";
 			int tw = vga.getTextWidth(exe, title);
-			vga.drawText(exe, title, 160 - tw / 2, 70, 168);
+			vga.drawText(exe, title, cx - tw / 2, cy - 30, winner.settings.colour + 1);
 			String sub = "PRESS ENTER OR ESC";
 			int sw = vga.getTextWidth(exe, sub);
-			vga.drawText(exe, sub, 160 - sw / 2, 90, 50);
+			vga.drawText(exe, sub, cx - sw / 2, cy - 10, 50);
+		}
+	}
+
+	/** True if worm a ranks strictly above worm b for the current game mode. */
+	private boolean beats(Worm a, Worm b) {
+		if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG) {
+			if (a.timer != b.timer) return a.timer < b.timer;
+		} else if (settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF) {
+			if (a.flags != b.flags) return a.flags > b.flags;
+		}
+		if (a.lives != b.lives) return a.lives > b.lives;
+		return a.kills > b.kills;
+	}
+
+	/**
+	 * Draws the frozen backdrop used by the main menu and weapon select on the classic 320x200 screen.
+	 * For classic 2x1 this is exactly the in-game view; for larger grids the first two worms' views are
+	 * drawn side by side.
+	 */
+	public void renderMenuBackdrop() {
+		syncSplitGrid();
+		if (isClassicSplit() && vga.width == LieroVga.WIDTH && vga.height == LieroVga.HEIGHT) {
+			renderInGame();
+			return;
+		}
+		resizeForMenus();
+		vga.clear();
+		vga.fillRect(158, 0, 4, 158, 0);
+		vga.fillRect(0, 158, LieroVga.WIDTH, 42, 0);
+		int[] saved = new int[viewports.size() * 4];
+		for (int i = 0; i < viewports.size(); i++) {
+			Viewport v = viewports.get(i);
+			saved[i * 4] = v.rectX1;
+			saved[i * 4 + 1] = v.rectY1;
+			saved[i * 4 + 2] = v.inGameX;
+		}
+		try {
+			for (int i = 0; i < Math.min(2, viewports.size()); i++) {
+				Viewport v = viewports.get(i);
+				v.rectX1 = i == 0 ? 0 : 162;
+				v.rectY1 = 0;
+				v.inGameX = i == 0 ? 3 : 217;
+				v.draw(this, vga);
+			}
+		} finally {
+			for (int i = 0; i < viewports.size(); i++) {
+				Viewport v = viewports.get(i);
+				v.rectX1 = saved[i * 4];
+				v.rectY1 = saved[i * 4 + 1];
+				v.inGameX = saved[i * 4 + 2];
+			}
+		}
+		if (settings.map) {
+			int mapX = 109;
+			int mapY = 160;
+			drawMinimapAt(mapX, mapY, 102, 38);
 		}
 	}
 
 	private void drawMinimap() {
+		if (!isClassicSplit()) {
+			// Larger grids: compact minimap at the right end of the bottom-right cell's HUD strip.
+			int mapW = 64;
+			int mapH = 36;
+			int mapX = vga.width - mapW - 4;
+			int mapY = (builtRows - 1) * 200 + 161;
+			drawMinimapAt(mapX, mapY, mapW, mapH);
+			return;
+		}
 		int mapX = 109;
 		int mapY = 160;
-		int mapW = 102;
-		int mapH = 38;
+		drawMinimapAt(mapX, mapY, 102, 38);
+	}
+
+	private void drawMinimapAt(int mapX, int mapY, int mapW, int mapH) {
 		for (int my = 0; my < mapH; my++) {
 			int ly = (my * level.height) / mapH;
 			for (int mx = 0; mx < mapW; mx++) {
@@ -2015,6 +2147,14 @@ public final class LieroGame {
 
 	public boolean isGameOver() {
 		if (settings.gameMode == LieroSettings.GM_KILL_EM_ALL) {
+			if (worms.size() > 2) {
+				// Multi-worm matches end when at most one worm still has lives.
+				int alive = 0;
+				for (Worm w : worms) {
+					if (w.lives > 0) alive++;
+				}
+				return alive <= 1;
+			}
 			for (Worm w : worms) {
 				if (w.lives <= 0) return true;
 			}
@@ -2343,6 +2483,35 @@ public final class LieroGame {
 		if ((Math.abs(deltaX) <= exe.wormMinSpawnDistLast && Math.abs(deltaY) <= exe.wormMinSpawnDistLast)
 				|| (Math.abs(enemyDX) <= exe.wormMinSpawnDistEnemy && Math.abs(enemyDY) <= exe.wormMinSpawnDistEnemy)) {
 			return false;
+		}
+		int maxX = Math.min(level.width - 1, x + 3);
+		int maxY = Math.min(level.height - 1, y + 4);
+		int minX = Math.max(0, x - 3);
+		int minY = Math.max(0, y - 4);
+		for (int i = minX; i < maxX; i++) {
+			for (int j = minY; j < maxY; j++) {
+				if (exe.isRock(level.pixel(i, j))) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/** Multi-worm respawn check: same rules as checkRespawnPosition, against every other living worm. */
+	public boolean checkRespawnPositionMulti(Worm self, int oldX, int oldY, int x, int y) {
+		int deltaX = oldX - x;
+		int deltaY = oldY - y;
+		if (Math.abs(deltaX) <= exe.wormMinSpawnDistLast && Math.abs(deltaY) <= exe.wormMinSpawnDistLast) {
+			return false;
+		}
+		for (Worm other : worms) {
+			if (other == self || !other.visible) continue;
+			int enemyDX = ftoi(other.x) - x;
+			int enemyDY = ftoi(other.y) - y;
+			if (Math.abs(enemyDX) <= exe.wormMinSpawnDistEnemy && Math.abs(enemyDY) <= exe.wormMinSpawnDistEnemy) {
+				return false;
+			}
 		}
 		int maxX = Math.min(level.width - 1, x + 3);
 		int maxY = Math.min(level.height - 1, y + 4);

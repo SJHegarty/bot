@@ -1,0 +1,308 @@
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
+import javax.imageio.ImageIO;
+import javax.tools.JavaCompiler;
+import javax.tools.ToolProvider;
+
+/**
+ * Liero 1⅓ splitscreen: 2x1 (classic 320x200, 2 worms) up to 4x4 (640x800, 16 worms), configured by
+ * SPLITSCREEN COLS / SPLITSCREEN ROWS in the Options menu and persisted as an optional LIERO.OPT extension.
+ */
+final class LieroSplitscreenTests {
+
+	private LieroSplitscreenTests() {}
+
+	static URLClassLoader loader;
+
+	static Class<?> cls(String name) throws Exception {
+		return Class.forName("project." + name, true, loader);
+	}
+
+	static Object get(Object o, String field) throws Exception {
+		return o.getClass().getField(field).get(o);
+	}
+
+	static void set(Object o, String field, Object v) throws Exception {
+		o.getClass().getField(field).set(o, v);
+	}
+
+	@SuppressWarnings("unchecked")
+	static List<Object> list(Object o, String field) throws Exception {
+		return (List<Object>) get(o, field);
+	}
+
+	static void compileProject(Path proj) throws Exception {
+		Path outDir = Files.createTempDirectory("liero13-splitscreen");
+		List<String> args = new ArrayList<>(List.of("-d", outDir.toString(), "-cp", System.getProperty("java.class.path")));
+		try (Stream<Path> s = Files.walk(proj.resolve("src"))) {
+			for (Path p : s.filter(p -> p.toString().endsWith(".java")).sorted().toList()) args.add(p.toString());
+		}
+		JavaCompiler jc = ToolProvider.getSystemJavaCompiler();
+		TestSupport.check(jc != null, "system Java compiler available for Liero 1\u2153 sources");
+		int rc = jc.run(null, null, null, args.toArray(new String[0]));
+		TestSupport.check(rc == 0, "Liero 1\u2153 sources compile for splitscreen tests");
+		loader = new URLClassLoader(new URL[] {outDir.toUri().toURL(), proj.resolve("resources").toUri().toURL()},
+				LieroSplitscreenTests.class.getClassLoader());
+	}
+
+	static final class Sim {
+		Object exe, sprites, vga, audio, input, settings, game;
+		Path assets;
+	}
+
+	static Sim newSim(Path assets, long seed) throws Exception {
+		Sim s = new Sim();
+		s.assets = assets;
+		s.exe = cls("LieroExeData").getMethod("embedded").invoke(null);
+		s.sprites = cls("LieroSprites").getMethod("load", Path.class, long.class).invoke(null, assets.resolve("LIERO.CHR"), seed);
+		Object sb = cls("LieroSoundBank").getMethod("load", Path.class).invoke(null, assets.resolve("LIERO.SND"));
+		s.vga = cls("LieroVga").getConstructor(s.exe.getClass()).newInstance(s.exe);
+		s.audio = cls("LieroAudio").getConstructor(sb.getClass()).newInstance(sb);
+		s.input = cls("LieroInput").getConstructor().newInstance();
+		s.settings = cls("LieroSettings").getConstructor().newInstance();
+		Object rand = cls("LieroRand").getConstructor(long.class).newInstance(seed);
+		cls("LieroSettings").getMethod("load", Path.class, Path.class, rand.getClass())
+				.invoke(s.settings, assets.resolve("LIERO.OPT"), assets.resolve("NAMES.DAT"), rand);
+		Object[] ws = (Object[]) get(s.settings, "wormSettings");
+		set(ws[0], "controller", 0);
+		set(ws[1], "controller", 1);
+		s.game = cls("LieroGame").getConstructors()[0].newInstance(s.exe, s.sprites, s.audio, s.input, s.vga, s.settings, seed);
+		s.game.getClass().getMethod("generateOrLoadLevel", Path.class).invoke(s.game, assets);
+		return s;
+	}
+
+	static void setGrid(Sim s, int cols, int rows) throws Exception {
+		cls("LieroSettings").getMethod("setSplitGrid", int.class, int.class).invoke(s.settings, cols, rows);
+	}
+
+	static void startGame(Sim s) throws Exception {
+		s.game.getClass().getMethod("startNewGame", Path.class).invoke(s.game, s.assets);
+		set(s.game, "gameStarted", true);
+	}
+
+	static BufferedImage render(Object vga, int cw, int ch) throws Exception {
+		BufferedImage img = new BufferedImage(cw, ch, BufferedImage.TYPE_INT_RGB);
+		Graphics2D g = img.createGraphics();
+		vga.getClass().getMethod("present", Graphics2D.class, int.class, int.class).invoke(vga, g, cw, ch);
+		g.dispose();
+		return img;
+	}
+
+	static int distinctColours(byte[] screen, int stride, int x0, int y0, int w, int h) {
+		boolean[] seen = new boolean[256];
+		int n = 0;
+		for (int y = y0; y < y0 + h; y++) {
+			for (int x = x0; x < x0 + w; x++) {
+				int c = screen[y * stride + x] & 0xFF;
+				if (!seen[c]) {
+					seen[c] = true;
+					n++;
+				}
+			}
+		}
+		return n;
+	}
+
+	static int nonZero(byte[] screen, int stride, int x0, int y0, int w, int h) {
+		int n = 0;
+		for (int y = y0; y < y0 + h; y++) {
+			for (int x = x0; x < x0 + w; x++) {
+				if (screen[y * stride + x] != 0) n++;
+			}
+		}
+		return n;
+	}
+
+	static void verifyGrid(Path assets, int cols, int rows, Path preview) throws Exception {
+		String tag = cols + "x" + rows;
+		Sim s = newSim(assets, 4242L);
+		setGrid(s, cols, rows);
+		startGame(s);
+		Object game = s.game;
+		game.getClass().getMethod("resizeForGame").invoke(game);
+		int worms = list(game, "worms").size();
+		int vps = list(game, "viewports").size();
+		TestSupport.check(worms == cols * rows, tag + " starts " + (cols * rows) + " worms (got " + worms + ")");
+		TestSupport.check(vps == cols * rows, tag + " creates " + (cols * rows) + " viewports (got " + vps + ")");
+		int w = (Integer) get(s.vga, "width");
+		int h = (Integer) get(s.vga, "height");
+		TestSupport.check(w == cols * 160 && h == rows * 200, tag + " framebuffer is " + (cols * 160) + "x" + (rows * 200)
+				+ " (got " + w + "x" + h + ")");
+
+		Method pf = game.getClass().getMethod("processFrame");
+		Method render = game.getClass().getMethod("renderInGame");
+		int shots = 0;
+		for (int t = 0; t < 400; t++) {
+			pf.invoke(game);
+			if (t % 50 == 49) render.invoke(game);
+		}
+		for (Object o : list(game, "wobjects")) {
+			if ((Boolean) get(o, "used")) shots++;
+		}
+		render.invoke(game);
+		TestSupport.check(!(Boolean) get(game, "gameOver") || cols * rows > 2, tag + " match still running after 400 ticks");
+
+		byte[] screen = (byte[]) get(s.vga, "screen");
+		TestSupport.check(screen.length == w * h, tag + " screen buffer matches framebuffer size");
+		List<Object> viewports = list(game, "viewports");
+		for (int i = 0; i < viewports.size(); i++) {
+			Object vp = viewports.get(i);
+			int vx = (Integer) get(vp, "rectX1");
+			int vy = (Integer) get(vp, "rectY1");
+			int col = i % cols;
+			int row = i / cols;
+			TestSupport.check(vx == col * 160 + (col == 0 ? 0 : 2) && vy == row * 200,
+					tag + " viewport " + i + " placed at cell (" + col + "," + row + ") got (" + vx + "," + vy + ")");
+			int colours = distinctColours(screen, w, vx, vy, 158, 158);
+			TestSupport.check(colours >= 4, tag + " viewport " + i + " renders terrain (" + colours + " colours)");
+			int hud = nonZero(screen, w, col * 160, vy + 160, 158, 40);
+			TestSupport.check(hud >= 20, tag + " HUD " + i + " has health/ammo/lives pixels (" + hud + ")");
+			Object worm = get(vp, "worm");
+			TestSupport.check(get(worm, "viewport") == vp, tag + " worm " + i + " owns its viewport");
+		}
+		// Distinct worm colours: every worm's sprite uses its own palette ramp.
+		byte[][][][] spr = (byte[][][][]) get(s.sprites, "worm");
+		java.util.Set<Integer> bases = new java.util.HashSet<>();
+		for (int i = 0; i < worms; i++) {
+			bases.add((Integer) cls("LieroSettings").getMethod("wormColourBase", int.class).invoke(null, i));
+		}
+		TestSupport.check(bases.size() == worms && spr.length >= worms, tag + " worms have distinct colour ramps");
+
+		BufferedImage img = render(s.vga, w * 2, h * 2);
+		if (preview != null) {
+			ImageIO.write(img, "png", preview.toFile());
+		}
+		int distinct = 0;
+		boolean[] seen = new boolean[1 << 16];
+		for (int y = 0; y < img.getHeight(); y += 2) {
+			for (int x = 0; x < img.getWidth(); x += 2) {
+				int c = (img.getRGB(x, y) >> 4) & 0xFFFF;
+				if (!seen[c]) {
+					seen[c] = true;
+					distinct++;
+				}
+			}
+		}
+		TestSupport.check(distinct >= 8, tag + " presented image is non-blank (" + distinct + " colours)");
+
+		// Back to menus: classic 320x200 backdrop.
+		game.getClass().getMethod("renderMenuBackdrop").invoke(game);
+		TestSupport.check((Integer) get(s.vga, "width") == 320 && (Integer) get(s.vga, "height") == 200,
+				tag + " menu backdrop restores 320x200");
+		System.out.println("  splitscreen " + tag + ": worms=" + worms + " fb=" + w + "x" + h + " activeShots=" + shots);
+	}
+
+	static void press(Object input, String key) throws Exception {
+		int code = cls("LieroInput").getField(key).getInt(null);
+		input.getClass().getMethod("pressKey", int.class).invoke(input, code);
+	}
+
+	static void verifyMenuConfiguresSplitscreen(Path assets) throws Exception {
+		Sim s = newSim(assets, 99L);
+		Object menus = cls("LieroMenus").getConstructors()[0].newInstance(s.game, s.assets);
+		menus.getClass().getMethod("enter", boolean.class).invoke(menus, false);
+		Method tick = menus.getClass().getMethod("tick");
+		Method render = menus.getClass().getMethod("render");
+		// Main menu selection starts on NEW GAME (1); DOWN -> OPTIONS, ENTER.
+		press(s.input, "DOS_DOWN");
+		tick.invoke(menus);
+		press(s.input, "DOS_ENTER");
+		tick.invoke(menus);
+		TestSupport.check("OPTIONS".equals(get(menus, "subScreen").toString()), "menu enters OPTIONS");
+		int colsItem = cls("LieroMenus").getField("OPT_SPLIT_COLS").getInt(null);
+		for (int i = 0; i < colsItem; i++) {
+			press(s.input, "DOS_DOWN");
+			tick.invoke(menus);
+		}
+		TestSupport.check((Integer) get(menus, "optSel") == colsItem, "options selection reaches SPLITSCREEN COLS");
+		// cols 2 -> 3 -> 4
+		press(s.input, "DOS_RIGHT");
+		tick.invoke(menus);
+		press(s.input, "DOS_RIGHT");
+		tick.invoke(menus);
+		press(s.input, "DOS_DOWN");
+		tick.invoke(menus);
+		// rows 1 -> 2 -> 3 -> 4
+		for (int i = 0; i < 3; i++) {
+			press(s.input, "DOS_RIGHT");
+			tick.invoke(menus);
+		}
+		render.invoke(menus);
+		int cols = (Integer) get(s.settings, "splitCols");
+		int rows = (Integer) get(s.settings, "splitRows");
+		TestSupport.check(cols == 4 && rows == 4, "Options menu sets splitscreen to 4x4 (got " + cols + "x" + rows + ")");
+		TestSupport.check((Integer) get(s.vga, "width") == 320, "options menu stays on the 320x200 screen");
+
+		// Persist and reload through LIERO.OPT extension; legacy 155-byte prefix stays compatible.
+		Path tmp = Files.createTempDirectory("liero13-opt");
+		Path opt = tmp.resolve("LIERO.OPT");
+		cls("LieroSettings").getMethod("save", Path.class).invoke(s.settings, opt);
+		byte[] saved = Files.readAllBytes(opt);
+		TestSupport.check(saved.length == 161, "saved LIERO.OPT keeps 155 legacy bytes plus 6 extension bytes (got " + saved.length + ")");
+		Object reloaded = cls("LieroSettings").getConstructor().newInstance();
+		Object rand = cls("LieroRand").getConstructor(long.class).newInstance(1L);
+		cls("LieroSettings").getMethod("load", Path.class, Path.class, rand.getClass()).invoke(reloaded, opt, assets.resolve("NAMES.DAT"), rand);
+		TestSupport.check((Integer) get(reloaded, "splitCols") == 4 && (Integer) get(reloaded, "splitRows") == 4,
+				"reloaded LIERO.OPT restores 4x4 splitscreen");
+		Path legacy = tmp.resolve("LEGACY.OPT");
+		Files.write(legacy, java.util.Arrays.copyOf(saved, 155));
+		Object legacySettings = cls("LieroSettings").getConstructor().newInstance();
+		set(legacySettings, "splitCols", 3);
+		cls("LieroSettings").getMethod("load", Path.class, Path.class, rand.getClass()).invoke(legacySettings, legacy, assets.resolve("NAMES.DAT"), rand);
+		TestSupport.check((Integer) get(legacySettings, "splitCols") == 2 && (Integer) get(legacySettings, "splitRows") == 1,
+				"legacy 155-byte LIERO.OPT loads as classic 2x1");
+		Path shipped = assets.resolve("LIERO.OPT");
+		if (Files.isRegularFile(shipped)) {
+			byte[] b = Files.readAllBytes(shipped);
+			System.out.println("  shipped LIERO.OPT bytes=" + b.length);
+		}
+
+		// Start the match from the menu: ESC back, UP to NEW GAME, ENTER -> weapon select -> ENTER -> in game.
+		press(s.input, "DOS_ESC");
+		tick.invoke(menus);
+		press(s.input, "DOS_UP");
+		tick.invoke(menus);
+		Object act = tickAfter(menus, tick, s.input, "DOS_ENTER");
+		TestSupport.check("NEW_GAME".equals(act.toString()), "menu NEW GAME selected after configuring 4x4 (got " + act + ")");
+		startGame(s);
+		Object weapSel = cls("LieroWeapSel").getConstructors()[0].newInstance(s.game);
+		weapSel.getClass().getMethod("begin").invoke(weapSel);
+		TestSupport.check((Integer) get(s.vga, "width") == 320 && (Integer) get(s.vga, "height") == 200,
+				"weapon select renders on classic 320x200");
+		weapSel.getClass().getMethod("render").invoke(weapSel);
+		press(s.input, "DOS_ENTER");
+		boolean done = (Boolean) weapSel.getClass().getMethod("tick").invoke(weapSel);
+		TestSupport.check(done, "weapon select completes for 16 worms (CPU worms auto-ready)");
+		s.game.getClass().getMethod("resizeForGame").invoke(s.game);
+		TestSupport.check(list(s.game, "worms").size() == 16, "4x4 match from menu has 16 worms");
+		TestSupport.check((Integer) get(s.vga, "width") == 640 && (Integer) get(s.vga, "height") == 800, "4x4 match uses 640x800");
+	}
+
+	static Object tickAfter(Object menus, Method tick, Object input, String key) throws Exception {
+		press(input, key);
+		return tick.invoke(menus);
+	}
+
+	static void verifySplitscreen(Path workspaceRoot) throws Exception {
+		Path proj = workspaceRoot.resolve("projects").resolve("liero-1-third");
+		compileProject(proj);
+		Path assets = proj.resolve("assets");
+		Sim classic = newSim(assets, 1L);
+		TestSupport.check((Integer) classic.settings.getClass().getMethod("wormCount").invoke(classic.settings) == 2,
+				"default splitscreen is 2x1 with 2 worms");
+		verifyGrid(assets, 2, 1, null);
+		verifyGrid(assets, 2, 2, null);
+		verifyGrid(assets, 3, 3, null);
+		verifyGrid(assets, 4, 4, workspaceRoot.resolve("preview-liero-4x4.png"));
+		verifyMenuConfiguresSplitscreen(assets);
+	}
+}
