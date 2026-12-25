@@ -25,18 +25,47 @@ public final class LieroLevel {
 	public final int height = HEIGHT;
 	public final byte[] data = new byte[WIDTH * HEIGHT];
 
+	/** Wraps a level x coordinate horizontally into [0, width): the map is a cylinder (left <-> right). */
+	public int wrapX(int x) {
+		return ((x % width) + width) % width;
+	}
+
+	/** Wraps a 16.16 fixed-point x coordinate horizontally into [0, itof(width)). */
+	public int wrapFixedX(int fx) {
+		int w = width << 16;
+		int m = fx % w;
+		return m < 0 ? m + w : m;
+	}
+
+	/** Shortest signed horizontal delta from {@code fromX} to {@code toX} across the seam, in [-width/2, width/2). */
+	public int wrappedDeltaX(int fromX, int toX) {
+		int d = wrapX(toX - fromX);
+		return d >= width / 2 ? d - width : d;
+	}
+
+	/** Shortest signed horizontal delta between two 16.16 fixed-point x coordinates, in [-itof(width)/2, itof(width)/2). */
+	public int wrappedDeltaFixedX(int fromFx, int toFx) {
+		int w = width << 16;
+		int d = toFx - fromFx;
+		int m = d % w;
+		if (m < 0) m += w;
+		return m >= w / 2 ? m - w : m;
+	}
+
+	/** Level pixel with x wrapped horizontally; y must be in [0, height). */
 	public int pixel(int x, int y) {
-		return data[x + y * WIDTH] & 0xFF;
+		return data[wrapX(x) + y * WIDTH] & 0xFF;
 	}
 
+	/** Sets a level pixel with x wrapped horizontally; y must be in [0, height). */
 	public void setPixel(int x, int y, int colour) {
-		data[x + y * WIDTH] = (byte) colour;
+		data[wrapX(x) + y * WIDTH] = (byte) colour;
 	}
 
+	/** Level pixel with x wrapped horizontally, or 0 (background) when y is outside [0, height). */
 	public int checkedPixelWrap(int x, int y) {
-		int idx = x + y * WIDTH;
-		if (idx >= 0 && idx < data.length) {
-			return data[idx] & 0xFF;
+		if (y >= 0 && y < HEIGHT) {
+			return data[wrapX(x) + y * WIDTH] & 0xFF;
 		}
 		return 0;
 	}
@@ -69,9 +98,7 @@ public final class LieroLevel {
 				if (my >= HEIGHT) break;
 				if (my < 0) continue;
 				for (int cx = 0; cx < 16; cx++) {
-					int mx = cx + x;
-					if (mx >= WIDTH) break;
-					if (mx < 0) continue;
+					int mx = wrapX(cx + x);
 					int srcPix = image[(cy << 4) + cx] & 0xFF;
 					if (srcPix > 0) {
 						int cur = pixel(mx, my);
@@ -95,12 +122,10 @@ public final class LieroLevel {
 	}
 
 	public boolean isNoRock(int size, int x, int y, LieroExeData exe) {
-		int x1 = Math.max(0, x);
 		int y1 = Math.max(0, y);
-		int x2 = Math.min(WIDTH, x + size + 1);
 		int y2 = Math.min(HEIGHT, y + size + 1);
 		for (int cy = y1; cy < y2; cy++) {
-			for (int cx = x1; cx < x2; cx++) {
+			for (int cx = x; cx <= x + size; cx++) {
 				if (exe.isRock(pixel(cx, cy))) {
 					return false;
 				}
@@ -180,7 +205,8 @@ public final class LieroLevel {
 	}
 
 	public void makeShadow(LieroExeData exe) {
-		for (int x = 0; x < WIDTH - 3; x++) {
+		// x + 3 wraps across the left/right seam.
+		for (int x = 0; x < WIDTH; x++) {
 			for (int y = 3; y < HEIGHT; y++) {
 				int p = pixel(x, y);
 				int above = pixel(x + 3, y - 3);
@@ -204,12 +230,13 @@ public final class LieroLevel {
 
 	public void correctShadow(int x1, int y1, int x2, int y2, LieroExeData exe, boolean shadowEnabled) {
 		if (!shadowEnabled) return;
-		int rx1 = Math.max(0, x1);
 		int ry1 = Math.max(3, y1);
-		int rx2 = Math.min(WIDTH - 3, x2);
 		int ry2 = Math.min(HEIGHT, y2);
+		// The corrected columns wrap horizontally, so shadows are fixed across the left/right seam too.
+		int cols = Math.min(WIDTH, Math.max(0, x2 - x1));
 		for (int y = ry1; y < ry2; y++) {
-			for (int x = rx1; x < rx2; x++) {
+			for (int i = 0; i < cols; i++) {
+				int x = wrapX(x1 + i);
 				int pix = pixel(x, y);
 				int above = pixel(x + 3, y - 3);
 				if (exe.isSeeShadow(pix) && exe.isDirtRock(above)) {
@@ -225,33 +252,29 @@ public final class LieroLevel {
 		int w = 16;
 		int h = 16;
 		int srcOff = 0;
-		if (x < 0) {
-			srcOff += -x;
-			w += x;
-			x = 0;
-		}
 		if (y < 0) {
 			srcOff += (-y) * 16;
 			h += y;
 			y = 0;
 		}
-		if (x + w > WIDTH) w = WIDTH - x;
 		if (y + h > HEIGHT) h = HEIGHT - y;
 		if (w <= 0 || h <= 0) return;
 
+		// Columns wrap horizontally across the left/right seam.
 		for (int cy = 0; cy < h; cy++) {
-			int dRow = (y + cy) * WIDTH + x;
+			int dRow = (y + cy) * WIDTH;
 			int sRow = srcOff + cy * 16;
 			for (int cx = 0; cx < w; cx++) {
+				int di = dRow + wrapX(x + cx);
 				int c = mem[sRow + cx] & 0xFF;
 				if (p1) {
-					if (c != 0 && exe.isDirtBack(data[dRow + cx] & 0xFF)) {
-						data[dRow + cx] = (byte) c;
+					if (c != 0 && exe.isDirtBack(data[di] & 0xFF)) {
+						data[di] = (byte) c;
 					} else {
-						data[dRow + cx] = (byte) (c + 3);
+						data[di] = (byte) (c + 3);
 					}
 				} else if (c != 0) {
-					data[dRow + cx] = (byte) c;
+					data[di] = (byte) c;
 				}
 			}
 		}
@@ -260,27 +283,23 @@ public final class LieroLevel {
 	public void blitImageOnMap(byte[] mem, int x, int y, int w, int h, LieroExeData exe) {
 		int pitch = w;
 		int srcOff = 0;
-		if (x < 0) {
-			srcOff += -x;
-			w += x;
-			x = 0;
-		}
 		if (y < 0) {
 			srcOff += (-y) * pitch;
 			h += y;
 			y = 0;
 		}
-		if (x + w > WIDTH) w = WIDTH - x;
 		if (y + h > HEIGHT) h = HEIGHT - y;
 		if (w <= 0 || h <= 0) return;
 
+		// Columns wrap horizontally across the left/right seam.
 		for (int cy = 0; cy < h; cy++) {
-			int dRow = (y + cy) * WIDTH + x;
+			int dRow = (y + cy) * WIDTH;
 			int sRow = srcOff + cy * pitch;
 			for (int cx = 0; cx < w; cx++) {
+				int di = dRow + wrapX(x + cx);
 				int c = mem[sRow + cx] & 0xFF;
-				if (c != 0 && exe.isDirtBack(data[dRow + cx] & 0xFF)) {
-					data[dRow + cx] = (byte) c;
+				if (c != 0 && exe.isDirtBack(data[di] & 0xFF)) {
+					data[di] = (byte) c;
 				}
 			}
 		}
@@ -298,9 +317,7 @@ public final class LieroLevel {
 				if (my >= HEIGHT - 1) break;
 				if (my < 0) continue;
 				for (int cx = 0; cx < 16; cx++) {
-					int mx = cx + x;
-					if (mx >= WIDTH) break;
-					if (mx < 0) continue;
+					int mx = wrapX(cx + x);
 					int mv = mFrame[(cy << 4) + cx] & 0xFF;
 					if (mv == 6) {
 						if (exe.isDirt(pixel(mx, my))) {
@@ -319,9 +336,7 @@ public final class LieroLevel {
 				if (my >= HEIGHT - 1) break;
 				if (my < 0) continue;
 				for (int cx = 0; cx < 16; cx++) {
-					int mx = cx + x;
-					if (mx >= WIDTH) break;
-					if (mx < 0) continue;
+					int mx = wrapX(cx + x);
 					int mv = mFrame[(cy << 4) + cx] & 0xFF;
 					if (mv == 10 || mv == 6) {
 						if (exe.isBackground(pixel(mx, my))) {

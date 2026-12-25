@@ -28,6 +28,31 @@ public final class LieroGame {
 		return (int) Math.sqrt((double) x * x + (double) y * y);
 	}
 
+	/** Wraps a level x coordinate horizontally into [0, level.width) (left <-> right looping map). */
+	public int wrapX(int x) {
+		return level.wrapX(x);
+	}
+
+	/** Wraps a 16.16 fixed-point x coordinate horizontally into [0, itof(level.width)). */
+	public int wrapFixedX(int fx) {
+		return level.wrapFixedX(fx);
+	}
+
+	/** Shortest signed horizontal delta from fromX to toX across the seam, in [-level.width/2, level.width/2). */
+	public int wrappedDeltaX(int fromX, int toX) {
+		return level.wrappedDeltaX(fromX, toX);
+	}
+
+	/** Shortest signed horizontal delta between two 16.16 fixed-point x coordinates. */
+	public int wrappedDeltaFixedX(int fromFx, int toFx) {
+		return level.wrappedDeltaFixedX(fromFx, toFx);
+	}
+
+	/** True when level y is inside [0, level.height); x always wraps, so only y bounds the map vertically. */
+	boolean insideY(int y) {
+		return y >= 0 && y < level.height;
+	}
+
 	public static int sqrVectorLength(int x, int y) {
 		return x * x + y * y;
 	}
@@ -60,7 +85,7 @@ public final class LieroGame {
 
 		public void process(LieroGame game, Worm owner) {
 			if (!out) return;
-			x += velX;
+			x = game.wrapFixedX(x + velX);
 			y += velY;
 			int ix = ftoi(x);
 			int iy = ftoi(y);
@@ -73,13 +98,15 @@ public final class LieroGame {
 				}
 			}
 
-			int diffX = x - owner.x;
+			// Shortest wrapped horizontal delta, so the rope pulls across the left/right seam.
+			int diffX = game.wrappedDeltaFixedX(owner.x, x);
 			int diffY = y - owner.y;
 			int forceX = (diffX << game.exe.nrForceShlX) / game.exe.nrForceDivX;
 			int forceY = (diffY << game.exe.nrForceShlY) / game.exe.nrForceDivY;
 			curLen = (vectorLength(ftoi(diffX), ftoi(diffY)) + 1) << game.exe.nrForceLenShl;
 
-			if (ix <= 0 || ix >= game.level.width - 1 || iy <= 0 || iy >= game.level.height - 1
+			// No left/right walls: the rope only sticks to the top/bottom borders and to dirt/rock.
+			if (iy <= 0 || iy >= game.level.height - 1
 					|| game.exe.isDirtRock(game.level.pixel(ix, iy))) {
 				if (!attached) {
 					length = game.exe.nrAttachLength;
@@ -106,7 +133,7 @@ public final class LieroGame {
 				}
 				velX = anchor.velX;
 				velY = anchor.velY;
-				x = anchor.x;
+				x = game.wrapFixedX(anchor.x);
 				y = anchor.y;
 			} else {
 				attached = false;
@@ -293,11 +320,6 @@ public final class LieroGame {
 
 					for (int i = 0; i < 4; i++) {
 						calculateReactionForce(game, iNextX, iNextY, i);
-						if (iNextX < 4) {
-							reacts[RF_RIGHT] += 5;
-						} else if (iNextX > game.level.width - 5) {
-							reacts[RF_LEFT] += 5;
-						}
 						if (iNextY < 5) {
 							reacts[RF_DOWN] += 5;
 						} else if (iNextY > game.level.height - 6) {
@@ -329,7 +351,7 @@ public final class LieroGame {
 						if (!b.used) continue;
 						int bx = ftoi(b.x);
 						int by = ftoi(b.y);
-						if (ix + 5 > bx && ix - 5 < bx && iy + 5 > by && iy - 5 < by) {
+						if (Math.abs(game.wrappedDeltaX(bx, ix)) < 5 && iy + 5 > by && iy - 5 < by) {
 							if (b.frame == 1) {
 								if (health < settings.health) {
 									b.used = false;
@@ -360,7 +382,7 @@ public final class LieroGame {
 					if ((game.settings.gameMode == LieroSettings.GM_CTF || game.settings.gameMode == LieroSettings.GM_SIMPLE_CTF) && flag) {
 						int baseX = game.flagBaseX[index];
 						int baseY = game.flagBaseY[index];
-						if (Math.abs(ix - baseX) < 12 && Math.abs(iy - baseY) < 12) {
+						if (Math.abs(game.wrappedDeltaX(baseX, ix)) < 12 && Math.abs(iy - baseY) < 12) {
 							flag = false;
 							flags++;
 							game.audio.play(24, 24, 0);
@@ -467,7 +489,7 @@ public final class LieroGame {
 			int minLen = Integer.MAX_VALUE;
 			for (Worm w : game.worms) {
 				if (w != this) {
-					int len = sqrVectorLength(ftoi(x) - ftoi(w.x), ftoi(y) - ftoi(w.y));
+					int len = sqrVectorLength(game.wrappedDeltaX(ftoi(w.x), ftoi(x)), ftoi(y) - ftoi(w.y));
 					if (target == null || len < minLen) {
 						target = w;
 						minLen = len;
@@ -493,7 +515,7 @@ public final class LieroGame {
 			}
 			if (maxDist < 90) maxDist = 90;
 
-			int deltaX = target.x - x;
+			int deltaX = game.wrappedDeltaFixedX(x, target.x);
 			int deltaY = target.y - y;
 			int ideltaX = ftoi(deltaX);
 			int ideltaY = ftoi(deltaY);
@@ -598,9 +620,8 @@ public final class LieroGame {
 		}
 
 		public void doRespawning(LieroGame game) {
-			int destX = ftoi(x) - 80;
-			if (destX < 0) destX = 0;
-			else if (destX > game.level.width - 158) destX = 346;
+			// Horizontally looping map: the respawn camera target is simply centred and wrapped.
+			int destX = game.wrapX(ftoi(x) - ((viewport != null ? viewport.rectW : 158) >> 1));
 
 			int vpH = viewport != null ? viewport.rectH : 158;
 			int destY = ftoi(y) - (vpH >> 1);
@@ -608,7 +629,7 @@ public final class LieroGame {
 			int maxDestY = Math.max(0, game.level.height - vpH);
 			if (destY > maxDestY) destY = maxDestY;
 
-			boolean vpClose = viewport == null || (viewport.x < destX + 5 && viewport.x > destX - 5
+			boolean vpClose = viewport == null || (Math.abs(game.wrappedDeltaX(destX, viewport.x)) < 5
 					&& viewport.y < destY + 5 && viewport.y > destY - 5);
 			if (vpClose && ready) {
 				int ix = ftoi(x);
@@ -704,11 +725,12 @@ public final class LieroGame {
 					int posX = dirX * 2 + x;
 					int posY = dirY * 2 + y;
 
-					int digX0 = Math.max(0, ftoi(posX) - 4);
-					int digX1 = Math.min(game.level.width - 1, ftoi(posX) + 4);
+					int digX0 = ftoi(posX) - 4;
+					int digX1 = ftoi(posX) + 4;
 					int digY0 = Math.max(0, ftoi(posY) - 4);
 					int digY1 = Math.min(game.level.height - 1, ftoi(posY) + 4);
-					for (int dx = digX0; dx <= digX1; dx++) {
+					for (int dxi = digX0; dxi <= digX1; dxi++) {
+						int dx = game.wrapX(dxi);
 						for (int dy = digY0; dy <= digY1; dy++) {
 							int pix = game.level.pixel(dx, dy);
 							if (game.exe.isDirt(pix) && game.rand.nextInt(3) == 0) {
@@ -907,8 +929,8 @@ public final class LieroGame {
 					tempX += dirX;
 					tempY += dirY;
 					makeSightGreen = game.checkForWormHit(ftoi(tempX), ftoi(tempY), 0, this);
-				} while (tempX >= 0 && tempY >= 0
-						&& tempX < itof(game.level.width)
+					tempX = game.wrapFixedX(tempX);
+				} while (tempY >= 0
 						&& tempY < itof(game.level.height)
 						&& game.exe.isBackground(game.level.pixel(ftoi(tempX), ftoi(tempY)))
 						&& !makeSightGreen
@@ -1015,7 +1037,7 @@ public final class LieroGame {
 					int iy = ftoi(y);
 					int inewX = ftoi(x + velX);
 					int inewY = ftoi(y + velY);
-					if (!game.level.inside(inewX, iy) || game.exe.isDirtRock(game.level.pixel(inewX, iy))) {
+					if (!game.insideY(iy) || game.exe.isDirtRock(game.level.pixel(inewX, iy))) {
 						if (w.bounce != 100) {
 							velX = -velX * w.bounce / 100;
 							velY = (velY * 4) / 5;
@@ -1023,7 +1045,7 @@ public final class LieroGame {
 							velX = -velX;
 						}
 					}
-					if (!game.level.inside(ix, inewY) || game.exe.isDirtRock(game.level.pixel(ix, inewY))) {
+					if (!game.insideY(inewY) || game.exe.isDirtRock(game.level.pixel(ix, inewY))) {
 						if (w.bounce != 100) {
 							velY = -velY * w.bounce / 100;
 							velX = (velX * 4) / 5;
@@ -1057,7 +1079,7 @@ public final class LieroGame {
 					for (WObject o : game.wobjects) {
 						if (!o.used) continue;
 						if (o.id != id || o.owner != owner) {
-							if (x >= o.x - itof(2) && x <= o.x + itof(2) && y >= o.y - itof(2) && y <= o.y + itof(2)) {
+							if (Math.abs(game.wrappedDeltaFixedX(o.x, x)) <= itof(2) && y >= o.y - itof(2) && y <= o.y + itof(2)) {
 								o.velX += velX * w.blowAway / 100;
 								o.velY += velY * w.blowAway / 100;
 							}
@@ -1066,7 +1088,7 @@ public final class LieroGame {
 					for (NObject o : game.nobjects) {
 						if (!o.used) continue;
 						if (o.id != id || o.owner != owner) {
-							if (x >= o.x - itof(2) && x <= o.x + itof(2) && y >= o.y - itof(2) && y <= o.y + itof(2)) {
+							if (Math.abs(game.wrappedDeltaFixedX(o.x, x)) <= itof(2) && y >= o.y - itof(2) && y <= o.y + itof(2)) {
 								o.velX += velX * w.blowAway / 100;
 								o.velY += velY * w.blowAway / 100;
 							}
@@ -1076,12 +1098,10 @@ public final class LieroGame {
 
 				int inewX = ftoi(x + velX);
 				int inewY = ftoi(y + velY);
-				if (inewX < 0) x = 0;
 				if (inewY < 0) y = 0;
-				if (inewX >= game.level.width) x = itof(game.level.width - 1);
 				if (inewY >= game.level.height) y = itof(game.level.height - 1);
 
-				if (!game.level.inside(inewX, inewY) || game.exe.isDirtRock(game.level.pixel(inewX, inewY))) {
+				if (!game.insideY(inewY) || game.exe.isDirtRock(game.level.pixel(inewX, inewY))) {
 					if (w.bounce == 0) {
 						if (w.explGround) {
 							doExplode = true;
@@ -1166,12 +1186,12 @@ public final class LieroGame {
 
 			LieroExeData.NObjectType t = game.exe.nObjects[id];
 			if (t.bounce > 0) {
-				if (!game.level.inside(inewX, iy) || game.exe.isDirtRock(game.level.pixel(inewX, iy))) {
+				if (!game.insideY(iy) || game.exe.isDirtRock(game.level.pixel(inewX, iy))) {
 					velX = -velX * t.bounce / 100;
 					velY = (velY * 4) / 5;
 					bounced = true;
 				}
-				if (!game.level.inside(ix, inewY) || game.exe.isDirtRock(game.level.pixel(ix, inewY))) {
+				if (!game.insideY(inewY) || game.exe.isDirtRock(game.level.pixel(ix, inewY))) {
 					velY = -velY * t.bounce / 100;
 					velX = (velX * 4) / 5;
 					bounced = true;
@@ -1186,12 +1206,10 @@ public final class LieroGame {
 			inewY = ftoi(y + velY);
 			if (id >= 20 && id <= 21) inewY += 2;
 
-			if (inewX < 0) x = 0;
 			if (inewY < 0) y = 0;
-			if (inewX >= game.level.width) x = itof(game.level.width - 1);
 			if (inewY >= game.level.height) y = itof(game.level.height - 1);
 
-			if (!game.level.inside(inewX, inewY) || game.exe.isDirtRock(game.level.pixel(inewX, inewY))) {
+			if (!game.insideY(inewY) || game.exe.isDirtRock(game.level.pixel(inewX, inewY))) {
 				velX = 0;
 				velY = 0;
 				if (t.explGround) {
@@ -1309,11 +1327,11 @@ public final class LieroGame {
 		public int colour;
 
 		public void process(LieroGame game) {
-			x += velX;
+			x = game.wrapFixedX(x + velX);
 			y += velY;
 			int ix = ftoi(x);
 			int iy = ftoi(y);
-			if (!game.level.inside(ix, iy)) {
+			if (!game.insideY(iy)) {
 				used = false;
 				return;
 			}
@@ -1382,15 +1400,30 @@ public final class LieroGame {
 			this.maxY = Math.max(0, levelH - h);
 		}
 
+		/** Screen x of a level x coordinate in this viewport, using the shortest wrapped horizontal offset. */
+		int screenX(LieroGame game, int levelX, int bias) {
+			return rectX1 + game.wrappedDeltaX(game.level.wrapX(x), levelX) + bias;
+		}
+
 		public void setCenter(int cx, int cy) {
-			x = cx - (rectW >> 1);
+			// Horizontally looping map: the camera wraps instead of clamping at the left/right edges.
+			x = game0Wrap(cx - (rectW >> 1));
 			y = cy - (rectH >> 1);
 		}
 
+		static int game0Wrap(int v) {
+			return ((v % LieroLevel.WIDTH) + LieroLevel.WIDTH) % LieroLevel.WIDTH;
+		}
+
 		public void scrollTo(int destX, int destY, int iter) {
+			int targetX = game0Wrap(destX - (rectW >> 1));
 			for (int c = 0; c < iter; c++) {
-				if (x < destX - (rectW >> 1)) x++;
-				else if (x > destX - (rectW >> 1)) x--;
+				// Step along the shortest wrapped horizontal path toward the target.
+				int dx = targetX - x;
+				dx = game0Wrap(dx);
+				if (dx >= LieroLevel.WIDTH / 2) dx -= LieroLevel.WIDTH;
+				if (dx > 0) x = game0Wrap(x + 1);
+				else if (dx < 0) x = game0Wrap(x - 1);
 				if (y < destY - (rectH >> 1)) y++;
 				else if (y > destY - (rectH >> 1)) y--;
 			}
@@ -1429,9 +1462,8 @@ public final class LieroGame {
 				x += game.rand.nextInt(realShake * 2) - realShake;
 				y += game.rand.nextInt(realShake * 2) - realShake;
 			}
-			if (x < 0) x = 0;
+			x = game0Wrap(x);
 			if (y < 0) y = 0;
-			if (x > maxX) x = maxX;
 			if (y > maxY) y = maxY;
 
 			if (worm.health <= 0 && (game.cycles & 1) == 0) {
@@ -1459,24 +1491,26 @@ public final class LieroGame {
 
 			// Viewport clipped world rendering
 			vga.setClip(rectX1, rectY1, rectW, rectH);
-			int offsX = rectX1 - x;
 			int offsY = rectY1 - y;
 
-			// Terrain blit
+			// Terrain blit, wrapping the source x across the left/right seam (possibly in two pieces).
+			int lw = game.level.width;
+			int vx = game.level.wrapX(x);
 			for (int row = 0; row < rectH; row++) {
 				int sy = y + row;
 				if (sy < 0 || sy >= game.level.height) continue;
-				int srcPos = sy * game.level.width + x;
+				int srcPos = sy * lw + vx;
 				int dstPos = (rectY1 + row) * vga.width + rectX1;
-				int copyW = Math.min(rectW, game.level.width - x);
-				if (copyW > 0) {
-					System.arraycopy(game.level.data, srcPos, vga.screen, dstPos, copyW);
+				int first = Math.min(rectW, lw - vx);
+				System.arraycopy(game.level.data, srcPos, vga.screen, dstPos, first);
+				if (first < rectW) {
+					System.arraycopy(game.level.data, sy * lw, vga.screen, dstPos + first, rectW - first);
 				}
 			}
 
 			// Respawn cursor if dead and scrolling
 			if (!worm.visible && worm.killedTimer < 0) {
-				int rx = ftoi(worm.x) + offsX;
+				int rx = screenX(game, ftoi(worm.x), 0);
 				int ry = ftoi(worm.y) + offsY;
 				vga.drawLine(rx - 3, ry, rx + 3, ry, 50);
 				vga.drawLine(rx, ry - 3, rx, ry + 3, 50);
@@ -1504,7 +1538,7 @@ public final class LieroGame {
 				if (!b.used) continue;
 				if (b.timer > game.exe.bonusFlickerTime || (game.cycles & 3) == 0) {
 					int f = game.exe.bonusFrames[b.frame];
-					int bx = ftoi(b.x) + offsX;
+					int bx = screenX(game, ftoi(b.x), 0);
 					int by = ftoi(b.y) + offsY;
 					vga.blitImage(game.sprites.small[f], bx - 3, by - 3, 7, 7);
 					if (game.settings.shadow) {
@@ -1522,9 +1556,10 @@ public final class LieroGame {
 				if (!s.used) continue;
 				LieroExeData.SObjectType t = game.exe.sObjects[s.id];
 				int frame = Math.min(game.sprites.large.length - 1, s.curFrame + t.startFrame);
-				vga.blitImage(game.sprites.large[frame], s.x + offsX, s.y + offsY, 16, 16);
+				int sx0 = screenX(game, s.x, 0);
+				vga.blitImage(game.sprites.large[frame], sx0, s.y + offsY, 16, 16);
 				if (game.settings.shadow && t.shadow) {
-					vga.blitShadowImage(game.sprites.large[frame], s.x + offsX - 3, s.y + offsY + 3, 16, 16, game.exe);
+					vga.blitShadowImage(game.sprites.large[frame], sx0 - 3, s.y + offsY + 3, 16, 16, game.exe);
 				}
 			}
 
@@ -1545,14 +1580,14 @@ public final class LieroGame {
 						else if (cf > 12) cf = 12;
 					}
 					int frameIdx = Math.max(0, Math.min(game.sprites.small.length - 1, w.startFrame + cf));
-					int px = ftoi(o.x) - 3 + offsX;
+					int px = screenX(game, ftoi(o.x), -3);
 					int py = ftoi(o.y) - 3 + offsY;
 					if (game.settings.shadow && w.shadow) {
 						vga.blitShadowImage(game.sprites.small[frameIdx], px - 3, py + 3, 7, 7, game.exe);
 					}
 					vga.blitImage(game.sprites.small[frameIdx], px, py, 7, 7);
 				} else if (o.curFrame > 0) {
-					int px = ftoi(o.x) + offsX;
+					int px = screenX(game, ftoi(o.x), 0);
 					int py = ftoi(o.y) + offsY;
 					vga.putPixel(px, py, o.curFrame);
 					if (game.settings.shadow) {
@@ -1571,7 +1606,7 @@ public final class LieroGame {
 				if (!o.used) continue;
 				LieroExeData.NObjectType t = game.exe.nObjects[o.id];
 				if (t.startFrame > 0) {
-					int px = ftoi(o.x) - 3 + offsX;
+					int px = screenX(game, ftoi(o.x), -3);
 					int py = ftoi(o.y) - 3 + offsY;
 					if (o.id >= 20 && o.id <= 21) {
 						py -= 2;
@@ -1583,7 +1618,7 @@ public final class LieroGame {
 					}
 					vga.blitImage(game.sprites.small[frameIdx], px, py, 7, 7);
 				} else if (o.curFrame > 1) {
-					int px = ftoi(o.x) + offsX;
+					int px = screenX(game, ftoi(o.x), 0);
 					int py = ftoi(o.y) + offsY;
 					vga.putPixel(px, py, o.curFrame);
 					if (game.settings.shadow) {
@@ -1600,7 +1635,7 @@ public final class LieroGame {
 			// Worms (laser sight, ninja rope, fire cone, upright worm sprite + shadow)
 			for (Worm w : game.worms) {
 				if (!w.visible) continue;
-				int tempX = ftoi(w.x) - x - 7 + rectX1;
+				int tempX = screenX(game, ftoi(w.x), -7);
 				int tempY = ftoi(w.y) - y - 5 + rectY1;
 				int tempAng = ftoi(w.aimingAngle) - 12;
 				if (w.direction != 0) tempAng -= 49;
@@ -1612,7 +1647,7 @@ public final class LieroGame {
 				WormWeapon www = w.weapons[w.currentWeapon];
 				LieroExeData.Weapon weap = game.exe.weapons[www.id];
 				if (www.available) {
-					int hsX = w.hotspotX + offsX;
+					int hsX = screenX(game, w.hotspotX, 0);
 					int hsY = w.hotspotY + offsY;
 					if (weap.laserSight) {
 						vga.drawLaserSight(hsX, hsY, tempX + 7, tempY + 4, game.rand::nextInt);
@@ -1623,7 +1658,7 @@ public final class LieroGame {
 				}
 
 				if (w.ninjarope.out) {
-					int nrX = ftoi(w.ninjarope.x) + offsX;
+					int nrX = screenX(game, ftoi(w.ninjarope.x), 0);
 					int nrY = ftoi(w.ninjarope.y) + offsY;
 					vga.drawNinjarope(nrX, nrY, tempX + 7, tempY + 4, game.exe);
 					vga.blitImage(game.sprites.large[84], nrX - 1, nrY - 1, 16, 16);
@@ -1655,20 +1690,20 @@ public final class LieroGame {
 			// Own worm crosshair & weapon-change label
 			if (worm.visible) {
 				int ang = ftoi(worm.aimingAngle) & 127;
-				int cx = ftoi(worm.x) - x - 1 + ftoi(game.exe.cosTable(ang) * 16) + rectX1;
+				int cx = screenX(game, ftoi(worm.x), -1 + ftoi(game.exe.cosTable(ang) * 16));
 				int cy = ftoi(worm.y) - y - 2 + ftoi(game.exe.sinTable(ang) * 16) + rectY1;
 				vga.blitImage(game.sprites.small[worm.makeSightGreen ? 44 : 43], cx, cy, 7, 7);
 
 				if (worm.testCtrl(game, LieroSettings.CTRL_CHANGE)) {
 					String name = game.exe.weapons[worm.weapons[worm.currentWeapon].id].name;
-					vga.drawTextSmall(game.sprites, name, ftoi(worm.x) + offsX - (name.length() * 4) / 2 + 1, ftoi(worm.y) + offsY - 10);
+					vga.drawTextSmall(game.sprites, name, screenX(game, ftoi(worm.x), -(name.length() * 4) / 2 + 1), ftoi(worm.y) + offsY - 10);
 				}
 			}
 
 			// BObjects (blood particles)
 			for (BObject b : game.bobjects) {
 				if (!b.used) continue;
-				int px = ftoi(b.x) + offsX;
+				int px = screenX(game, ftoi(b.x), 0);
 				int py = ftoi(b.y) + offsY;
 				vga.putPixel(px, py, b.colour);
 				if (game.settings.shadow) {
@@ -2108,10 +2143,16 @@ public final class LieroGame {
 
 		// Process all simulation entities in exact Liero 1.33 order
 		for (WObject o : wobjects) {
-			if (o.used) o.process(this);
+			if (o.used) {
+				o.process(this);
+				o.x = wrapFixedX(o.x);
+			}
 		}
 		for (NObject o : nobjects) {
-			if (o.used) o.process(this);
+			if (o.used) {
+				o.process(this);
+				o.x = wrapFixedX(o.x);
+			}
 		}
 		for (SObject o : sobjects) {
 			if (o.used) o.process(this);
@@ -2125,6 +2166,9 @@ public final class LieroGame {
 		for (Worm w : worms) {
 			w.ninjarope.process(this, w);
 			w.process(this);
+			// Horizontally looping map: worms wrap across the left/right seam instead of hitting a wall.
+			w.x = wrapFixedX(w.x);
+			w.ninjarope.x = wrapFixedX(w.ninjarope.x);
 		}
 		for (Viewport v : viewports) {
 			v.process(this);
@@ -2285,48 +2329,28 @@ public final class LieroGame {
 	}
 
 	/**
-	 * Dedicated minimap content rectangle {x, y, w, h} in the band underneath the splitscreen grid (a 1px
-	 * frame is drawn just outside it), or {@code null} when the map is disabled. The minimap is centred
-	 * horizontally at x = (fbWidth - minimapW) / 2 and sits at y = splitRows * 200 + 4.
+	 * Tiled minimap content rectangle {x, y, w, h} in the band underneath the splitscreen grid, or {@code null}
+	 * when the map is disabled. Because the map loops left <-> right, the minimap tiles horizontally across the
+	 * whole framebuffer width: x = 0, w = fbWidth, y = splitRows * 200 + 4. {@code w} / {@link #minimapWidth()}
+	 * is the width of one tile (the level drawn once), and h keeps the level aspect ratio for one tile.
 	 */
 	public int[] minimapBandRect() {
 		if (!settings.map) return null;
-		int mapW = minimapWidth();
 		int mapH = minimapHeight();
-		int mapX = (builtCols * 160 - mapW) / 2;
 		int mapY = builtRows * 200 + MINIMAP_BAND_MARGIN;
-		return new int[] {mapX, mapY, mapW, mapH};
+		return new int[] {0, mapY, builtCols * 160, mapH};
 	}
 
-	/** Fills the band below the grid black and draws the large, framed minimap centred in it. */
+	/** Fills the band below the grid black and draws the minimap tiled across its full width, with 1px top/bottom frames. */
 	private void drawMinimapBand() {
 		int bandTop = builtRows * 200;
 		vga.fillRect(0, bandTop, vga.width, vga.height - bandTop, 0);
 		int[] m = minimapBandRect();
 		if (m == null) return;
-		drawMinimapFrame(m[0], m[1], m[2], m[3]);
-		drawMinimapAt(m[0], m[1], m[2], m[3], true);
-	}
-
-	/** 1px frame around the minimap: a light grey outline so it reads clearly against the black band. */
-	private void drawMinimapFrame(int mapX, int mapY, int mapW, int mapH) {
 		final int frame = 7;
-		vga.fillRect(mapX - 1, mapY - 1, mapW + 2, 1, frame);
-		vga.fillRect(mapX - 1, mapY + mapH, mapW + 2, 1, frame);
-		vga.fillRect(mapX - 1, mapY - 1, 1, mapH + 2, frame);
-		vga.fillRect(mapX + mapW, mapY - 1, 1, mapH + 2, frame);
-	}
-
-	/** Draws a marker dot centred on (cx, cy), clamped inside the minimap, with a 1px black outline. */
-	private void drawMinimapDot(int mapX, int mapY, int mapW, int mapH, int cx, int cy, int size, int col) {
-		int x0 = cx - size / 2;
-		int y0 = cy - size / 2;
-		x0 = Math.max(mapX, Math.min(mapX + mapW - size, x0));
-		y0 = Math.max(mapY, Math.min(mapY + mapH - size, y0));
-		int ox0 = Math.max(mapX, x0 - 1), oy0 = Math.max(mapY, y0 - 1);
-		int ox1 = Math.min(mapX + mapW, x0 + size + 1), oy1 = Math.min(mapY + mapH, y0 + size + 1);
-		vga.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0, 0);
-		vga.fillRect(x0, y0, size, size, col);
+		vga.fillRect(0, m[1] - 1, vga.width, 1, frame);
+		vga.fillRect(0, m[1] + m[3], vga.width, 1, frame);
+		drawTiledMinimap(m[1], m[3]);
 	}
 
 	private void drawMinimapAt(int mapX, int mapY, int mapW, int mapH) {
@@ -2334,9 +2358,8 @@ public final class LieroGame {
 	}
 
 	/**
-	 * Draws the level terrain scaled into the minimap rectangle plus a dot per living worm. The large
-	 * dedicated band map ({@code large}) uses 2x2 dots (3x3 when the map is at least 200px wide) with a
-	 * black outline, and marks CTF flag bases and loose flags when a CTF mode is active.
+	 * Draws the level terrain scaled into the minimap rectangle plus a dot per living worm (classic menu /
+	 * weapon select bottom-bar minimap, a single copy of the level).
 	 */
 	private void drawMinimapAt(int mapX, int mapY, int mapW, int mapH, boolean large) {
 		for (int my = 0; my < mapH; my++) {
@@ -2346,34 +2369,50 @@ public final class LieroGame {
 				vga.putPixel(mapX + mx, mapY + my, level.pixel(lx, ly));
 			}
 		}
-		if (!large) {
-			for (Worm w : worms) {
-				if (!w.visible) continue;
-				int wx = mapX + (ftoi(w.x) * mapW) / level.width;
-				int wy = mapY + (ftoi(w.y) * mapH) / level.height;
-				int col = w.settings.colour;
-				vga.fillRect(wx - 1, wy - 1, 2, 2, col);
-			}
-			return;
+		for (Worm w : worms) {
+			if (!w.visible) continue;
+			int wx = mapX + (ftoi(w.x) * mapW) / level.width;
+			int wy = mapY + (ftoi(w.y) * mapH) / level.height;
+			int col = w.settings.colour;
+			vga.fillRect(wx - 1, wy - 1, 2, 2, col);
 		}
-		int dot = mapW >= 200 ? 3 : 2;
+	}
+
+	/**
+	 * Draws the horizontally looping level tiled across the full framebuffer width of the bottom band. One tile
+	 * is {@link #minimapWidth()} px wide; column mx samples levelX = (mx * level.width / tileW) mod level.width.
+	 * Every living worm, CTF flag base and loose flag is stamped at each tiled copy whose screen x is inside
+	 * [0, fbWidth).
+	 */
+	private void drawTiledMinimap(int mapY, int mapH) {
+		int fbW = vga.width;
+		int tileW = minimapWidth();
+		for (int my = 0; my < mapH; my++) {
+			int ly = (my * level.height) / mapH;
+			for (int mx = 0; mx < fbW; mx++) {
+				int lx = level.wrapX((mx * level.width) / tileW);
+				vga.putPixel(mx, mapY + my, level.pixel(lx, ly));
+			}
+		}
+		int dot = tileW >= 200 ? 3 : 2;
 		boolean ctf = settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF;
 		if (ctf) {
-			// Flag bases: hollow outlined squares in the owning worm's colour.
+			// Flag bases: hollow outlined squares in the owning worm's colour, repeated on every tile.
 			for (int t = 0; t < Math.min(2, worms.size()); t++) {
-				int bx = mapX + (flagBaseX[t] * mapW) / level.width;
 				int by = mapY + (flagBaseY[t] * mapH) / level.height;
 				int half = dot + 2;
-				int x0 = Math.max(mapX, bx - half), y0 = Math.max(mapY, by - half);
-				int x1 = Math.min(mapX + mapW - 1, bx + half), y1 = Math.min(mapY + mapH - 1, by + half);
 				int col = worms.get(t).settings.colour;
-				for (int x = x0; x <= x1; x++) {
-					vga.putPixel(x, y0, col);
-					vga.putPixel(x, y1, col);
-				}
-				for (int y = y0; y <= y1; y++) {
-					vga.putPixel(x0, y, col);
-					vga.putPixel(x1, y, col);
+				for (int bx : tiledMinimapXs(flagBaseX[t], tileW, fbW)) {
+					int y0 = Math.max(mapY, by - half), y1 = Math.min(mapY + mapH - 1, by + half);
+					for (int x = bx - half; x <= bx + half; x++) {
+						if (x < 0 || x >= fbW) continue;
+						vga.putPixel(x, y0, col);
+						vga.putPixel(x, y1, col);
+					}
+					for (int y = y0; y <= y1; y++) {
+						if (bx - half >= 0) vga.putPixel(bx - half, y, col);
+						if (bx + half < fbW) vga.putPixel(bx + half, y, col);
+					}
 				}
 			}
 			// Loose flags (id 20 / 21) lying on the ground, in their owner's colour.
@@ -2381,17 +2420,46 @@ public final class LieroGame {
 				if (!o.used || o.id < 20 || o.id > 21) continue;
 				int t = o.id - 20;
 				if (t >= worms.size()) continue;
-				int fx = mapX + (ftoi(o.x) * mapW) / level.width;
 				int fy = mapY + (ftoi(o.y) * mapH) / level.height;
-				drawMinimapDot(mapX, mapY, mapW, mapH, fx, fy, dot, LieroSettings.wormTextColour(t));
+				for (int fx : tiledMinimapXs(level.wrapX(ftoi(o.x)), tileW, fbW)) {
+					drawTiledMinimapDot(mapY, mapH, fbW, fx, fy, dot, LieroSettings.wormTextColour(t));
+				}
 			}
 		}
 		for (Worm w : worms) {
 			if (!w.visible) continue;
-			int wx = mapX + (ftoi(w.x) * mapW) / level.width;
 			int wy = mapY + (ftoi(w.y) * mapH) / level.height;
-			drawMinimapDot(mapX, mapY, mapW, mapH, wx, wy, dot, w.settings.colour);
+			for (int wx : tiledMinimapXs(level.wrapX(ftoi(w.x)), tileW, fbW)) {
+				drawTiledMinimapDot(mapY, mapH, fbW, wx, wy, dot, w.settings.colour);
+			}
 		}
+	}
+
+	/** Screen x positions of every tiled copy of level column {@code lx} on the full-width tiled minimap. */
+	private int[] tiledMinimapXs(int lx, int tileW, int fbW) {
+		int base = (lx * tileW) / level.width;
+		List<Integer> xs = new ArrayList<>();
+		for (int k = 0; ; k++) {
+			int x = base + (int) Math.round((double) k * tileW);
+			// Copies whose tile starts beyond the right edge can still show a marker clipped at the edge only if x < fbW.
+			if (x >= fbW) break;
+			xs.add(x);
+			if (k > fbW) break;
+		}
+		int[] out = new int[xs.size()];
+		for (int i = 0; i < out.length; i++) out[i] = xs.get(i);
+		return out;
+	}
+
+	/** Marker dot on the tiled minimap with a 1px black outline, clipped to the band content and [0, fbW). */
+	private void drawTiledMinimapDot(int mapY, int mapH, int fbW, int cx, int cy, int size, int col) {
+		int x0 = cx - size / 2;
+		int y0 = Math.max(mapY, Math.min(mapY + mapH - size, cy - size / 2));
+		int ox0 = Math.max(0, x0 - 1), oy0 = Math.max(mapY, y0 - 1);
+		int ox1 = Math.min(fbW, x0 + size + 1), oy1 = Math.min(mapY + mapH, y0 + size + 1);
+		if (ox1 > ox0 && oy1 > oy0) vga.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0, 0);
+		int cx0 = Math.max(0, x0), cx1 = Math.min(fbW, x0 + size);
+		if (cx1 > cx0) vga.fillRect(cx0, y0, cx1 - cx0, size, col);
 	}
 
 	public boolean isGameOver() {
@@ -2577,7 +2645,8 @@ public final class LieroGame {
 			audio.play(rand.nextInt(t.numSounds) + t.startSound, t.startSound, 0);
 		}
 		for (Viewport v : viewports) {
-			if (x > v.x && x < v.x + v.rectW && y > v.y && y < v.y + v.rectH) {
+			int vdx = wrappedDeltaX(v.x, x);
+			if (vdx > 0 && vdx < v.rectW && y > v.y && y < v.y + v.rectH) {
 				if (itof(t.shake) > v.shake) v.shake = itof(t.shake);
 			}
 		}
@@ -2589,9 +2658,10 @@ public final class LieroGame {
 			for (Worm w : worms) {
 				int wix = ftoi(w.x);
 				int wiy = ftoi(w.y);
-				if (wix < x + t.detectRange && wix > x - t.detectRange
+				int wdx = wrappedDeltaX(x, wix);
+				if (wdx < t.detectRange && wdx > -t.detectRange
 						&& wiy < y + t.detectRange && wiy > y - t.detectRange) {
-					int delta = wix - x;
+					int delta = wdx;
 					int power = t.detectRange - Math.abs(delta);
 					int powerSum = power;
 					if (Math.abs(w.velX) < itof(2)) {
@@ -2625,8 +2695,9 @@ public final class LieroGame {
 				if (exe.weapons[o.id].affectByExplosions) {
 					int ix = ftoi(o.x);
 					int iy = ftoi(o.y);
-					if (ix < x + t.detectRange && ix > x - t.detectRange && iy < y + t.detectRange && iy > y - t.detectRange) {
-						int dx = ix - x;
+					int odx = wrappedDeltaX(x, ix);
+					if (odx < t.detectRange && odx > -t.detectRange && iy < y + t.detectRange && iy > y - t.detectRange) {
+						int dx = odx;
 						int px = t.detectRange - Math.abs(dx);
 						if (px > 0) o.velX += (dx > 0 ? objBlowAway : (dx < 0 ? -objBlowAway : 0)) * px;
 						int dy = iy - y;
@@ -2644,8 +2715,9 @@ public final class LieroGame {
 				if (exe.nObjects[o.id].affectByExplosions) {
 					int ix = ftoi(o.x);
 					int iy = ftoi(o.y);
-					if (ix < x + t.detectRange && ix > x - t.detectRange && iy < y + t.detectRange && iy > y - t.detectRange) {
-						int dx = ix - x;
+					int odx = wrappedDeltaX(x, ix);
+					if (odx < t.detectRange && odx > -t.detectRange && iy < y + t.detectRange && iy > y - t.detectRange) {
+						int dx = odx;
 						int px = t.detectRange - Math.abs(dx);
 						if (px > 0) o.velX += (dx > 0 ? objBlowAway : (dx < 0 ? -objBlowAway : 0)) * px;
 						int dy = iy - y;
@@ -2656,12 +2728,11 @@ public final class LieroGame {
 			}
 
 			int half = t.detectRange / 2;
-			int rx1 = Math.max(0, x - half);
 			int ry1 = Math.max(0, y - half);
-			int rx2 = Math.min(level.width, x + half + 1);
 			int ry2 = Math.min(level.height, y + half + 1);
 			for (int cy = ry1; cy < ry2; cy++) {
-				for (int cx = rx1; cx < rx2; cx++) {
+				for (int cxi = x - half; cxi < x + half + 1; cxi++) {
+					int cx = wrapX(cxi);
 					int pix = level.pixel(cx, cy);
 					if (exe.isDirt(pix) && rand.nextInt(8) == 0) {
 						createNObject2(2, rand.nextInt(128), 0, 0, itof(cx), itof(cy), pix, owner);
@@ -2679,7 +2750,8 @@ public final class LieroGame {
 			if (!b.used) continue;
 			int ix = ftoi(b.x);
 			int iy = ftoi(b.y);
-			if (ix > x - t.detectRange && ix < x + t.detectRange && iy > y - t.detectRange && iy < y + t.detectRange) {
+			int bdx = wrappedDeltaX(x, ix);
+			if (bdx > -t.detectRange && bdx < t.detectRange && iy > y - t.detectRange && iy < y + t.detectRange) {
 				b.used = false;
 				createSObject(0, ix, iy, owner);
 			}
@@ -2708,7 +2780,7 @@ public final class LieroGame {
 	public boolean checkForSpecWormHit(int x, int y, int dist, Worm w) {
 		if (!w.visible) return false;
 		byte[] spr = sprites.worm[0][w.direction][w.currentFrame];
-		int deltaX = x - ftoi(w.x) + 7;
+		int deltaX = wrappedDeltaX(ftoi(w.x), x) + 7;
 		int deltaY = y - ftoi(w.y) + 5;
 		int x1 = Math.max(0, deltaX - dist);
 		int y1 = Math.max(0, deltaY - dist);
@@ -2751,24 +2823,23 @@ public final class LieroGame {
 	}
 
 	private boolean respawnPositionAllowed(Worm self, int oldX, int oldY, int x, int y, int enemyDist) {
-		int deltaX = oldX - x;
+		int deltaX = wrappedDeltaX(x, oldX);
 		int deltaY = oldY - y;
 		if (Math.abs(deltaX) <= exe.wormMinSpawnDistLast && Math.abs(deltaY) <= exe.wormMinSpawnDistLast) {
 			return false;
 		}
 		for (Worm other : worms) {
 			if (other == self) continue;
-			int enemyDX = ftoi(other.x) - x;
+			int enemyDX = wrappedDeltaX(x, ftoi(other.x));
 			int enemyDY = ftoi(other.y) - y;
 			if (Math.abs(enemyDX) <= enemyDist && Math.abs(enemyDY) <= enemyDist) {
 				return false;
 			}
 		}
-		int maxX = Math.min(level.width - 1, x + 3);
 		int maxY = Math.min(level.height - 1, y + 4);
-		int minX = Math.max(0, x - 3);
 		int minY = Math.max(0, y - 4);
-		for (int i = minX; i < maxX; i++) {
+		for (int ii = x - 3; ii < x + 3; ii++) {
+			int i = wrapX(ii);
 			for (int j = minY; j < maxY; j++) {
 				if (exe.isRock(level.pixel(i, j))) {
 					return false;

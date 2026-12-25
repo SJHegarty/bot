@@ -141,6 +141,19 @@ final class LieroCpuAimTests {
 		Object game = newGame(assets, 2L);
 		List<Object> ws = worms(game);
 		Object p1 = ws.get(0), cpu = ws.get(1);
+		// The horizontally looping map generates different terrain, so the seed 2 spawn no longer leaves P1 far
+		// below the CPU. Place them explicitly: CPU up high, P1 far below it in the same column.
+		for (int t = 0; t < 300; t++) frame(game);
+		set(cpu, "x", 250 << 16);
+		set(cpu, "y", 60 << 16);
+		set(p1, "x", 250 << 16);
+		set(p1, "y", 250 << 16);
+		for (Object w : new Object[] {p1, cpu}) {
+			set(w, "velX", 0);
+			set(w, "velY", 0);
+			set(w, "visible", true);
+			set(w, "health", 100);
+		}
 		int below = 0, lockedUp = 0, down = 0;
 		for (int t = 0; t < 1500; t++) {
 			frame(game);

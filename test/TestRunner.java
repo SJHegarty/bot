@@ -58,6 +58,7 @@ public final class TestRunner {
 		LieroResourceFormatTests.verifyLieroResources(workspaceRoot);
 		LieroAudioTests.verifyAudioMixerSurvivesExtremeLevels(workspaceRoot);
 		LieroSplitscreenTests.verifySplitscreen(workspaceRoot);
+		LieroWraparoundTests.verifyWraparound(workspaceRoot);
 		DeltaVcsResourcesTests.verifyResourcesTrackedInDag(workspaceRoot);
 		DeltaVcsResourcesTests.verifyLieroTipSnapshot(workspaceRoot);
 		DeltaVcsResourcesTests.verifyRootHistoryStillReplays(workspaceRoot);

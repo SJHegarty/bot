@@ -544,7 +544,7 @@ public final class LieroVga {
 						int dstRow = (y + cy) * width + x;
 						int srcRow = cy * 7;
 						for (int cx = 0; cx < 7; cx++) {
-							if (fnt[srcRow + cx] != 0) {
+							if (fnt[srcRow + cx] != 0 && isInsideClip(x + cx, y + cy)) {
 								screen[dstRow + cx] = col;
 							}
 						}

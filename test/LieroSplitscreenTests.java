@@ -153,7 +153,8 @@ final class LieroSplitscreenTests {
 
 	/**
 	 * The dedicated minimap lives in a band underneath the splitscreen grid: the framebuffer is
-	 * rows*200 + minimapH + 8 tall, the minimap is centred in the band, framed, shows the terrain and a
+	 * rows*200 + minimapH + 8 tall, the minimap is tiled across the full band width (the map loops left <-> right),
+	 * framed on top and bottom, shows the terrain and a
 	 * dot for every living worm, and nothing (no minimap frame or overlay) is drawn inside the viewports.
 	 * The bottom-left HUD strips stay intact and the CHANGE weapon label sits at the bottom-right.
 	 */
@@ -176,16 +177,16 @@ final class LieroSplitscreenTests {
 		try {
 			int[] m = (int[]) game.getClass().getMethod("minimapBandRect").invoke(game);
 			TestSupport.check(m != null, tag + " minimap band rectangle available when the map is enabled");
-			int mx = (w - mw) / 2;
+			int mx = 0;
 			int my = rows * 200 + 4;
-			TestSupport.check(m[0] == mx && m[1] == my && m[2] == mw && m[3] == mh, tag + " minimap " + mw + "x" + mh
-					+ " centred in the bottom band at (" + mx + "," + my + ") (got " + m[0] + "," + m[1] + " " + m[2] + "x" + m[3] + ")");
-			TestSupport.check(m[0] == w - (m[0] + m[2]) && m[1] - rows * 200 == h - (m[1] + m[3]),
-					tag + " minimap is centred horizontally and vertically within its band");
-			TestSupport.check(m[0] - 1 >= 0 && m[0] + m[2] < w && m[1] + m[3] < h && m[1] > rows * 200,
+			TestSupport.check(m[0] == mx && m[1] == my && m[2] == w && m[3] == mh, tag + " tiled minimap spans the full "
+					+ w + "px band width x " + mh + " at (0," + my + ") (got " + m[0] + "," + m[1] + " " + m[2] + "x" + m[3] + ")");
+			TestSupport.check(m[1] - rows * 200 == h - (m[1] + m[3]),
+					tag + " minimap is centred vertically within its band");
+			TestSupport.check(m[1] + m[3] < h && m[1] > rows * 200,
 					tag + " minimap frame lies inside the band below the grid");
-			System.out.println("  " + tag + " minimap band: fb=" + w + "x" + h + " minimap " + mw + "x" + mh + " at (" + m[0]
-					+ "," + m[1] + ") bandH=" + bandH);
+			System.out.println("  " + tag + " minimap band: fb=" + w + "x" + h + " tiled minimap " + w + "x" + mh + " (tile " + mw
+					+ "px) at (" + m[0] + "," + m[1] + ") bandH=" + bandH);
 
 			List<Object> viewports = list(game, "viewports");
 			byte[] withMap = renderScreen(game, s.vga);
@@ -213,36 +214,37 @@ final class LieroSplitscreenTests {
 			TestSupport.check(diffInGrid == 0, tag + " no minimap overlay is drawn inside the splitscreen viewports ("
 					+ diffInGrid + " px differ with the map on vs off)");
 
-			// Frame: 1px outline just outside the content on all four sides.
+			// Frame: 1px lines just above and below the content, across the full width.
 			int frameOk = 0, frameTotal = 0;
-			int f = withMap[(m[1] - 1) * w + m[0]] & 0xFF;
+			int f = withMap[(m[1] - 1) * w] & 0xFF;
 			TestSupport.check(f != 0, tag + " minimap frame is visible against the black band");
-			for (int x = m[0] - 1; x <= m[0] + m[2]; x++) {
+			for (int x = 0; x < w; x++) {
 				frameTotal += 2;
 				if ((withMap[(m[1] - 1) * w + x] & 0xFF) == f) frameOk++;
 				if ((withMap[(m[1] + m[3]) * w + x] & 0xFF) == f) frameOk++;
 			}
-			for (int y = m[1]; y < m[1] + m[3]; y++) {
-				frameTotal += 2;
-				if ((withMap[y * w + m[0] - 1] & 0xFF) == f) frameOk++;
-				if ((withMap[y * w + m[0] + m[2]] & 0xFF) == f) frameOk++;
-			}
-			TestSupport.check(frameOk == frameTotal, tag + " minimap has a complete 1px frame (" + frameOk + "/" + frameTotal + ")");
+			TestSupport.check(frameOk == frameTotal, tag + " tiled minimap has complete 1px top/bottom frame lines (" + frameOk + "/" + frameTotal + ")");
 
-			// Band background outside the frame is black.
-			int bandNonBlack = nonZero(withMap, w, 0, rows * 200, m[0] - 1, bandH)
-					+ nonZero(withMap, w, m[0] + m[2] + 1, rows * 200, w - (m[0] + m[2] + 1), bandH)
-					+ nonZero(withMap, w, 0, rows * 200, w, 3)
+			// Band background above the top frame and below the bottom frame is black.
+			int bandNonBlack = nonZero(withMap, w, 0, rows * 200, w, 3)
 					+ nonZero(withMap, w, 0, m[1] + m[3] + 1, w, h - (m[1] + m[3] + 1));
 			TestSupport.check(bandNonBlack == 0, tag + " minimap band background is black outside the frame (" + bandNonBlack + " px)");
 
-			// Terrain: the minimap content matches the level sampled at the same scale.
+			// No black letterbox margins: the leftmost and rightmost columns of the content are terrain.
+			int edgeBlack = 0;
+			for (int yy = 0; yy < mh; yy++) {
+				if (withMap[(m[1] + yy) * w] == 0) edgeBlack++;
+				if (withMap[(m[1] + yy) * w + w - 1] == 0) edgeBlack++;
+			}
+			TestSupport.check(edgeBlack < mh / 2, tag + " tiled minimap reaches both screen edges with no black letterbox bars (" + edgeBlack + " black edge px)");
+
+			// Terrain: the minimap content matches the level sampled at the same scale, repeating every tile.
 			byte[] data = (byte[]) get(level, "data");
 			int match = 0, total = 0;
 			for (int yy = 0; yy < mh; yy++) {
 				int ly = (yy * lh) / mh;
-				for (int xx = 0; xx < mw; xx++) {
-					int lx = (xx * lw) / mw;
+				for (int xx = 0; xx < w; xx++) {
+					int lx = ((xx * lw) / mw) % lw;
 					total++;
 					if (withMap[(m[1] + yy) * w + m[0] + xx] == data[lx + ly * lw]) match++;
 				}
@@ -257,10 +259,10 @@ final class LieroSplitscreenTests {
 			for (Object worm : list(game, "worms")) {
 				if (!(Boolean) get(worm, "visible")) continue;
 				living++;
-				int wx = m[0] + ((((Integer) get(worm, "x")) >> 16) * mw) / lw;
+				int wx = ((((Integer) get(worm, "x")) >> 16) % lw * mw) / lw;
 				int wy = m[1] + ((((Integer) get(worm, "y")) >> 16) * mh) / lh;
 				int col = (Integer) get(get(worm, "settings"), "colour");
-				int x0 = Math.max(m[0], wx - dot / 2 - 2), x1 = Math.min(m[0] + mw, wx + dot / 2 + 3);
+				int x0 = Math.max(0, wx - dot / 2 - 2), x1 = Math.min(w, wx + dot / 2 + 3);
 				int y0 = Math.max(m[1], wy - dot / 2 - 2), y1 = Math.min(m[1] + mh, wy + dot / 2 + 3);
 				if (countRange(withMap, w, x0, y0, x1 - x0, y1 - y0, col, col) >= dot) wormsFound++;
 			}
@@ -308,6 +310,10 @@ final class LieroSplitscreenTests {
 			Object ws0 = ((Object[]) get(s.settings, "wormSettings"))[0];
 			int[] controls = (int[]) get(ws0, "controls");
 			int changeCtrl = cls("LieroSettings").getField("CTRL_CHANGE").getInt(null);
+			// The looping map changes the 8x8 battle, so make sure viewport 0's worm is alive to show its label.
+			Object labelWorm = get(viewports.get(0), "worm");
+			set(labelWorm, "visible", true);
+			set(labelWorm, "health", 100);
 			byte[] before = renderScreen(game, s.vga);
 			s.input.getClass().getMethod("pressKey", int.class).invoke(s.input, controls[changeCtrl]);
 			byte[] held = renderScreen(game, s.vga);
