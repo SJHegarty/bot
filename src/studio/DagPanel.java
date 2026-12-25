@@ -13,10 +13,7 @@ import deltavcs.model.PlannedFeature;
 import deltavcs.model.RepoState;
 import deltavcs.replay.CommitReplayer;
 
-import javax.swing.JSplitPane;
-import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
-import javax.swing.ScrollPaneConstants;
 import javax.swing.JPanel;
 import javax.swing.Timer;
 import java.awt.BasicStroke;
@@ -99,8 +96,8 @@ public final class DagPanel extends JPanel {
 	private final CompactUi.TreeView<String> changedFilesTree = CompactUi.treeView(this::onChangedFileSelected);
 	private final DiffPane leftPane = new DiffPane(true);
 	private final DiffPane rightPane = new DiffPane(false);
-	private final JScrollPane leftScroll = diffScroll(leftPane);
-	private final JScrollPane rightScroll = diffScroll(rightPane);
+	private final CompactUi.ScrollView leftScroll = diffScroll(leftPane);
+	private final CompactUi.ScrollView rightScroll = diffScroll(rightPane);
 	private final CompactUi.Label basePaneLabel = CompactUi.label("BASE");
 	private final CompactUi.Label targetPaneLabel = CompactUi.label("COMMIT");
 	private final CompactUi.Label hunkLabel = CompactUi.label("Hunk 0/0");
@@ -111,7 +108,6 @@ public final class DagPanel extends JPanel {
 	private SideBySideDiff.Result alignment = new SideBySideDiff.Result(List.of(), List.of());
 	private int currentHunk = -1;
 	private String baseLabel = "(none)";
-	private boolean syncingScroll = false;
 	private final Map<String, String> beforeFiles = new LinkedHashMap<>();
 	private final Map<String, String> afterFiles = new LinkedHashMap<>();
 	/** Changed files of the inspected node, path -> patch, in path order. */
@@ -204,21 +200,16 @@ public final class DagPanel extends JPanel {
 
 		JPanel leftSide = labelledPane(basePaneLabel, leftScroll);
 		JPanel rightSide = labelledPane(targetPaneLabel, rightScroll);
-		JSplitPane panes = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftSide, rightSide);
-		panes.setResizeWeight(0.5);
-		panes.setDividerLocation(0.5);
-		panes.setDividerSize(8);
-		panes.setContinuousLayout(true);
-		panes.setBorder(null);
+		CompactUi.SplitPane panes = CompactUi.splitPane(true, leftSide, rightSide);
+		panes.dividerRatio(0.5);
+		panes.dividerSize(8);
 		panes.setBackground(CompactUi.BG_LO);
 		sideBySide.add(panes, BorderLayout.CENTER);
-		syncScrollBars(leftScroll, rightScroll);
+		leftScroll.syncScrollWith(rightScroll);
 
-		JSplitPane diffSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, changedFilesTree, sideBySide);
-		diffSplit.setDividerLocation(230);
-		diffSplit.setDividerSize(8);
-		diffSplit.setContinuousLayout(true);
-		diffSplit.setBorder(null);
+		CompactUi.SplitPane diffSplit = CompactUi.splitPane(true, changedFilesTree, sideBySide);
+		diffSplit.dividerLocation(230);
+		diffSplit.dividerSize(8);
 		diffSplit.setBackground(CompactUi.BG_LO);
 		inspectorDeck.add(diffSplit, "DIFF");
 
@@ -279,11 +270,9 @@ public final class DagPanel extends JPanel {
 		bottom.add(inspector, BorderLayout.CENTER);
 		bottom.add(statusLabel, BorderLayout.SOUTH);
 
-		JSplitPane mainSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, graphCanvas, bottom);
-		mainSplit.setResizeWeight(0.5);
-		mainSplit.setDividerSize(8);
-		mainSplit.setContinuousLayout(true);
-		mainSplit.setBorder(null);
+		CompactUi.SplitPane mainSplit = CompactUi.splitPane(false, graphCanvas, bottom);
+		mainSplit.dividerRatio(0.5);
+		mainSplit.dividerSize(8);
 		add(mainSplit, BorderLayout.CENTER);
 		updateModeButtons();
 
@@ -543,8 +532,8 @@ public final class DagPanel extends JPanel {
 	public CompactUi.TreeView<String> changedFilesTree() { return changedFilesTree; }
 	public DiffPane leftDiffPane() { return leftPane; }
 	public DiffPane rightDiffPane() { return rightPane; }
-	public JScrollPane leftDiffScroll() { return leftScroll; }
-	public JScrollPane rightDiffScroll() { return rightScroll; }
+	public CompactUi.ScrollView leftDiffScroll() { return leftScroll; }
+	public CompactUi.ScrollView rightDiffScroll() { return rightScroll; }
 	public SideBySideDiff.Result alignment() { return alignment; }
 	public int hunkCount() { return alignment.hunks().size(); }
 	public int currentHunk() { return currentHunk; }
@@ -776,8 +765,8 @@ public final class DagPanel extends JPanel {
 
 	private void scrollToRow(int row) {
 		int y = Math.max(0, row * DiffPane.ROW_H - DiffPane.ROW_H);
-		leftScroll.getVerticalScrollBar().setValue(y);
-		rightScroll.getVerticalScrollBar().setValue(y);
+		leftScroll.setScrollY(y);
+		rightScroll.setScrollY(y);
 	}
 
 	private void updateHunkLabel() {
@@ -807,7 +796,7 @@ public final class DagPanel extends JPanel {
 		return bar;
 	}
 
-	private static JPanel labelledPane(CompactUi.Label label, JScrollPane scroll) {
+	private static JPanel labelledPane(CompactUi.Label label, CompactUi.ScrollView scroll) {
 		JPanel p = new JPanel(new BorderLayout());
 		p.setBackground(CompactUi.LCD_BG);
 		label.setFont(CompactUi.font(9, true));
@@ -820,33 +809,11 @@ public final class DagPanel extends JPanel {
 		return p;
 	}
 
-	private static JScrollPane diffScroll(DiffPane pane) {
-		JScrollPane sp = new JScrollPane(pane);
-		sp.setBorder(null);
-		sp.getViewport().setBackground(CompactUi.LCD_BG);
-		sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
-		sp.setVerticalScrollBarPolicy(ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED);
-		sp.getVerticalScrollBar().setUnitIncrement(DiffPane.ROW_H);
+	private static CompactUi.ScrollView diffScroll(DiffPane pane) {
+		CompactUi.ScrollView sp = CompactUi.scrollView(pane);
+		sp.viewBackground(CompactUi.LCD_BG);
+		sp.unitIncrement(DiffPane.ROW_H);
 		return sp;
-	}
-
-	private void syncScrollBars(JScrollPane a, JScrollPane b) {
-		a.getVerticalScrollBar().addAdjustmentListener(e -> mirror(a, b, true));
-		b.getVerticalScrollBar().addAdjustmentListener(e -> mirror(b, a, true));
-		a.getHorizontalScrollBar().addAdjustmentListener(e -> mirror(a, b, false));
-		b.getHorizontalScrollBar().addAdjustmentListener(e -> mirror(b, a, false));
-	}
-
-	private void mirror(JScrollPane from, JScrollPane to, boolean vertical) {
-		if (syncingScroll) return;
-		syncingScroll = true;
-		try {
-			javax.swing.JScrollBar src = vertical ? from.getVerticalScrollBar() : from.getHorizontalScrollBar();
-			javax.swing.JScrollBar dst = vertical ? to.getVerticalScrollBar() : to.getHorizontalScrollBar();
-			if (dst.getValue() != src.getValue()) dst.setValue(src.getValue());
-		} finally {
-			syncingScroll = false;
-		}
 	}
 
 	/**

@@ -11,9 +11,6 @@ import deltavcs.model.RepoState;
 
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
-import javax.swing.JViewport;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -26,7 +23,6 @@ import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
 import java.awt.Insets;
-import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -112,9 +108,9 @@ public final class FeaturesPanel extends JPanel {
 	public record ChangeRef(int commitIndex, String file) {
 		public boolean isCommit() { return file == null; }
 	}
-	private boolean syncingScroll;
 
 	// Version generator output banner
+	private final List<CompactUi.ScrollView> diffScrolls = new ArrayList<>();
 	private final JPanel versionReportPanel = new JPanel(new BorderLayout(6, 2));
 	private final CompactUi.Label versionReportTitle = CompactUi.label("CUSTOM VERSION GENERATOR");
 	private final CompactUi.TextArea versionReportArea = CompactUi.textArea();
@@ -155,7 +151,7 @@ public final class FeaturesPanel extends JPanel {
 		topBar.add(versionStatusLabel, BorderLayout.SOUTH);
 		add(topBar, BorderLayout.NORTH);
 
-		// Left: Feature DAG list with checkboxes
+		// Left top: Feature DAG list with checkboxes
 		JPanel leftCol = new JPanel(new BorderLayout(0, 3));
 		leftCol.setBackground(CompactUi.BG_LO);
 		leftCol.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
@@ -167,9 +163,9 @@ public final class FeaturesPanel extends JPanel {
 		listHeader.setPreferredSize(new Dimension(280, 18));
 		leftCol.add(listHeader, BorderLayout.NORTH);
 
-		JScrollPane listScroll = new JScrollPane(featureList);
-		listScroll.setBorder(BorderFactory.createEmptyBorder());
-		listScroll.getViewport().setBackground(CompactUi.LCD_BG);
+		CompactUi.ScrollView listScroll = CompactUi.scrollView(featureList);
+		listScroll.horizontalPolicy(CompactUi.ScrollPolicy.NEVER);
+		listScroll.unitIncrement(ROW_H);
 		leftCol.add(listScroll, BorderLayout.CENTER);
 
 		// Right: inline form + version report + details/diff split
@@ -248,41 +244,54 @@ public final class FeaturesPanel extends JPanel {
 		changesCard.setBackground(CompactUi.BG_LO);
 		changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
 
-		CompactUi.Label changesHdr = CompactUi.label("  ASSOCIATED SOURCE CHANGES: COMMITS > CHANGED FILES (SIDE-BY-SIDE SYNTAX DIFF)");
+		CompactUi.Label changesHdr = CompactUi.label("  ASSOCIATED SOURCE CHANGES: SIDE-BY-SIDE SYNTAX DIFF");
 		changesHdr.setFont(CompactUi.font(9, true));
 		changesHdr.color(CompactUi.TEXT_DIM);
 		changesHdr.setPreferredSize(new Dimension(300, 18));
 		changesCard.add(changesHdr, BorderLayout.NORTH);
 
+		// Associated commits & changed files: small titled card under the feature list
+		JPanel changesTreeCard = new JPanel(new BorderLayout(0, 3));
+		changesTreeCard.setBackground(CompactUi.BG_LO);
+		changesTreeCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+
+		CompactUi.Label changesTreeHdr = CompactUi.label("  ASSOCIATED COMMITS & CHANGED FILES");
+		changesTreeHdr.setFont(CompactUi.font(9, true));
+		changesTreeHdr.color(CompactUi.TEXT_DIM);
+		changesTreeHdr.setPreferredSize(new Dimension(280, 18));
+		changesTreeCard.add(changesTreeHdr, BorderLayout.NORTH);
+
 		changedFilesTree = CompactUi.treeView(this::onChangeTreeSelected);
-		changedFilesTree.setPreferredSize(new Dimension(320, 220));
+		changedFilesTree.setPreferredSize(new Dimension(280, 200));
+		changesTreeCard.add(changedFilesTree, BorderLayout.CENTER);
 
 		JPanel diffPair = new JPanel(new GridLayout(1, 2, 3, 0));
 		diffPair.setBackground(CompactUi.BG_LO);
-		JScrollPane leftScroll = wrapDiffPane(leftPane, leftHeader);
-		JScrollPane rightScroll = wrapDiffPane(rightPane, rightHeader);
-		syncScroll(leftScroll, rightScroll);
+		JPanel leftScroll = wrapDiffPane(leftPane, leftHeader);
+		JPanel rightScroll = wrapDiffPane(rightPane, rightHeader);
+		diffScrolls.get(0).syncScrollWith(diffScrolls.get(1));
 		diffPair.add(leftScroll);
 		diffPair.add(rightScroll);
 
-		JSplitPane changesSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, changedFilesTree, diffPair);
-		changesSplit.setDividerLocation(330);
-		changesSplit.setDividerSize(4);
-		changesSplit.setBorder(BorderFactory.createEmptyBorder());
-		changesSplit.setBackground(CompactUi.BG_LO);
-		changesCard.add(changesSplit, BorderLayout.CENTER);
+		// The side-by-side diff takes the full width of the changes card
+		changesCard.add(diffPair, BorderLayout.CENTER);
 
-		JSplitPane rightSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, detailCard, changesCard);
-		rightSplit.setDividerLocation(195);
-		rightSplit.setDividerSize(4);
-		rightSplit.setBorder(BorderFactory.createEmptyBorder());
+		CompactUi.SplitPane rightSplit = CompactUi.splitPane(false, detailCard, changesCard);
+		rightSplit.dividerLocation(195);
+		rightSplit.dividerSize(6);
 		rightSplit.setBackground(CompactUi.BG);
 		rightCol.add(rightSplit, BorderLayout.CENTER);
 
-		JSplitPane mainSplit = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, leftCol, rightCol);
-		mainSplit.setDividerLocation(305);
-		mainSplit.setDividerSize(4);
-		mainSplit.setBorder(BorderFactory.createEmptyBorder());
+		// Left column: feature list on top, associated commits & changed files underneath
+		CompactUi.SplitPane leftSplit = CompactUi.splitPane(false, leftCol, changesTreeCard);
+		leftSplit.dividerRatio(0.55);
+		leftSplit.dividerSize(6);
+		leftSplit.minSizes(120, 80);
+		leftSplit.setBackground(CompactUi.BG);
+
+		CompactUi.SplitPane mainSplit = CompactUi.splitPane(true, leftSplit, rightCol);
+		mainSplit.dividerRatio(0.28);
+		mainSplit.dividerSize(6);
 		mainSplit.setBackground(CompactUi.BG);
 		add(mainSplit, BorderLayout.CENTER);
 	}
@@ -344,44 +353,23 @@ public final class FeaturesPanel extends JPanel {
 		return b;
 	}
 
-	private JScrollPane wrapDiffPane(DagPanel.DiffPane pane, CompactUi.Label header) {
+	/** Header label above a pure CompactUi {@link CompactUi.ScrollView} around one diff pane. */
+	private JPanel wrapDiffPane(DagPanel.DiffPane pane, CompactUi.Label header) {
 		header.setFont(CompactUi.font(9, true));
 		header.color(CompactUi.TITLE_TEXT);
 		header.setOpaque(true);
 		header.setBackground(CompactUi.BG_HI);
 		header.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
-		JScrollPane sp = new JScrollPane(pane);
-		sp.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
-		sp.getViewport().setBackground(CompactUi.LCD_BG);
-		sp.setColumnHeaderView(header);
-		return sp;
-	}
-
-	private void syncScroll(JScrollPane a, JScrollPane b) {
-		a.getViewport().addChangeListener(e -> {
-			if (syncingScroll) return;
-			syncingScroll = true;
-			try {
-				Point p = a.getViewport().getViewPosition();
-				JViewport bv = b.getViewport();
-				int maxY = Math.max(0, bv.getViewSize().height - bv.getExtentSize().height);
-				bv.setViewPosition(new Point(bv.getViewPosition().x, Math.min(p.y, maxY)));
-			} finally {
-				syncingScroll = false;
-			}
-		});
-		b.getViewport().addChangeListener(e -> {
-			if (syncingScroll) return;
-			syncingScroll = true;
-			try {
-				Point p = b.getViewport().getViewPosition();
-				JViewport av = a.getViewport();
-				int maxY = Math.max(0, av.getViewSize().height - av.getExtentSize().height);
-				av.setViewPosition(new Point(av.getViewPosition().x, Math.min(p.y, maxY)));
-			} finally {
-				syncingScroll = false;
-			}
-		});
+		CompactUi.ScrollView sp = CompactUi.scrollView(pane);
+		sp.viewBackground(CompactUi.LCD_BG);
+		sp.unitIncrement(DagPanel.DiffPane.ROW_H);
+		diffScrolls.add(sp);
+		JPanel p = new JPanel(new BorderLayout());
+		p.setBackground(CompactUi.LCD_BG);
+		p.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+		p.add(header, BorderLayout.NORTH);
+		p.add(sp, BorderLayout.CENTER);
+		return p;
 	}
 
 	private void toggleNewFeatureForm(boolean open) {

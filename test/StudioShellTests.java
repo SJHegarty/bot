@@ -431,4 +431,141 @@ final class StudioShellTests {
 				+ "CAPABILITIES sequesters the workbench with inner CAPABILITIES | CODE | UI BUILDER | DELTA-DAG sub-tabs, "
 				+ "runtime ticks only on APP / UI BUILDER, and project switching from every screen works");
 	}
+
+	static KeyEvent studioKey(java.awt.Component source, int id, int keyCode) {
+		char ch = keyCode == KeyEvent.VK_SPACE ? ' ' : KeyEvent.CHAR_UNDEFINED;
+		return new KeyEvent(source, id, System.currentTimeMillis(), 0, keyCode, ch);
+	}
+
+	static void focusAndWait(java.awt.Component c) throws Exception {
+		for (int i = 0; i < 40 && !c.isShowing(); i++) Thread.sleep(25);
+		for (int i = 0; i < 20 && !c.isFocusOwner(); i++) {
+			javax.swing.SwingUtilities.invokeAndWait(c::requestFocusInWindow);
+			Thread.sleep(25);
+			javax.swing.SwingUtilities.invokeAndWait(() -> { });
+		}
+	}
+
+	/**
+	 * Regression: keypresses must reach running apps such as Liero 1⅓. The project selector and tab strips keep
+	 * focus after a click, and the runtime canvas used to be unfocusable, so the tab focus guard dropped every key.
+	 */
+	static void verifyRuntimeKeyboardFocus(Path workspaceRoot) throws Exception {
+		Path liero = workspaceRoot.resolve("projects").resolve("liero-1-third");
+		CompactUiStudio studio = new CompactUiStudio(workspaceRoot, liero);
+		javax.swing.SwingUtilities.invokeAndWait(studio::buildStudioUi);
+		JPanel root = studio.buildStudioUi();
+		javax.swing.SwingUtilities.invokeAndWait(() -> {
+			root.setSize(1360, 820);
+			CompactUi.layoutTree(root);
+		});
+		TestSupport.check(studio.activeApp() != null, "Liero 1⅓ compiled and runs in Studio: " + studio.project().name());
+		TestSupport.check(studio.activeAppView() == null, "Liero 1⅓ renders through the shared runtime canvas");
+		CompactUi.Canvas canvas = studio.runtimeCanvas();
+		TestSupport.check(canvas != null && canvas.isFocusable(), "Runtime canvas is focusable so it can receive keyboard focus");
+		TestSupport.check(!canvas.getFocusTraversalKeysEnabled(), "Runtime canvas disables focus traversal keys so Tab reaches the app");
+		TestSupport.check(canvas.getMouseListeners().length > 0, "Runtime canvas has a mouse listener");
+
+		StudioContext ctx = studio.context();
+		// 1. With no chrome or text control focused, a key press reaches the live app and its context.
+		boolean consumed = studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE));
+		TestSupport.check(ctx.isKeyDown(KeyEvent.VK_SPACE), "Space press is forwarded to the running Liero 1⅓ context");
+		TestSupport.check(!consumed, "Keys are not consumed while the runtime canvas does not own focus");
+		studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE));
+		TestSupport.check(!ctx.isKeyDown(KeyEvent.VK_SPACE), "Space release is forwarded to the running Liero 1⅓ context");
+
+		// Clicking the canvas asks for focus (requestFocusInWindow is a no-op while not showing).
+		canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_PRESSED,
+				System.currentTimeMillis(), java.awt.event.MouseEvent.BUTTON1_DOWN_MASK, 10, 10, 1, false,
+				java.awt.event.MouseEvent.BUTTON1));
+
+		if (java.awt.GraphicsEnvironment.isHeadless()) {
+			System.out.println("[SKIP] Focus-owner checks for runtime keyboard focus need a display (headless run)");
+		} else {
+			javax.swing.JFrame frame = new javax.swing.JFrame("Studio keyboard focus test");
+			try {
+				frame.setContentPane(root);
+				frame.setSize(1360, 820);
+				frame.setVisible(true);
+				javax.swing.SwingUtilities.invokeAndWait(() -> CompactUi.layoutTree(root));
+
+				// 2. Picking a project / switching to APP hands focus to the runtime canvas.
+				focusAndWait(studio.projectSelector());
+				TestSupport.check(studio.projectSelector().isFocusOwner(), "Project selector can hold keyboard focus");
+				studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_PRESSED, KeyEvent.VK_RIGHT));
+				TestSupport.check(!ctx.isKeyDown(KeyEvent.VK_RIGHT), "Keys stay with the focused project selector instead of the app");
+				studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_RELEASED, KeyEvent.VK_RIGHT));
+
+				studio.switchTab("CAPABILITIES");
+				studio.switchTab("APP");
+				for (int i = 0; i < 40 && !canvas.isFocusOwner(); i++) {
+					Thread.sleep(25);
+					javax.swing.SwingUtilities.invokeAndWait(() -> { });
+				}
+				TestSupport.check(canvas.isFocusOwner(), "Switching to the APP tab moves keyboard focus to the runtime canvas");
+				TestSupport.check(!studio.projectSelector().isFocusOwner() && !studio.topTabs().isFocusOwner(),
+						"Project selector and top tabs no longer hold focus on APP");
+
+				consumed = studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_PRESSED, KeyEvent.VK_SPACE));
+				TestSupport.check(ctx.isKeyDown(KeyEvent.VK_SPACE), "Space press reaches Liero 1⅓ while the runtime canvas owns focus");
+				TestSupport.check(consumed, "Key presses are consumed while the runtime canvas owns focus");
+				consumed = studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_RELEASED, KeyEvent.VK_SPACE));
+				TestSupport.check(!ctx.isKeyDown(KeyEvent.VK_SPACE) && consumed, "Space release reaches Liero 1⅓ and is consumed");
+
+				// 3. Clicking the canvas after using the selector returns focus to it.
+				focusAndWait(studio.topTabs());
+				TestSupport.check(studio.topTabs().isFocusOwner(), "Top tab strip can hold keyboard focus");
+				studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_PRESSED, KeyEvent.VK_LEFT));
+				TestSupport.check(!ctx.isKeyDown(KeyEvent.VK_LEFT), "Keys stay with the focused top tab strip");
+				studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_RELEASED, KeyEvent.VK_LEFT));
+				canvas.dispatchEvent(new java.awt.event.MouseEvent(canvas, java.awt.event.MouseEvent.MOUSE_PRESSED,
+						System.currentTimeMillis(), java.awt.event.MouseEvent.BUTTON1_DOWN_MASK, 10, 10, 1, false,
+						java.awt.event.MouseEvent.BUTTON1));
+				for (int i = 0; i < 40 && !canvas.isFocusOwner(); i++) {
+					Thread.sleep(25);
+					javax.swing.SwingUtilities.invokeAndWait(() -> { });
+				}
+				TestSupport.check(canvas.isFocusOwner(), "Clicking the runtime canvas gives it keyboard focus");
+
+				// 4. Selecting a project from the selector on APP hands focus back to the runtime canvas.
+				focusAndWait(studio.projectSelector());
+				studio.openProject(workspaceRoot.resolve("projects").resolve("liero"));
+				studio.openProject(liero);
+				studio.focusRuntimeView();
+				for (int i = 0; i < 40 && !canvas.isFocusOwner(); i++) {
+					Thread.sleep(25);
+					javax.swing.SwingUtilities.invokeAndWait(() -> { });
+				}
+				TestSupport.check(canvas.isFocusOwner(), "After selecting a project on APP, focus returns to the runtime canvas");
+				ctx = studio.context();
+
+				// 5. Text input keeps its keys.
+				studio.switchTab("CODE");
+				javax.swing.SwingUtilities.invokeAndWait(() -> CompactUi.layoutTree(root));
+				java.awt.Component editor = studio.codeEditorWidget();
+				focusAndWait(editor);
+				TestSupport.check(editor.isFocusOwner(), "Code editor can hold keyboard focus on CODE");
+				studio.dispatchStudioKey(studioKey(editor, KeyEvent.KEY_PRESSED, KeyEvent.VK_A));
+				TestSupport.check(!ctx.isKeyDown(KeyEvent.VK_A), "Typing in the code editor is not forwarded to the live app");
+				studio.dispatchStudioKey(studioKey(editor, KeyEvent.KEY_RELEASED, KeyEvent.VK_A));
+
+				studio.switchTab("APP");
+				for (int i = 0; i < 40 && !canvas.isFocusOwner(); i++) {
+					Thread.sleep(25);
+					javax.swing.SwingUtilities.invokeAndWait(() -> { });
+				}
+				TestSupport.check(canvas.isFocusOwner(), "Returning from CODE to APP moves keyboard focus back to the runtime canvas");
+				studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_PRESSED, KeyEvent.VK_ENTER));
+				TestSupport.check(ctx.isKeyDown(KeyEvent.VK_ENTER), "Enter reaches Liero 1⅓ after returning to APP");
+				studio.dispatchStudioKey(studioKey(canvas, KeyEvent.KEY_RELEASED, KeyEvent.VK_ENTER));
+			} finally {
+				frame.dispose();
+			}
+		}
+		System.out.println("[PASS] Runtime keyboard focus: runtime canvas is focusable with traversal keys disabled, and key presses reach the running app"
+				+ (java.awt.GraphicsEnvironment.isHeadless()
+					? " (focus-owner checks skipped while headless)"
+					: "; focus moves to the canvas on APP switches, canvas clicks and project selection, and stays respected for tab strips, the project selector and the code editor"));
+	}
+
 }

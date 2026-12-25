@@ -383,15 +383,10 @@ public final class CompactUi {
 			bevel(g, 0, 0, w, h, true);
 		}
 	}
-	static JScrollPane scroll(JComponent view) {
-		JScrollPane sp = new JScrollPane(view);
-		sp.setBorder(BorderFactory.createEmptyBorder());
-		sp.getViewport().setBackground(LCD_BG);
+	/** CompactUi scroll container for {@code view} (pure {@link ScrollView}; no Swing {@code JScrollPane}). */
+	static ScrollView scroll(JComponent view) {
+		ScrollView sp = new ScrollView(view);
 		sp.setBackground(LCD_BG);
-		for (JScrollBar sb : new JScrollBar[]{sp.getVerticalScrollBar(), sp.getHorizontalScrollBar()}) {
-			sb.setUI(new ScrollBarUi());
-			sb.setPreferredSize(sb.getOrientation() == Adjustable.VERTICAL ? new Dimension(9, 0) : new Dimension(0, 9));
-		}
 		return sp;
 	}
 	static final class ScrollBarUi extends javax.swing.plaf.basic.BasicScrollBarUI {
@@ -435,7 +430,7 @@ public final class CompactUi {
 		final List<TreeNode<T>> roots = new ArrayList<>();
 		final List<TreeNode<T>> visible = new ArrayList<>();
 		final JPanel rows = new Rows();
-		final JScrollPane sp;
+		final ScrollView sp;
 		TreeNode<T> selected;
 		Consumer<TreeNode<T>> onSelect, onActivate;
 		public static final int ROW_H = 16, INDENT = 12;
@@ -446,7 +441,7 @@ public final class CompactUi {
 			setBorder(BorderFactory.createEmptyBorder(2, 2, 2, 2));
 			rows.setBackground(LCD_BG);
 			sp = scroll(rows);
-			sp.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+			sp.horizontalPolicy(ScrollPolicy.NEVER);
 			add(sp, BorderLayout.CENTER);
 			rows.setFocusable(true);
 			rows.addMouseListener(new MouseAdapter() {
@@ -586,9 +581,9 @@ public final class CompactUi {
 		}
 		/** Scroll viewport vertically to {@code viewY} pixels. */
 		public void scrollToY(int viewY) {
-			sp.getViewport().setViewPosition(new Point(0, Math.max(0, viewY)));
+			sp.setScrollY(Math.max(0, viewY));
 		}
-		public JScrollPane scrollPane() { return sp; }
+		public ScrollView scrollPane() { return sp; }
 
 		final class Rows extends JPanel implements Scrollable {
 			@Override public Dimension getPreferredSize() {
@@ -670,7 +665,7 @@ public final class CompactUi {
 	/** Scrollable monospace styled editor with undo/redo, wrap toggle, pluggable syntax highlighting, find/highlight and a caret listener. */
 	public static final class TextArea extends JComponent {
 		final EditorPane pane = new EditorPane();
-		final JScrollPane sp;
+		final ScrollView sp;
 		boolean wrap = true, loading, styling, restoring, grouping;
 		final Deque<String> undoStack = new ArrayDeque<>(), redoStack = new ArrayDeque<>();
 		String lastText = "";
@@ -844,7 +839,7 @@ public final class CompactUi {
 		public TextArea wrap(boolean w) { wrap = w; applyWrap(); return this; }
 		private void applyWrap() {
 			pane.wrap = wrap;
-			sp.setHorizontalScrollBarPolicy(wrap ? ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER : ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+			sp.horizontalPolicy(wrap ? ScrollPolicy.NEVER : ScrollPolicy.AS_NEEDED);
 			pane.revalidate();
 			revalidate(); repaint();
 		}
@@ -2698,4 +2693,266 @@ public final class CompactUi {
 	/** Standalone syntax-highlightable editor; tabs are drawn 4 spaces wide by default. */
 	public static TextArea textArea() { return new TextArea(); }
 	public static void layoutTree(Container c) { c.doLayout(); for (Component k : c.getComponents()) if (k instanceof Container) layoutTree((Container) k); }
+
+	/** Scrollbar visibility policy shared by {@link ScrollView}. */
+	public enum ScrollPolicy { AS_NEEDED, NEVER, ALWAYS }
+
+	static UiScrollView.Policy toPolicy(ScrollPolicy p) {
+		return switch (p) { case NEVER -> UiScrollView.Policy.NEVER; case ALWAYS -> UiScrollView.Policy.ALWAYS; default -> UiScrollView.Policy.AS_NEEDED; };
+	}
+
+	/**
+	 * Pure CompactUi scroll container replacing Swing {@code JScrollPane}: custom horizontal and
+	 * vertical scrollbars in the CompactUi style, mouse-wheel scrolling, thumb dragging, track-click
+	 * page jumps, hover highlight, and {@link #syncScrollWith(ScrollView)} for two-pane diffs.
+	 *
+	 * <p>Scrolling logic lives in the platform-agnostic {@link UiScrollView}; this class is the thin
+	 * Swing bridge that hosts a Swing content component inside a clipping viewport and paints the
+	 * scrollbars through {@link SwingUiHost.SwingUiSurface}.
+	 */
+	@SuppressWarnings("serial")
+	public static class ScrollView extends JComponent {
+		final UiScrollView model = new UiScrollView();
+		final Viewport viewport = new Viewport();
+		JComponent content;
+		boolean layingOut;
+
+		public ScrollView(JComponent content) {
+			setLayout(null);
+			setOpaque(true);
+			setBackground(LCD_BG);
+			viewport.setLayout(null);
+			viewport.setOpaque(true);
+			viewport.setBackground(LCD_BG);
+			add(viewport);
+			if (content != null) content(content);
+			MouseAdapter mouse = new MouseAdapter() {
+				@Override public void mousePressed(MouseEvent e) { forward(UiEvent.Type.POINTER_DOWN, e); }
+				@Override public void mouseReleased(MouseEvent e) { forward(UiEvent.Type.POINTER_UP, e); }
+				@Override public void mouseDragged(MouseEvent e) { forward(UiEvent.Type.POINTER_DRAG, e); }
+				@Override public void mouseMoved(MouseEvent e) { forward(UiEvent.Type.POINTER_MOVE, e); }
+				@Override public void mouseExited(MouseEvent e) { forward(UiEvent.Type.POINTER_EXIT, e); }
+			};
+			addMouseListener(mouse);
+			addMouseMotionListener(mouse);
+			addMouseWheelListener(this::wheel);
+			model.onScroll(() -> { applyScroll(); viewport.repaint(); repaint(); });
+		}
+
+		public ScrollView content(JComponent c) {
+			if (content != null) viewport.remove(content);
+			content = c;
+			if (c != null) viewport.add(c);
+			revalidate();
+			repaint();
+			return this;
+		}
+
+		public JComponent content() { return content; }
+		public UiScrollView model() { return model; }
+
+		public ScrollView horizontalPolicy(ScrollPolicy p) { model.horizontalPolicy(toPolicy(p)); revalidate(); repaint(); return this; }
+		public ScrollView verticalPolicy(ScrollPolicy p) { model.verticalPolicy(toPolicy(p)); revalidate(); repaint(); return this; }
+		public ScrollView unitIncrement(int px) { model.unitIncrement(px, px); return this; }
+		public ScrollView viewBackground(Color c) { viewport.setBackground(c); model.viewBackground(c.getRGB()); return this; }
+
+		public int scrollX() { syncModel(); return model.scrollX(); }
+		public int scrollY() { syncModel(); return model.scrollY(); }
+		public int maxScrollX() { syncModel(); return model.maxScrollX(); }
+		public int maxScrollY() { syncModel(); return model.maxScrollY(); }
+		public int viewportWidth() { syncModel(); return model.viewportWidth(); }
+		public int viewportHeight() { syncModel(); return model.viewportHeight(); }
+		public int contentWidth() { syncModel(); return model.contentWidth(); }
+		public int contentHeight() { syncModel(); return model.contentHeight(); }
+		public boolean verticalBarVisible() { syncModel(); return model.verticalBarVisible(); }
+		public boolean horizontalBarVisible() { syncModel(); return model.horizontalBarVisible(); }
+
+		public void scrollTo(int x, int y) { syncModel(); model.scrollTo(x, y); applyScroll(); }
+		public void scrollBy(int dx, int dy) { scrollTo(model.scrollX() + dx, model.scrollY() + dy); }
+		public void setScrollY(int y) { scrollTo(model.scrollX(), y); }
+		public void setScrollX(int x) { scrollTo(x, model.scrollY()); }
+
+		/** Keep this view and {@code other} scrolled to the same offsets, in both directions. */
+		public ScrollView syncScrollWith(ScrollView other) {
+			if (other != null && other != this) {
+				model.syncScrollWith(other.model);
+				model.onScroll(other::applyScroll);
+				other.model.onScroll(this::applyScroll);
+			}
+			return this;
+		}
+
+		public void onScroll(Runnable r) { model.onScroll(r); }
+
+		/** Re-read sizes into the model and clamp the scroll offsets. */
+		void syncModel() {
+			model.w = getWidth();
+			model.h = getHeight();
+			Dimension pref = content == null ? new Dimension(0, 0) : content.getPreferredSize();
+			model.contentW = Math.max(0, pref.width);
+			model.contentH = Math.max(0, pref.height);
+			model.clampScroll();
+		}
+
+		/** Position the content component according to the model. */
+		void applyScroll() {
+			if (content == null) return;
+			int vw = model.viewportWidth(), vh = model.viewportHeight();
+			int cw = Math.max(model.contentW, vw), ch = Math.max(model.contentH, vh);
+			content.setBounds(-model.scrollX(), -model.scrollY(), cw, ch);
+		}
+
+		@Override public void doLayout() {
+			layingOut = true;
+			try {
+				syncModel();
+				viewport.setBounds(0, 0, model.viewportWidth(), model.viewportHeight());
+				applyScroll();
+				if (content != null) content.doLayout();
+			} finally { layingOut = false; }
+		}
+
+		@Override public Dimension getPreferredSize() {
+			if (isPreferredSizeSet()) return super.getPreferredSize();
+			Dimension p = content == null ? new Dimension(40, 40) : content.getPreferredSize();
+			return new Dimension(p.width + UiScrollView.BAR, p.height);
+		}
+
+		@Override protected void paintComponent(Graphics g0) {
+			Graphics2D g = (Graphics2D) g0.create();
+			try {
+				syncModel();
+				g.setColor(viewport.getBackground());
+				g.fillRect(0, 0, getWidth(), getHeight());
+				model.paintScrollbars(new SwingUiHost.SwingUiSurface(g));
+			} finally { g.dispose(); }
+		}
+
+		void forward(UiEvent.Type t, MouseEvent e) {
+			UiEvent ev = UiEvent.pointer(t, e.getX(), e.getY(), SwingUiHost.button(e), e.getClickCount())
+					.modifiers(e.isShiftDown(), e.isControlDown(), e.isAltDown(), e.isMetaDown());
+			syncModel();
+			model.onEvent(ev);
+			repaint();
+		}
+
+		void wheel(MouseWheelEvent e) {
+			double rot = e.getPreciseWheelRotation();
+			UiEvent ev = e.isShiftDown() ? UiEvent.wheel(e.getX(), e.getY(), rot, 0) : UiEvent.wheel(e.getX(), e.getY(), 0, rot);
+			syncModel();
+			if (model.onEvent(ev)) e.consume();
+		}
+
+		/** Clipping viewport that hosts the scrolled content and honours {@code scrollRectToVisible}. */
+		final class Viewport extends JComponent {
+			@Override public void doLayout() { applyScroll(); }
+
+			@Override public void scrollRectToVisible(Rectangle r) {
+				syncModel();
+				model.scrollRectToVisible(r.x, r.y, r.width, r.height);
+				applyScroll();
+			}
+
+			@Override protected void paintComponent(Graphics g) {
+				g.setColor(getBackground());
+				g.fillRect(0, 0, getWidth(), getHeight());
+			}
+		}
+	}
+
+	public static ScrollView scrollView(JComponent content) { return new ScrollView(content); }
+
+	/**
+	 * Pure CompactUi split container replacing Swing {@code JSplitPane}: two Swing children separated
+	 * by a crisp draggable CompactUi divider, horizontal or vertical, with minimum pane sizes,
+	 * hover/drag highlight and ratio persistence. Geometry and interaction live in {@link UiSplitPane}.
+	 */
+	@SuppressWarnings("serial")
+	public static class SplitPane extends JComponent {
+		final UiSplitPane model;
+
+		public SplitPane(boolean horizontal, Component first, Component second) {
+			model = new UiSplitPane(horizontal ? UiSplitPane.Orientation.HORIZONTAL : UiSplitPane.Orientation.VERTICAL);
+			setLayout(null);
+			setOpaque(true);
+			setBackground(BG);
+			if (first != null) add(first);
+			if (second != null) add(second);
+			MouseAdapter mouse = new MouseAdapter() {
+				@Override public void mousePressed(MouseEvent e) { forward(UiEvent.Type.POINTER_DOWN, e); }
+				@Override public void mouseReleased(MouseEvent e) { forward(UiEvent.Type.POINTER_UP, e); updateCursor(e.getX(), e.getY()); }
+				@Override public void mouseDragged(MouseEvent e) { forward(UiEvent.Type.POINTER_DRAG, e); }
+				@Override public void mouseMoved(MouseEvent e) { forward(UiEvent.Type.POINTER_MOVE, e); updateCursor(e.getX(), e.getY()); }
+				@Override public void mouseExited(MouseEvent e) { forward(UiEvent.Type.POINTER_EXIT, e); }
+			};
+			addMouseListener(mouse);
+			addMouseMotionListener(mouse);
+		}
+
+		public UiSplitPane model() { return model; }
+		public SplitPane dividerSize(int px) { model.dividerSize(px); revalidate(); repaint(); return this; }
+		public int dividerSize() { return model.dividerSize(); }
+		public SplitPane minSizes(int first, int second) { model.minSizes(first, second); revalidate(); repaint(); return this; }
+		public SplitPane dividerLocation(int px) { model.dividerLocation(px); revalidate(); repaint(); return this; }
+		public SplitPane dividerRatio(double r) { model.dividerRatio(r); revalidate(); repaint(); return this; }
+		public int dividerLocation() { syncModel(); return model.dividerLocation(); }
+		public double ratio() { return model.ratio(); }
+		public SplitPane onDividerMoved(Runnable r) { model.onDividerMoved(r); return this; }
+
+		public Component first() { return getComponentCount() > 0 ? getComponent(0) : null; }
+		public Component second() { return getComponentCount() > 1 ? getComponent(1) : null; }
+
+		void syncModel() { model.w = getWidth(); model.h = getHeight(); }
+
+		@Override public void doLayout() {
+			syncModel();
+			int[] a = model.firstBounds(), b = model.secondBounds();
+			Component f = first(), s = second();
+			if (f != null) { f.setBounds(a[0], a[1], a[2], a[3]); if (f instanceof Container fc) fc.doLayout(); }
+			if (s != null) { s.setBounds(b[0], b[1], b[2], b[3]); if (s instanceof Container sc) sc.doLayout(); }
+		}
+
+		@Override public Dimension getPreferredSize() {
+			if (isPreferredSizeSet()) return super.getPreferredSize();
+			Component f = first(), s = second();
+			Dimension a = f == null ? new Dimension() : f.getPreferredSize();
+			Dimension b = s == null ? new Dimension() : s.getPreferredSize();
+			int d = model.dividerSize();
+			return model.horizontal() ? new Dimension(a.width + b.width + d, Math.max(a.height, b.height))
+					: new Dimension(Math.max(a.width, b.width), a.height + b.height + d);
+		}
+
+		@Override public Dimension getMinimumSize() {
+			int d = model.dividerSize();
+			return model.horizontal() ? new Dimension(model.minFirst() + model.minSecond() + d, 10)
+					: new Dimension(10, model.minFirst() + model.minSecond() + d);
+		}
+
+		@Override protected void paintComponent(Graphics g0) {
+			Graphics2D g = (Graphics2D) g0.create();
+			try {
+				syncModel();
+				g.setColor(getBackground());
+				g.fillRect(0, 0, getWidth(), getHeight());
+				model.paintDivider(new SwingUiHost.SwingUiSurface(g));
+			} finally { g.dispose(); }
+		}
+
+		void forward(UiEvent.Type t, MouseEvent e) {
+			UiEvent ev = UiEvent.pointer(t, e.getX(), e.getY(), SwingUiHost.button(e), e.getClickCount());
+			syncModel();
+			model.onEvent(ev);
+			if (t == UiEvent.Type.POINTER_DRAG && model.dragging()) { revalidate(); doLayout(); }
+			repaint();
+		}
+
+		void updateCursor(int x, int y) {
+			syncModel();
+			boolean over = UiScrollView.in(model.dividerBounds(), x, y);
+			setCursor(Cursor.getPredefinedCursor(!over ? Cursor.DEFAULT_CURSOR
+					: model.horizontal() ? Cursor.E_RESIZE_CURSOR : Cursor.N_RESIZE_CURSOR));
+		}
+	}
+
+	public static SplitPane splitPane(boolean horizontal, Component first, Component second) { return new SplitPane(horizontal, first, second); }
 }

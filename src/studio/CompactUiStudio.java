@@ -22,6 +22,7 @@ import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
 import javax.swing.Timer;
 import javax.swing.text.AbstractDocument;
 import javax.swing.text.AttributeSet;
@@ -30,6 +31,7 @@ import javax.swing.text.DocumentFilter;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -298,6 +300,38 @@ public final class CompactUiStudio {
 		}
 		runtimeHost.revalidate();
 		runtimeHost.repaint();
+		if (TAB_APP.equals(activeTab)) focusRuntimeViewLater();
+	}
+
+	/**
+	 * Hands keyboard focus to the live application view: the app's own {@code createView()} component when it
+	 * is focusable, otherwise the shared {@code runtimeCanvas}. Without this, the top-bar project selector or
+	 * tab strip keeps focus after a click and the key dispatcher treats later keys as chrome navigation.
+	 */
+	public void focusRuntimeView() {
+		Component target = null;
+		if (activeAppView != null && activeAppView.isFocusable()) {
+			target = activeAppView;
+		} else if (runtimeCanvas != null) {
+			target = runtimeCanvas;
+		}
+		if (target != null && target.isShowing()) target.requestFocusInWindow();
+	}
+
+	private void focusRuntimeViewLater() {
+		SwingUtilities.invokeLater(this::focusRuntimeView);
+	}
+
+	public CompactUi.Canvas runtimeCanvas() {
+		return runtimeCanvas;
+	}
+
+	public javax.swing.JComponent activeAppView() {
+		return activeAppView;
+	}
+
+	public javax.swing.JComponent codeEditorWidget() {
+		return codeEditor.widget();
 	}
 
 	public void commitFeature(String name, String message) {
@@ -489,6 +523,8 @@ public final class CompactUiStudio {
 				try {
 					openProject(dir);
 					if (frame != null) frame.setTitle("CompactUi Studio — " + project.name());
+					// The selector keeps focus after a pick; hand it to the live app so keys reach the game.
+					if (TAB_APP.equals(activeTab)) focusRuntimeViewLater();
 				} catch (IOException ex) {
 					JOptionPane.showMessageDialog(frame, "Failed to open project: " + ex.getMessage());
 				}
@@ -656,8 +692,12 @@ public final class CompactUiStudio {
 					g.drawString("BUILD ERROR — FIX CODE TO RUN", 14, 30);
 				}
 			});
+			runtimeCanvas.setFocusable(true);
+			// Tab, arrows, Space and Enter belong to the running app while the canvas has focus.
+			runtimeCanvas.setFocusTraversalKeysEnabled(false);
 			runtimeCanvas.addMouseListener(new MouseAdapter() {
 				@Override public void mousePressed(MouseEvent e) {
+					runtimeCanvas.requestFocusInWindow();
 					if (activeApp != null) activeApp.onPointer(e.getX(), e.getY(), true);
 				}
 				@Override public void mouseReleased(MouseEvent e) {
@@ -707,25 +747,7 @@ public final class CompactUiStudio {
 			rebuildDynamicControls();
 			switchTab(TAB_APP);
 
-			KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(new KeyEventDispatcher() {
-				@Override
-				public boolean dispatchKeyEvent(KeyEvent e) {
-					// Keys aimed at the top-bar tab strip navigate tabs instead of driving the live app.
-					boolean tabsFocused = (topTabs != null && topTabs.isFocusOwner())
-							|| (workbenchTabs != null && workbenchTabs.isFocusOwner())
-							|| (projectSelector != null && projectSelector.isFocusOwner());
-					if (activeApp != null && context != null && !tabsFocused && !codeEditor.widget().isFocusOwner()) {
-						if (e.getID() == KeyEvent.KEY_PRESSED) {
-							context.setKeyDown(e.getKeyCode(), true);
-							activeApp.onKey(e.getKeyCode(), true);
-						} else if (e.getID() == KeyEvent.KEY_RELEASED) {
-							context.setKeyDown(e.getKeyCode(), false);
-							activeApp.onKey(e.getKeyCode(), false);
-						}
-					}
-					return false;
-				}
-			});
+			KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(this::dispatchStudioKey);
 
 			appLoop = new Timer(16, e -> {
 				// Snapshot the live app: a project switch on another thread may clear it mid-tick.
@@ -740,6 +762,38 @@ public final class CompactUiStudio {
 			studioRoot = root;
 			return root;
 		}
+	}
+
+	/**
+	 * Studio-wide {@link KeyEventDispatcher}: forwards key presses and releases to the live application unless
+	 * focus sits on the tab strips, the project selector, or a text input, and consumes them while the runtime
+	 * canvas owns focus so Swing does not steal Tab, arrows, Space, Enter or Alt from the app.
+	 */
+	public boolean dispatchStudioKey(KeyEvent e) {
+		// Keys aimed at the top-bar tab strip or project selector navigate chrome instead of driving the live app.
+		boolean chromeFocused = (topTabs != null && topTabs.isFocusOwner())
+				|| (workbenchTabs != null && workbenchTabs.isFocusOwner())
+				|| (projectSelector != null && projectSelector.isFocusOwner());
+		// Typing in the code editor or any other text field must never leak into the live app.
+		Component focusOwner = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+		boolean textFocused = focusOwner instanceof JTextComponent
+				|| (codeEditor != null && codeEditor.widget().isFocusOwner());
+		if (activeApp != null && context != null && !chromeFocused && !textFocused) {
+			if (e.getID() == KeyEvent.KEY_PRESSED) {
+				context.setKeyDown(e.getKeyCode(), true);
+				activeApp.onKey(e.getKeyCode(), true);
+			} else if (e.getID() == KeyEvent.KEY_RELEASED) {
+				context.setKeyDown(e.getKeyCode(), false);
+				activeApp.onKey(e.getKeyCode(), false);
+			}
+		}
+		// While the runtime canvas owns focus, consume key presses/releases so Swing focus traversal,
+		// buttons and menu mnemonics cannot steal Tab, arrows, Space, Enter or Alt from the app.
+		if (runtimeCanvas != null && runtimeCanvas.isFocusOwner()
+				&& (e.getID() == KeyEvent.KEY_PRESSED || e.getID() == KeyEvent.KEY_RELEASED)) {
+			return true;
+		}
+		return false;
 	}
 
 	private static final int TOOLBAR_H = 40;
@@ -940,6 +994,7 @@ public final class CompactUiStudio {
 			resumeRuntimeFromHistory();
 		}
 		highlightActiveTab();
+		if (app) focusRuntimeViewLater();
 	}
 
 	/** Mounts the live application view in the centre APP card, or back in the side runtime viewport. */

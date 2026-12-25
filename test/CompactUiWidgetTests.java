@@ -337,4 +337,188 @@ final class CompactUiWidgetTests {
 		System.out.println("[PASS] CompactUi.TabBar: styled active/hover tabs with badges and indicators, mouse hit-testing and selection, "
 				+ "Left/Right/Home/End/Enter/Space keyboard navigation, callbacks, and tab presses/drags never move or resize a DockPanel");
 	}
+
+	/** Headless recording surface: proves the platform layer and pure widgets need no Swing/AWT. */
+	static final class MockSurface implements compactui.UiSurface {
+		final List<String> ops = new ArrayList<>();
+		int clipDepth, saves;
+		int fontSize = 10;
+		@Override public void fillRect(int x, int y, int w, int h, int argb) { ops.add("fill " + x + "," + y + "," + w + "," + h + " " + Integer.toHexString(argb)); }
+		@Override public void drawRect(int x, int y, int w, int h, int argb) { ops.add("rect"); }
+		@Override public void drawLine(int x1, int y1, int x2, int y2, int argb) { ops.add("line"); }
+		@Override public void drawText(String text, int x, int y, int argb) { ops.add("text " + text); }
+		@Override public int measureTextWidth(String text) { return text.length() * fontSize * 6 / 10; }
+		@Override public int fontHeight() { return fontSize + 3; }
+		@Override public int fontAscent() { return fontSize; }
+		@Override public void setFont(int size, boolean bold) { fontSize = size; }
+		@Override public void setClip(int x, int y, int w, int h) { clipDepth++; ops.add("clip"); }
+		@Override public void clearClip() { clipDepth = 0; }
+		@Override public void save() { saves++; }
+		@Override public void restore() { saves--; }
+		@Override public void translate(int dx, int dy) { }
+		@Override public void drawPixels(int[] argb, int srcW, int srcH, int x, int y, int w, int h) { ops.add("pixels"); }
+		boolean drew(String prefix) { return ops.stream().anyMatch(o -> o.startsWith(prefix)); }
+	}
+
+	static compactui.UiEvent ptr(compactui.UiEvent.Type t, int x, int y) { return compactui.UiEvent.pointer(t, x, y, 1, 1); }
+
+	static void verifyPlatformLayerScrollAndSplit() throws Exception {
+		// 1) Platform layer is pure Java: no java.awt / javax.swing references in the class files.
+		for (String cls : new String[]{"compactui.UiSurface", "compactui.UiEvent", "compactui.UiNode", "compactui.UiScrollView", "compactui.UiSplitPane"}) {
+			String res = cls.replace('.', '/') + ".class";
+			byte[] bytes;
+			try (java.io.InputStream in = CompactUiWidgetTests.class.getClassLoader().getResourceAsStream(res)) {
+				TestSupport.check(in != null, "Class file found: " + res);
+				bytes = in.readAllBytes();
+			}
+			String pool = new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
+			TestSupport.check(!pool.contains("java/awt") && !pool.contains("javax/swing"), cls + " has zero java.awt / javax.swing dependencies");
+		}
+
+		// 2) UiSurface mock + UiNode tree painting and event dispatch.
+		compactui.UiScrollView sv = new compactui.UiScrollView();
+		sv.setContentSize(150, 2000);
+		sv.layout(0, 0, 200, 300);
+		MockSurface ms = new MockSurface();
+		sv.paint(ms);
+		TestSupport.check(ms.drew("fill"), "UiScrollView paints onto a pure mock UiSurface");
+		TestSupport.check(ms.saves == 0, "UiSurface save/restore clip stack is balanced after painting");
+		TestSupport.check(sv.verticalBarVisible() && !sv.horizontalBarVisible(), "Vertical bar appears when content is taller than the view");
+		TestSupport.check(sv.viewportWidth() == 200 - compactui.UiScrollView.BAR && sv.viewportHeight() == 300, "Viewport excludes the visible scrollbar");
+		TestSupport.check(sv.maxScrollY() == 1700, "maxScrollY = content - viewport, got " + sv.maxScrollY());
+
+		// 3) Wheel scrolling, clamping.
+		sv.onEvent(compactui.UiEvent.wheel(20, 20, 0, 1));
+		TestSupport.check(sv.scrollY() == 48, "Wheel down scrolls by 3 units of 16px, got " + sv.scrollY());
+		sv.onEvent(compactui.UiEvent.wheel(20, 20, 0, -10));
+		TestSupport.check(sv.scrollY() == 0, "Wheel up clamps at the top");
+		sv.scrollTo(0, 99999);
+		TestSupport.check(sv.scrollY() == 1700, "scrollTo clamps at the bottom, got " + sv.scrollY());
+		sv.scrollTo(-5, -5);
+		TestSupport.check(sv.scrollX() == 0 && sv.scrollY() == 0, "Negative offsets clamp to zero");
+
+		// 4) Thumb drag.
+		int[] thumb = sv.verticalThumb();
+		int tx = thumb[0] + thumb[2] / 2, ty = thumb[1] + thumb[3] / 2;
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, tx, ty));
+		TestSupport.check(sv.draggingThumb(), "Pressing the vertical thumb starts a thumb drag");
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_DRAG, tx, ty + 60));
+		TestSupport.check(sv.scrollY() > 0, "Dragging the thumb down scrolls the content, got " + sv.scrollY());
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_DRAG, tx, 5000));
+		TestSupport.check(sv.scrollY() == sv.maxScrollY(), "Thumb drag clamps at the bottom");
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_UP, tx, 5000));
+		TestSupport.check(!sv.draggingThumb(), "Releasing ends the thumb drag");
+
+		// 5) Track click pages.
+		sv.scrollTo(0, 0);
+		thumb = sv.verticalThumb();
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, tx, thumb[1] + thumb[3] + 20));
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_UP, tx, thumb[1] + thumb[3] + 20));
+		int page = Math.max(16, sv.viewportHeight() - 16);
+		TestSupport.check(sv.scrollY() == page, "Clicking the track below the thumb pages down by " + page + ", got " + sv.scrollY());
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, tx, 1));
+		TestSupport.check(sv.scrollY() == 0, "Clicking the track above the thumb pages up");
+
+		// Hover highlight state.
+		thumb = sv.verticalThumb();
+		sv.onEvent(ptr(compactui.UiEvent.Type.POINTER_MOVE, thumb[0] + 2, thumb[1] + 2));
+
+		// Horizontal scrolling.
+		compactui.UiScrollView hs = new compactui.UiScrollView();
+		hs.setContentSize(1000, 100);
+		hs.layout(0, 0, 200, 300);
+		TestSupport.check(hs.horizontalBarVisible() && !hs.verticalBarVisible(), "Horizontal bar appears for wide content");
+		hs.scrollTo(50, 0);
+		TestSupport.check(hs.scrollX() == 50, "Horizontal scroll offset");
+		int[] ht = hs.horizontalThumb();
+		hs.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, ht[0] + 2, ht[1] + 2));
+		hs.onEvent(ptr(compactui.UiEvent.Type.POINTER_DRAG, ht[0] + 2 + 30, ht[1] + 2));
+		hs.onEvent(ptr(compactui.UiEvent.Type.POINTER_UP, ht[0] + 32, ht[1] + 2));
+		TestSupport.check(hs.scrollX() > 50, "Dragging the horizontal thumb scrolls right, got " + hs.scrollX());
+
+		// 6) Two-pane sync.
+		compactui.UiScrollView a = new compactui.UiScrollView(), b = new compactui.UiScrollView();
+		a.setContentSize(300, 1000); b.setContentSize(300, 600);
+		a.layout(0, 0, 200, 200); b.layout(0, 0, 200, 200);
+		a.syncScrollWith(b);
+		a.scrollTo(10, 120);
+		TestSupport.check(b.scrollY() == 120 && b.scrollX() == 10, "syncScrollWith mirrors a -> b, got " + b.scrollX() + "," + b.scrollY());
+		b.onEvent(compactui.UiEvent.wheel(5, 5, 0, 1));
+		TestSupport.check(a.scrollY() == b.scrollY() && b.scrollY() == 168, "syncScrollWith mirrors wheel b -> a, got " + a.scrollY() + "/" + b.scrollY());
+		b.scrollTo(0, 10000);
+		TestSupport.check(b.scrollY() == b.maxScrollY() && a.scrollY() == b.scrollY() && b.maxScrollY() < b.contentHeight(), "Synced scroll positions clamp per pane, got " + a.scrollY() + "/" + b.scrollY());
+		a.scrollRectToVisible(0, 50, 10, 15);
+		TestSupport.check(a.scrollY() == 50 && b.scrollY() == 50, "scrollRectToVisible scrolls minimally and stays synced");
+
+		// 7) SplitPane horizontal / vertical layout, drag, min sizes, ratio persistence.
+		compactui.UiSplitPane hp = new compactui.UiSplitPane(compactui.UiSplitPane.Orientation.HORIZONTAL);
+		compactui.UiNode left = new compactui.UiNode() { @Override public void paint(compactui.UiSurface s) { s.fillRect(0, 0, w, h, 0xFF000000); } };
+		compactui.UiNode right = new compactui.UiNode() { @Override public void paint(compactui.UiSurface s) { } };
+		hp.panes(left, right);
+		hp.dividerSize(6).minSizes(40, 60);
+		hp.layout(0, 0, 406, 100);
+		TestSupport.check(hp.dividerLocation() == 200 && left.w == 200 && right.x == 206 && right.w == 200, "Horizontal split defaults to a 50% divider");
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, 202, 50));
+		TestSupport.check(hp.dragging(), "Pressing the divider starts a drag");
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DRAG, 103, 50));
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_UP, 103, 50));
+		TestSupport.check(hp.dividerLocation() == 100 && left.w == 100 && right.x == 106, "Dragging the divider moves it, got " + hp.dividerLocation());
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, 102, 50));
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DRAG, -50, 50));
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_UP, -50, 50));
+		TestSupport.check(hp.dividerLocation() == 40, "Divider respects the first pane minimum, got " + hp.dividerLocation());
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, 42, 50));
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DRAG, 900, 50));
+		hp.onEvent(ptr(compactui.UiEvent.Type.POINTER_UP, 900, 50));
+		TestSupport.check(hp.dividerLocation() == 340, "Divider respects the second pane minimum, got " + hp.dividerLocation());
+		hp.dividerRatio(0.25);
+		hp.layout(0, 0, 806, 100);
+		TestSupport.check(hp.dividerLocation() == 200, "Ratio persists across resize (0.25 of 800), got " + hp.dividerLocation());
+		MockSurface sp = new MockSurface();
+		hp.paint(sp);
+		TestSupport.check(sp.drew("fill"), "SplitPane paints its divider on a pure UiSurface");
+
+		compactui.UiSplitPane vp = new compactui.UiSplitPane(compactui.UiSplitPane.Orientation.VERTICAL);
+		compactui.UiNode top = new compactui.UiNode() { @Override public void paint(compactui.UiSurface s) { } };
+		compactui.UiNode bot = new compactui.UiNode() { @Override public void paint(compactui.UiSurface s) { } };
+		vp.panes(top, bot);
+		vp.dividerSize(8);
+		vp.layout(0, 0, 300, 408);
+		TestSupport.check(vp.dividerLocation() == 200 && top.h == 200 && bot.y == 208 && bot.h == 200, "Vertical split stacks panes");
+		vp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DOWN, 150, 203));
+		vp.onEvent(ptr(compactui.UiEvent.Type.POINTER_DRAG, 150, 104));
+		vp.onEvent(ptr(compactui.UiEvent.Type.POINTER_UP, 150, 104));
+		TestSupport.check(vp.dividerLocation() == 100 && bot.y == 108, "Dragging the vertical divider, got " + vp.dividerLocation());
+
+		// 8) Swing bridge: CompactUi.ScrollView / SplitPane hosting Swing components, driven by real AWT events.
+		javax.swing.JPanel big = new javax.swing.JPanel();
+		big.setPreferredSize(new java.awt.Dimension(500, 1500));
+		CompactUi.ScrollView sw = CompactUi.scrollView(big);
+		sw.setSize(200, 300);
+		sw.doLayout();
+		TestSupport.check(sw.verticalBarVisible() && sw.horizontalBarVisible(), "Swing-bridged ScrollView shows both bars for large content");
+		sw.dispatchEvent(new java.awt.event.MouseWheelEvent(sw, java.awt.event.MouseEvent.MOUSE_WHEEL, 0, 0, 20, 20, 0, false,
+				java.awt.event.MouseWheelEvent.WHEEL_UNIT_SCROLL, 1, 2));
+		TestSupport.check(sw.scrollY() > 0, "Swing wheel event scrolls the bridged ScrollView, got " + sw.scrollY());
+		TestSupport.check(big.getY() == -sw.scrollY() && big.getX() == -sw.scrollX(), "Bridged content is offset by the scroll position");
+		CompactUi.ScrollView sw2 = CompactUi.scrollView(new javax.swing.JPanel() {{ setPreferredSize(new java.awt.Dimension(500, 1500)); }});
+		sw2.setSize(200, 300);
+		sw2.doLayout();
+		sw.syncScrollWith(sw2);
+		sw.setScrollY(300);
+		TestSupport.check(sw2.scrollY() == 300, "Swing-bridged ScrollViews sync, got " + sw2.scrollY());
+		javax.swing.JPanel pa = new javax.swing.JPanel(), pb = new javax.swing.JPanel();
+		CompactUi.SplitPane split = CompactUi.splitPane(true, pa, pb).dividerLocation(120);
+		split.setSize(400, 200);
+		split.doLayout();
+		TestSupport.check(pa.getWidth() == 120 && pb.getX() == 120 + split.dividerSize(), "Swing-bridged SplitPane lays out children around the divider");
+		BufferedImage img = new BufferedImage(400, 200, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D g = img.createGraphics();
+		split.paint(g);
+		sw.paint(g);
+		g.dispose();
+
+		System.out.println("[PASS] CompactUi platform layer (UiSurface/UiEvent/UiNode, zero Swing deps), pure ScrollView "
+				+ "(wheel, thumb drag, track paging, clamping, syncScrollWith) and SplitPane (horizontal/vertical, divider drag, min sizes, ratio persistence) verified");
+	}
 }

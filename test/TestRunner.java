@@ -32,6 +32,7 @@ public final class TestRunner {
 
 		// Core CompactUi regression tests: TreeView selection/scroll/keys & DockDesktop magnetic docking
 		CompactUiWidgetTests.verifyTreeViewInteractions();
+		CompactUiWidgetTests.verifyPlatformLayerScrollAndSplit();
 		CompactUiDockingTests.verifyMagneticDocking();
 		CompactUiAudioTests.verifyAudioMixerScoring(workspaceRoot);
 		CompactUiWidgetTests.verifyFourSpaceTabs();
@@ -47,6 +48,7 @@ public final class TestRunner {
 		FeatureDagTests.verifyStudioFeaturesPage(workspaceRoot);
 		CompactUiWidgetTests.verifyTabBar();
 		StudioShellTests.verifyStudioTopTabs(workspaceRoot);
+		StudioShellTests.verifyRuntimeKeyboardFocus(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
 		CompactUiDockingTests.verifySingleTargetDispatch();

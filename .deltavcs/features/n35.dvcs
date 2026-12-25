@@ -1,0 +1,256 @@
+FORMAT 1
+FEATURE n35
+NAME feature/features-panel-wide-diff-layout
+TYPE FEATURE
+DESC Features%0020panel%0020wide%0020diff%0020layout:%0020move%0020the%0020associated%0020commits%0020&%0020changed-files%0020tree%0020into%0020a%0020titled%0020card%0020underneath%0020the%0020feature%0020list%0020in%0020a%0020vertical%0020CompactUi.SplitPane%0020(0.55/0.45),%0020give%0020the%0020side-by-side%0020syntax%0020diff%0020the%0020full%0020width%0020of%0020the%0020right-hand%0020changes%0020card,%0020and%0020set%0020the%0020main%0020split%0020ratio%0020to%00200.28%0020so%0020the%0020diff%0020gets%0020%007E72%0025%0020of%0020the%0020window%0020width
+BASE n33
+COMMIT_BEGIN c-n35 1798176314702 grok-bot[monkey] Features%0020panel%0020wide%0020diff%0020layout:%0020move%0020the%0020associated%0020commits%0020&%0020changed-files%0020tree%0020into%0020a%0020titled%0020card%0020underneath%0020the%0020feature%0020list%0020in%0020a%0020vertical%0020CompactUi.SplitPane%0020(0.55/0.45),%0020give%0020the%0020side-by-side%0020syntax%0020diff%0020the%0020full%0020width%0020of%0020the%0020right-hand%0020changes%0020card,%0020and%0020set%0020the%0020main%0020split%0020ratio%0020to%00200.28%0020so%0020the%0020diff%0020gets%0020%007E72%0025%0020of%0020the%0020window%0020width
+PATCH_BEGIN studio/FeaturesPanel.java
+HUNK_BEGIN 153 1 153 1
+CB %0009%0009add(topBar,%0020BorderLayout.NORTH);
+CB ~
+RM %0009%0009//%0020Left:%0020Feature%0020DAG%0020list%0020with%0020checkboxes
+AD %0009%0009//%0020Left%0020top:%0020Feature%0020DAG%0020list%0020with%0020checkboxes
+CA %0009%0009JPanel%0020leftCol%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00203));
+CA %0009%0009leftCol.setBackground(CompactUi.BG_LO);
+HUNK_END
+HUNK_BEGIN 246 1 246 1
+CB %0009%0009changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+CB ~
+RM %0009%0009CompactUi.Label%0020changesHdr%0020=%0020CompactUi.label("%0020%0020ASSOCIATED%0020SOURCE%0020CHANGES:%0020COMMITS%0020>%0020CHANGED%0020FILES%0020(SIDE-BY-SIDE%0020SYNTAX%0020DIFF)");
+AD %0009%0009CompactUi.Label%0020changesHdr%0020=%0020CompactUi.label("%0020%0020ASSOCIATED%0020SOURCE%0020CHANGES:%0020SIDE-BY-SIDE%0020SYNTAX%0020DIFF");
+CA %0009%0009changesHdr.setFont(CompactUi.font(9,%0020true));
+CA %0009%0009changesHdr.color(CompactUi.TEXT_DIM);
+HUNK_END
+HUNK_BEGIN 252 2 252 14
+CB %0009%0009changesCard.add(changesHdr,%0020BorderLayout.NORTH);
+CB ~
+RM %0009%0009changedFilesTree%0020=%0020CompactUi.treeView(this::onChangeTreeSelected);
+RM %0009%0009changedFilesTree.setPreferredSize(new%0020Dimension(320,%0020220));
+AD %0009%0009//%0020Associated%0020commits%0020&%0020changed%0020files:%0020small%0020titled%0020card%0020under%0020the%0020feature%0020list
+AD %0009%0009JPanel%0020changesTreeCard%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00203));
+AD %0009%0009changesTreeCard.setBackground(CompactUi.BG_LO);
+AD %0009%0009changesTreeCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
+AD ~
+AD %0009%0009CompactUi.Label%0020changesTreeHdr%0020=%0020CompactUi.label("%0020%0020ASSOCIATED%0020COMMITS%0020&%0020CHANGED%0020FILES");
+AD %0009%0009changesTreeHdr.setFont(CompactUi.font(9,%0020true));
+AD %0009%0009changesTreeHdr.color(CompactUi.TEXT_DIM);
+AD %0009%0009changesTreeHdr.setPreferredSize(new%0020Dimension(280,%002018));
+AD %0009%0009changesTreeCard.add(changesTreeHdr,%0020BorderLayout.NORTH);
+AD ~
+AD %0009%0009changedFilesTree%0020=%0020CompactUi.treeView(this::onChangeTreeSelected);
+AD %0009%0009changedFilesTree.setPreferredSize(new%0020Dimension(280,%0020200));
+AD %0009%0009changesTreeCard.add(changedFilesTree,%0020BorderLayout.CENTER);
+CA ~
+CA %0009%0009JPanel%0020diffPair%0020=%0020new%0020JPanel(new%0020GridLayout(1,%00202,%00203,%00200));
+HUNK_END
+HUNK_BEGIN 263 5 275 2
+CB %0009%0009diffPair.add(rightScroll);
+CB ~
+RM %0009%0009CompactUi.SplitPane%0020changesSplit%0020=%0020CompactUi.splitPane(true,%0020changedFilesTree,%0020diffPair);
+RM %0009%0009changesSplit.dividerLocation(330);
+RM %0009%0009changesSplit.dividerSize(6);
+RM %0009%0009changesSplit.setBackground(CompactUi.BG_LO);
+RM %0009%0009changesCard.add(changesSplit,%0020BorderLayout.CENTER);
+AD %0009%0009//%0020The%0020side-by-side%0020diff%0020takes%0020the%0020full%0020width%0020of%0020the%0020changes%0020card
+AD %0009%0009changesCard.add(diffPair,%0020BorderLayout.CENTER);
+CA ~
+CA %0009%0009CompactUi.SplitPane%0020rightSplit%0020=%0020CompactUi.splitPane(false,%0020detailCard,%0020changesCard);
+HUNK_END
+HUNK_BEGIN 275 2 284 9
+CB %0009%0009rightCol.add(rightSplit,%0020BorderLayout.CENTER);
+CB ~
+RM %0009%0009CompactUi.SplitPane%0020mainSplit%0020=%0020CompactUi.splitPane(true,%0020leftCol,%0020rightCol);
+RM %0009%0009mainSplit.dividerLocation(305);
+AD %0009%0009//%0020Left%0020column:%0020feature%0020list%0020on%0020top,%0020associated%0020commits%0020&%0020changed%0020files%0020underneath
+AD %0009%0009CompactUi.SplitPane%0020leftSplit%0020=%0020CompactUi.splitPane(false,%0020leftCol,%0020changesTreeCard);
+AD %0009%0009leftSplit.dividerRatio(0.55);
+AD %0009%0009leftSplit.dividerSize(6);
+AD %0009%0009leftSplit.minSizes(120,%002080);
+AD %0009%0009leftSplit.setBackground(CompactUi.BG);
+AD ~
+AD %0009%0009CompactUi.SplitPane%0020mainSplit%0020=%0020CompactUi.splitPane(true,%0020leftSplit,%0020rightCol);
+AD %0009%0009mainSplit.dividerRatio(0.28);
+CA %0009%0009mainSplit.dividerSize(6);
+CA %0009%0009mainSplit.setBackground(CompactUi.BG);
+HUNK_END
+PATCH_END
+KEY 30 DELETE 6858 studio/FeaturesPanel.java :%0020Feature%0020DAG%0020list%0020with%0020checkboxes%000A%0009%0009JPanel%0020leftCol%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00203));%000A%0009%0009leftCol.setBackground(CompactUi.BG_LO);%000A%0009%0009leftCol.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));%000A%0009%0009leftCol.setPreferredSize(new%0020Dimension(300,%0020500));%000A%000A%0009%0009CompactUi.Label%0020listHeader%0020=%0020CompactUi.label("%0020%0020FEATURE%0020DAG%0020(CHECK%0020FOR%0020SUBSET,%0020CLICK%0020TO%0020INSPECT)");%000A%0009%0009listHeader.setFont(CompactUi.font(9,%0020true));%000A%0009%0009listHeader.color(CompactUi.TEXT_DIM);%000A%0009%0009listHeader.setPreferredSize(new%0020Dimension(280,%002018));%000A%0009%0009leftCol.add(listHeader,%0020BorderLayout.NORTH);%000A%000A%0009%0009CompactUi.ScrollView%0020listScroll%0020=%0020CompactUi.scrollView(featureList);%000A%0009%0009listScroll.horizontalPolicy(CompactUi.ScrollPolicy.NEVER);%000A%0009%0009listScroll.unitIncrement(ROW_H);%000A%0009%0009leftCol.add(listScroll,%0020BorderLayout.CENTER);%000A%000A%0009%0009//%0020Right:%0020inline%0020form%0020+%0020version%0020report%0020+%0020details/diff%0020split%000A%0009%0009JPanel%0020rightCol%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00204));%000A%0009%0009rightCol.setBackground(CompactUi.BG);%000A%000A%0009%0009//%0020Build%0020inline%0020new-feature%0020form%000A%0009%0009String[]%0020typeNames%0020=%0020Arrays.stream(FeatureType.values()).map(FeatureType::name).toArray(String[]::new);%000A%0009%0009typeDropdown%0020=%0020new%0020CompactUi.Dropdown(typeNames,%0020null);%000A%0009%0009typeDropdown.setPreferredSize(new%0020Dimension(120,%002020));%000A%0009%0009buildNewFeatureForm();%000A%0009%0009newFeatureForm.setVisible(false);%000A%000A%0009%0009//%0020Build%0020version%0020generator%0020report%0020banner%000A%0009%0009versionReportPanel.setBackground(CompactUi.LCD_BG);%000A%0009%0009versionReportPanel.setBorder(BorderFactory.createCompoundBorder(%000A%0009%0009%0009%0009BorderFactory.createLineBorder(CompactUi.ACCENT),%000A%0009%0009%0009%0009BorderFactory.createEmptyBorder(4,%00206,%00204,%00206)));%000A%0009%0009versionReportTitle.setFont(CompactUi.font(9,%0020true));%000A%0009%0009versionReportTitle.color(CompactUi.ACCENT);%000A%0009%0009CompactUi.Button%0020closeReport%0020=%0020compactBtn("HIDE",%002046,%0020()%0020->%0020{%000A%0009%0009%0009versionReportPanel.setVisible(false);%000A%0009%0009%0009revalidate();%000A%0009%0009});%000A%0009%0009JPanel%0020repHdr%0020=%0020new%0020JPanel(new%0020BorderLayout());%000A%0009%0009repHdr.setOpaque(false);%000A%0009%0009repHdr.add(versionReportTitle,%0020BorderLayout.WEST);%000A%0009%0009repHdr.add(closeReport,%0020BorderLayout.EAST);%000A%0009%0009versionReportArea.editable(false).wrap(true);%000A%0009%0009versionReportArea.setPreferredSize(new%0020Dimension(400,%002062));%000A%0009%0009versionReportPanel.add(repHdr,%0020BorderLayout.NORTH);%000A%0009%0009versionReportPanel.add(versionReportArea,%0020BorderLayout.CENTER);%000A%0009%0009versionReportPanel.setVisible(false);%000A%000A%0009%0009JPanel%0020topBanners%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00204));%000A%0009%0009topBanners.setOpaque(false);%000A%0009%0009topBanners.add(newFeatureForm,%0020BorderLayout.NORTH);%000A%0009%0009topBanners.add(versionReportPanel,%0020BorderLayout.SOUTH);%000A%0009%0009rightCol.add(topBanners,%0020BorderLayout.NORTH);%000A%000A%0009%0009//%0020Feature%0020detail%0020card%000A%0009%0009JPanel%0020detailCard%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00204));%000A%0009%0009detailCard.setBackground(CompactUi.BG_LO);%000A%0009%0009detailCard.setBorder(BorderFactory.createCompoundBorder(%000A%0009%0009%0009%0009BorderFactory.createLineBorder(CompactUi.EDGE_LO),%000A%0009%0009%0009%0009BorderFactory.createEmptyBorder(6,%00208,%00206,%00208)));%000A%000A%0009%0009JPanel%0020detailHeader%0020=%0020new%0020JPanel(new%0020BorderLayout(6,%00202));%000A%0009%0009detailHeader.setOpaque(false);%000A%0009%0009detailTitleLabel.setFont(CompactUi.font(12,%0020true));%000A%0009%0009detailTitleLabel.color(CompactUi.TITLE_TEXT);%000A%0009%0009detailMetaLabel.setFont(CompactUi.font(9,%0020false));%000A%0009%0009detailMetaLabel.color(CompactUi.ACCENT);%000A%0009%0009detailHeader.add(detailTitleLabel,%0020BorderLayout.NORTH);%000A%0009%0009detailHeader.add(detailMetaLabel,%0020BorderLayout.SOUTH);%000A%000A%0009%0009detailArea.editable(false).wrap(true);%000A%0009%0009detailArea.setPreferredSize(new%0020Dimension(500,%0020118));%000A%0009%0009JPanel%0020commentBar%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00200));%000A%0009%0009commentBar.setOpaque(false);%000A%0009%0009CompactUi.Label%0020cmLbl%0020=%0020CompactUi.label("COMMENT:");%000A%0009%0009cmLbl.setFont(CompactUi.font(9,%0020true));%000A%0009%0009cmLbl.color(CompactUi.TEXT_DIM);%000A%0009%0009commentField.setPreferredSize(new%0020Dimension(320,%002020));%000A%0009%0009CompactUi.Button%0020postBtn%0020=%0020compactBtn("POST%0020COMMENT",%0020104,%0020this::submitCommentFromField);%000A%0009%0009commentBar.add(cmLbl,%0020BorderLayout.WEST);%000A%0009%0009commentBar.add(commentField,%0020BorderLayout.CENTER);%000A%0009%0009commentBar.add(postBtn,%0020BorderLayout.EAST);%000A%000A%0009%0009detailCard.add(detailHeader,%0020BorderLayout.NORTH);%000A%0009%0009detailCard.add(detailArea,%0020BorderLayout.CENTER);%000A%0009%0009detailCard.add(commentBar,%0020BorderLayout.SOUTH);%000A%000A%0009%0009//%0020Associated%0020source%0020changes%0020panel%0020(changed%0020files%0020tree%0020+%0020side-by-side%0020diff)%000A%0009%0009JPanel%0020changesCard%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%00202));%000A%0009%0009changesCard.setBackground(CompactUi.BG_LO);%000A%0009%0009changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));%000A%000A%0009%0009CompactUi.Label%0020changesHdr%0020=%0020CompactUi.label("%0020%0020ASSOCIATED%0020SOURCE%0020CHANGES:%0020COMMITS%0020>%0020CHANGED%0020FILES%0020(SIDE-BY-SIDE%0020SYNTAX%0020DIFF)");%000A%0009%0009changesHdr.setFont(CompactUi.font(9,%0020true));%000A%0009%0009changesHdr.color(CompactUi.TEXT_DIM);%000A%0009%0009changesHdr.setPreferredSize(new%0020Dimension(300,%002018));%000A%0009%0009changesCard.add(changesHdr,%0020BorderLayout.NORTH);%000A%000A%0009%0009changedFilesTree%0020=%0020CompactUi.treeView(this::onChangeTreeSelected);%000A%0009%0009changedFilesTree.setPreferredSize(new%0020Dimension(320,%0020220));%000A%000A%0009%0009JPanel%0020diffPair%0020=%0020new%0020JPanel(new%0020GridLayout(1,%00202,%00203,%00200));%000A%0009%0009diffPair.setBackground(CompactUi.BG_LO);%000A%0009%0009JPanel%0020leftScroll%0020=%0020wrapDiffPane(leftPane,%0020leftHeader);%000A%0009%0009JPanel%0020rightScroll%0020=%0020wrapDiffPane(rightPane,%0020rightHeader);%000A%0009%0009diffScrolls.get(0).syncScrollWith(diffScrolls.get(1));%000A%0009%0009diffPair.add(leftScroll);%000A%0009%0009diffPair.add(rightScroll);%000A%000A%0009%0009CompactUi.SplitPane%0020changesSplit%0020=%0020CompactUi.splitPane(true,%0020changedFilesTree,%0020diffPair);%000A%0009%0009changesSplit.dividerLocation(330);%000A%0009%0009changesSplit.dividerSize(6);%000A%0009%0009changesSplit.setBackground(CompactUi.BG_LO);%000A%0009%0009changesCard.add(changesSplit,%0020BorderLayout.CENTER);%000A%000A%0009%0009CompactUi.SplitPane%0020rightSplit%0020=%0020CompactUi.splitPane(false,%0020detailCard,%0020changesCard);%000A%0009%0009rightSplit.dividerLocation(195);%000A%0009%0009rightSplit.dividerSize(6);%000A%0009%0009rightSplit.setBackground(CompactUi.BG);%000A%0009%0009rightCol.add(rightSplit,%0020BorderLayout.CENTER);%000A%000A%0009%0009CompactUi.SplitPane%0020mainSplit%0020=%0020CompactUi.splitPane(true,%0020leftCol,%0020rightCol);%000A%0009%0009mainSplit.dividerLocation(305
+KEY 50 INSERT 6858 studio/FeaturesPanel.java %0020top:%0020Feature%0020DAG%0020list%0020with%0020checkbox
+KEY 70 INSERT 6894 studio/FeaturesPanel.java es%000A%0009%0009JPanel%0020leftCol%0020=%0020new%0020JPanel(new
+KEY 90 INSERT 6930 studio/FeaturesPanel.java %0020BorderLayout(0,%00203));%000A%0009%0009leftCol.setB
+KEY 110 INSERT 6966 studio/FeaturesPanel.java ackground(CompactUi.BG_LO);%000A%0009%0009leftCo
+KEY 130 INSERT 7002 studio/FeaturesPanel.java l.setBorder(BorderFactory.createLine
+KEY 150 INSERT 7038 studio/FeaturesPanel.java Border(CompactUi.EDGE_LO));%000A%0009%0009leftCo
+KEY 170 INSERT 7074 studio/FeaturesPanel.java l.setPreferredSize(new%0020Dimension(300
+KEY 190 INSERT 7110 studio/FeaturesPanel.java ,%0020500));%000A%000A%0009%0009CompactUi.Label%0020listHead
+KEY 210 INSERT 7146 studio/FeaturesPanel.java er%0020=%0020CompactUi.label("%0020%0020FEATURE%0020DAG%0020
+KEY 230 INSERT 7182 studio/FeaturesPanel.java (CHECK%0020FOR%0020SUBSET,%0020CLICK%0020TO%0020INSPECT)
+KEY 250 INSERT 7218 studio/FeaturesPanel.java ");%000A%0009%0009listHeader.setFont(CompactUi.f
+KEY 270 INSERT 7254 studio/FeaturesPanel.java ont(9,%0020true));%000A%0009%0009listHeader.color(Co
+KEY 290 INSERT 7290 studio/FeaturesPanel.java mpactUi.TEXT_DIM);%000A%0009%0009listHeader.setP
+KEY 310 INSERT 7326 studio/FeaturesPanel.java referredSize(new%0020Dimension(280,%002018))
+KEY 330 INSERT 7362 studio/FeaturesPanel.java ;%000A%0009%0009leftCol.add(listHeader,%0020BorderLa
+KEY 350 INSERT 7398 studio/FeaturesPanel.java yout.NORTH);%000A%000A%0009%0009CompactUi.ScrollView
+KEY 370 INSERT 7434 studio/FeaturesPanel.java %0020listScroll%0020=%0020CompactUi.scrollView(f
+KEY 390 INSERT 7470 studio/FeaturesPanel.java eatureList);%000A%0009%0009listScroll.horizontal
+KEY 410 INSERT 7506 studio/FeaturesPanel.java Policy(CompactUi.ScrollPolicy.NEVER)
+KEY 430 INSERT 7542 studio/FeaturesPanel.java ;%000A%0009%0009listScroll.unitIncrement(ROW_H);
+KEY 450 INSERT 7578 studio/FeaturesPanel.java %000A%0009%0009leftCol.add(listScroll,%0020BorderLay
+KEY 470 INSERT 7614 studio/FeaturesPanel.java out.CENTER);%000A%000A%0009%0009//%0020Right:%0020inline%0020for
+KEY 490 INSERT 7650 studio/FeaturesPanel.java m%0020+%0020version%0020report%0020+%0020details/diff%0020sp
+KEY 510 INSERT 7686 studio/FeaturesPanel.java lit%000A%0009%0009JPanel%0020rightCol%0020=%0020new%0020JPanel(n
+KEY 530 INSERT 7722 studio/FeaturesPanel.java ew%0020BorderLayout(4,%00204));%000A%0009%0009rightCol.s
+KEY 550 INSERT 7758 studio/FeaturesPanel.java etBackground(CompactUi.BG);%000A%000A%0009%0009//%0020Bu
+KEY 570 INSERT 7794 studio/FeaturesPanel.java ild%0020inline%0020new-feature%0020form%000A%0009%0009String
+KEY 590 INSERT 7830 studio/FeaturesPanel.java []%0020typeNames%0020=%0020Arrays.stream(Feature
+KEY 610 INSERT 7866 studio/FeaturesPanel.java Type.values()).map(FeatureType::name
+KEY 630 INSERT 7902 studio/FeaturesPanel.java ).toArray(String[]::new);%000A%0009%0009typeDrop
+KEY 650 INSERT 7938 studio/FeaturesPanel.java down%0020=%0020new%0020CompactUi.Dropdown(typeNa
+KEY 670 INSERT 7974 studio/FeaturesPanel.java mes,%0020null);%000A%0009%0009typeDropdown.setPrefer
+KEY 690 INSERT 8010 studio/FeaturesPanel.java redSize(new%0020Dimension(120,%002020));%000A%0009%0009b
+KEY 710 INSERT 8046 studio/FeaturesPanel.java uildNewFeatureForm();%000A%0009%0009newFeatureFo
+KEY 730 INSERT 8082 studio/FeaturesPanel.java rm.setVisible(false);%000A%000A%0009%0009//%0020Build%0020ve
+KEY 750 INSERT 8118 studio/FeaturesPanel.java rsion%0020generator%0020report%0020banner%000A%0009%0009vers
+KEY 770 INSERT 8154 studio/FeaturesPanel.java ionReportPanel.setBackground(Compact
+KEY 790 INSERT 8190 studio/FeaturesPanel.java Ui.LCD_BG);%000A%0009%0009versionReportPanel.set
+KEY 810 INSERT 8226 studio/FeaturesPanel.java Border(BorderFactory.createCompoundB
+KEY 830 INSERT 8262 studio/FeaturesPanel.java order(%000A%0009%0009%0009%0009BorderFactory.createLineB
+KEY 850 INSERT 8298 studio/FeaturesPanel.java order(CompactUi.ACCENT),%000A%0009%0009%0009%0009BorderF
+KEY 870 INSERT 8334 studio/FeaturesPanel.java actory.createEmptyBorder(4,%00206,%00204,%00206)
+KEY 890 INSERT 8370 studio/FeaturesPanel.java ));%000A%0009%0009versionReportTitle.setFont(Com
+KEY 910 INSERT 8406 studio/FeaturesPanel.java pactUi.font(9,%0020true));%000A%0009%0009versionRepo
+KEY 930 INSERT 8442 studio/FeaturesPanel.java rtTitle.color(CompactUi.ACCENT);%000A%0009%0009C
+KEY 950 INSERT 8478 studio/FeaturesPanel.java ompactUi.Button%0020closeReport%0020=%0020compac
+KEY 970 INSERT 8514 studio/FeaturesPanel.java tBtn("HIDE",%002046,%0020()%0020->%0020{%000A%0009%0009%0009versionR
+KEY 990 INSERT 8550 studio/FeaturesPanel.java eportPanel.setVisible(false);%000A%0009%0009%0009rev
+KEY 1010 INSERT 8586 studio/FeaturesPanel.java alidate();%000A%0009%0009});%000A%0009%0009JPanel%0020repHdr%0020=%0020n
+KEY 1030 INSERT 8622 studio/FeaturesPanel.java ew%0020JPanel(new%0020BorderLayout());%000A%0009%0009rep
+KEY 1050 INSERT 8658 studio/FeaturesPanel.java Hdr.setOpaque(false);%000A%0009%0009repHdr.add(v
+KEY 1070 INSERT 8694 studio/FeaturesPanel.java ersionReportTitle,%0020BorderLayout.WEST
+KEY 1090 INSERT 8730 studio/FeaturesPanel.java );%000A%0009%0009repHdr.add(closeReport,%0020BorderL
+KEY 1110 INSERT 8766 studio/FeaturesPanel.java ayout.EAST);%000A%0009%0009versionReportArea.edi
+KEY 1130 INSERT 8802 studio/FeaturesPanel.java table(false).wrap(true);%000A%0009%0009versionRe
+KEY 1150 INSERT 8838 studio/FeaturesPanel.java portArea.setPreferredSize(new%0020Dimens
+KEY 1170 INSERT 8874 studio/FeaturesPanel.java ion(400,%002062));%000A%0009%0009versionReportPanel.
+KEY 1190 INSERT 8910 studio/FeaturesPanel.java add(repHdr,%0020BorderLayout.NORTH);%000A%0009%0009v
+KEY 1210 INSERT 8946 studio/FeaturesPanel.java ersionReportPanel.add(versionReportA
+KEY 1230 INSERT 8982 studio/FeaturesPanel.java rea,%0020BorderLayout.CENTER);%000A%0009%0009version
+KEY 1250 INSERT 9018 studio/FeaturesPanel.java ReportPanel.setVisible(false);%000A%000A%0009%0009JP
+KEY 1270 INSERT 9054 studio/FeaturesPanel.java anel%0020topBanners%0020=%0020new%0020JPanel(new%0020Bor
+KEY 1290 INSERT 9090 studio/FeaturesPanel.java derLayout(0,%00204));%000A%0009%0009topBanners.setOp
+KEY 1310 INSERT 9126 studio/FeaturesPanel.java aque(false);%000A%0009%0009topBanners.add(newFea
+KEY 1330 INSERT 9162 studio/FeaturesPanel.java tureForm,%0020BorderLayout.NORTH);%000A%0009%0009top
+KEY 1350 INSERT 9198 studio/FeaturesPanel.java Banners.add(versionReportPanel,%0020Bord
+KEY 1370 INSERT 9234 studio/FeaturesPanel.java erLayout.SOUTH);%000A%0009%0009rightCol.add(topB
+KEY 1390 INSERT 9270 studio/FeaturesPanel.java anners,%0020BorderLayout.NORTH);%000A%000A%0009%0009//%0020F
+KEY 1410 INSERT 9306 studio/FeaturesPanel.java eature%0020detail%0020card%000A%0009%0009JPanel%0020detailCa
+KEY 1430 INSERT 9342 studio/FeaturesPanel.java rd%0020=%0020new%0020JPanel(new%0020BorderLayout(4,%0020
+KEY 1450 INSERT 9378 studio/FeaturesPanel.java 4));%000A%0009%0009detailCard.setBackground(Comp
+KEY 1470 INSERT 9414 studio/FeaturesPanel.java actUi.BG_LO);%000A%0009%0009detailCard.setBorder
+KEY 1490 INSERT 9450 studio/FeaturesPanel.java (BorderFactory.createCompoundBorder(
+KEY 1510 INSERT 9486 studio/FeaturesPanel.java %000A%0009%0009%0009%0009BorderFactory.createLineBorder(
+KEY 1530 INSERT 9522 studio/FeaturesPanel.java CompactUi.EDGE_LO),%000A%0009%0009%0009%0009BorderFactor
+KEY 1550 INSERT 9558 studio/FeaturesPanel.java y.createEmptyBorder(6,%00208,%00206,%00208)));%000A%000A
+KEY 1570 INSERT 9594 studio/FeaturesPanel.java %0009%0009JPanel%0020detailHeader%0020=%0020new%0020JPanel(n
+KEY 1590 INSERT 9630 studio/FeaturesPanel.java ew%0020BorderLayout(6,%00202));%000A%0009%0009detailHead
+KEY 1610 INSERT 9666 studio/FeaturesPanel.java er.setOpaque(false);%000A%0009%0009detailTitleLa
+KEY 1630 INSERT 9702 studio/FeaturesPanel.java bel.setFont(CompactUi.font(12,%0020true)
+KEY 1650 INSERT 9738 studio/FeaturesPanel.java );%000A%0009%0009detailTitleLabel.color(CompactU
+KEY 1670 INSERT 9774 studio/FeaturesPanel.java i.TITLE_TEXT);%000A%0009%0009detailMetaLabel.set
+KEY 1690 INSERT 9810 studio/FeaturesPanel.java Font(CompactUi.font(9,%0020false));%000A%0009%0009de
+KEY 1710 INSERT 9846 studio/FeaturesPanel.java tailMetaLabel.color(CompactUi.ACCENT
+KEY 1730 INSERT 9882 studio/FeaturesPanel.java );%000A%0009%0009detailHeader.add(detailTitleLab
+KEY 1750 INSERT 9918 studio/FeaturesPanel.java el,%0020BorderLayout.NORTH);%000A%0009%0009detailHea
+KEY 1770 INSERT 9954 studio/FeaturesPanel.java der.add(detailMetaLabel,%0020BorderLayou
+KEY 1790 INSERT 9990 studio/FeaturesPanel.java t.SOUTH);%000A%000A%0009%0009detailArea.editable(fal
+KEY 1810 INSERT 10026 studio/FeaturesPanel.java se).wrap(true);%000A%0009%0009detailArea.setPref
+KEY 1830 INSERT 10062 studio/FeaturesPanel.java erredSize(new%0020Dimension(500,%0020118));%000A
+KEY 1850 INSERT 10098 studio/FeaturesPanel.java %0009%0009JPanel%0020commentBar%0020=%0020new%0020JPanel(new
+KEY 1870 INSERT 10134 studio/FeaturesPanel.java %0020BorderLayout(4,%00200));%000A%0009%0009commentBar.s
+KEY 1890 INSERT 10170 studio/FeaturesPanel.java etOpaque(false);%000A%0009%0009CompactUi.Label%0020c
+KEY 1910 INSERT 10206 studio/FeaturesPanel.java mLbl%0020=%0020CompactUi.label("COMMENT:");%000A
+KEY 1930 INSERT 10242 studio/FeaturesPanel.java %0009%0009cmLbl.setFont(CompactUi.font(9,%0020tr
+KEY 1950 INSERT 10278 studio/FeaturesPanel.java ue));%000A%0009%0009cmLbl.color(CompactUi.TEXT_D
+KEY 1970 INSERT 10314 studio/FeaturesPanel.java IM);%000A%0009%0009commentField.setPreferredSize
+KEY 1990 INSERT 10350 studio/FeaturesPanel.java (new%0020Dimension(320,%002020));%000A%0009%0009CompactU
+KEY 2010 INSERT 10386 studio/FeaturesPanel.java i.Button%0020postBtn%0020=%0020compactBtn("POST%0020
+KEY 2030 INSERT 10422 studio/FeaturesPanel.java COMMENT",%0020104,%0020this::submitCommentFr
+KEY 2050 INSERT 10458 studio/FeaturesPanel.java omField);%000A%0009%0009commentBar.add(cmLbl,%0020Bo
+KEY 2070 INSERT 10494 studio/FeaturesPanel.java rderLayout.WEST);%000A%0009%0009commentBar.add(c
+KEY 2090 INSERT 10530 studio/FeaturesPanel.java ommentField,%0020BorderLayout.CENTER);%000A%0009
+KEY 2110 INSERT 10566 studio/FeaturesPanel.java %0009commentBar.add(postBtn,%0020BorderLayou
+KEY 2130 INSERT 10602 studio/FeaturesPanel.java t.EAST);%000A%000A%0009%0009detailCard.add(detailHea
+KEY 2150 INSERT 10638 studio/FeaturesPanel.java der,%0020BorderLayout.NORTH);%000A%0009%0009detailCa
+KEY 2170 INSERT 10674 studio/FeaturesPanel.java rd.add(detailArea,%0020BorderLayout.CENT
+KEY 2190 INSERT 10710 studio/FeaturesPanel.java ER);%000A%0009%0009detailCard.add(commentBar,%0020Bo
+KEY 2210 INSERT 10746 studio/FeaturesPanel.java rderLayout.SOUTH);%000A%000A%0009%0009//%0020Associated%0020
+KEY 2230 INSERT 10782 studio/FeaturesPanel.java source%0020changes%0020panel%0020(changed%0020files%0020
+KEY 2250 INSERT 10818 studio/FeaturesPanel.java tree%0020+%0020side-by-side%0020diff)%000A%0009%0009JPanel%0020c
+KEY 2270 INSERT 10854 studio/FeaturesPanel.java hangesCard%0020=%0020new%0020JPanel(new%0020BorderLa
+KEY 2290 INSERT 10890 studio/FeaturesPanel.java yout(4,%00202));%000A%0009%0009changesCard.setBackgr
+KEY 2310 INSERT 10926 studio/FeaturesPanel.java ound(CompactUi.BG_LO);%000A%0009%0009changesCard
+KEY 2330 INSERT 10962 studio/FeaturesPanel.java .setBorder(BorderFactory.createLineB
+KEY 2350 INSERT 10998 studio/FeaturesPanel.java order(CompactUi.EDGE_LO));%000A%000A%0009%0009Compac
+KEY 2370 INSERT 11034 studio/FeaturesPanel.java tUi.Label%0020changesHdr%0020=%0020CompactUi.lab
+KEY 2390 INSERT 11070 studio/FeaturesPanel.java el("%0020%0020ASSOCIATED%0020SOURCE%0020CHANGES:%0020SID
+KEY 2410 INSERT 11106 studio/FeaturesPanel.java E-BY-SIDE%0020SYNTAX%0020DIFF");%000A%0009%0009changesHd
+KEY 2430 INSERT 11142 studio/FeaturesPanel.java r.setFont(CompactUi.font(9,%0020true));%000A
+KEY 2450 INSERT 11178 studio/FeaturesPanel.java %0009%0009changesHdr.color(CompactUi.TEXT_DI
+KEY 2470 INSERT 11214 studio/FeaturesPanel.java M);%000A%0009%0009changesHdr.setPreferredSize(ne
+KEY 2490 INSERT 11250 studio/FeaturesPanel.java w%0020Dimension(300,%002018));%000A%0009%0009changesCard
+KEY 2510 INSERT 11286 studio/FeaturesPanel.java .add(changesHdr,%0020BorderLayout.NORTH)
+KEY 2530 INSERT 11322 studio/FeaturesPanel.java ;%000A%000A%0009%0009//%0020Associated%0020commits%0020&%0020changed
+KEY 2550 INSERT 11358 studio/FeaturesPanel.java %0020files:%0020small%0020titled%0020card%0020under%0020the%0020
+KEY 2570 INSERT 11394 studio/FeaturesPanel.java feature%0020list%000A%0009%0009JPanel%0020changesTreeCar
+KEY 2590 INSERT 11430 studio/FeaturesPanel.java d%0020=%0020new%0020JPanel(new%0020BorderLayout(0,%00203
+KEY 2610 INSERT 11466 studio/FeaturesPanel.java ));%000A%0009%0009changesTreeCard.setBackground(
+KEY 2630 INSERT 11502 studio/FeaturesPanel.java CompactUi.BG_LO);%000A%0009%0009changesTreeCard.
+KEY 2650 INSERT 11538 studio/FeaturesPanel.java setBorder(BorderFactory.createLineBo
+KEY 2670 INSERT 11574 studio/FeaturesPanel.java rder(CompactUi.EDGE_LO));%000A%000A%0009%0009Compact
+KEY 2690 INSERT 11610 studio/FeaturesPanel.java Ui.Label%0020changesTreeHdr%0020=%0020CompactUi.
+KEY 2710 INSERT 11646 studio/FeaturesPanel.java label("%0020%0020ASSOCIATED%0020COMMITS%0020&%0020CHANGE
+KEY 2730 INSERT 11682 studio/FeaturesPanel.java D%0020FILES");%000A%0009%0009changesTreeHdr.setFont(
+KEY 2750 INSERT 11718 studio/FeaturesPanel.java CompactUi.font(9,%0020true));%000A%0009%0009changesT
+KEY 2770 INSERT 11754 studio/FeaturesPanel.java reeHdr.color(CompactUi.TEXT_DIM);%000A%0009%0009
+KEY 2790 INSERT 11790 studio/FeaturesPanel.java changesTreeHdr.setPreferredSize(new%0020
+KEY 2810 INSERT 11826 studio/FeaturesPanel.java Dimension(280,%002018));%000A%0009%0009changesTreeCa
+KEY 2830 INSERT 11862 studio/FeaturesPanel.java rd.add(changesTreeHdr,%0020BorderLayout.
+KEY 2850 INSERT 11898 studio/FeaturesPanel.java NORTH);%000A%000A%0009%0009changedFilesTree%0020=%0020Compac
+KEY 2870 INSERT 11934 studio/FeaturesPanel.java tUi.treeView(this::onChangeTreeSelec
+KEY 2890 INSERT 11970 studio/FeaturesPanel.java ted);%000A%0009%0009changedFilesTree.setPreferre
+KEY 2910 INSERT 12006 studio/FeaturesPanel.java dSize(new%0020Dimension(280,%0020200));%000A%0009%0009ch
+KEY 2930 INSERT 12042 studio/FeaturesPanel.java angesTreeCard.add(changedFilesTree,%0020
+KEY 2950 INSERT 12078 studio/FeaturesPanel.java BorderLayout.CENTER);%000A%000A%0009%0009JPanel%0020diff
+KEY 2970 INSERT 12114 studio/FeaturesPanel.java Pair%0020=%0020new%0020JPanel(new%0020GridLayout(1,%0020
+KEY 2990 INSERT 12150 studio/FeaturesPanel.java 2,%00203,%00200));%000A%0009%0009diffPair.setBackground(
+KEY 3010 INSERT 12186 studio/FeaturesPanel.java CompactUi.BG_LO);%000A%0009%0009JPanel%0020leftScrol
+KEY 3030 INSERT 12222 studio/FeaturesPanel.java l%0020=%0020wrapDiffPane(leftPane,%0020leftHeade
+KEY 3050 INSERT 12258 studio/FeaturesPanel.java r);%000A%0009%0009JPanel%0020rightScroll%0020=%0020wrapDiffP
+KEY 3070 INSERT 12294 studio/FeaturesPanel.java ane(rightPane,%0020rightHeader);%000A%0009%0009diffS
+KEY 3090 INSERT 12330 studio/FeaturesPanel.java crolls.get(0).syncScrollWith(diffScr
+KEY 3110 INSERT 12366 studio/FeaturesPanel.java olls.get(1));%000A%0009%0009diffPair.add(leftScr
+KEY 3130 INSERT 12402 studio/FeaturesPanel.java oll);%000A%0009%0009diffPair.add(rightScroll);%000A%000A
+KEY 3150 INSERT 12438 studio/FeaturesPanel.java %0009%0009//%0020The%0020side-by-side%0020diff%0020takes%0020the
+KEY 3170 INSERT 12474 studio/FeaturesPanel.java %0020full%0020width%0020of%0020the%0020changes%0020card%000A%0009%0009ch
+KEY 3190 INSERT 12510 studio/FeaturesPanel.java angesCard.add(diffPair,%0020BorderLayout
+KEY 3210 INSERT 12546 studio/FeaturesPanel.java .CENTER);%000A%000A%0009%0009CompactUi.SplitPane%0020rig
+KEY 3230 INSERT 12582 studio/FeaturesPanel.java htSplit%0020=%0020CompactUi.splitPane(false,
+KEY 3250 INSERT 12618 studio/FeaturesPanel.java %0020detailCard,%0020changesCard);%000A%0009%0009rightSp
+KEY 3270 INSERT 12654 studio/FeaturesPanel.java lit.dividerLocation(195);%000A%0009%0009rightSpl
+KEY 3290 INSERT 12690 studio/FeaturesPanel.java it.dividerSize(6);%000A%0009%0009rightSplit.setB
+KEY 3310 INSERT 12726 studio/FeaturesPanel.java ackground(CompactUi.BG);%000A%0009%0009rightCol.
+KEY 3330 INSERT 12762 studio/FeaturesPanel.java add(rightSplit,%0020BorderLayout.CENTER)
+KEY 3350 INSERT 12798 studio/FeaturesPanel.java ;%000A%000A%0009%0009//%0020Left%0020column:%0020feature%0020list%0020on
+KEY 3370 INSERT 12834 studio/FeaturesPanel.java %0020top,%0020associated%0020commits%0020&%0020changed%0020f
+KEY 3390 INSERT 12870 studio/FeaturesPanel.java iles%0020underneath%000A%0009%0009CompactUi.SplitPan
+KEY 3410 INSERT 12906 studio/FeaturesPanel.java e%0020leftSplit%0020=%0020CompactUi.splitPane(fa
+KEY 3430 INSERT 12942 studio/FeaturesPanel.java lse,%0020leftCol,%0020changesTreeCard);%000A%0009%0009le
+KEY 3450 INSERT 12978 studio/FeaturesPanel.java ftSplit.dividerRatio(0.55);%000A%0009%0009leftSp
+KEY 3470 INSERT 13014 studio/FeaturesPanel.java lit.dividerSize(6);%000A%0009%0009leftSplit.minS
+KEY 3490 INSERT 13050 studio/FeaturesPanel.java izes(120,%002080);%000A%0009%0009leftSplit.setBackgr
+KEY 3510 INSERT 13086 studio/FeaturesPanel.java ound(CompactUi.BG);%000A%000A%0009%0009CompactUi.Spl
+KEY 3530 INSERT 13122 studio/FeaturesPanel.java itPane%0020mainSplit%0020=%0020CompactUi.splitPa
+KEY 3550 INSERT 13158 studio/FeaturesPanel.java ne(true,%0020leftSplit,%0020rightCol);%000A%0009%0009mai
+KEY 3570 INSERT 13194 studio/FeaturesPanel.java nSplit.dividerRatio(0.28
+COMMIT_END

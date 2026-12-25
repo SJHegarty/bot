@@ -247,13 +247,13 @@ final class DeltaVcsDagTests {
 		// Synchronized scrolling: moving one pane's vertical scrollbar moves the other.
 		panel.setSize(1200, 420);
 		CompactUi.layoutTree(panel);
-		javax.swing.JScrollBar lv = panel.leftDiffScroll().getVerticalScrollBar();
-		javax.swing.JScrollBar rv = panel.rightDiffScroll().getVerticalScrollBar();
-		if (lv.getMaximum() - lv.getVisibleAmount() > 2) {
-			lv.setValue(2 * studio.DagPanel.DiffPane.ROW_H);
-			TestSupport.check(rv.getValue() == lv.getValue(), "Vertical scroll is synchronized left -> right: " + lv.getValue() + " vs " + rv.getValue());
-			rv.setValue(studio.DagPanel.DiffPane.ROW_H);
-			TestSupport.check(lv.getValue() == rv.getValue(), "Vertical scroll is synchronized right -> left");
+		compactui.CompactUi.ScrollView lv = panel.leftDiffScroll();
+		compactui.CompactUi.ScrollView rv = panel.rightDiffScroll();
+		if (lv.maxScrollY() > 2) {
+			lv.setScrollY(2 * studio.DagPanel.DiffPane.ROW_H);
+			TestSupport.check(rv.scrollY() == lv.scrollY(), "Vertical scroll is synchronized left -> right: " + lv.scrollY() + " vs " + rv.scrollY());
+			rv.setScrollY(studio.DagPanel.DiffPane.ROW_H);
+			TestSupport.check(lv.scrollY() == rv.scrollY(), "Vertical scroll is synchronized right -> left");
 		}
 		System.out.println("[PASS] Side-by-side merge diff: aligned rows, line numbers, EQUAL/MODIFIED/ADDED/REMOVED kinds, USE_BASE/USE_TARGET/USE_BOTH resolve, both DagPanel panes, file selection and hunk navigation ("
 				+ multi.value() + ", " + richestHunks + " hunks in " + richest + ")");

@@ -44,8 +44,8 @@ public final class LieroOneThirdApp implements StudioApp {
 	public void init(StudioContext ctx) {
 		this.ctx = ctx;
 		try {
-			this.assetsDir = ctx.assetPath("LIERO.EXE").getParent();
-			this.exe = LieroExeData.load(ctx.assetPath("LIERO.EXE"));
+			this.assetsDir = ctx.assetPath("LIERO.CHR").getParent();
+			this.exe = LieroExeData.embedded();
 			this.sprites = LieroSprites.load(ctx.assetPath("LIERO.CHR"), ctx.seed());
 			this.soundBank = LieroSoundBank.load(ctx.assetPath("LIERO.SND"));
 			this.vga = new LieroVga(exe);
@@ -69,7 +69,7 @@ public final class LieroOneThirdApp implements StudioApp {
 			this.state = State.MAIN_MENU;
 			this.audio.start();
 
-			ctx.log("Liero 1⅓ (1:1) ready: LIERO.EXE (" + exe.exeSize + " B), "
+			ctx.log("Liero 1⅓ (1:1) ready: embedded Liero 1.33 parameters (" + exe.exeSize + " B exe), "
 					+ exe.weapons.length + " weapons, " + soundBank.count() + " SFX");
 		} catch (IOException ex) {
 			this.loadError = ex.getMessage();
@@ -218,7 +218,7 @@ public final class LieroOneThirdApp implements StudioApp {
 	@Override
 	public String selfCheck() {
 		if (loadError != null) return "ASSET_ERROR: " + loadError;
-		if (exe == null || exe.weapons.length != 40) return "DATA_ERROR: LIERO.EXE weapon table not loaded";
+		if (exe == null || exe.weapons.length != 40) return "DATA_ERROR: embedded Liero 1.33 weapon table not loaded";
 		if (sprites == null || soundBank == null || soundBank.count() < 30) return "ASSET_ERROR: LIERO.CHR/SND incomplete";
 		return null;
 	}
