@@ -120,3 +120,12 @@ DEP feat-studio-features-centered-changes-header
 CREATED_AT 1798194510304
 COMMENT 1798194510304 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n43/c-n43.
 PLANNED_END
+PLANNED_BEGIN feat-compactui-layout-transition-hook
+TITLE CompactUi%0020extensibility%0020hook%0020for%0020app-driven%0020animated%0020layout%0020/%0020panel%0020transitions
+TYPE FEATURE
+DESC CompactUi%0020layout%0020transition%0020hook%0020(n44%0020FEATURE%0020on%0020n43):%0020CompactUi%0020gains%0020an%0020app-driven%0020extensibility%0020hook%0020for%0020animated%0020layout%0020/%0020panel%0020transitions;%0020CompactUi.LayoutTransitionHook%0020(onTransitionFrame(container,%0020frame,%0020nowNanos)%0020returns%0020true%0020while%0020another%0020frame%0020is%0020needed)%0020is%0020installed%0020per%0020panel/container%0020with%0020setLayoutTransitionHook%0020and%0020run%0020once%0020per%0020frame%0020by%0020runLayoutTransition,%0020which%0020tracks%0020the%0020frame%0020counter%0020(layoutTransitionFrame)%0020and%0020revalidates%0020+%0020repaints%0020the%0020container%0020(requestRelayout)%0020while%0020the%0020hook%0020asks%0020for%0020another%0020frame;%0020CompactUi%0020itself%0020prescribes%0020no%0020animation,%0020so%0020apps%0020interpolate%0020child%0020bounds,%0020slide%0020split%0020seams%0020or%0020drive%0020custom%0020close/expand%0020wipes;%0020helpers%0020transitionProgress%0020(smoothstep%00200..1)%0020and%0020interpolateBounds%0020(pixel-rounded%0020rectangle%0020interpolation);%0020new%0020CompactUi.Panel%0020content%0020panel%0020(CompactUi.panel(painter))%0020for%0020app-painted%0020content%0020inside%0020SplitPanes,%0020with%0020transitionHook(hook);%0020LieroPointsRankingTests%0020registered%0020in%0020TestRunner
+REASON Recorded%0020as%0020n44%0020(feature/compactui-layout-transition-hook)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-studio-code-tree-deltavcs-files
+CREATED_AT 1798195490545
+COMMENT 1798195490545 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n44/c-n44%0020(Feature%0020on%0020n43).
+PLANNED_END

@@ -1,0 +1,302 @@
+FORMAT 1
+FEATURE n44
+NAME feature/compactui-layout-transition-hook
+TYPE FEATURE
+DESC CompactUi%0020layout%0020transition%0020hook%0020(n44%0020FEATURE%0020on%0020n43):%0020CompactUi%0020gains%0020an%0020app-driven%0020extensibility%0020hook%0020for%0020animated%0020layout%0020/%0020panel%0020transitions;%0020CompactUi.LayoutTransitionHook%0020(onTransitionFrame(container,%0020frame,%0020nowNanos)%0020returns%0020true%0020while%0020another%0020frame%0020is%0020needed)%0020is%0020installed%0020per%0020panel/container%0020with%0020setLayoutTransitionHook%0020and%0020run%0020once%0020per%0020frame%0020by%0020runLayoutTransition,%0020which%0020tracks%0020the%0020frame%0020counter%0020(layoutTransitionFrame)%0020and%0020revalidates%0020+%0020repaints%0020the%0020container%0020(requestRelayout)%0020while%0020the%0020hook%0020asks%0020for%0020another%0020frame;%0020CompactUi%0020itself%0020prescribes%0020no%0020animation,%0020so%0020apps%0020interpolate%0020child%0020bounds,%0020slide%0020split%0020seams%0020or%0020drive%0020custom%0020close/expand%0020wipes;%0020helpers%0020transitionProgress%0020(smoothstep%00200..1)%0020and%0020interpolateBounds%0020(pixel-rounded%0020rectangle%0020interpolation);%0020new%0020CompactUi.Panel%0020content%0020panel%0020(CompactUi.panel(painter))%0020for%0020app-painted%0020content%0020inside%0020SplitPanes,%0020with%0020transitionHook(hook);%0020LieroPointsRankingTests%0020registered%0020in%0020TestRunner
+BASE n43
+COMMIT_BEGIN c-n44 1798195490545 grok-bot[prime] CompactUi%0020layout%0020transition%0020hook%0020(n44%0020FEATURE%0020on%0020n43):%0020CompactUi%0020gains%0020an%0020app-driven%0020extensibility%0020hook%0020for%0020animated%0020layout%0020/%0020panel%0020transitions;%0020CompactUi.LayoutTransitionHook%0020(onTransitionFrame(container,%0020frame,%0020nowNanos)%0020returns%0020true%0020while%0020another%0020frame%0020is%0020needed)%0020is%0020installed%0020per%0020panel/container%0020with%0020setLayoutTransitionHook%0020and%0020run%0020once%0020per%0020frame%0020by%0020runLayoutTransition,%0020which%0020tracks%0020the%0020frame%0020counter%0020(layoutTransitionFrame)%0020and%0020revalidates%0020+%0020repaints%0020the%0020container%0020(requestRelayout)%0020while%0020the%0020hook%0020asks%0020for%0020another%0020frame;%0020CompactUi%0020itself%0020prescribes%0020no%0020animation,%0020so%0020apps%0020interpolate%0020child%0020bounds,%0020slide%0020split%0020seams%0020or%0020drive%0020custom%0020close/expand%0020wipes;%0020helpers%0020transitionProgress%0020(smoothstep%00200..1)%0020and%0020interpolateBounds%0020(pixel-rounded%0020rectangle%0020interpolation);%0020new%0020CompactUi.Panel%0020content%0020panel%0020(CompactUi.panel(painter))%0020for%0020app-painted%0020content%0020inside%0020SplitPanes,%0020with%0020transitionHook(hook);%0020LieroPointsRankingTests%0020registered%0020in%0020TestRunner
+FEATURE_ID feat-compactui-layout-transition-hook
+PATCH_BEGIN compactui/CompactUi.java
+HUNK_BEGIN 2471 0 2471 126
+CB ~
+CB %0009public%0020static%0020SplitPane%0020splitPane(boolean%0020horizontal,%0020Component%0020first,%0020Component%0020second)%0020{%0020return%0020new%0020SplitPane(horizontal,%0020first,%0020second);%0020}
+AD ~
+AD %0009//%0020----%0020App-driven%0020layout%0020transitions%0020(extensibility%0020hook)%0020---------------------------------------------------------
+AD ~
+AD %0009/**
+AD %0009%0020*%0020App-driven%0020layout%0020/%0020panel%0020transition%0020hook.%0020CompactUi%0020does%0020not%0020prescribe%0020any%0020animation:%0020an%0020application%0020installs
+AD %0009%0020*%0020a%0020hook%0020on%0020a%0020panel%0020or%0020container%0020to%0020interpolate%0020child%0020bounds,%0020slide%0020split%0020seams,%0020or%0020drive%0020a%0020custom%0020close%0020/%0020expand
+AD %0009%0020*%0020wipe%0020(for%0020example%0020Liero's%0020sliding-seam%0020viewport%0020close).%0020{@link%0020#runLayoutTransition}%0020invokes%0020the%0020hook%0020once%0020per
+AD %0009%0020*%0020frame;%0020returning%0020{@code%0020true}%0020asks%0020CompactUi%0020for%0020another%0020frame,%0020and%0020CompactUi%0020revalidates%0020and%0020repaints%0020the
+AD %0009%0020*%0020container%0020so%0020the%0020next%0020frame%0020continues%0020the%0020transition.
+AD %0009%0020*/
+AD %0009@FunctionalInterface
+AD %0009public%0020interface%0020LayoutTransitionHook%0020{
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Advances%0020or%0020applies%0020one%0020frame%0020of%0020the%0020app's%0020transition.
+AD %0009%0009%0020*%0020@param%0020container%0020the%0020panel%0020/%0020container%0020the%0020hook%0020is%0020installed%0020on
+AD %0009%0009%0020*%0020@param%0020frame%0020the%0020monotonically%0020increasing%0020frame%0020counter%0020of%0020this%0020container's%0020transitions%0020(starts%0020at%00201)
+AD %0009%0009%0020*%0020@param%0020nowNanos%0020{@link%0020System#nanoTime()}%0020at%0020the%0020start%0020of%0020the%0020frame
+AD %0009%0009%0020*%0020@return%0020{@code%0020true}%0020while%0020the%0020transition%0020needs%0020another%0020frame
+AD %0009%0009%0020*/
+AD %0009%0009boolean%0020onTransitionFrame(JComponent%0020container,%0020long%0020frame,%0020long%0020nowNanos);
+AD %0009}
+AD ~
+AD %0009static%0020final%0020String%0020TRANSITION_HOOK_KEY%0020=%0020"compactui.layoutTransitionHook";
+AD %0009static%0020final%0020String%0020TRANSITION_FRAME_KEY%0020=%0020"compactui.layoutTransitionFrame";
+AD %0009static%0020final%0020String%0020TRANSITION_ACTIVE_KEY%0020=%0020"compactui.layoutTransitionActive";
+AD ~
+AD %0009/**%0020Installs%0020(or,%0020with%0020{@code%0020null},%0020removes)%0020the%0020app-driven%0020layout%0020transition%0020hook%0020of%0020a%0020panel%0020/%0020container.%0020*/
+AD %0009public%0020static%0020void%0020setLayoutTransitionHook(JComponent%0020container,%0020LayoutTransitionHook%0020hook)%0020{
+AD %0009%0009if%0020(container%0020==%0020null)%0020return;
+AD %0009%0009container.putClientProperty(TRANSITION_HOOK_KEY,%0020hook);
+AD %0009%0009container.putClientProperty(TRANSITION_FRAME_KEY,%0020null);
+AD %0009%0009container.putClientProperty(TRANSITION_ACTIVE_KEY,%0020hook%0020!=%0020null%0020?%0020Boolean.TRUE%0020:%0020null);
+AD %0009}
+AD ~
+AD %0009public%0020static%0020LayoutTransitionHook%0020layoutTransitionHook(JComponent%0020container)%0020{
+AD %0009%0009if%0020(container%0020==%0020null)%0020return%0020null;
+AD %0009%0009Object%0020h%0020=%0020container.getClientProperty(TRANSITION_HOOK_KEY);
+AD %0009%0009return%0020h%0020instanceof%0020LayoutTransitionHook%0020hook%0020?%0020hook%0020:%0020null;
+AD %0009}
+AD ~
+AD %0009/**%0020Frame%0020counter%0020of%0020the%0020container's%0020last%0020transition%0020frame%0020(0%0020before%0020the%0020first).%0020*/
+AD %0009public%0020static%0020long%0020layoutTransitionFrame(JComponent%0020container)%0020{
+AD %0009%0009Object%0020f%0020=%0020container%0020==%0020null%0020?%0020null%0020:%0020container.getClientProperty(TRANSITION_FRAME_KEY);
+AD %0009%0009return%0020f%0020instanceof%0020Long%0020l%0020?%0020l%0020:%00200L;
+AD %0009}
+AD ~
+AD %0009/**%0020True%0020while%0020the%0020container's%0020hook%0020asked%0020for%0020another%0020frame%0020on%0020its%0020last%0020run%0020(or%0020has%0020not%0020run%0020yet).%0020*/
+AD %0009public%0020static%0020boolean%0020layoutTransitionActive(JComponent%0020container)%0020{
+AD %0009%0009return%0020container%0020!=%0020null%0020&&%0020Boolean.TRUE.equals(container.getClientProperty(TRANSITION_ACTIVE_KEY));
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Runs%0020one%0020frame%0020of%0020the%0020container's%0020layout%0020transition%0020hook,%0020if%0020installed.%0020When%0020the%0020hook%0020returns%0020{@code%0020true}
+AD %0009%0020*%0020the%0020container%0020is%0020revalidated%0020and%0020repainted%0020so%0020hosts%0020that%0020paint%0020on%0020demand%0020schedule%0020the%0020next%0020frame.
+AD %0009%0020*%0020Returns%0020{@code%0020true}%0020while%0020another%0020frame%0020is%0020needed.
+AD %0009%0020*/
+AD %0009public%0020static%0020boolean%0020runLayoutTransition(JComponent%0020container)%0020{
+AD %0009%0009LayoutTransitionHook%0020hook%0020=%0020layoutTransitionHook(container);
+AD %0009%0009if%0020(hook%0020==%0020null)%0020return%0020false;
+AD %0009%0009long%0020frame%0020=%0020layoutTransitionFrame(container)%0020+%00201;
+AD %0009%0009container.putClientProperty(TRANSITION_FRAME_KEY,%0020frame);
+AD %0009%0009boolean%0020again%0020=%0020hook.onTransitionFrame(container,%0020frame,%0020System.nanoTime());
+AD %0009%0009container.putClientProperty(TRANSITION_ACTIVE_KEY,%0020again);
+AD %0009%0009if%0020(again)%0020requestRelayout(container);
+AD %0009%0009return%0020again;
+AD %0009}
+AD ~
+AD %0009/**%0020Asks%0020for%0020a%0020relayout%0020and%0020repaint%0020of%0020a%0020panel%0020/%0020container%0020(and%0020its%0020children)%0020on%0020the%0020next%0020frame.%0020*/
+AD %0009public%0020static%0020void%0020requestRelayout(JComponent%0020container)%0020{
+AD %0009%0009if%0020(container%0020==%0020null)%0020return;
+AD %0009%0009container.revalidate();
+AD %0009%0009container.repaint();
+AD %0009}
+AD ~
+AD %0009/**%0020Eased%0020progress%00200..1%0020of%0020frame%0020{@code%0020frame}%0020out%0020of%0020{@code%0020frames}%0020(smoothstep),%0020clamped.%0020*/
+AD %0009public%0020static%0020double%0020transitionProgress(long%0020frame,%0020long%0020frames)%0020{
+AD %0009%0009if%0020(frames%0020<=%00200)%0020return%00201.0;
+AD %0009%0009double%0020t%0020=%0020Math.max(0.0,%0020Math.min(1.0,%0020(double)%0020frame%0020/%0020(double)%0020frames));
+AD %0009%0009return%0020t%0020*%0020t%0020*%0020(3.0%0020-%00202.0%0020*%0020t);
+AD %0009}
+AD ~
+AD %0009/**%0020Interpolates%0020a%0020rectangle%0020from%0020{@code%0020from}%0020to%0020{@code%0020to}%0020at%0020{@code%0020t}%0020(clamped%0020to%00200..1),%0020rounded%0020to%0020pixels.%0020*/
+AD %0009public%0020static%0020Rectangle%0020interpolateBounds(Rectangle%0020from,%0020Rectangle%0020to,%0020double%0020t)%0020{
+AD %0009%0009double%0020k%0020=%0020Math.max(0.0,%0020Math.min(1.0,%0020t));
+AD %0009%0009int%0020x0%0020=%0020(int)%0020Math.round(from.x%0020+%0020(to.x%0020-%0020from.x)%0020*%0020k);
+AD %0009%0009int%0020y0%0020=%0020(int)%0020Math.round(from.y%0020+%0020(to.y%0020-%0020from.y)%0020*%0020k);
+AD %0009%0009int%0020x1%0020=%0020(int)%0020Math.round(from.x%0020+%0020from.width%0020+%0020(to.x%0020+%0020to.width%0020-%0020from.x%0020-%0020from.width)%0020*%0020k);
+AD %0009%0009int%0020y1%0020=%0020(int)%0020Math.round(from.y%0020+%0020from.height%0020+%0020(to.y%0020+%0020to.height%0020-%0020from.y%0020-%0020from.height)%0020*%0020k);
+AD %0009%0009return%0020new%0020Rectangle(x0,%0020y0,%0020Math.max(0,%0020x1%0020-%0020x0),%0020Math.max(0,%0020y1%0020-%0020y0));
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Plain%0020CompactUi%0020content%0020panel%0020for%0020app-painted%0020content%0020inside%0020{@link%0020SplitPane}s%0020and%0020other%0020containers:%0020fills%0020the
+AD %0009%0020*%0020CompactUi%0020panel%0020background%0020and%0020paints%0020an%0020optional%0020{@link%0020Painter}.%0020Apps%0020drive%0020its%0020transitions%0020by%0020calling%0020{@link%0020#runLayoutTransition}%0020once%0020per%0020frame.
+AD %0009%0020*/
+AD %0009@SuppressWarnings("serial")
+AD %0009public%0020static%0020class%0020Panel%0020extends%0020JPanel%0020{
+AD %0009%0009Painter%0020painter;
+AD ~
+AD %0009%0009public%0020Panel()%0020{%0020this(null);%0020}
+AD ~
+AD %0009%0009public%0020Panel(Painter%0020painter)%0020{
+AD %0009%0009%0009this.painter%0020=%0020painter;
+AD %0009%0009%0009setLayout(null);
+AD %0009%0009%0009setOpaque(true);
+AD %0009%0009%0009setBackground(BG);
+AD %0009%0009}
+AD ~
+AD %0009%0009public%0020Panel%0020painter(Painter%0020p)%0020{%0020this.painter%0020=%0020p;%0020repaint();%0020return%0020this;%0020}
+AD %0009%0009public%0020Panel%0020transitionHook(LayoutTransitionHook%0020hook)%0020{%0020setLayoutTransitionHook(this,%0020hook);%0020return%0020this;%0020}
+AD ~
+AD %0009%0009@Override%0020protected%0020void%0020paintComponent(Graphics%0020g0)%0020{
+AD %0009%0009%0009super.paintComponent(g0);
+AD %0009%0009%0009if%0020(painter%0020==%0020null)%0020return;
+AD %0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D)%0020g0.create();
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009painter.paint(g,%0020getWidth(),%0020getHeight());
+AD %0009%0009%0009}%0020finally%0020{
+AD %0009%0009%0009%0009g.dispose();
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+AD %0009}
+AD ~
+AD %0009public%0020static%0020Panel%0020panel(Painter%0020painter)%0020{%0020return%0020new%0020Panel(painter);%0020}
+AD ~
+CA }
+CA ~
+HUNK_END
+PATCH_END
+KEY 20 INSERT 106907 compactui/CompactUi.java %000A%0009//%0020----%0020App-driven%0020layout%0020transiti
+KEY 40 INSERT 106943 compactui/CompactUi.java ons%0020(extensibility%0020hook)%0020-----------
+KEY 60 INSERT 106979 compactui/CompactUi.java ------------------------------------
+KEY 80 INSERT 107015 compactui/CompactUi.java ----------%000A%000A%0009/**%000A%0009%0020*%0020App-driven%0020layo
+KEY 100 INSERT 107051 compactui/CompactUi.java ut%0020/%0020panel%0020transition%0020hook.%0020CompactU
+KEY 120 INSERT 107087 compactui/CompactUi.java i%0020does%0020not%0020prescribe%0020any%0020animation:%0020
+KEY 140 INSERT 107123 compactui/CompactUi.java an%0020application%0020installs%000A%0009%0020*%0020a%0020hook%0020o
+KEY 160 INSERT 107159 compactui/CompactUi.java n%0020a%0020panel%0020or%0020container%0020to%0020interpolat
+KEY 180 INSERT 107195 compactui/CompactUi.java e%0020child%0020bounds,%0020slide%0020split%0020seams,%0020o
+KEY 200 INSERT 107231 compactui/CompactUi.java r%0020drive%0020a%0020custom%0020close%0020/%0020expand%000A%0009%0020*%0020
+KEY 220 INSERT 107267 compactui/CompactUi.java wipe%0020(for%0020example%0020Liero's%0020sliding-se
+KEY 240 INSERT 107303 compactui/CompactUi.java am%0020viewport%0020close).%0020{@link%0020#runLayou
+KEY 260 INSERT 107339 compactui/CompactUi.java tTransition}%0020invokes%0020the%0020hook%0020once%0020p
+KEY 280 INSERT 107375 compactui/CompactUi.java er%000A%0009%0020*%0020frame;%0020returning%0020{@code%0020true}
+KEY 300 INSERT 107411 compactui/CompactUi.java %0020asks%0020CompactUi%0020for%0020another%0020frame,%0020a
+KEY 320 INSERT 107447 compactui/CompactUi.java nd%0020CompactUi%0020revalidates%0020and%0020repaint
+KEY 340 INSERT 107483 compactui/CompactUi.java s%0020the%000A%0009%0020*%0020container%0020so%0020the%0020next%0020fram
+KEY 360 INSERT 107519 compactui/CompactUi.java e%0020continues%0020the%0020transition.%000A%0009%0020*/%000A%0009@F
+KEY 380 INSERT 107555 compactui/CompactUi.java unctionalInterface%000A%0009public%0020interface
+KEY 400 INSERT 107591 compactui/CompactUi.java %0020LayoutTransitionHook%0020{%000A%0009%0009/**%000A%0009%0009%0020*%0020A
+KEY 420 INSERT 107627 compactui/CompactUi.java dvances%0020or%0020applies%0020one%0020frame%0020of%0020the%0020
+KEY 440 INSERT 107663 compactui/CompactUi.java app's%0020transition.%000A%0009%0009%0020*%0020@param%0020contai
+KEY 460 INSERT 107699 compactui/CompactUi.java ner%0020the%0020panel%0020/%0020container%0020the%0020hook%0020i
+KEY 480 INSERT 107735 compactui/CompactUi.java s%0020installed%0020on%000A%0009%0009%0020*%0020@param%0020frame%0020the
+KEY 500 INSERT 107771 compactui/CompactUi.java %0020monotonically%0020increasing%0020frame%0020coun
+KEY 520 INSERT 107807 compactui/CompactUi.java ter%0020of%0020this%0020container's%0020transitions%0020
+KEY 540 INSERT 107843 compactui/CompactUi.java (starts%0020at%00201)%000A%0009%0009%0020*%0020@param%0020nowNanos%0020{
+KEY 560 INSERT 107879 compactui/CompactUi.java @link%0020System#nanoTime()}%0020at%0020the%0020star
+KEY 580 INSERT 107915 compactui/CompactUi.java t%0020of%0020the%0020frame%000A%0009%0009%0020*%0020@return%0020{@code%0020t
+KEY 600 INSERT 107951 compactui/CompactUi.java rue}%0020while%0020the%0020transition%0020needs%0020anot
+KEY 620 INSERT 107987 compactui/CompactUi.java her%0020frame%000A%0009%0009%0020*/%000A%0009%0009boolean%0020onTransiti
+KEY 640 INSERT 108023 compactui/CompactUi.java onFrame(JComponent%0020container,%0020long%0020f
+KEY 660 INSERT 108059 compactui/CompactUi.java rame,%0020long%0020nowNanos);%000A%0009}%000A%000A%0009static%0020fi
+KEY 680 INSERT 108095 compactui/CompactUi.java nal%0020String%0020TRANSITION_HOOK_KEY%0020=%0020"co
+KEY 700 INSERT 108131 compactui/CompactUi.java mpactui.layoutTransitionHook";%000A%0009stat
+KEY 720 INSERT 108167 compactui/CompactUi.java ic%0020final%0020String%0020TRANSITION_FRAME_KEY
+KEY 740 INSERT 108203 compactui/CompactUi.java %0020=%0020"compactui.layoutTransitionFrame"
+KEY 760 INSERT 108239 compactui/CompactUi.java ;%000A%0009static%0020final%0020String%0020TRANSITION_AC
+KEY 780 INSERT 108275 compactui/CompactUi.java TIVE_KEY%0020=%0020"compactui.layoutTransiti
+KEY 800 INSERT 108311 compactui/CompactUi.java onActive";%000A%000A%0009/**%0020Installs%0020(or,%0020with%0020
+KEY 820 INSERT 108347 compactui/CompactUi.java {@code%0020null},%0020removes)%0020the%0020app-drive
+KEY 840 INSERT 108383 compactui/CompactUi.java n%0020layout%0020transition%0020hook%0020of%0020a%0020panel%0020
+KEY 860 INSERT 108419 compactui/CompactUi.java /%0020container.%0020*/%000A%0009public%0020static%0020void%0020
+KEY 880 INSERT 108455 compactui/CompactUi.java setLayoutTransitionHook(JComponent%0020c
+KEY 900 INSERT 108491 compactui/CompactUi.java ontainer,%0020LayoutTransitionHook%0020hook)
+KEY 920 INSERT 108527 compactui/CompactUi.java %0020{%000A%0009%0009if%0020(container%0020==%0020null)%0020return;%000A
+KEY 940 INSERT 108563 compactui/CompactUi.java %0009%0009container.putClientProperty(TRANSI
+KEY 960 INSERT 108599 compactui/CompactUi.java TION_HOOK_KEY,%0020hook);%000A%0009%0009container.pu
+KEY 980 INSERT 108635 compactui/CompactUi.java tClientProperty(TRANSITION_FRAME_KEY
+KEY 1000 INSERT 108671 compactui/CompactUi.java ,%0020null);%000A%0009%0009container.putClientProper
+KEY 1020 INSERT 108707 compactui/CompactUi.java ty(TRANSITION_ACTIVE_KEY,%0020hook%0020!=%0020nu
+KEY 1040 INSERT 108743 compactui/CompactUi.java ll%0020?%0020Boolean.TRUE%0020:%0020null);%000A%0009}%000A%000A%0009publ
+KEY 1060 INSERT 108779 compactui/CompactUi.java ic%0020static%0020LayoutTransitionHook%0020layou
+KEY 1080 INSERT 108815 compactui/CompactUi.java tTransitionHook(JComponent%0020container
+KEY 1100 INSERT 108851 compactui/CompactUi.java )%0020{%000A%0009%0009if%0020(container%0020==%0020null)%0020return%0020
+KEY 1120 INSERT 108887 compactui/CompactUi.java null;%000A%0009%0009Object%0020h%0020=%0020container.getClie
+KEY 1140 INSERT 108923 compactui/CompactUi.java ntProperty(TRANSITION_HOOK_KEY);%000A%0009%0009r
+KEY 1160 INSERT 108959 compactui/CompactUi.java eturn%0020h%0020instanceof%0020LayoutTransitionH
+KEY 1180 INSERT 108995 compactui/CompactUi.java ook%0020hook%0020?%0020hook%0020:%0020null;%000A%0009}%000A%000A%0009/**%0020Fra
+KEY 1200 INSERT 109031 compactui/CompactUi.java me%0020counter%0020of%0020the%0020container's%0020last%0020t
+KEY 1220 INSERT 109067 compactui/CompactUi.java ransition%0020frame%0020(0%0020before%0020the%0020first)
+KEY 1240 INSERT 109103 compactui/CompactUi.java .%0020*/%000A%0009public%0020static%0020long%0020layoutTrans
+KEY 1260 INSERT 109139 compactui/CompactUi.java itionFrame(JComponent%0020container)%0020{%000A%0009
+KEY 1280 INSERT 109175 compactui/CompactUi.java %0009Object%0020f%0020=%0020container%0020==%0020null%0020?%0020null
+KEY 1300 INSERT 109211 compactui/CompactUi.java %0020:%0020container.getClientProperty(TRANS
+KEY 1320 INSERT 109247 compactui/CompactUi.java ITION_FRAME_KEY);%000A%0009%0009return%0020f%0020instanc
+KEY 1340 INSERT 109283 compactui/CompactUi.java eof%0020Long%0020l%0020?%0020l%0020:%00200L;%000A%0009}%000A%000A%0009/**%0020True%0020w
+KEY 1360 INSERT 109319 compactui/CompactUi.java hile%0020the%0020container's%0020hook%0020asked%0020for%0020
+KEY 1380 INSERT 109355 compactui/CompactUi.java another%0020frame%0020on%0020its%0020last%0020run%0020(or%0020ha
+KEY 1400 INSERT 109391 compactui/CompactUi.java s%0020not%0020run%0020yet).%0020*/%000A%0009public%0020static%0020bo
+KEY 1420 INSERT 109427 compactui/CompactUi.java olean%0020layoutTransitionActive(JCompon
+KEY 1440 INSERT 109463 compactui/CompactUi.java ent%0020container)%0020{%000A%0009%0009return%0020container%0020
+KEY 1460 INSERT 109499 compactui/CompactUi.java !=%0020null%0020&&%0020Boolean.TRUE.equals(conta
+KEY 1480 INSERT 109535 compactui/CompactUi.java iner.getClientProperty(TRANSITION_AC
+KEY 1500 INSERT 109571 compactui/CompactUi.java TIVE_KEY));%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Runs%0020one%0020fr
+KEY 1520 INSERT 109607 compactui/CompactUi.java ame%0020of%0020the%0020container's%0020layout%0020transi
+KEY 1540 INSERT 109643 compactui/CompactUi.java tion%0020hook,%0020if%0020installed.%0020When%0020the%0020ho
+KEY 1560 INSERT 109679 compactui/CompactUi.java ok%0020returns%0020{@code%0020true}%000A%0009%0020*%0020the%0020cont
+KEY 1580 INSERT 109715 compactui/CompactUi.java ainer%0020is%0020revalidated%0020and%0020repainted%0020s
+KEY 1600 INSERT 109751 compactui/CompactUi.java o%0020hosts%0020that%0020paint%0020on%0020demand%0020schedul
+KEY 1620 INSERT 109787 compactui/CompactUi.java e%0020the%0020next%0020frame.%000A%0009%0020*%0020Returns%0020{@code
+KEY 1640 INSERT 109823 compactui/CompactUi.java %0020true}%0020while%0020another%0020frame%0020is%0020needed
+KEY 1660 INSERT 109859 compactui/CompactUi.java .%000A%0009%0020*/%000A%0009public%0020static%0020boolean%0020runLay
+KEY 1680 INSERT 109895 compactui/CompactUi.java outTransition(JComponent%0020container)%0020
+KEY 1700 INSERT 109931 compactui/CompactUi.java {%000A%0009%0009LayoutTransitionHook%0020hook%0020=%0020layo
+KEY 1720 INSERT 109967 compactui/CompactUi.java utTransitionHook(container);%000A%0009%0009if%0020(h
+KEY 1740 INSERT 110003 compactui/CompactUi.java ook%0020==%0020null)%0020return%0020false;%000A%0009%0009long%0020fr
+KEY 1760 INSERT 110039 compactui/CompactUi.java ame%0020=%0020layoutTransitionFrame(containe
+KEY 1780 INSERT 110075 compactui/CompactUi.java r)%0020+%00201;%000A%0009%0009container.putClientPropert
+KEY 1800 INSERT 110111 compactui/CompactUi.java y(TRANSITION_FRAME_KEY,%0020frame);%000A%0009%0009bo
+KEY 1820 INSERT 110147 compactui/CompactUi.java olean%0020again%0020=%0020hook.onTransitionFrame
+KEY 1840 INSERT 110183 compactui/CompactUi.java (container,%0020frame,%0020System.nanoTime()
+KEY 1860 INSERT 110219 compactui/CompactUi.java );%000A%0009%0009container.putClientProperty(TRA
+KEY 1880 INSERT 110255 compactui/CompactUi.java NSITION_ACTIVE_KEY,%0020again);%000A%0009%0009if%0020(ag
+KEY 1900 INSERT 110291 compactui/CompactUi.java ain)%0020requestRelayout(container);%000A%0009%0009r
+KEY 1920 INSERT 110327 compactui/CompactUi.java eturn%0020again;%000A%0009}%000A%000A%0009/**%0020Asks%0020for%0020a%0020rel
+KEY 1940 INSERT 110363 compactui/CompactUi.java ayout%0020and%0020repaint%0020of%0020a%0020panel%0020/%0020conta
+KEY 1960 INSERT 110399 compactui/CompactUi.java iner%0020(and%0020its%0020children)%0020on%0020the%0020next%0020
+KEY 1980 INSERT 110435 compactui/CompactUi.java frame.%0020*/%000A%0009public%0020static%0020void%0020reques
+KEY 2000 INSERT 110471 compactui/CompactUi.java tRelayout(JComponent%0020container)%0020{%000A%0009%0009
+KEY 2020 INSERT 110507 compactui/CompactUi.java if%0020(container%0020==%0020null)%0020return;%000A%0009%0009con
+KEY 2040 INSERT 110543 compactui/CompactUi.java tainer.revalidate();%000A%0009%0009container.rep
+KEY 2060 INSERT 110579 compactui/CompactUi.java aint();%000A%0009}%000A%000A%0009/**%0020Eased%0020progress%00200..1
+KEY 2080 INSERT 110615 compactui/CompactUi.java %0020of%0020frame%0020{@code%0020frame}%0020out%0020of%0020{@cod
+KEY 2100 INSERT 110651 compactui/CompactUi.java e%0020frames}%0020(smoothstep),%0020clamped.%0020*/%000A
+KEY 2120 INSERT 110687 compactui/CompactUi.java %0009public%0020static%0020double%0020transitionProg
+KEY 2140 INSERT 110723 compactui/CompactUi.java ress(long%0020frame,%0020long%0020frames)%0020{%000A%0009%0009if
+KEY 2160 INSERT 110759 compactui/CompactUi.java %0020(frames%0020<=%00200)%0020return%00201.0;%000A%0009%0009double%0020
+KEY 2180 INSERT 110795 compactui/CompactUi.java t%0020=%0020Math.max(0.0,%0020Math.min(1.0,%0020(dou
+KEY 2200 INSERT 110831 compactui/CompactUi.java ble)%0020frame%0020/%0020(double)%0020frames));%000A%0009%0009re
+KEY 2220 INSERT 110867 compactui/CompactUi.java turn%0020t%0020*%0020t%0020*%0020(3.0%0020-%00202.0%0020*%0020t);%000A%0009}%000A%000A%0009/
+KEY 2240 INSERT 110903 compactui/CompactUi.java **%0020Interpolates%0020a%0020rectangle%0020from%0020{@c
+KEY 2260 INSERT 110939 compactui/CompactUi.java ode%0020from}%0020to%0020{@code%0020to}%0020at%0020{@code%0020t}
+KEY 2280 INSERT 110975 compactui/CompactUi.java %0020(clamped%0020to%00200..1),%0020rounded%0020to%0020pixel
+KEY 2300 INSERT 111011 compactui/CompactUi.java s.%0020*/%000A%0009public%0020static%0020Rectangle%0020inter
+KEY 2320 INSERT 111047 compactui/CompactUi.java polateBounds(Rectangle%0020from,%0020Rectang
+KEY 2340 INSERT 111083 compactui/CompactUi.java le%0020to,%0020double%0020t)%0020{%000A%0009%0009double%0020k%0020=%0020Math
+KEY 2360 INSERT 111119 compactui/CompactUi.java .max(0.0,%0020Math.min(1.0,%0020t));%000A%0009%0009int%0020x
+KEY 2380 INSERT 111155 compactui/CompactUi.java 0%0020=%0020(int)%0020Math.round(from.x%0020+%0020(to.x%0020
+KEY 2400 INSERT 111191 compactui/CompactUi.java -%0020from.x)%0020*%0020k);%000A%0009%0009int%0020y0%0020=%0020(int)%0020Mat
+KEY 2420 INSERT 111227 compactui/CompactUi.java h.round(from.y%0020+%0020(to.y%0020-%0020from.y)%0020*%0020k
+KEY 2440 INSERT 111263 compactui/CompactUi.java );%000A%0009%0009int%0020x1%0020=%0020(int)%0020Math.round(from.
+KEY 2460 INSERT 111299 compactui/CompactUi.java x%0020+%0020from.width%0020+%0020(to.x%0020+%0020to.width%0020-%0020
+KEY 2480 INSERT 111335 compactui/CompactUi.java from.x%0020-%0020from.width)%0020*%0020k);%000A%0009%0009int%0020y1%0020
+KEY 2500 INSERT 111371 compactui/CompactUi.java =%0020(int)%0020Math.round(from.y%0020+%0020from.hei
+KEY 2520 INSERT 111407 compactui/CompactUi.java ght%0020+%0020(to.y%0020+%0020to.height%0020-%0020from.y%0020-%0020f
+KEY 2540 INSERT 111443 compactui/CompactUi.java rom.height)%0020*%0020k);%000A%0009%0009return%0020new%0020Recta
+KEY 2560 INSERT 111479 compactui/CompactUi.java ngle(x0,%0020y0,%0020Math.max(0,%0020x1%0020-%0020x0),%0020M
+KEY 2580 INSERT 111515 compactui/CompactUi.java ath.max(0,%0020y1%0020-%0020y0));%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020P
+KEY 2600 INSERT 111551 compactui/CompactUi.java lain%0020CompactUi%0020content%0020panel%0020for%0020app
+KEY 2620 INSERT 111587 compactui/CompactUi.java -painted%0020content%0020inside%0020{@link%0020Split
+KEY 2640 INSERT 111623 compactui/CompactUi.java Pane}s%0020and%0020other%0020containers:%0020fills%0020t
+KEY 2660 INSERT 111659 compactui/CompactUi.java he%000A%0009%0020*%0020CompactUi%0020panel%0020background%0020an
+KEY 2680 INSERT 111695 compactui/CompactUi.java d%0020paints%0020an%0020optional%0020{@link%0020Painter}
+KEY 2700 INSERT 111731 compactui/CompactUi.java .%0020Apps%0020drive%0020its%0020transitions%0020by%0020call
+KEY 2720 INSERT 111767 compactui/CompactUi.java ing%0020{@link%0020#runLayoutTransition}%0020onc
+KEY 2740 INSERT 111803 compactui/CompactUi.java e%0020per%0020frame.%000A%0009%0020*/%000A%0009@SuppressWarnings
+KEY 2760 INSERT 111839 compactui/CompactUi.java ("serial")%000A%0009public%0020static%0020class%0020Pane
+KEY 2780 INSERT 111875 compactui/CompactUi.java l%0020extends%0020JPanel%0020{%000A%0009%0009Painter%0020painter
+KEY 2800 INSERT 111911 compactui/CompactUi.java ;%000A%000A%0009%0009public%0020Panel()%0020{%0020this(null);%0020}%000A
+KEY 2820 INSERT 111947 compactui/CompactUi.java %000A%0009%0009public%0020Panel(Painter%0020painter)%0020{%000A%0009
+KEY 2840 INSERT 111983 compactui/CompactUi.java %0009%0009this.painter%0020=%0020painter;%000A%0009%0009%0009setLayo
+KEY 2860 INSERT 112019 compactui/CompactUi.java ut(null);%000A%0009%0009%0009setOpaque(true);%000A%0009%0009%0009set
+KEY 2880 INSERT 112055 compactui/CompactUi.java Background(BG);%000A%0009%0009}%000A%000A%0009%0009public%0020Panel%0020
+KEY 2900 INSERT 112091 compactui/CompactUi.java painter(Painter%0020p)%0020{%0020this.painter%0020=%0020
+KEY 2920 INSERT 112127 compactui/CompactUi.java p;%0020repaint();%0020return%0020this;%0020}%000A%0009%0009publi
+KEY 2940 INSERT 112163 compactui/CompactUi.java c%0020Panel%0020transitionHook(LayoutTransit
+KEY 2960 INSERT 112199 compactui/CompactUi.java ionHook%0020hook)%0020{%0020setLayoutTransitionH
+KEY 2980 INSERT 112235 compactui/CompactUi.java ook(this,%0020hook);%0020return%0020this;%0020}%000A%000A%0009%0009@
+KEY 3000 INSERT 112271 compactui/CompactUi.java Override%0020protected%0020void%0020paintCompone
+KEY 3020 INSERT 112307 compactui/CompactUi.java nt(Graphics%0020g0)%0020{%000A%0009%0009%0009super.paintComp
+KEY 3040 INSERT 112343 compactui/CompactUi.java onent(g0);%000A%0009%0009%0009if%0020(painter%0020==%0020null)%0020r
+KEY 3060 INSERT 112379 compactui/CompactUi.java eturn;%000A%0009%0009%0009Graphics2D%0020g%0020=%0020(Graphics2D
+KEY 3080 INSERT 112415 compactui/CompactUi.java )%0020g0.create();%000A%0009%0009%0009try%0020{%000A%0009%0009%0009%0009painter.
+KEY 3100 INSERT 112451 compactui/CompactUi.java paint(g,%0020getWidth(),%0020getHeight());%000A%0009
+KEY 3120 INSERT 112487 compactui/CompactUi.java %0009%0009}%0020finally%0020{%000A%0009%0009%0009%0009g.dispose();%000A%0009%0009%0009}%000A
+KEY 3140 INSERT 112523 compactui/CompactUi.java %0009%0009}%000A%000A%0009}%000A%000A%0009public%0020static%0020Panel%0020panel(
+KEY 3160 INSERT 112559 compactui/CompactUi.java Painter%0020painter)%0020{%0020return%0020new%0020Panel(
+KEY 3180 INSERT 112595 compactui/CompactUi.java painter);%0020}%000A%000A
+COMMIT_END

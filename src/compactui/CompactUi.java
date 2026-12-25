@@ -2957,4 +2957,130 @@ public final class CompactUi {
 	}
 
 	public static SplitPane splitPane(boolean horizontal, Component first, Component second) { return new SplitPane(horizontal, first, second); }
+
+	// ---- App-driven layout transitions (extensibility hook) ---------------------------------------------------------
+
+	/**
+	 * App-driven layout / panel transition hook. CompactUi does not prescribe any animation: an application installs
+	 * a hook on a panel or container to interpolate child bounds, slide split seams, or drive a custom close / expand
+	 * wipe (for example Liero's sliding-seam viewport close). {@link #runLayoutTransition} invokes the hook once per
+	 * frame; returning {@code true} asks CompactUi for another frame, and CompactUi revalidates and repaints the
+	 * container so the next frame continues the transition.
+	 */
+	@FunctionalInterface
+	public interface LayoutTransitionHook {
+		/**
+		 * Advances or applies one frame of the app's transition.
+		 * @param container the panel / container the hook is installed on
+		 * @param frame the monotonically increasing frame counter of this container's transitions (starts at 1)
+		 * @param nowNanos {@link System#nanoTime()} at the start of the frame
+		 * @return {@code true} while the transition needs another frame
+		 */
+		boolean onTransitionFrame(JComponent container, long frame, long nowNanos);
+	}
+
+	static final String TRANSITION_HOOK_KEY = "compactui.layoutTransitionHook";
+	static final String TRANSITION_FRAME_KEY = "compactui.layoutTransitionFrame";
+	static final String TRANSITION_ACTIVE_KEY = "compactui.layoutTransitionActive";
+
+	/** Installs (or, with {@code null}, removes) the app-driven layout transition hook of a panel / container. */
+	public static void setLayoutTransitionHook(JComponent container, LayoutTransitionHook hook) {
+		if (container == null) return;
+		container.putClientProperty(TRANSITION_HOOK_KEY, hook);
+		container.putClientProperty(TRANSITION_FRAME_KEY, null);
+		container.putClientProperty(TRANSITION_ACTIVE_KEY, hook != null ? Boolean.TRUE : null);
+	}
+
+	public static LayoutTransitionHook layoutTransitionHook(JComponent container) {
+		if (container == null) return null;
+		Object h = container.getClientProperty(TRANSITION_HOOK_KEY);
+		return h instanceof LayoutTransitionHook hook ? hook : null;
+	}
+
+	/** Frame counter of the container's last transition frame (0 before the first). */
+	public static long layoutTransitionFrame(JComponent container) {
+		Object f = container == null ? null : container.getClientProperty(TRANSITION_FRAME_KEY);
+		return f instanceof Long l ? l : 0L;
+	}
+
+	/** True while the container's hook asked for another frame on its last run (or has not run yet). */
+	public static boolean layoutTransitionActive(JComponent container) {
+		return container != null && Boolean.TRUE.equals(container.getClientProperty(TRANSITION_ACTIVE_KEY));
+	}
+
+	/**
+	 * Runs one frame of the container's layout transition hook, if installed. When the hook returns {@code true}
+	 * the container is revalidated and repainted so hosts that paint on demand schedule the next frame.
+	 * Returns {@code true} while another frame is needed.
+	 */
+	public static boolean runLayoutTransition(JComponent container) {
+		LayoutTransitionHook hook = layoutTransitionHook(container);
+		if (hook == null) return false;
+		long frame = layoutTransitionFrame(container) + 1;
+		container.putClientProperty(TRANSITION_FRAME_KEY, frame);
+		boolean again = hook.onTransitionFrame(container, frame, System.nanoTime());
+		container.putClientProperty(TRANSITION_ACTIVE_KEY, again);
+		if (again) requestRelayout(container);
+		return again;
+	}
+
+	/** Asks for a relayout and repaint of a panel / container (and its children) on the next frame. */
+	public static void requestRelayout(JComponent container) {
+		if (container == null) return;
+		container.revalidate();
+		container.repaint();
+	}
+
+	/** Eased progress 0..1 of frame {@code frame} out of {@code frames} (smoothstep), clamped. */
+	public static double transitionProgress(long frame, long frames) {
+		if (frames <= 0) return 1.0;
+		double t = Math.max(0.0, Math.min(1.0, (double) frame / (double) frames));
+		return t * t * (3.0 - 2.0 * t);
+	}
+
+	/** Interpolates a rectangle from {@code from} to {@code to} at {@code t} (clamped to 0..1), rounded to pixels. */
+	public static Rectangle interpolateBounds(Rectangle from, Rectangle to, double t) {
+		double k = Math.max(0.0, Math.min(1.0, t));
+		int x0 = (int) Math.round(from.x + (to.x - from.x) * k);
+		int y0 = (int) Math.round(from.y + (to.y - from.y) * k);
+		int x1 = (int) Math.round(from.x + from.width + (to.x + to.width - from.x - from.width) * k);
+		int y1 = (int) Math.round(from.y + from.height + (to.y + to.height - from.y - from.height) * k);
+		return new Rectangle(x0, y0, Math.max(0, x1 - x0), Math.max(0, y1 - y0));
+	}
+
+	/**
+	 * Plain CompactUi content panel for app-painted content inside {@link SplitPane}s and other containers: fills the
+	 * CompactUi panel background and paints an optional {@link Painter}. Apps drive its transitions by calling {@link #runLayoutTransition} once per frame.
+	 */
+	@SuppressWarnings("serial")
+	public static class Panel extends JPanel {
+		Painter painter;
+
+		public Panel() { this(null); }
+
+		public Panel(Painter painter) {
+			this.painter = painter;
+			setLayout(null);
+			setOpaque(true);
+			setBackground(BG);
+		}
+
+		public Panel painter(Painter p) { this.painter = p; repaint(); return this; }
+		public Panel transitionHook(LayoutTransitionHook hook) { setLayoutTransitionHook(this, hook); return this; }
+
+		@Override protected void paintComponent(Graphics g0) {
+			super.paintComponent(g0);
+			if (painter == null) return;
+			Graphics2D g = (Graphics2D) g0.create();
+			try {
+				painter.paint(g, getWidth(), getHeight());
+			} finally {
+				g.dispose();
+			}
+		}
+
+	}
+
+	public static Panel panel(Painter painter) { return new Panel(painter); }
+
 }

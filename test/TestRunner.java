@@ -66,6 +66,8 @@ public final class TestRunner {
 		LieroLocalFlashTests.verifyLocalFlash(workspaceRoot);
 		LieroViewportExpansionTests.verifyViewportExpansion(workspaceRoot);
 		LieroFullLevelZoomTests.verifyFullLevelZoom(workspaceRoot);
+		LieroPointsRankingTests.verifyPointsRanking(workspaceRoot);
+		LieroCompactUiMigrationTests.verifyMigration(workspaceRoot);
 		DeltaVcsResourcesTests.verifyResourcesTrackedInDag(workspaceRoot);
 		DeltaVcsResourcesTests.verifyLieroTipSnapshot(workspaceRoot);
 		DeltaVcsResourcesTests.verifyRootHistoryStillReplays(workspaceRoot);
