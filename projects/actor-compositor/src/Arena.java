@@ -214,26 +214,25 @@ public final class Arena {
 	/** Advances the compositor by one frame through the daemon tick scope. */
 	public void step(double dt) {
 		if (disposed || daemon == null) return;
+		// Deterministic per-frame order: think (inside the daemon tick) -> combat:resolve -> sensor:sweep.
+		// Events fired from inside the daemon tick handler are queued until that handler returns, so a sweep
+		// fired inside simulate() used to run after thinking and rebuild every PerspectiveView, wiping the
+		// intents actors recorded before the queued combat:resolve could apply them. Both gated events are
+		// therefore fired here, after the tick returns: combat resolves this frame's intents, then the sweep
+		// rebuilds perspectives from the post-move, post-radiance world for the next frame and the inspector.
 		if (daemon.tick("compositor:tick", dt)) ticks++;
+		dag.fire("combat:resolve");
+		dag.fire("sensor:sweep");
 	}
 
 	private void simulate(double dt) {
-		dag.fire("sensor:sweep");
+		// Perspectives for this frame were built by the gated sensor:sweep at the end of the previous step().
 		for (Actor a : actors) {
 			if (!a.alive) continue;
 			PerspectiveView view = perspectives.get(a.id);
 			a.moveIntent = 0;
 			a.think(view, dt);
 		}
-		// Hunter lasers are resolved immediately (see Actor.Hunter.pendingLaser).
-		for (Actor a : actors) {
-			if (a instanceof Actor.Hunter h && a.alive && h.pendingLaser != Actor.Hunter.NO_LASER) {
-				int target = h.pendingLaser;
-				h.pendingLaser = Actor.Hunter.NO_LASER;
-				fireLaser(h, target);
-			}
-		}
-		dag.fire("combat:resolve");
 		for (Actor a : actors) {
 			a.animPhase += dt;
 			a.cooldown = Math.max(0, a.cooldown - dt);
@@ -462,8 +461,7 @@ public final class Arena {
 						effects.add(new Effect(a.x, a.y, target.x, target.y, new java.awt.Color(0x4FD8FF), 0.3));
 					}
 					case LASER -> {
-						// Resolved immediately after thinking via Actor.Hunter.pendingLaser (the deferred
-						// sensor:sweep would otherwise rebuild the perspectives before this listener runs).
+						if (a instanceof Actor.Hunter) fireLaser(a, in.targetId());
 					}
 					case COLLECT -> {
 						for (Resource r : resources) {

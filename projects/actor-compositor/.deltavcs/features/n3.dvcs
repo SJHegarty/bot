@@ -1,0 +1,943 @@
+FORMAT 1
+FEATURE n3
+NAME Radiance-driven%0020actor%0020AI%0020+%0020ordered%0020combat%0020resolution
+TYPE FEATURE
+DESC Actors%0020use%0020their%0020locally%0020sensed%00202D%0020Radiance%0020Cascades%0020light%0020for%0020decisions:%0020GLOW_STALK%0020corner-glow%0020hunting%0020with%0020bank%0020shots,%0020SHADOW_DUCK%0020evasion%0020from%0020red%0020hunter%0020glow;%0020fixes%0020ExecutionDag%0020event%0020ordering%0020so%0020combat%0020intents%0020resolve.
+BASE n2
+COMMIT_BEGIN c-n3 1798201554141 grok-bot[prime] Radiance-driven%0020actor%0020AI:%0020hunters%0020with%0020no%0020visible%0020prey%0020stalk%0020non-red%0020cascaded%0020glow%0020leaking%0020around%0020corners%0020(GLOW_STALK,%0020steer%0020toward%0020glowBearing,%0020probing%0020bouncing%0020bank%0020shot%0020when%0020close%0020to%0020a%0020wall%0020and%0020facing%0020the%0020glow);%0020foragers%0020and%0020scouts%0020with%0020no%0020hunter%0020in%0020sight%0020duck%0020into%0020shadow%0020when%0020local%0020red%0020cascaded%0020light%0020spikes%0020(SHADOW_DUCK,%0020steer%0020away%0020from%0020glowBearing,%0020preferring%0020nearby%0020walls%0020on%0020the%0020shadow%0020side);%0020PerspectiveView%0020glow%0020accessors;%0020Arena.step%0020orders%0020sensor:sweep%0020->%0020think%0020->%0020combat:resolve%0020so%0020turret/strike/tag/collect/laser%0020intents%0020are%0020no%0020longer%0020wiped%0020by%0020a%0020deferred%0020sweep
+FEATURE_ID feat-actor-compositor-root
+PATCH_BEGIN Actor.java
+HUNK_BEGIN 132 0 132 51
+CB %0009}
+CB ~
+AD %0009//%0020----%0020Radiance-driven%0020decisions%0020(local%0020cascaded%0020light%0020only,%0020via%0020PerspectiveView)%0020----------------
+AD ~
+AD %0009/**%0020Minimum%0020sensed%0020cascaded%0020luminance%0020for%0020a%0020glow%0020cue%0020to%0020be%0020trusted.%0020*/
+AD %0009protected%0020static%0020final%0020double%0020GLOW_LUMINANCE_MIN%0020=%00201.0;
+AD %0009/**%0020Minimum%0020directionality%0020for%0020a%0020glow%0020bearing%0020to%0020be%0020trusted.%0020*/
+AD %0009protected%0020static%0020final%0020double%0020GLOW_DIRECTIONALITY_MIN%0020=%00200.05;
+AD ~
+AD %0009/**%0020Non-red%0020ambient%0020glow%0020(green%0020forager%0020/%0020cyan%0020scout%0020/%0020yellow%0020energy)%0020leaking%0020in%0020from%0020one%0020direction.%0020*/
+AD %0009protected%0020static%0020boolean%0020sensesPreyGlow(PerspectiveView%0020view)%0020{
+AD %0009%0009return%0020(view.glowGreen()%0020+%0020view.glowBlue())%0020>%0020view.glowRed()%0020*%00201.1
+AD %0009%0009%0009%0009&&%0020view.glowLuminance()%0020>%0020GLOW_LUMINANCE_MIN
+AD %0009%0009%0009%0009&&%0020view.glowDirectionality()%0020>%0020GLOW_DIRECTIONALITY_MIN;
+AD %0009}
+AD ~
+AD %0009/**%0020Strong%0020red-dominant%0020cascaded%0020light%0020(hunter%0020beacon%0020or%0020crimson%0020laser%0020glow)%0020from%0020one%0020direction.%0020*/
+AD %0009protected%0020static%0020boolean%0020sensesHunterGlow(PerspectiveView%0020view)%0020{
+AD %0009%0009return%0020view.glowRed()%0020>%0020view.glowGreen()%0020*%00201.35
+AD %0009%0009%0009%0009&&%0020view.glowRed()%0020>%0020view.glowBlue()%0020*%00201.35
+AD %0009%0009%0009%0009&&%0020view.glowLuminance()%0020>%0020GLOW_LUMINANCE_MIN
+AD %0009%0009%0009%0009&&%0020view.glowDirectionality()%0020>%0020GLOW_DIRECTIONALITY_MIN;
+AD %0009}
+AD ~
+AD %0009/**%0020True%0020when%0020a%0020wall%0020(obstacle%0020sample%0020or%0020arena%0020edge)%0020is%0020close%0020to%0020the%0020actor.%0020*/
+AD %0009protected%0020static%0020boolean%0020nearWall(PerspectiveView%0020view,%0020double%0020distance)%0020{
+AD %0009%0009if%0020(view.wallAhead(distance))%0020return%0020true;
+AD %0009%0009for%0020(PerspectiveView.WallPoint%0020w%0020:%0020view.walls())%0020{
+AD %0009%0009%0009if%0020(w.distance()%0020<=%0020distance)%0020return%0020true;
+AD %0009%0009}
+AD %0009%0009return%0020false;
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020World%0020heading%0020away%0020from%0020the%0020sensed%0020glow,%0020preferring%0020to%0020tuck%0020behind%0020a%0020nearby%0020visible%0020wall:
+AD %0009%0020*%0020among%0020wall%0020samples%0020within%0020{@code%0020reach}%0020whose%0020bearing%0020is%0020within%002075%0020degrees%0020of%0020straight%0020away
+AD %0009%0020*%0020from%0020the%0020glow,%0020the%0020closest%0020one%0020is%0020chosen.
+AD %0009%0020*/
+AD %0009protected%0020double%0020shadowHeading(PerspectiveView%0020view,%0020double%0020reach)%0020{
+AD %0009%0009double%0020away%0020=%0020heading%0020+%0020view.glowBearing()%0020+%0020Math.PI;
+AD %0009%0009double%0020best%0020=%0020away;
+AD %0009%0009double%0020bestDist%0020=%0020Double.POSITIVE_INFINITY;
+AD %0009%0009for%0020(PerspectiveView.WallPoint%0020w%0020:%0020view.walls())%0020{
+AD %0009%0009%0009if%0020(w.distance()%0020>%0020reach%0020||%0020w.distance()%0020>=%0020bestDist)%0020continue;
+AD %0009%0009%0009double%0020worldBearing%0020=%0020heading%0020+%0020Math.atan2(w.localY(),%0020w.localX());
+AD %0009%0009%0009if%0020(Math.abs(PerspectiveView.wrapAngle(worldBearing%0020-%0020away))%0020<%0020Math.toRadians(75))%0020{
+AD %0009%0009%0009%0009bestDist%0020=%0020w.distance();
+AD %0009%0009%0009%0009best%0020=%0020worldBearing;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020PerspectiveView.wrapAngle(best);
+AD %0009}
+AD ~
+CA %0009protected%0020static%0020PerspectiveView.Contact%0020nearest(List<PerspectiveView.Contact>%0020list)%0020{
+CA %0009%0009PerspectiveView.Contact%0020best%0020=%0020null;
+HUNK_END
+HUNK_BEGIN 170 0 221 5
+CB %0009%0009%0009%0009steerAway(hunter,%0020dt);
+CB %0009%0009%0009%0009moveIntent%0020=%00201.0;
+AD %0009%0009%0009}%0020else%0020if%0020(sensesHunterGlow(view))%0020{
+AD %0009%0009%0009%0009//%0020No%0020hunter%0020in%0020sight,%0020but%0020red%0020cascaded%0020light%0020leaks%0020around%0020a%0020corner:%0020duck%0020into%0020shadow.
+AD %0009%0009%0009%0009aiState%0020=%0020"SHADOW_DUCK";
+AD %0009%0009%0009%0009steerToward(shadowHeading(view,%0020110),%0020dt,%00204.5);
+AD %0009%0009%0009%0009moveIntent%0020=%00201.0;
+CA %0009%0009%0009}%0020else%0020if%0020(prey%0020!=%0020null)%0020{
+CA %0009%0009%0009%0009aiState%0020=%0020"TRACK";
+HUNK_END
+HUNK_BEGIN 304 0 360 1
+CB %0009%0009%0009%0009if%0020(c.kind()%0020==%0020PerspectiveView.TargetKind.RESOURCE%0020&&%0020(res%0020==%0020null%0020||%0020c.distance()%0020<%0020res.distance()))%0020res%0020=%0020c;
+CB %0009%0009%0009}
+AD %0009%0009%0009PerspectiveView.Contact%0020seenHunter%0020=%0020nearest(view.contactsOfKind(Kind.HUNTER));
+CA %0009%0009%0009if%0020(threat%0020!=%0020null%0020&&%0020threat.distance()%0020<%0020170)%0020{
+CA %0009%0009%0009%0009aiState%0020=%0020"FLEE";
+HUNK_END
+HUNK_BEGIN 308 0 365 5
+CB %0009%0009%0009%0009steerAway(threat,%0020dt);
+CB %0009%0009%0009%0009moveIntent%0020=%00201.0;
+AD %0009%0009%0009}%0020else%0020if%0020(seenHunter%0020==%0020null%0020&&%0020sensesHunterGlow(view))%0020{
+AD %0009%0009%0009%0009//%0020No%0020hunter%0020in%0020sight,%0020but%0020red%0020cascaded%0020light%0020leaks%0020around%0020a%0020corner:%0020duck%0020into%0020shadow.
+AD %0009%0009%0009%0009aiState%0020=%0020"SHADOW_DUCK";
+AD %0009%0009%0009%0009steerToward(shadowHeading(view,%0020110),%0020dt,%00204.0);
+AD %0009%0009%0009%0009moveIntent%0020=%00201.0;
+CA %0009%0009%0009}%0020else%0020if%0020(cargo%0020>=%0020CAPACITY)%0020{
+CA %0009%0009%0009%0009aiState%0020=%0020"RETURN";
+HUNK_END
+HUNK_BEGIN 379 4 441 3
+CB %0009%0009public%0020int%0020laserHits;
+CB %0009%0009/**
+RM %0009%0009%0020*%0020Pending%0020laser%0020request%0020for%0020this%0020tick%0020(-2%0020=%0020none,%0020-1%0020=%0020probing%0020bank%0020shot,%0020otherwise%0020target%0020id).
+RM %0009%0009%0020*%0020The%0020compositor%0020resolves%0020it%0020right%0020after%0020thinking,%0020because%0020the%0020ExecutionDag%0020queues%0020the
+RM %0009%0009%0020*%0020{@code%0020sensor:sweep}%0020/%0020{@code%0020combat:resolve}%0020events%0020fired%0020from%0020inside%0020the%0020daemon%0020tick%0020until%0020the
+RM %0009%0009%0020*%0020tick%0020handler%0020returns,%0020so%0020intents%0020recorded%0020on%0020a%0020PerspectiveView%0020are%0020wiped%0020by%0020the%0020deferred%0020sweep.
+AD %0009%0009%0020*%0020Last%0020laser%0020request%0020of%0020this%0020tick%0020(-2%0020=%0020none,%0020-1%0020=%0020probing%0020bank%0020shot,%0020otherwise%0020target%0020id).
+AD %0009%0009%0020*%0020Diagnostic%0020only:%0020the%0020laser%0020itself%0020is%0020resolved%0020from%0020the%0020LASER%0020intent%0020on%0020the%0020PerspectiveView%0020by%0020the
+AD %0009%0009%0020*%0020gated%0020{@code%0020combat:resolve}%0020listener,%0020which%0020now%0020runs%0020after%0020thinking%0020and%0020before%0020the%0020next%0020sweep.
+CA %0009%0009%0020*/
+CA %0009%0009public%0020int%0020pendingLaser%0020=%0020-2;
+HUNK_END
+HUNK_BEGIN 428 0 489 14
+CB %0009%0009%0009%0009%0009actionFlash%0020=%00201;
+CB %0009%0009%0009%0009}
+AD %0009%0009%0009}%0020else%0020if%0020(sensesPreyGlow(view))%0020{
+AD %0009%0009%0009%0009//%0020No%0020prey%0020in%0020sight,%0020but%0020non-red%0020cascaded%0020glow%0020leaks%0020around%0020a%0020corner:%0020stalk%0020the%0020glow.
+AD %0009%0009%0009%0009aiState%0020=%0020"GLOW_STALK";
+AD %0009%0009%0009%0009double%0020glowHeading%0020=%0020PerspectiveView.wrapAngle(heading%0020+%0020view.glowBearing());
+AD %0009%0009%0009%0009steerToward(glowHeading,%0020dt,%00203.5);
+AD %0009%0009%0009%0009moveIntent%0020=%00200.8;
+AD %0009%0009%0009%0009//%0020Close%0020to%0020a%0020wall%0020with%0020strong%0020corner%0020glow:%0020probe%0020around%0020it%0020with%0020a%0020bouncing%0020bank%0020shot.
+AD %0009%0009%0009%0009if%0020(cooldown%0020<=%00200%0020&&%0020nearWall(view,%002060)%0020&&%0020Math.abs(view.glowBearing())%0020<%00200.35)%0020{
+AD %0009%0009%0009%0009%0009view.requestLaser(-1);
+AD %0009%0009%0009%0009%0009pendingLaser%0020=%0020-1;
+AD %0009%0009%0009%0009%0009cooldown%0020=%00201.1;
+AD %0009%0009%0009%0009%0009shots++;
+AD %0009%0009%0009%0009%0009actionFlash%0020=%00201;
+AD %0009%0009%0009%0009}
+CA %0009%0009%0009}%0020else%0020if%0020(preyMemory%0020>%00200)%0020{
+CA %0009%0009%0009%0009//%0020Lost%0020sight%0020around%0020a%0020corner:%0020pursue%0020the%0020last%0020known%0020heading%0020and%0020fire%0020probing%0020bank%0020shots.
+HUNK_END
+HUNK_BEGIN 444 1 519 1
+CB %0009%0009%0009%0009wander(view,%0020dt,%00200.6);
+CB %0009%0009%0009}
+RM %0009%0009%0009if%0020(view.wallAhead(28)%0020&&%0020prey%0020==%0020null%0020&&%0020preyMemory%0020<=%00200)%0020steerToward(heading%0020+%0020Math.PI%0020*%00200.6%0020*%0020scanDir,%0020dt,%00204);
+AD %0009%0009%0009if%0020(view.wallAhead(28)%0020&&%0020prey%0020==%0020null%0020&&%0020preyMemory%0020<=%00200%0020&&%0020!"GLOW_STALK".equals(aiState))%0020steerToward(heading%0020+%0020Math.PI%0020*%00200.6%0020*%0020scanDir,%0020dt,%00204);
+CA %0009%0009}
+CA ~
+HUNK_END
+PATCH_END
+PATCH_BEGIN Arena.java
+HUNK_BEGIN 216 1 216 9
+CB %0009public%0020void%0020step(double%0020dt)%0020{
+CB %0009%0009if%0020(disposed%0020||%0020daemon%0020==%0020null)%0020return;
+RM %0009%0009if%0020(daemon.tick("compositor:tick",%0020dt))%0020ticks++;
+AD %0009%0009//%0020Deterministic%0020per-frame%0020order:%0020think%0020(inside%0020the%0020daemon%0020tick)%0020->%0020combat:resolve%0020->%0020sensor:sweep.
+AD %0009%0009//%0020Events%0020fired%0020from%0020inside%0020the%0020daemon%0020tick%0020handler%0020are%0020queued%0020until%0020that%0020handler%0020returns,%0020so%0020a%0020sweep
+AD %0009%0009//%0020fired%0020inside%0020simulate()%0020used%0020to%0020run%0020after%0020thinking%0020and%0020rebuild%0020every%0020PerspectiveView,%0020wiping%0020the
+AD %0009%0009//%0020intents%0020actors%0020recorded%0020before%0020the%0020queued%0020combat:resolve%0020could%0020apply%0020them.%0020Both%0020gated%0020events%0020are
+AD %0009%0009//%0020therefore%0020fired%0020here,%0020after%0020the%0020tick%0020returns:%0020combat%0020resolves%0020this%0020frame's%0020intents,%0020then%0020the%0020sweep
+AD %0009%0009//%0020rebuilds%0020perspectives%0020from%0020the%0020post-move,%0020post-radiance%0020world%0020for%0020the%0020next%0020frame%0020and%0020the%0020inspector.
+AD %0009%0009if%0020(daemon.tick("compositor:tick",%0020dt))%0020ticks++;
+AD %0009%0009dag.fire("combat:resolve");
+AD %0009%0009dag.fire("sensor:sweep");
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 220 1 228 1
+CB ~
+CB %0009private%0020void%0020simulate(double%0020dt)%0020{
+RM %0009%0009dag.fire("sensor:sweep");
+AD %0009%0009//%0020Perspectives%0020for%0020this%0020frame%0020were%0020built%0020by%0020the%0020gated%0020sensor:sweep%0020at%0020the%0020end%0020of%0020the%0020previous%0020step().
+CA %0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+CA %0009%0009%0009if%0020(!a.alive)%0020continue;
+HUNK_END
+HUNK_BEGIN 227 10 235 1
+CB %0009%0009%0009a.think(view,%0020dt);
+CB %0009%0009}
+RM %0009%0009//%0020Hunter%0020lasers%0020are%0020resolved%0020immediately%0020(see%0020Actor.Hunter.pendingLaser).
+RM %0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+RM %0009%0009%0009if%0020(a%0020instanceof%0020Actor.Hunter%0020h%0020&&%0020a.alive%0020&&%0020h.pendingLaser%0020!=%0020Actor.Hunter.NO_LASER)%0020{
+RM %0009%0009%0009%0009int%0020target%0020=%0020h.pendingLaser;
+RM %0009%0009%0009%0009h.pendingLaser%0020=%0020Actor.Hunter.NO_LASER;
+RM %0009%0009%0009%0009fireLaser(h,%0020target);
+RM %0009%0009%0009}
+RM %0009%0009}
+RM %0009%0009dag.fire("combat:resolve");
+RM %0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+AD %0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+CA %0009%0009%0009a.animPhase%0020+=%0020dt;
+CA %0009%0009%0009a.cooldown%0020=%0020Math.max(0,%0020a.cooldown%0020-%0020dt);
+HUNK_END
+HUNK_BEGIN 464 2 463 1
+CB %0009%0009%0009%0009%0009}
+CB %0009%0009%0009%0009%0009case%0020LASER%0020->%0020{
+RM %0009%0009%0009%0009%0009%0009//%0020Resolved%0020immediately%0020after%0020thinking%0020via%0020Actor.Hunter.pendingLaser%0020(the%0020deferred
+RM %0009%0009%0009%0009%0009%0009//%0020sensor:sweep%0020would%0020otherwise%0020rebuild%0020the%0020perspectives%0020before%0020this%0020listener%0020runs).
+AD %0009%0009%0009%0009%0009%0009if%0020(a%0020instanceof%0020Actor.Hunter)%0020fireLaser(a,%0020in.targetId());
+CA %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009%0009case%0020COLLECT%0020->%0020{
+HUNK_END
+PATCH_END
+PATCH_BEGIN PerspectiveView.java
+HUNK_BEGIN 81 0 81 22
+CB %0009}
+CB ~
+AD %0009public%0020double%0020glowRed()%0020{
+AD %0009%0009return%0020glowR;
+AD %0009}
+AD ~
+AD %0009public%0020double%0020glowGreen()%0020{
+AD %0009%0009return%0020glowG;
+AD %0009}
+AD ~
+AD %0009public%0020double%0020glowBlue()%0020{
+AD %0009%0009return%0020glowB;
+AD %0009}
+AD ~
+AD %0009/**%0020Actor-local%0020bearing%0020(radians)%0020toward%0020the%0020dominant%0020incoming%0020cascaded%0020light.%0020*/
+AD %0009public%0020double%0020glowBearing()%0020{
+AD %0009%0009return%0020glowBearing;
+AD %0009}
+AD ~
+AD %0009/**%0020How%0020directional%0020the%0020sensed%0020cascaded%0020glow%0020is%0020(0%0020=%0020even,%00201%0020=%0020from%0020one%0020direction).%0020*/
+AD %0009public%0020double%0020glowDirectionality()%0020{
+AD %0009%0009return%0020glowDirectionality;
+AD %0009}
+AD ~
+CA %0009public%0020List<Contact>%0020contacts()%0020{
+CA %0009%0009return%0020contacts;
+HUNK_END
+PATCH_END
+KEY 30 DELETE 4233 Actor.java protected%0020static%0020PerspectiveView.Contact%0020nearest(List<PerspectiveView.Contact>%0020list)%0020{%000A%0009%0009PerspectiveView.Contact%0020best%0020=%0020null;%000A%0009%0009for%0020(PerspectiveView.Contact%0020c%0020:%0020list)%0020{%000A%0009%0009%0009if%0020(best%0020==%0020null%0020||%0020c.distance()%0020<%0020best.distance())%0020best%0020=%0020c;%000A%0009%0009}%000A%0009%0009return%0020best;%000A%0009}%000A%000A%0009protected%0020static%0020void%0020glow(Graphics2D%0020g,%0020Color%0020c,%0020double%0020r,%0020float%0020alpha)%0020{%000A%0009%0009g.setColor(new%0020Color(c.getRed(),%0020c.getGreen(),%0020c.getBlue(),%0020Math.max(0,%0020Math.min(255,%0020(int)%0020(alpha%0020*%0020255)))));%000A%0009%0009g.fill(new%0020Ellipse2D.Double(-r,%0020-r,%00202%0020*%0020r,%00202%0020*%0020r));%000A%0009}%000A%000A%0009protected%0020static%0020Path2D%0020poly(double...%0020xy)%0020{%000A%0009%0009Path2D%0020p%0020=%0020new%0020Path2D.Double();%000A%0009%0009p.moveTo(xy[0],%0020xy[1]);%000A%0009%0009for%0020(int%0020i%0020=%00202;%0020i%0020<%0020xy.length;%0020i%0020+=%00202)%0020p.lineTo(xy[i],%0020xy[i%0020+%00201]);%000A%0009%0009p.closePath();%000A%0009%0009return%0020p;%000A%0009}%000A%000A%0009//%0020----%0020Concrete%0020actor%0020kinds%0020---------------------------------------------------------------------%000A%000A%0009/**%0020Fast%0020explorer:%0020sweeps%0020the%0020arena,%0020flees%0020visible%0020hunters,%0020tags%0020visible%0020foragers.%0020*/%000A%0009public%0020static%0020final%0020class%0020Scout%0020extends%0020Actor%0020{%000A%0009%0009public%0020Scout(int%0020id,%0020String%0020name,%0020double%0020x,%0020double%0020y,%0020double%0020heading,%0020long%0020seed)%0020{%000A%0009%0009%0009super(id,%0020Kind.SCOUT,%0020name,%0020x,%0020y,%0020heading,%0020seed);%000A%0009%0009%0009radius%0020=%00209;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020think(PerspectiveView%0020view,%0020double%0020dt)%0020{%000A%0009%0009%0009PerspectiveView.Contact%0020hunter%0020=%0020nearest(view.contactsOfKind(Kind.HUNTER));%000A%0009%0009%0009PerspectiveView.Contact%0020prey%0020=%0020nearest(view.contactsOfKind(Kind.FORAGER));%000A%0009%0009%0009if%0020(hunter%0020!=%0020null)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"EVADE";%000A%0009%0009%0009%0009steerAway(hunter,%0020dt);%000A%0009%0009%0009%0009moveIntent%0020=%00201.0;%000A%0009%0009%0009}%0020else%0020if%0020(prey%0020!=%0020null)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"TRACK";%000A%0009%0009%0009%0009steerToward(heading%0020+%0020prey.bearing(),%0020dt,%00204.0);%000A%0009%0009%0009%0009moveIntent%0020=%00200.85;%000A%0009%0009%0009%0009if%0020(prey.distance()%0020<%002026%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009view.requestTag(prey.id());%000A%0009%0009%0009%0009%0009cooldown%0020=%00201.5;%000A%0009%0009%0009%0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"EXPLORE";%000A%0009%0009%0009%0009wander(view,%0020dt,%00200.7);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(view.wallAhead(26))%0020steerToward(heading%0020+%0020Math.PI%0020*%00200.6%0020*%0020scanDir,%0020dt,%00204);%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020renderActor(Graphics2D%0020g,%0020double%0020phase)%0020{%000A%0009%0009%0009double%0020pulse%0020=%00200.5%0020+%00200.5%0020*%0020Math.sin(phase%0020*%002014);%000A%0009%0009%0009//%0020Pulsing%0020thruster%0020plume.%000A%0009%0009%0009g.setColor(new%0020Color(120,%0020220,%0020255,%0020(int)%0020(90%0020+%0020120%0020*%0020pulse)));%000A%0009%0009%0009g.fill(poly(-6,%0020-3.5,%0020-6%0020-%00208%0020-%00207%0020*%0020pulse,%00200,%0020-6,%00203.5));%000A%0009%0009%0009glow(g,%0020kind.color,%002015,%00200.12f);%000A%0009%0009%0009g.setColor(new%0020Color(0x1B3A4A));%000A%0009%0009%0009g.fill(poly(11,%00200,%0020-2,%00208,%0020-6,%00204,%0020-6,%0020-4,%0020-2,%0020-8));%000A%0009%0009%0009g.setColor(kind.color);%000A%0009%0009%0009g.setStroke(new%0020BasicStroke(1.6f));%000A%0009%0009%0009g.draw(poly(11,%00200,%0020-2,%00208,%0020-6,%00204,%0020-6,%0020-4,%0020-2,%0020-8));%000A%0009%0009%0009//%0020Side%0020fins%0020flap.%000A%0009%0009%0009double%0020flap%0020=%0020Math.sin(phase%0020*%00209)%0020*%00202.5;%000A%0009%0009%0009g.drawLine(-2,%00207,%0020-7,%0020(int)%0020Math.round(10%0020+%0020flap));%000A%0009%0009%0009g.drawLine(-2,%0020-7,%0020-7,%0020(int)%0020Math.round(-10%0020-%0020flap));%000A%0009%0009%0009g.setColor(Color.WHITE);%000A%0009%0009%0009g.fill(new%0020Ellipse2D.Double(2,%0020-2,%00204,%00204));%000A%0009%0009%0009if%0020(actionFlash%0020>%00200)%0020{%000A%0009%0009%0009%0009g.setColor(new%0020Color(1f,%00201f,%00201f,%0020(float)%0020Math.min(1,%0020actionFlash)));%000A%0009%0009%0009%0009g.setStroke(new%0020BasicStroke(1.5f));%000A%0009%0009%0009%0009g.draw(new%0020Ellipse2D.Double(-16,%0020-16,%002032,%002032));%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Stationary%0020sentry:%0020scans,%0020tracks%0020and%0020fires%0020at%0020the%0020nearest%0020hostile%0020it%0020can%0020actually%0020see.%0020*/%000A%0009public%0020static%0020final%0020class%0020Turret%0020extends%0020Actor%0020{%000A%0009%0009public%0020double%0020barrelAngle;%000A%000A%0009%0009public%0020Turret(int%0020id,%0020String%0020name,%0020double%0020x,%0020double%0020y,%0020double%0020heading,%0020long%0020seed)%0020{%000A%0009%0009%0009super(id,%0020Kind.TURRET,%0020name,%0020x,%0020y,%0020heading,%0020seed);%000A%0009%0009%0009radius%0020=%002013;%000A%0009%0009%0009barrelAngle%0020=%0020heading;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020think(PerspectiveView%0020view,%0020double%0020dt)%0020{%000A%0009%0009%0009moveIntent%0020=%00200;%000A%0009%0009%0009PerspectiveView.Contact%0020target%0020=%0020null;%000A%0009%0009%0009for%0020(PerspectiveView.Contact%0020c%0020:%0020view.contacts())%0020{%000A%0009%0009%0009%0009if%0020(c.kind()%0020==%0020PerspectiveView.TargetKind.RESOURCE%0020||%0020c.kind()%0020==%0020PerspectiveView.TargetKind.TURRET)%0020continue;%000A%0009%0009%0009%0009if%0020(target%0020==%0020null%0020||%0020c.distance()%0020<%0020target.distance())%0020target%0020=%0020c;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(target%0020!=%0020null)%0020{%000A%0009%0009%0009%0009double%0020want%0020=%0020heading%0020+%0020target.bearing();%000A%0009%0009%0009%0009double%0020d%0020=%0020PerspectiveView.wrapAngle(want%0020-%0020barrelAngle);%000A%0009%0009%0009%0009barrelAngle%0020=%0020PerspectiveView.wrapAngle(barrelAngle%0020+%0020Math.max(-3.5%0020*%0020dt,%0020Math.min(3.5%0020*%0020dt,%0020d)));%000A%0009%0009%0009%0009boolean%0020aimed%0020=%0020Math.abs(PerspectiveView.wrapAngle(want%0020-%0020barrelAngle))%0020<%00200.08;%000A%0009%0009%0009%0009aiState%0020=%0020aimed%0020&&%0020target.distance()%0020<%0020230%0020?%0020"FIRE"%0020:%0020"TRACK";%000A%0009%0009%0009%0009if%0020(aimed%0020&&%0020target.distance()%0020<%0020230%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009view.requestFire(target.id());%000A%0009%0009%0009%0009%0009cooldown%0020=%00200.9;%000A%0009%0009%0009%0009%0009shots++;%000A%0009%0009%0009%0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"SCAN";%000A%0009%0009%0009%0009barrelAngle%0020=%0020PerspectiveView.wrapAngle(barrelAngle%0020+%0020scanDir%0020*%00200.9%0020*%0020dt);%000A%0009%0009%0009%0009if%0020(rng.nextDouble()%0020<%0020dt%0020*%00200.25)%0020scanDir%0020=%0020-scanDir;%000A%0009%0009%0009}%000A%0009%0009%0009//%0020The%0020vision%0020cone%0020follows%0020the%0020barrel.%000A%0009%0009%0009heading%0020=%0020barrelAngle;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020renderActor(Graphics2D%0020g,%0020double%0020phase)%0020{%000A%0009%0009%0009AffineTransform%0020old%0020=%0020g.getTransform();%000A%0009%0009%0009g.rotate(-heading);%0020//%0020base%0020stays%0020axis%0020aligned;%0020barrel%0020rotates%000A%0009%0009%0009g.setColor(new%0020Color(0x3A3024));%000A%0009%0009%0009g.fillRect(-12,%0020-12,%002024,%002024);%000A%0009%0009%0009g.setColor(kind.color);%000A%0009%0009%0009g.setStroke(new%0020BasicStroke(1.8f));%000A%0009%0009%0009g.drawRect(-12,%0020-12,%002024,%002024);%000A%0009%0009%0009for%0020(int%0020i%0020=%0020-1;%0020i%0020<=%00201;%0020i%0020+=%00202)%0020{%000A%0009%0009%0009%0009g.drawLine(-12,%0020i%0020*%00208,%0020-16,%0020i%0020*%002012);%000A%0009%0009%0009%0009g.drawLine(12,%0020i%0020*%00208,%002016,%0020i%0020*%002012);%000A%0009%0009%0009}%000A%0009%0009%0009g.rotate(barrelAngle);%000A%0009%0009%0009double%0020recoil%0020=%0020actionFlash%0020>%00200%0020?%0020-4%0020*%0020actionFlash%0020:%00200;%000A%0009%0009%0009g.setColor(new%0020Color(0xD9DDE3));%000A%0009%0009%0009g.fillRect((int)%0020Math.round(2%0020+%0020recoil),%0020-3,%002020,%00206);%000A%0009%0009%0009g.setColor(kind.color.darker());%000A%0009%0009%0009g.drawRect((int)%0020Math.round(2%0020+%0020recoil),%0020-3,%002020,%00206);%000A%0009%0009%0009if%0020(actionFlash%0020>%00200.4)%0020{%000A%0009%0009%0009%0009g.setColor(new%0020Color(1f,%00200.95f,%00200.6f,%0020(float)%0020actionFlash));%000A%0009%0009%0009%0009g.fill(poly(22,%00200,%002032,%0020-6,%002029,%00200,%002032,%00206));%000A%0009%0009%0009}%000A%0009%0009%0009g.setTransform(old);%000A%0009%0009%0009double%0020p%0020=%00200.5%0020+%00200.5%0020*%0020Math.sin(phase%0020*%00204);%000A%0009%0009%0009g.setColor(kind.color);%000A%0009%0009%0009g.fill(new%0020Ellipse2D.Double(-5,%0020-5,%002010,%002010));%000A%0009%0009%0009glow(g,%0020"FIRE".equals(aiState)%0020?%0020Color.RED%0020:%0020kind.color,%00208%0020+%00202%0020*%0020p,%00200.35f);%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Harvester:%0020seeks%0020visible%0020resources,%0020carries%0020them%0020home%0020to%0020its%0020depot,%0020flees%0020visible%0020threats.%0020*/%000A%0009public%0020static%0020final%0020class%0020Forager%0020extends%0020Actor%0020{%000A%0009%0009public%0020final%0020double%0020depotX;%000A%0009%0009public%0020final%0020double%0020depotY;%000A%0009%0009public%0020static%0020final%0020int%0020CAPACITY%0020=%00203;%000A%000A%0009%0009public%0020Forager(int%0020id,%0020String%0020name,%0020double%0020x,%0020double%0020y,%0020double%0020heading,%0020double%0020depotX,%0020double%0020depotY,%0020long%0020seed)%0020{%000A%0009%0009%0009super(id,%0020Kind.FORAGER,%0020name,%0020x,%0020y,%0020heading,%0020seed);%000A%0009%0009%0009this.depotX%0020=%0020depotX;%000A%0009%0009%0009this.depotY%0020=%0020depotY;%000A%0009%0009%0009radius%0020=%002010;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020think(PerspectiveView%0020view,%0020double%0020dt)%0020{%000A%0009%0009%0009PerspectiveView.Contact%0020threat%0020=%0020nearest(view.contactsOfKind(Kind.HUNTER));%000A%0009%0009%0009PerspectiveView.Contact%0020turret%0020=%0020nearest(view.contactsOfKind(Kind.TURRET));%000A%0009%0009%0009if%0020(threat%0020==%0020null%0020||%0020(turret%0020!=%0020null%0020&&%0020turret.distance()%0020<%0020threat.distance()))%0020threat%0020=%0020turret%0020!=%0020null%0020?%0020turret%0020:%0020threat;%000A%0009%0009%0009PerspectiveView.Contact%0020res%0020=%0020null;%000A%0009%0009%0009for%0020(PerspectiveView.Contact%0020c%0020:%0020view.contacts())%0020{%000A%0009%0009%0009%0009if%0020(c.kind()%0020==%0020PerspectiveView.TargetKind.RESOURCE%0020&&%0020(res%0020==%0020null%0020||%0020c.distance()%0020<%0020res.distance()))%0020res%0020=%0020c;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(threat%0020!=%0020null%0020&&%0020threat.distance()%0020<%0020170)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"FLEE";%000A%0009%0009%0009%0009steerAway(threat,%0020dt);%000A%0009%0009%0009%0009moveIntent%0020=%00201.0;%000A%0009%0009%0009}%0020else%0020if%0020(cargo%0020>=%0020CAPACITY)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"RETURN";%000A%0009%0009%0009%0009double%0020dx%0020=%0020depotX%0020-%0020x,%0020dy%0020=%0020depotY%0020-%0020y;%000A%0009%0009%0009%0009if%0020(Math.hypot(dx,%0020dy)%0020<%002024)%0020{%000A%0009%0009%0009%0009%0009score%0020+=%0020cargo;%000A%0009%0009%0009%0009%0009cargo%0020=%00200;%000A%0009%0009%0009%0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009steerToward(Math.atan2(dy,%0020dx),%0020dt,%00203.0);%000A%0009%0009%0009%0009%0009moveIntent%0020=%00200.9;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020if%0020(res%0020!=%0020null)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"COLLECT";%000A%0009%0009%0009%0009steerToward(heading%0020+%0020res.bearing(),%0020dt,%00204.0);%000A%0009%0009%0009%0009moveIntent%0020=%00200.8;%000A%0009%0009%0009%0009if%0020(res.distance()%0020<%002022%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009view.requestCollect(res.id());%000A%0009%0009%0009%0009%0009cooldown%0020=%00200.4;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020if%0020(cargo%0020>%00200%0020&&%0020rng.nextDouble()%0020<%00200.002)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"RETURN";%000A%0009%0009%0009%0009steerToward(Math.atan2(depotY%0020-%0020y,%0020depotX%0020-%0020x),%0020dt,%00203.0);%000A%0009%0009%0009%0009moveIntent%0020=%00200.8;%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"EXPLORE";%000A%0009%0009%0009%0009wander(view,%0020dt,%00200.65);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(view.wallAhead(24)%0020&&%0020!"RETURN".equals(aiState))%0020steerToward(heading%0020+%0020Math.PI%0020*%00200.55%0020*%0020scanDir,%0020dt,%00204);%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020renderActor(Graphics2D%0020g,%0020double%0020phase)%0020{%000A%0009%0009%0009//%0020Six%0020procedural%0020legs.%000A%0009%0009%0009g.setColor(kind.color.darker());%000A%0009%0009%0009g.setStroke(new%0020BasicStroke(1.6f));%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00203;%0020i++)%0020{%000A%0009%0009%0009%0009double%0020lx%0020=%0020-6%0020+%0020i%0020*%00206;%000A%0009%0009%0009%0009double%0020sw%0020=%0020Math.sin(phase%0020*%002011%0020+%0020i%0020*%00202.1)%0020*%00203;%000A%0009%0009%0009%0009g.drawLine((int)%0020lx,%00204,%0020(int)%0020(lx%0020+%0020sw%0020-%00202),%002012);%000A%0009%0009%0009%0009g.drawLine((int)%0020lx,%0020-4,%0020(int)%0020(lx%0020-%0020sw%0020-%00202),%0020-12);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(cargo%0020>%00200)%0020glow(g,%0020new%0020Color(0xFFE066),%002012%0020+%0020cargo%0020*%00203%0020+%00202%0020*%0020Math.sin(phase%0020*%00206),%00200.18f%0020+%00200.08f%0020*%0020cargo);%000A%0009%0009%0009g.setColor(new%0020Color(0x23402A));%000A%0009%0009%0009g.fill(new%0020Ellipse2D.Double(-9,%0020-6,%002018,%002012));%000A%0009%0009%0009g.setColor(kind.color);%000A%0009%0009%0009g.setStroke(new%0020BasicStroke(1.6f));%000A%0009%0009%0009g.draw(new%0020Ellipse2D.Double(-9,%0020-6,%002018,%002012));%000A%0009%0009%0009g.drawLine(0,%0020-6,%00200,%00206);%000A%0009%0009%0009//%0020Cargo%0020pods%0020on%0020the%0020back.%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020cargo;%0020i++)%0020{%000A%0009%0009%0009%0009g.setColor(new%0020Color(0xFFE066));%000A%0009%0009%0009%0009g.fill(new%0020Ellipse2D.Double(-8%0020+%0020i%0020*%00204.5,%0020-2.5,%00204,%00204));%000A%0009%0009%0009}%000A%0009%0009%0009g.setColor(kind.color);%000A%0009%0009%0009g.fill(new%0020Ellipse2D.Double(6,%0020-3.5,%00207,%00207));%000A%0009%0009%0009double%0020mand%0020=%0020Math.sin(phase%0020*%00208)%0020*%00201.5;%000A%0009%0009%0009g.drawLine(12,%0020-2,%0020Math.round(16),%0020(int)%0020Math.round(-4%0020-%0020mand));%000A%0009%0009%0009g.drawLine(12,%00202,%0020Math.round(16),%0020(int)%0020Math.round(4%0020+%0020mand));%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Predator:%0020patrols,%0020chases%0020prey%0020it%0020sees,%0020and%0020lunges%0020to%0020strike%0020when%0020close.%0020*/%000A%0009public%0020static%0020final%0020class%0020Hunter%0020extends%0020Actor%0020{%000A%0009%0009/**%0020World%0020heading%0020toward%0020the%0020last%0020seen%0020prey%0020(for%0020pursuit%0020bank%0020shots%0020after%0020losing%0020sight).%0020*/%000A%0009%0009public%0020double%0020lastPreyHeading;%000A%0009%0009public%0020int%0020lastPreyId%0020=%0020-1;%000A%0009%0009/**%0020Seconds%0020of%0020pursuit%0020memory%0020left%0020after%0020the%0020prey%0020left%0020the%0020vision%0020cone.%0020*/%000A%0009%0009public%0020double%0020preyMemory;%000A%0009%0009public%0020int%0020lasersFired;%000A%0009%0009public%0020int%0020laserHits;%000A%0009%0009/**%000A%0009%0009%0020*%0020Pending%0020laser%0020request%0020for%0020this%0020tick%0020(-2%0020=%0020none,%0020-1%0020=%0020probing%0020bank%0020shot,%0020otherwise%0020target%0020id).%000A%0009%0009%0020*%0020The%0020compositor%0020resolves%0020it%0020right%0020after%0020thinking,%0020because%0020the%0020ExecutionDag%0020queues%0020the%000A%0009%0009%0020*%0020{@code%0020sensor:sweep}%0020/%0020{@code%0020combat:resolve}%0020events%0020fired%0020from%0020inside%0020the%0020daemon%0020tick%0020until%0020the%000A%0009%0009%0020*%0020tick%0020handler%0020returns,%0020so%0020intents%0020recorded%0020on%0020a%0020PerspectiveView%0020are%0020wiped%0020by%0020the%0020deferred%0020sweep.%000A%0009%0009%0020*/%000A%0009%0009public%0020int%0020pendingLaser%0020=%0020-2;%000A%0009%0009public%0020static%0020final%0020int%0020NO_LASER%0020=%0020-2;%000A%000A%0009%0009public%0020Hunter(int%0020id,%0020String%0020name,%0020double%0020x,%0020double%0020y,%0020double%0020heading,%0020long%0020seed)%0020{%000A%0009%0009%0009super(id,%0020Kind.HUNTER,%0020name,%0020x,%0020y,%0020heading,%0020seed);%000A%0009%0009%0009radius%0020=%002012;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020think(PerspectiveView%0020view,%0020double%0020dt)%0020{%000A%0009%0009%0009PerspectiveView.Contact%0020prey%0020=%0020null;%000A%0009%0009%0009for%0020(PerspectiveView.Contact%0020c%0020:%0020view.contacts())%0020{%000A%0009%0009%0009%0009if%0020(c.kind()%0020!=%0020PerspectiveView.TargetKind.SCOUT%0020&&%0020c.kind()%0020!=%0020PerspectiveView.TargetKind.FORAGER)%0020continue;%000A%0009%0009%0009%0009if%0020(prey%0020==%0020null%0020||%0020c.distance()%0020<%0020prey.distance())%0020prey%0020=%0020c;%000A%0009%0009%0009}%000A%0009%0009%0009pendingLaser%0020=%0020NO_LASER;%000A%0009%0009%0009preyMemory%0020=%0020Math.max(0,%0020preyMemory%0020-%0020dt);%000A%0009%0009%0009if%0020(prey%0020!=%0020null)%0020{%000A%0009%0009%0009%0009lastPreyHeading%0020=%0020PerspectiveView.wrapAngle(heading%0020+%0020prey.bearing());%000A%0009%0009%0009%0009lastPreyId%0020=%0020prey.id();%000A%0009%0009%0009%0009preyMemory%0020=%00203.0;%000A%0009%0009%0009%0009steerToward(heading%0020+%0020prey.bearing(),%0020dt,%00205.0);%000A%0009%0009%0009%0009boolean%0020locked%0020=%0020Math.abs(prey.bearing())%0020<%00200.10;%000A%0009%0009%0009%0009if%0020(prey.distance()%0020<%002048)%0020{%000A%0009%0009%0009%0009%0009aiState%0020=%0020"LUNGE";%000A%0009%0009%0009%0009%0009moveIntent%0020=%00201.35;%000A%0009%0009%0009%0009%0009if%0020(prey.distance()%0020<%002024%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009%0009view.requestStrike(prey.id());%000A%0009%0009%0009%0009%0009%0009cooldown%0020=%00201.2;%000A%0009%0009%0009%0009%0009%0009lunge%0020=%00201;%000A%0009%0009%0009%0009%0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009%0009aiState%0020=%0020locked%0020?%0020"LASER%0020LOCK"%0020:%0020"CHASE";%000A%0009%0009%0009%0009%0009moveIntent%0020=%00201.0;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009//%0020Locked%0020on%0020a%0020visible%0020target:%0020fire%0020the%0020bouncing%0020laser%0020(claws%0020stay%0020a%0020close-range%0020backup).%000A%0009%0009%0009%0009if%0020(locked%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009view.requestLaser(prey.id());%000A%0009%0009%0009%0009%0009pendingLaser%0020=%0020prey.id();%000A%0009%0009%0009%0009%0009cooldown%0020=%00200.9;%000A%0009%0009%0009%0009%0009shots++;%000A%0009%0009%0009%0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020if%0020(preyMemory%0020>%00200)%0020{%000A%0009%0009%0009%0009//%0020Lost%0020sight%0020around%0020a%0020corner:%0020pursue%0020the%0020last%0020known%0020heading%0020and%0020fire%0020probing%0020bank%0020shots.%000A%0009%0009%0009%0009aiState%0020=%0020"BANK%0020SHOT";%000A%0009%0009%0009%0009steerToward(lastPreyHeading,%0020dt,%00204.0);%000A%0009%0009%0009%0009moveIntent%0020=%00200.9;%000A%0009%0009%0009%0009if%0020(cooldown%0020<=%00200%0020&&%0020Math.abs(PerspectiveView.wrapAngle(lastPreyHeading%0020-%0020heading))%0020<%00200.3)%0020{%000A%0009%0009%0009%0009%0009view.requestLaser(-1);%000A%0009%0009%0009%0009%0009pendingLaser%0020=%0020-1;%000A%0009%0009%0009%0009%0009cooldown%0020=%00201.1;%000A%0009%0009%0009%0009%0009shots++;%000A%0009%0009%0009%0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"PATROL";%000A%0009%0009%0009%0009wander(view,%0020dt,%00200.6);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(view.wallAhead(28)%0020&&%0020prey%0020==%0020null%0020&&%0020preyMemory%0020<=%00200
+KEY 50 INSERT 4233 Actor.java //%0020----%0020Radiance-driven%0020decisions%0020(l
+KEY 70 INSERT 4269 Actor.java ocal%0020cascaded%0020light%0020only,%0020via%0020Perspe
+KEY 90 INSERT 4305 Actor.java ctiveView)%0020----------------%000A%000A%0009/**%0020Mi
+KEY 110 INSERT 4341 Actor.java nimum%0020sensed%0020cascaded%0020luminance%0020for%0020
+KEY 130 INSERT 4377 Actor.java a%0020glow%0020cue%0020to%0020be%0020trusted.%0020*/%000A%0009protec
+KEY 150 INSERT 4413 Actor.java ted%0020static%0020final%0020double%0020GLOW_LUMINAN
+KEY 170 INSERT 4449 Actor.java CE_MIN%0020=%00201.0;%000A%0009/**%0020Minimum%0020direction
+KEY 190 INSERT 4485 Actor.java ality%0020for%0020a%0020glow%0020bearing%0020to%0020be%0020trust
+KEY 210 INSERT 4521 Actor.java ed.%0020*/%000A%0009protected%0020static%0020final%0020doubl
+KEY 230 INSERT 4557 Actor.java e%0020GLOW_DIRECTIONALITY_MIN%0020=%00200.05;%000A%000A%0009
+KEY 250 INSERT 4593 Actor.java /**%0020Non-red%0020ambient%0020glow%0020(green%0020fora
+KEY 270 INSERT 4629 Actor.java ger%0020/%0020cyan%0020scout%0020/%0020yellow%0020energy)%0020le
+KEY 290 INSERT 4665 Actor.java aking%0020in%0020from%0020one%0020direction.%0020*/%000A%0009pro
+KEY 310 INSERT 4701 Actor.java tected%0020static%0020boolean%0020sensesPreyGlow
+KEY 330 INSERT 4737 Actor.java (PerspectiveView%0020view)%0020{%000A%0009%0009return%0020(v
+KEY 350 INSERT 4773 Actor.java iew.glowGreen()%0020+%0020view.glowBlue())%0020>
+KEY 370 INSERT 4809 Actor.java %0020view.glowRed()%0020*%00201.1%000A%0009%0009%0009%0009&&%0020view.gl
+KEY 390 INSERT 4845 Actor.java owLuminance()%0020>%0020GLOW_LUMINANCE_MIN%000A%0009
+KEY 410 INSERT 4881 Actor.java %0009%0009%0009&&%0020view.glowDirectionality()%0020>%0020GL
+KEY 430 INSERT 4917 Actor.java OW_DIRECTIONALITY_MIN;%000A%0009}%000A%000A%0009/**%0020Stro
+KEY 450 INSERT 4953 Actor.java ng%0020red-dominant%0020cascaded%0020light%0020(hunt
+KEY 470 INSERT 4989 Actor.java er%0020beacon%0020or%0020crimson%0020laser%0020glow)%0020fro
+KEY 490 INSERT 5025 Actor.java m%0020one%0020direction.%0020*/%000A%0009protected%0020stati
+KEY 510 INSERT 5061 Actor.java c%0020boolean%0020sensesHunterGlow(Perspecti
+KEY 530 INSERT 5097 Actor.java veView%0020view)%0020{%000A%0009%0009return%0020view.glowRed
+KEY 550 INSERT 5133 Actor.java ()%0020>%0020view.glowGreen()%0020*%00201.35%000A%0009%0009%0009%0009&&%0020
+KEY 570 INSERT 5169 Actor.java view.glowRed()%0020>%0020view.glowBlue()%0020*%00201
+KEY 590 INSERT 5205 Actor.java .35%000A%0009%0009%0009%0009&&%0020view.glowLuminance()%0020>%0020GL
+KEY 610 INSERT 5241 Actor.java OW_LUMINANCE_MIN%000A%0009%0009%0009%0009&&%0020view.glowDir
+KEY 630 INSERT 5277 Actor.java ectionality()%0020>%0020GLOW_DIRECTIONALITY_
+KEY 650 INSERT 5313 Actor.java MIN;%000A%0009}%000A%000A%0009/**%0020True%0020when%0020a%0020wall%0020(obst
+KEY 670 INSERT 5349 Actor.java acle%0020sample%0020or%0020arena%0020edge)%0020is%0020close%0020
+KEY 690 INSERT 5385 Actor.java to%0020the%0020actor.%0020*/%000A%0009protected%0020static%0020b
+KEY 710 INSERT 5421 Actor.java oolean%0020nearWall(PerspectiveView%0020view
+KEY 730 INSERT 5457 Actor.java ,%0020double%0020distance)%0020{%000A%0009%0009if%0020(view.wall
+KEY 750 INSERT 5493 Actor.java Ahead(distance))%0020return%0020true;%000A%0009%0009for%0020
+KEY 770 INSERT 5529 Actor.java (PerspectiveView.WallPoint%0020w%0020:%0020view.
+KEY 790 INSERT 5565 Actor.java walls())%0020{%000A%0009%0009%0009if%0020(w.distance()%0020<=%0020di
+KEY 810 INSERT 5601 Actor.java stance)%0020return%0020true;%000A%0009%0009}%000A%0009%0009return%0020fa
+KEY 830 INSERT 5637 Actor.java lse;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020World%0020heading%0020away
+KEY 850 INSERT 5673 Actor.java %0020from%0020the%0020sensed%0020glow,%0020preferring%0020to
+KEY 870 INSERT 5709 Actor.java %0020tuck%0020behind%0020a%0020nearby%0020visible%0020wall:%000A
+KEY 890 INSERT 5745 Actor.java %0009%0020*%0020among%0020wall%0020samples%0020within%0020{@code
+KEY 910 INSERT 5781 Actor.java %0020reach}%0020whose%0020bearing%0020is%0020within%002075%0020d
+KEY 930 INSERT 5817 Actor.java egrees%0020of%0020straight%0020away%000A%0009%0020*%0020from%0020the
+KEY 950 INSERT 5853 Actor.java %0020glow,%0020the%0020closest%0020one%0020is%0020chosen.%000A%0009%0020
+KEY 970 INSERT 5889 Actor.java */%000A%0009protected%0020double%0020shadowHeading(P
+KEY 990 INSERT 5925 Actor.java erspectiveView%0020view,%0020double%0020reach)%0020{
+KEY 1010 INSERT 5961 Actor.java %000A%0009%0009double%0020away%0020=%0020heading%0020+%0020view.glow
+KEY 1030 INSERT 5997 Actor.java Bearing()%0020+%0020Math.PI;%000A%0009%0009double%0020best%0020=
+KEY 1050 INSERT 6033 Actor.java %0020away;%000A%0009%0009double%0020bestDist%0020=%0020Double.PO
+KEY 1070 INSERT 6069 Actor.java SITIVE_INFINITY;%000A%0009%0009for%0020(PerspectiveV
+KEY 1090 INSERT 6105 Actor.java iew.WallPoint%0020w%0020:%0020view.walls())%0020{%000A%0009%0009
+KEY 1110 INSERT 6141 Actor.java %0009if%0020(w.distance()%0020>%0020reach%0020||%0020w.dista
+KEY 1130 INSERT 6177 Actor.java nce()%0020>=%0020bestDist)%0020continue;%000A%0009%0009%0009doub
+KEY 1150 INSERT 6213 Actor.java le%0020worldBearing%0020=%0020heading%0020+%0020Math.ata
+KEY 1170 INSERT 6249 Actor.java n2(w.localY(),%0020w.localX());%000A%0009%0009%0009if%0020(M
+KEY 1190 INSERT 6285 Actor.java ath.abs(PerspectiveView.wrapAngle(wo
+KEY 1210 INSERT 6321 Actor.java rldBearing%0020-%0020away))%0020<%0020Math.toRadians
+KEY 1230 INSERT 6357 Actor.java (75))%0020{%000A%0009%0009%0009%0009bestDist%0020=%0020w.distance();
+KEY 1250 INSERT 6393 Actor.java %000A%0009%0009%0009%0009best%0020=%0020worldBearing;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009
+KEY 1270 INSERT 6429 Actor.java %0009return%0020PerspectiveView.wrapAngle(be
+KEY 1290 INSERT 6465 Actor.java st);%000A%0009}%000A%000A%0009protected%0020static%0020Perspecti
+KEY 1310 INSERT 6501 Actor.java veView.Contact%0020nearest(List<Perspect
+KEY 1330 INSERT 6537 Actor.java iveView.Contact>%0020list)%0020{%000A%0009%0009Perspecti
+KEY 1350 INSERT 6573 Actor.java veView.Contact%0020best%0020=%0020null;%000A%0009%0009for%0020(P
+KEY 1370 INSERT 6609 Actor.java erspectiveView.Contact%0020c%0020:%0020list)%0020{%000A%0009
+KEY 1390 INSERT 6645 Actor.java %0009%0009if%0020(best%0020==%0020null%0020||%0020c.distance()%0020<
+KEY 1410 INSERT 6681 Actor.java %0020best.distance())%0020best%0020=%0020c;%000A%0009%0009}%000A%0009%0009re
+KEY 1430 INSERT 6717 Actor.java turn%0020best;%000A%0009}%000A%000A%0009protected%0020static%0020voi
+KEY 1450 INSERT 6753 Actor.java d%0020glow(Graphics2D%0020g,%0020Color%0020c,%0020double
+KEY 1470 INSERT 6789 Actor.java %0020r,%0020float%0020alpha)%0020{%000A%0009%0009g.setColor(new%0020
+KEY 1490 INSERT 6825 Actor.java Color(c.getRed(),%0020c.getGreen(),%0020c.ge
+KEY 1510 INSERT 6861 Actor.java tBlue(),%0020Math.max(0,%0020Math.min(255,%0020(
+KEY 1530 INSERT 6897 Actor.java int)%0020(alpha%0020*%0020255)))));%000A%0009%0009g.fill(new
+KEY 1550 INSERT 6933 Actor.java %0020Ellipse2D.Double(-r,%0020-r,%00202%0020*%0020r,%00202%0020*
+KEY 1570 INSERT 6969 Actor.java %0020r));%000A%0009}%000A%000A%0009protected%0020static%0020Path2D%0020p
+KEY 1590 INSERT 7005 Actor.java oly(double...%0020xy)%0020{%000A%0009%0009Path2D%0020p%0020=%0020new
+KEY 1610 INSERT 7041 Actor.java %0020Path2D.Double();%000A%0009%0009p.moveTo(xy[0],%0020
+KEY 1630 INSERT 7077 Actor.java xy[1]);%000A%0009%0009for%0020(int%0020i%0020=%00202;%0020i%0020<%0020xy.len
+KEY 1650 INSERT 7113 Actor.java gth;%0020i%0020+=%00202)%0020p.lineTo(xy[i],%0020xy[i%0020+%0020
+KEY 1670 INSERT 7149 Actor.java 1]);%000A%0009%0009p.closePath();%000A%0009%0009return%0020p;%000A%0009}
+KEY 1690 INSERT 7185 Actor.java %000A%000A%0009//%0020----%0020Concrete%0020actor%0020kinds%0020----
+KEY 1710 INSERT 7221 Actor.java ------------------------------------
+KEY 1730 INSERT 7257 Actor.java -----------------------------%000A%000A%0009/**%0020
+KEY 1750 INSERT 7293 Actor.java Fast%0020explorer:%0020sweeps%0020the%0020arena,%0020fle
+KEY 1770 INSERT 7329 Actor.java es%0020visible%0020hunters,%0020tags%0020visible%0020for
+KEY 1790 INSERT 7365 Actor.java agers.%0020*/%000A%0009public%0020static%0020final%0020class
+KEY 1810 INSERT 7401 Actor.java %0020Scout%0020extends%0020Actor%0020{%000A%0009%0009public%0020Scou
+KEY 1830 INSERT 7437 Actor.java t(int%0020id,%0020String%0020name,%0020double%0020x,%0020dou
+KEY 1850 INSERT 7473 Actor.java ble%0020y,%0020double%0020heading,%0020long%0020seed)%0020{%000A
+KEY 1870 INSERT 7509 Actor.java %0009%0009%0009super(id,%0020Kind.SCOUT,%0020name,%0020x,%0020y,
+KEY 1890 INSERT 7545 Actor.java %0020heading,%0020seed);%000A%0009%0009%0009radius%0020=%00209;%000A%0009%0009}%000A
+KEY 1910 INSERT 7581 Actor.java %000A%0009%0009@Override%000A%0009%0009public%0020void%0020think(Per
+KEY 1930 INSERT 7617 Actor.java spectiveView%0020view,%0020double%0020dt)%0020{%000A%0009%0009%0009P
+KEY 1950 INSERT 7653 Actor.java erspectiveView.Contact%0020hunter%0020=%0020near
+KEY 1970 INSERT 7689 Actor.java est(view.contactsOfKind(Kind.HUNTER)
+KEY 1990 INSERT 7725 Actor.java );%000A%0009%0009%0009PerspectiveView.Contact%0020prey%0020=
+KEY 2010 INSERT 7761 Actor.java %0020nearest(view.contactsOfKind(Kind.FO
+KEY 2030 INSERT 7797 Actor.java RAGER));%000A%0009%0009%0009if%0020(hunter%0020!=%0020null)%0020{%000A%0009%0009
+KEY 2050 INSERT 7833 Actor.java %0009%0009aiState%0020=%0020"EVADE";%000A%0009%0009%0009%0009steerAway(h
+KEY 2070 INSERT 7869 Actor.java unter,%0020dt);%000A%0009%0009%0009%0009moveIntent%0020=%00201.0;%000A%0009%0009
+KEY 2090 INSERT 7905 Actor.java %0009}%0020else%0020if%0020(sensesHunterGlow(view))%0020
+KEY 2110 INSERT 7941 Actor.java {%000A%0009%0009%0009%0009//%0020No%0020hunter%0020in%0020sight,%0020but%0020red
+KEY 2130 INSERT 7977 Actor.java %0020cascaded%0020light%0020leaks%0020around%0020a%0020corne
+KEY 2150 INSERT 8013 Actor.java r:%0020duck%0020into%0020shadow.%000A%0009%0009%0009%0009aiState%0020=%0020"
+KEY 2170 INSERT 8049 Actor.java SHADOW_DUCK";%000A%0009%0009%0009%0009steerToward(shadow
+KEY 2190 INSERT 8085 Actor.java Heading(view,%0020110),%0020dt,%00204.5);%000A%0009%0009%0009%0009mo
+KEY 2210 INSERT 8121 Actor.java veIntent%0020=%00201.0;%000A%0009%0009%0009}%0020else%0020if%0020(prey%0020!
+KEY 2230 INSERT 8157 Actor.java =%0020null)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"TRACK";%000A%0009%0009%0009
+KEY 2250 INSERT 8193 Actor.java %0009steerToward(heading%0020+%0020prey.bearing(
+KEY 2270 INSERT 8229 Actor.java ),%0020dt,%00204.0);%000A%0009%0009%0009%0009moveIntent%0020=%00200.85;%000A
+KEY 2290 INSERT 8265 Actor.java %0009%0009%0009%0009if%0020(prey.distance()%0020<%002026%0020&&%0020cool
+KEY 2310 INSERT 8301 Actor.java down%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009view.requestTag(pr
+KEY 2330 INSERT 8337 Actor.java ey.id());%000A%0009%0009%0009%0009%0009cooldown%0020=%00201.5;%000A%0009%0009%0009%0009%0009
+KEY 2350 INSERT 8373 Actor.java actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009
+KEY 2370 INSERT 8409 Actor.java %0009%0009%0009aiState%0020=%0020"EXPLORE";%000A%0009%0009%0009%0009wander(v
+KEY 2390 INSERT 8445 Actor.java iew,%0020dt,%00200.7);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(view.wall
+KEY 2410 INSERT 8481 Actor.java Ahead(26))%0020steerToward(heading%0020+%0020Mat
+KEY 2430 INSERT 8517 Actor.java h.PI%0020*%00200.6%0020*%0020scanDir,%0020dt,%00204);%000A%0009%0009}%000A%000A%0009
+KEY 2450 INSERT 8553 Actor.java %0009@Override%000A%0009%0009public%0020void%0020renderActor
+KEY 2470 INSERT 8589 Actor.java (Graphics2D%0020g,%0020double%0020phase)%0020{%000A%0009%0009%0009do
+KEY 2490 INSERT 8625 Actor.java uble%0020pulse%0020=%00200.5%0020+%00200.5%0020*%0020Math.sin(ph
+KEY 2510 INSERT 8661 Actor.java ase%0020*%002014);%000A%0009%0009%0009//%0020Pulsing%0020thruster%0020pl
+KEY 2530 INSERT 8697 Actor.java ume.%000A%0009%0009%0009g.setColor(new%0020Color(120,%002022
+KEY 2550 INSERT 8733 Actor.java 0,%0020255,%0020(int)%0020(90%0020+%0020120%0020*%0020pulse)));%000A
+KEY 2570 INSERT 8769 Actor.java %0009%0009%0009g.fill(poly(-6,%0020-3.5,%0020-6%0020-%00208%0020-%00207%0020
+KEY 2590 INSERT 8805 Actor.java *%0020pulse,%00200,%0020-6,%00203.5));%000A%0009%0009%0009glow(g,%0020ki
+KEY 2610 INSERT 8841 Actor.java nd.color,%002015,%00200.12f);%000A%0009%0009%0009g.setColor(
+KEY 2630 INSERT 8877 Actor.java new%0020Color(0x1B3A4A));%000A%0009%0009%0009g.fill(poly
+KEY 2650 INSERT 8913 Actor.java (11,%00200,%0020-2,%00208,%0020-6,%00204,%0020-6,%0020-4,%0020-2,%0020-8
+KEY 2670 INSERT 8949 Actor.java ));%000A%0009%0009%0009g.setColor(kind.color);%000A%0009%0009%0009g.
+KEY 2690 INSERT 8985 Actor.java setStroke(new%0020BasicStroke(1.6f));%000A%0009%0009
+KEY 2710 INSERT 9021 Actor.java %0009g.draw(poly(11,%00200,%0020-2,%00208,%0020-6,%00204,%0020-6
+KEY 2730 INSERT 9057 Actor.java ,%0020-4,%0020-2,%0020-8));%000A%0009%0009%0009//%0020Side%0020fins%0020flap
+KEY 2750 INSERT 9093 Actor.java .%000A%0009%0009%0009double%0020flap%0020=%0020Math.sin(phase%0020*%0020
+KEY 2770 INSERT 9129 Actor.java 9)%0020*%00202.5;%000A%0009%0009%0009g.drawLine(-2,%00207,%0020-7,%0020(
+KEY 2790 INSERT 9165 Actor.java int)%0020Math.round(10%0020+%0020flap));%000A%0009%0009%0009g.dr
+KEY 2810 INSERT 9201 Actor.java awLine(-2,%0020-7,%0020-7,%0020(int)%0020Math.round(
+KEY 2830 INSERT 9237 Actor.java -10%0020-%0020flap));%000A%0009%0009%0009g.setColor(Color.WH
+KEY 2850 INSERT 9273 Actor.java ITE);%000A%0009%0009%0009g.fill(new%0020Ellipse2D.Double
+KEY 2870 INSERT 9309 Actor.java (2,%0020-2,%00204,%00204));%000A%0009%0009%0009if%0020(actionFlash%0020>
+KEY 2890 INSERT 9345 Actor.java %00200)%0020{%000A%0009%0009%0009%0009g.setColor(new%0020Color(1f,%00201
+KEY 2910 INSERT 9381 Actor.java f,%00201f,%0020(float)%0020Math.min(1,%0020actionFla
+KEY 2930 INSERT 9417 Actor.java sh)));%000A%0009%0009%0009%0009g.setStroke(new%0020BasicStro
+KEY 2950 INSERT 9453 Actor.java ke(1.5f));%000A%0009%0009%0009%0009g.draw(new%0020Ellipse2D.
+KEY 2970 INSERT 9489 Actor.java Double(-16,%0020-16,%002032,%002032));%000A%0009%0009%0009}%000A%0009%0009}%000A
+KEY 2990 INSERT 9525 Actor.java %0009}%000A%000A%0009/**%0020Stationary%0020sentry:%0020scans,%0020t
+KEY 3010 INSERT 9561 Actor.java racks%0020and%0020fires%0020at%0020the%0020nearest%0020hosti
+KEY 3030 INSERT 9597 Actor.java le%0020it%0020can%0020actually%0020see.%0020*/%000A%0009public%0020s
+KEY 3050 INSERT 9633 Actor.java tatic%0020final%0020class%0020Turret%0020extends%0020Act
+KEY 3070 INSERT 9669 Actor.java or%0020{%000A%0009%0009public%0020double%0020barrelAngle;%000A%000A%0009
+KEY 3090 INSERT 9705 Actor.java %0009public%0020Turret(int%0020id,%0020String%0020name,%0020
+KEY 3110 INSERT 9741 Actor.java double%0020x,%0020double%0020y,%0020double%0020heading,%0020
+KEY 3130 INSERT 9777 Actor.java long%0020seed)%0020{%000A%0009%0009%0009super(id,%0020Kind.TURRE
+KEY 3150 INSERT 9813 Actor.java T,%0020name,%0020x,%0020y,%0020heading,%0020seed);%000A%0009%0009%0009ra
+KEY 3170 INSERT 9849 Actor.java dius%0020=%002013;%000A%0009%0009%0009barrelAngle%0020=%0020heading;
+KEY 3190 INSERT 9885 Actor.java %000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020thin
+KEY 3210 INSERT 9921 Actor.java k(PerspectiveView%0020view,%0020double%0020dt)%0020{
+KEY 3230 INSERT 9957 Actor.java %000A%0009%0009%0009moveIntent%0020=%00200;%000A%0009%0009%0009PerspectiveVi
+KEY 3250 INSERT 9993 Actor.java ew.Contact%0020target%0020=%0020null;%000A%0009%0009%0009for%0020(Pe
+KEY 3270 INSERT 10029 Actor.java rspectiveView.Contact%0020c%0020:%0020view.conta
+KEY 3290 INSERT 10065 Actor.java cts())%0020{%000A%0009%0009%0009%0009if%0020(c.kind()%0020==%0020Perspec
+KEY 3310 INSERT 10101 Actor.java tiveView.TargetKind.RESOURCE%0020||%0020c.ki
+KEY 3330 INSERT 10137 Actor.java nd()%0020==%0020PerspectiveView.TargetKind.T
+KEY 3350 INSERT 10173 Actor.java URRET)%0020continue;%000A%0009%0009%0009%0009if%0020(target%0020==%0020n
+KEY 3370 INSERT 10209 Actor.java ull%0020||%0020c.distance()%0020<%0020target.distanc
+KEY 3390 INSERT 10245 Actor.java e())%0020target%0020=%0020c;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(target%0020
+KEY 3410 INSERT 10281 Actor.java !=%0020null)%0020{%000A%0009%0009%0009%0009double%0020want%0020=%0020heading
+KEY 3430 INSERT 10317 Actor.java %0020+%0020target.bearing();%000A%0009%0009%0009%0009double%0020d%0020=%0020
+KEY 3450 INSERT 10353 Actor.java PerspectiveView.wrapAngle(want%0020-%0020bar
+KEY 3470 INSERT 10389 Actor.java relAngle);%000A%0009%0009%0009%0009barrelAngle%0020=%0020Perspec
+KEY 3490 INSERT 10425 Actor.java tiveView.wrapAngle(barrelAngle%0020+%0020Mat
+KEY 3510 INSERT 10461 Actor.java h.max(-3.5%0020*%0020dt,%0020Math.min(3.5%0020*%0020dt,%0020
+KEY 3530 INSERT 10497 Actor.java d)));%000A%0009%0009%0009%0009boolean%0020aimed%0020=%0020Math.abs(P
+KEY 3550 INSERT 10533 Actor.java erspectiveView.wrapAngle(want%0020-%0020barr
+KEY 3570 INSERT 10569 Actor.java elAngle))%0020<%00200.08;%000A%0009%0009%0009%0009aiState%0020=%0020aime
+KEY 3590 INSERT 10605 Actor.java d%0020&&%0020target.distance()%0020<%0020230%0020?%0020"FIRE
+KEY 3610 INSERT 10641 Actor.java "%0020:%0020"TRACK";%000A%0009%0009%0009%0009if%0020(aimed%0020&&%0020target
+KEY 3630 INSERT 10677 Actor.java .distance()%0020<%0020230%0020&&%0020cooldown%0020<=%00200)%0020
+KEY 3650 INSERT 10713 Actor.java {%000A%0009%0009%0009%0009%0009view.requestFire(target.id())
+KEY 3670 INSERT 10749 Actor.java ;%000A%0009%0009%0009%0009%0009cooldown%0020=%00200.9;%000A%0009%0009%0009%0009%0009shots++;
+KEY 3690 INSERT 10785 Actor.java %000A%0009%0009%0009%0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020el
+KEY 3710 INSERT 10821 Actor.java se%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"SCAN";%000A%0009%0009%0009%0009barre
+KEY 3730 INSERT 10857 Actor.java lAngle%0020=%0020PerspectiveView.wrapAngle(b
+KEY 3750 INSERT 10893 Actor.java arrelAngle%0020+%0020scanDir%0020*%00200.9%0020*%0020dt);%000A%0009%0009
+KEY 3770 INSERT 10929 Actor.java %0009%0009if%0020(rng.nextDouble()%0020<%0020dt%0020*%00200.25)%0020
+KEY 3790 INSERT 10965 Actor.java scanDir%0020=%0020-scanDir;%000A%0009%0009%0009}%000A%0009%0009%0009//%0020The%0020v
+KEY 3810 INSERT 11001 Actor.java ision%0020cone%0020follows%0020the%0020barrel.%000A%0009%0009%0009he
+KEY 3830 INSERT 11037 Actor.java ading%0020=%0020barrelAngle;%000A%0009%0009}%000A%000A%0009%0009@Overrid
+KEY 3850 INSERT 11073 Actor.java e%000A%0009%0009public%0020void%0020renderActor(Graphics
+KEY 3870 INSERT 11109 Actor.java 2D%0020g,%0020double%0020phase)%0020{%000A%0009%0009%0009AffineTrans
+KEY 3890 INSERT 11145 Actor.java form%0020old%0020=%0020g.getTransform();%000A%0009%0009%0009g.ro
+KEY 3910 INSERT 11181 Actor.java tate(-heading);%0020//%0020base%0020stays%0020axis%0020a
+KEY 3930 INSERT 11217 Actor.java ligned;%0020barrel%0020rotates%000A%0009%0009%0009g.setColor
+KEY 3950 INSERT 11253 Actor.java (new%0020Color(0x3A3024));%000A%0009%0009%0009g.fillRect
+KEY 3970 INSERT 11289 Actor.java (-12,%0020-12,%002024,%002024);%000A%0009%0009%0009g.setColor(ki
+KEY 3990 INSERT 11325 Actor.java nd.color);%000A%0009%0009%0009g.setStroke(new%0020BasicS
+KEY 4010 INSERT 11361 Actor.java troke(1.8f));%000A%0009%0009%0009g.drawRect(-12,%0020-12
+KEY 4030 INSERT 11397 Actor.java ,%002024,%002024);%000A%0009%0009%0009for%0020(int%0020i%0020=%0020-1;%0020i%0020<=%0020
+KEY 4050 INSERT 11433 Actor.java 1;%0020i%0020+=%00202)%0020{%000A%0009%0009%0009%0009g.drawLine(-12,%0020i%0020*
+KEY 4070 INSERT 11469 Actor.java %00208,%0020-16,%0020i%0020*%002012);%000A%0009%0009%0009%0009g.drawLine(12,
+KEY 4090 INSERT 11505 Actor.java %0020i%0020*%00208,%002016,%0020i%0020*%002012);%000A%0009%0009%0009}%000A%0009%0009%0009g.rotat
+KEY 4110 INSERT 11541 Actor.java e(barrelAngle);%000A%0009%0009%0009double%0020recoil%0020=%0020a
+KEY 4130 INSERT 11577 Actor.java ctionFlash%0020>%00200%0020?%0020-4%0020*%0020actionFlash%0020:%0020
+KEY 4150 INSERT 11613 Actor.java 0;%000A%0009%0009%0009g.setColor(new%0020Color(0xD9DDE3)
+KEY 4170 INSERT 11649 Actor.java );%000A%0009%0009%0009g.fillRect((int)%0020Math.round(2%0020
+KEY 4190 INSERT 11685 Actor.java +%0020recoil),%0020-3,%002020,%00206);%000A%0009%0009%0009g.setColor
+KEY 4210 INSERT 11721 Actor.java (kind.color.darker());%000A%0009%0009%0009g.drawRect
+KEY 4230 INSERT 11757 Actor.java ((int)%0020Math.round(2%0020+%0020recoil),%0020-3,%00202
+KEY 4250 INSERT 11793 Actor.java 0,%00206);%000A%0009%0009%0009if%0020(actionFlash%0020>%00200.4)%0020{%000A%0009
+KEY 4270 INSERT 11829 Actor.java %0009%0009%0009g.setColor(new%0020Color(1f,%00200.95f,%00200
+KEY 4290 INSERT 11865 Actor.java .6f,%0020(float)%0020actionFlash));%000A%0009%0009%0009%0009g.fi
+KEY 4310 INSERT 11901 Actor.java ll(poly(22,%00200,%002032,%0020-6,%002029,%00200,%002032,%00206)
+KEY 4330 INSERT 11937 Actor.java );%000A%0009%0009%0009}%000A%0009%0009%0009g.setTransform(old);%000A%0009%0009%0009d
+KEY 4350 INSERT 11973 Actor.java ouble%0020p%0020=%00200.5%0020+%00200.5%0020*%0020Math.sin(phase
+KEY 4370 INSERT 12009 Actor.java %0020*%00204);%000A%0009%0009%0009g.setColor(kind.color);%000A%0009%0009
+KEY 4390 INSERT 12045 Actor.java %0009g.fill(new%0020Ellipse2D.Double(-5,%0020-5,
+KEY 4410 INSERT 12081 Actor.java %002010,%002010));%000A%0009%0009%0009glow(g,%0020"FIRE".equals(
+KEY 4430 INSERT 12117 Actor.java aiState)%0020?%0020Color.RED%0020:%0020kind.color,%00208
+KEY 4450 INSERT 12153 Actor.java %0020+%00202%0020*%0020p,%00200.35f);%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Harve
+KEY 4470 INSERT 12189 Actor.java ster:%0020seeks%0020visible%0020resources,%0020carri
+KEY 4490 INSERT 12225 Actor.java es%0020them%0020home%0020to%0020its%0020depot,%0020flees%0020vis
+KEY 4510 INSERT 12261 Actor.java ible%0020threats.%0020*/%000A%0009public%0020static%0020fina
+KEY 4530 INSERT 12297 Actor.java l%0020class%0020Forager%0020extends%0020Actor%0020{%000A%0009%0009pu
+KEY 4550 INSERT 12333 Actor.java blic%0020final%0020double%0020depotX;%000A%0009%0009public%0020f
+KEY 4570 INSERT 12369 Actor.java inal%0020double%0020depotY;%000A%0009%0009public%0020static%0020
+KEY 4590 INSERT 12405 Actor.java final%0020int%0020CAPACITY%0020=%00203;%000A%000A%0009%0009public%0020Fo
+KEY 4610 INSERT 12441 Actor.java rager(int%0020id,%0020String%0020name,%0020double%0020x,
+KEY 4630 INSERT 12477 Actor.java %0020double%0020y,%0020double%0020heading,%0020double%0020de
+KEY 4650 INSERT 12513 Actor.java potX,%0020double%0020depotY,%0020long%0020seed)%0020{%000A%0009%0009
+KEY 4670 INSERT 12549 Actor.java %0009super(id,%0020Kind.FORAGER,%0020name,%0020x,%0020y,
+KEY 4690 INSERT 12585 Actor.java %0020heading,%0020seed);%000A%0009%0009%0009this.depotX%0020=%0020de
+KEY 4710 INSERT 12621 Actor.java potX;%000A%0009%0009%0009this.depotY%0020=%0020depotY;%000A%0009%0009%0009ra
+KEY 4730 INSERT 12657 Actor.java dius%0020=%002010;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public
+KEY 4750 INSERT 12693 Actor.java %0020void%0020think(PerspectiveView%0020view,%0020do
+KEY 4770 INSERT 12729 Actor.java uble%0020dt)%0020{%000A%0009%0009%0009PerspectiveView.Contac
+KEY 4790 INSERT 12765 Actor.java t%0020threat%0020=%0020nearest(view.contactsOfKi
+KEY 4810 INSERT 12801 Actor.java nd(Kind.HUNTER));%000A%0009%0009%0009PerspectiveView
+KEY 4830 INSERT 12837 Actor.java .Contact%0020turret%0020=%0020nearest(view.conta
+KEY 4850 INSERT 12873 Actor.java ctsOfKind(Kind.TURRET));%000A%0009%0009%0009if%0020(thre
+KEY 4870 INSERT 12909 Actor.java at%0020==%0020null%0020||%0020(turret%0020!=%0020null%0020&&%0020tur
+KEY 4890 INSERT 12945 Actor.java ret.distance()%0020<%0020threat.distance()))
+KEY 4910 INSERT 12981 Actor.java %0020threat%0020=%0020turret%0020!=%0020null%0020?%0020turret%0020:%0020
+KEY 4930 INSERT 13017 Actor.java threat;%000A%0009%0009%0009PerspectiveView.Contact%0020r
+KEY 4950 INSERT 13053 Actor.java es%0020=%0020null;%000A%0009%0009%0009for%0020(PerspectiveView.C
+KEY 4970 INSERT 13089 Actor.java ontact%0020c%0020:%0020view.contacts())%0020{%000A%0009%0009%0009%0009if
+KEY 4990 INSERT 13125 Actor.java %0020(c.kind()%0020==%0020PerspectiveView.Target
+KEY 5010 INSERT 13161 Actor.java Kind.RESOURCE%0020&&%0020(res%0020==%0020null%0020||%0020c.d
+KEY 5030 INSERT 13197 Actor.java istance()%0020<%0020res.distance()))%0020res%0020=%0020c
+KEY 5050 INSERT 13233 Actor.java ;%000A%0009%0009%0009}%000A%0009%0009%0009PerspectiveView.Contact%0020se
+KEY 5070 INSERT 13269 Actor.java enHunter%0020=%0020nearest(view.contactsOfKi
+KEY 5090 INSERT 13305 Actor.java nd(Kind.HUNTER));%000A%0009%0009%0009if%0020(threat%0020!=%0020n
+KEY 5110 INSERT 13341 Actor.java ull%0020&&%0020threat.distance()%0020<%0020170)%0020{%000A%0009%0009
+KEY 5130 INSERT 13377 Actor.java %0009%0009aiState%0020=%0020"FLEE";%000A%0009%0009%0009%0009steerAway(th
+KEY 5150 INSERT 13413 Actor.java reat,%0020dt);%000A%0009%0009%0009%0009moveIntent%0020=%00201.0;%000A%0009%0009%0009
+KEY 5170 INSERT 13449 Actor.java }%0020else%0020if%0020(seenHunter%0020==%0020null%0020&&%0020sen
+KEY 5190 INSERT 13485 Actor.java sesHunterGlow(view))%0020{%000A%0009%0009%0009%0009//%0020No%0020hun
+KEY 5210 INSERT 13521 Actor.java ter%0020in%0020sight,%0020but%0020red%0020cascaded%0020light
+KEY 5230 INSERT 13557 Actor.java %0020leaks%0020around%0020a%0020corner:%0020duck%0020into%0020sh
+KEY 5250 INSERT 13593 Actor.java adow.%000A%0009%0009%0009%0009aiState%0020=%0020"SHADOW_DUCK";%000A%0009
+KEY 5270 INSERT 13629 Actor.java %0009%0009%0009steerToward(shadowHeading(view,%00201
+KEY 5290 INSERT 13665 Actor.java 10),%0020dt,%00204.0);%000A%0009%0009%0009%0009moveIntent%0020=%00201.0;
+KEY 5310 INSERT 13701 Actor.java %000A%0009%0009%0009}%0020else%0020if%0020(cargo%0020>=%0020CAPACITY)%0020{%000A
+KEY 5330 INSERT 13737 Actor.java %0009%0009%0009%0009aiState%0020=%0020"RETURN";%000A%0009%0009%0009%0009double%0020d
+KEY 5350 INSERT 13773 Actor.java x%0020=%0020depotX%0020-%0020x,%0020dy%0020=%0020depotY%0020-%0020y;%000A%0009%0009%0009
+KEY 5370 INSERT 13809 Actor.java %0009if%0020(Math.hypot(dx,%0020dy)%0020<%002024)%0020{%000A%0009%0009%0009%0009
+KEY 5390 INSERT 13845 Actor.java %0009score%0020+=%0020cargo;%000A%0009%0009%0009%0009%0009cargo%0020=%00200;%000A%0009%0009%0009
+KEY 5410 INSERT 13881 Actor.java %0009%0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009
+KEY 5430 INSERT 13917 Actor.java %0009steerToward(Math.atan2(dy,%0020dx),%0020dt,
+KEY 5450 INSERT 13953 Actor.java %00203.0);%000A%0009%0009%0009%0009%0009moveIntent%0020=%00200.9;%000A%0009%0009%0009%0009}%000A
+KEY 5470 INSERT 13989 Actor.java %0009%0009%0009}%0020else%0020if%0020(res%0020!=%0020null)%0020{%000A%0009%0009%0009%0009aiS
+KEY 5490 INSERT 14025 Actor.java tate%0020=%0020"COLLECT";%000A%0009%0009%0009%0009steerToward(he
+KEY 5510 INSERT 14061 Actor.java ading%0020+%0020res.bearing(),%0020dt,%00204.0);%000A%0009%0009%0009
+KEY 5530 INSERT 14097 Actor.java %0009moveIntent%0020=%00200.8;%000A%0009%0009%0009%0009if%0020(res.dista
+KEY 5550 INSERT 14133 Actor.java nce()%0020<%002022%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009
+KEY 5570 INSERT 14169 Actor.java view.requestCollect(res.id());%000A%0009%0009%0009%0009%0009
+KEY 5590 INSERT 14205 Actor.java cooldown%0020=%00200.4;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020if%0020(
+KEY 5610 INSERT 14241 Actor.java cargo%0020>%00200%0020&&%0020rng.nextDouble()%0020<%00200.00
+KEY 5630 INSERT 14277 Actor.java 2)%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"RETURN";%000A%0009%0009%0009%0009ste
+KEY 5650 INSERT 14313 Actor.java erToward(Math.atan2(depotY%0020-%0020y,%0020depo
+KEY 5670 INSERT 14349 Actor.java tX%0020-%0020x),%0020dt,%00203.0);%000A%0009%0009%0009%0009moveIntent%0020=%0020
+KEY 5690 INSERT 14385 Actor.java 0.8;%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009aiState%0020=%0020"EXPL
+KEY 5710 INSERT 14421 Actor.java ORE";%000A%0009%0009%0009%0009wander(view,%0020dt,%00200.65);%000A%0009%0009
+KEY 5730 INSERT 14457 Actor.java %0009}%000A%0009%0009%0009if%0020(view.wallAhead(24)%0020&&%0020!"RE
+KEY 5750 INSERT 14493 Actor.java TURN".equals(aiState))%0020steerToward(h
+KEY 5770 INSERT 14529 Actor.java eading%0020+%0020Math.PI%0020*%00200.55%0020*%0020scanDir,%0020d
+KEY 5790 INSERT 14565 Actor.java t,%00204);%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020voi
+KEY 5810 INSERT 14601 Actor.java d%0020renderActor(Graphics2D%0020g,%0020double%0020p
+KEY 5830 INSERT 14637 Actor.java hase)%0020{%000A%0009%0009%0009//%0020Six%0020procedural%0020legs.%000A%0009
+KEY 5850 INSERT 14673 Actor.java %0009%0009g.setColor(kind.color.darker());%000A%0009
+KEY 5870 INSERT 14709 Actor.java %0009%0009g.setStroke(new%0020BasicStroke(1.6f))
+KEY 5890 INSERT 14745 Actor.java ;%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00203;%0020i++)%0020{%000A%0009
+KEY 5910 INSERT 14781 Actor.java %0009%0009%0009double%0020lx%0020=%0020-6%0020+%0020i%0020*%00206;%000A%0009%0009%0009%0009doubl
+KEY 5930 INSERT 14817 Actor.java e%0020sw%0020=%0020Math.sin(phase%0020*%002011%0020+%0020i%0020*%00202.1
+KEY 5950 INSERT 14853 Actor.java )%0020*%00203;%000A%0009%0009%0009%0009g.drawLine((int)%0020lx,%00204,%0020(
+KEY 5970 INSERT 14889 Actor.java int)%0020(lx%0020+%0020sw%0020-%00202),%002012);%000A%0009%0009%0009%0009g.drawL
+KEY 5990 INSERT 14925 Actor.java ine((int)%0020lx,%0020-4,%0020(int)%0020(lx%0020-%0020sw%0020-%00202
+KEY 6010 INSERT 14961 Actor.java ),%0020-12);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(cargo%0020>%00200)%0020glow
+KEY 6030 INSERT 14997 Actor.java (g,%0020new%0020Color(0xFFE066),%002012%0020+%0020cargo%0020
+KEY 6050 INSERT 15033 Actor.java *%00203%0020+%00202%0020*%0020Math.sin(phase%0020*%00206),%00200.18f
+KEY 6070 INSERT 15069 Actor.java %0020+%00200.08f%0020*%0020cargo);%000A%0009%0009%0009g.setColor(new
+KEY 6090 INSERT 15105 Actor.java %0020Color(0x23402A));%000A%0009%0009%0009g.fill(new%0020Ell
+KEY 6110 INSERT 15141 Actor.java ipse2D.Double(-9,%0020-6,%002018,%002012));%000A%0009%0009%0009g
+KEY 6130 INSERT 15177 Actor.java .setColor(kind.color);%000A%0009%0009%0009g.setStrok
+KEY 6150 INSERT 15213 Actor.java e(new%0020BasicStroke(1.6f));%000A%0009%0009%0009g.draw(
+KEY 6170 INSERT 15249 Actor.java new%0020Ellipse2D.Double(-9,%0020-6,%002018,%002012)
+KEY 6190 INSERT 15285 Actor.java );%000A%0009%0009%0009g.drawLine(0,%0020-6,%00200,%00206);%000A%0009%0009%0009//
+KEY 6210 INSERT 15321 Actor.java %0020Cargo%0020pods%0020on%0020the%0020back.%000A%0009%0009%0009for%0020(int
+KEY 6230 INSERT 15357 Actor.java %0020i%0020=%00200;%0020i%0020<%0020cargo;%0020i++)%0020{%000A%0009%0009%0009%0009g.setC
+KEY 6250 INSERT 15393 Actor.java olor(new%0020Color(0xFFE066));%000A%0009%0009%0009%0009g.fil
+KEY 6270 INSERT 15429 Actor.java l(new%0020Ellipse2D.Double(-8%0020+%0020i%0020*%00204.5,
+KEY 6290 INSERT 15465 Actor.java %0020-2.5,%00204,%00204));%000A%0009%0009%0009}%000A%0009%0009%0009g.setColor(ki
+KEY 6310 INSERT 15501 Actor.java nd.color);%000A%0009%0009%0009g.fill(new%0020Ellipse2D.D
+KEY 6330 INSERT 15537 Actor.java ouble(6,%0020-3.5,%00207,%00207));%000A%0009%0009%0009double%0020man
+KEY 6350 INSERT 15573 Actor.java d%0020=%0020Math.sin(phase%0020*%00208)%0020*%00201.5;%000A%0009%0009%0009g.
+KEY 6370 INSERT 15609 Actor.java drawLine(12,%0020-2,%0020Math.round(16),%0020(in
+KEY 6390 INSERT 15645 Actor.java t)%0020Math.round(-4%0020-%0020mand));%000A%0009%0009%0009g.draw
+KEY 6410 INSERT 15681 Actor.java Line(12,%00202,%0020Math.round(16),%0020(int)%0020Ma
+KEY 6430 INSERT 15717 Actor.java th.round(4%0020+%0020mand));%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020Pr
+KEY 6450 INSERT 15753 Actor.java edator:%0020patrols,%0020chases%0020prey%0020it%0020sees
+KEY 6470 INSERT 15789 Actor.java ,%0020and%0020lunges%0020to%0020strike%0020when%0020close.%0020*
+KEY 6490 INSERT 15825 Actor.java /%000A%0009public%0020static%0020final%0020class%0020Hunter%0020
+KEY 6510 INSERT 15861 Actor.java extends%0020Actor%0020{%000A%0009%0009/**%0020World%0020heading%0020
+KEY 6530 INSERT 15897 Actor.java toward%0020the%0020last%0020seen%0020prey%0020(for%0020pursu
+KEY 6550 INSERT 15933 Actor.java it%0020bank%0020shots%0020after%0020losing%0020sight).%0020*
+KEY 6570 INSERT 15969 Actor.java /%000A%0009%0009public%0020double%0020lastPreyHeading;%000A%0009
+KEY 6590 INSERT 16005 Actor.java %0009public%0020int%0020lastPreyId%0020=%0020-1;%000A%0009%0009/**%0020S
+KEY 6610 INSERT 16041 Actor.java econds%0020of%0020pursuit%0020memory%0020left%0020after%0020
+KEY 6630 INSERT 16077 Actor.java the%0020prey%0020left%0020the%0020vision%0020cone.%0020*/%000A%0009%0009
+KEY 6650 INSERT 16113 Actor.java public%0020double%0020preyMemory;%000A%0009%0009public%0020i
+KEY 6670 INSERT 16149 Actor.java nt%0020lasersFired;%000A%0009%0009public%0020int%0020laserHi
+KEY 6690 INSERT 16185 Actor.java ts;%000A%0009%0009/**%000A%0009%0009%0020*%0020Last%0020laser%0020request%0020of
+KEY 6710 INSERT 16221 Actor.java %0020this%0020tick%0020(-2%0020=%0020none,%0020-1%0020=%0020probing%0020
+KEY 6730 INSERT 16257 Actor.java bank%0020shot,%0020otherwise%0020target%0020id).%000A%0009%0009%0020
+KEY 6750 INSERT 16293 Actor.java *%0020Diagnostic%0020only:%0020the%0020laser%0020itself%0020
+KEY 6770 INSERT 16329 Actor.java is%0020resolved%0020from%0020the%0020LASER%0020intent%0020on
+KEY 6790 INSERT 16365 Actor.java %0020the%0020PerspectiveView%0020by%0020the%000A%0009%0009%0020*%0020gat
+KEY 6810 INSERT 16401 Actor.java ed%0020{@code%0020combat:resolve}%0020listener,%0020
+KEY 6830 INSERT 16437 Actor.java which%0020now%0020runs%0020after%0020thinking%0020and%0020be
+KEY 6850 INSERT 16473 Actor.java fore%0020the%0020next%0020sweep.%000A%0009%0009%0020*/%000A%0009%0009public%0020
+KEY 6870 INSERT 16509 Actor.java int%0020pendingLaser%0020=%0020-2;%000A%0009%0009public%0020stat
+KEY 6890 INSERT 16545 Actor.java ic%0020final%0020int%0020NO_LASER%0020=%0020-2;%000A%000A%0009%0009publi
+KEY 6910 INSERT 16581 Actor.java c%0020Hunter(int%0020id,%0020String%0020name,%0020double
+KEY 6930 INSERT 16617 Actor.java %0020x,%0020double%0020y,%0020double%0020heading,%0020long%0020s
+KEY 6950 INSERT 16653 Actor.java eed)%0020{%000A%0009%0009%0009super(id,%0020Kind.HUNTER,%0020nam
+KEY 6970 INSERT 16689 Actor.java e,%0020x,%0020y,%0020heading,%0020seed);%000A%0009%0009%0009radius%0020=
+KEY 6990 INSERT 16725 Actor.java %002012;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020void%0020
+KEY 7010 INSERT 16761 Actor.java think(PerspectiveView%0020view,%0020double%0020d
+KEY 7030 INSERT 16797 Actor.java t)%0020{%000A%0009%0009%0009PerspectiveView.Contact%0020prey
+KEY 7050 INSERT 16833 Actor.java %0020=%0020null;%000A%0009%0009%0009for%0020(PerspectiveView.Con
+KEY 7070 INSERT 16869 Actor.java tact%0020c%0020:%0020view.contacts())%0020{%000A%0009%0009%0009%0009if%0020(
+KEY 7090 INSERT 16905 Actor.java c.kind()%0020!=%0020PerspectiveView.TargetKi
+KEY 7110 INSERT 16941 Actor.java nd.SCOUT%0020&&%0020c.kind()%0020!=%0020PerspectiveV
+KEY 7130 INSERT 16977 Actor.java iew.TargetKind.FORAGER)%0020continue;%000A%0009%0009
+KEY 7150 INSERT 17013 Actor.java %0009%0009if%0020(prey%0020==%0020null%0020||%0020c.distance()%0020<
+KEY 7170 INSERT 17049 Actor.java %0020prey.distance())%0020prey%0020=%0020c;%000A%0009%0009%0009}%000A%0009%0009%0009
+KEY 7190 INSERT 17085 Actor.java pendingLaser%0020=%0020NO_LASER;%000A%0009%0009%0009preyMemo
+KEY 7210 INSERT 17121 Actor.java ry%0020=%0020Math.max(0,%0020preyMemory%0020-%0020dt);%000A%0009
+KEY 7230 INSERT 17157 Actor.java %0009%0009if%0020(prey%0020!=%0020null)%0020{%000A%0009%0009%0009%0009lastPreyHe
+KEY 7250 INSERT 17193 Actor.java ading%0020=%0020PerspectiveView.wrapAngle(he
+KEY 7270 INSERT 17229 Actor.java ading%0020+%0020prey.bearing());%000A%0009%0009%0009%0009lastPre
+KEY 7290 INSERT 17265 Actor.java yId%0020=%0020prey.id();%000A%0009%0009%0009%0009preyMemory%0020=%00203.
+KEY 7310 INSERT 17301 Actor.java 0;%000A%0009%0009%0009%0009steerToward(heading%0020+%0020prey.be
+KEY 7330 INSERT 17337 Actor.java aring(),%0020dt,%00205.0);%000A%0009%0009%0009%0009boolean%0020locke
+KEY 7350 INSERT 17373 Actor.java d%0020=%0020Math.abs(prey.bearing())%0020<%00200.10;
+KEY 7370 INSERT 17409 Actor.java %000A%0009%0009%0009%0009if%0020(prey.distance()%0020<%002048)%0020{%000A%0009%0009%0009
+KEY 7390 INSERT 17445 Actor.java %0009%0009aiState%0020=%0020"LUNGE";%000A%0009%0009%0009%0009%0009moveIntent
+KEY 7410 INSERT 17481 Actor.java %0020=%00201.35;%000A%0009%0009%0009%0009%0009if%0020(prey.distance()%0020<%0020
+KEY 7430 INSERT 17517 Actor.java 24%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009%0009view.re
+KEY 7450 INSERT 17553 Actor.java questStrike(prey.id());%000A%0009%0009%0009%0009%0009%0009cooldo
+KEY 7470 INSERT 17589 Actor.java wn%0020=%00201.2;%000A%0009%0009%0009%0009%0009%0009lunge%0020=%00201;%000A%0009%0009%0009%0009%0009%0009act
+KEY 7490 INSERT 17625 Actor.java ionFlash%0020=%00201;%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%0020else%0020{%000A%0009%0009
+KEY 7510 INSERT 17661 Actor.java %0009%0009%0009aiState%0020=%0020locked%0020?%0020"LASER%0020LOCK"%0020:
+KEY 7530 INSERT 17697 Actor.java %0020"CHASE";%000A%0009%0009%0009%0009%0009moveIntent%0020=%00201.0;%000A%0009%0009%0009
+KEY 7550 INSERT 17733 Actor.java %0009}%000A%0009%0009%0009%0009//%0020Locked%0020on%0020a%0020visible%0020target
+KEY 7570 INSERT 17769 Actor.java :%0020fire%0020the%0020bouncing%0020laser%0020(claws%0020sta
+KEY 7590 INSERT 17805 Actor.java y%0020a%0020close-range%0020backup).%000A%0009%0009%0009%0009if%0020(loc
+KEY 7610 INSERT 17841 Actor.java ked%0020&&%0020cooldown%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009view.re
+KEY 7630 INSERT 17877 Actor.java questLaser(prey.id());%000A%0009%0009%0009%0009%0009pendingL
+KEY 7650 INSERT 17913 Actor.java aser%0020=%0020prey.id();%000A%0009%0009%0009%0009%0009cooldown%0020=%00200.
+KEY 7670 INSERT 17949 Actor.java 9;%000A%0009%0009%0009%0009%0009shots++;%000A%0009%0009%0009%0009%0009actionFlash%0020=%0020
+KEY 7690 INSERT 17985 Actor.java 1;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020if%0020(sensesPreyGlo
+KEY 7710 INSERT 18021 Actor.java w(view))%0020{%000A%0009%0009%0009%0009//%0020No%0020prey%0020in%0020sight,%0020
+KEY 7730 INSERT 18057 Actor.java but%0020non-red%0020cascaded%0020glow%0020leaks%0020arou
+KEY 7750 INSERT 18093 Actor.java nd%0020a%0020corner:%0020stalk%0020the%0020glow.%000A%0009%0009%0009%0009aiS
+KEY 7770 INSERT 18129 Actor.java tate%0020=%0020"GLOW_STALK";%000A%0009%0009%0009%0009double%0020glow
+KEY 7790 INSERT 18165 Actor.java Heading%0020=%0020PerspectiveView.wrapAngle(
+KEY 7810 INSERT 18201 Actor.java heading%0020+%0020view.glowBearing());%000A%0009%0009%0009%0009s
+KEY 7830 INSERT 18237 Actor.java teerToward(glowHeading,%0020dt,%00203.5);%000A%0009%0009
+KEY 7850 INSERT 18273 Actor.java %0009%0009moveIntent%0020=%00200.8;%000A%0009%0009%0009%0009//%0020Close%0020to%0020
+KEY 7870 INSERT 18309 Actor.java a%0020wall%0020with%0020strong%0020corner%0020glow:%0020prob
+KEY 7890 INSERT 18345 Actor.java e%0020around%0020it%0020with%0020a%0020bouncing%0020bank%0020sho
+KEY 7910 INSERT 18381 Actor.java t.%000A%0009%0009%0009%0009if%0020(cooldown%0020<=%00200%0020&&%0020nearWall
+KEY 7930 INSERT 18417 Actor.java (view,%002060)%0020&&%0020Math.abs(view.glowBear
+KEY 7950 INSERT 18453 Actor.java ing())%0020<%00200.35)%0020{%000A%0009%0009%0009%0009%0009view.requestLa
+KEY 7970 INSERT 18489 Actor.java ser(-1);%000A%0009%0009%0009%0009%0009pendingLaser%0020=%0020-1;%000A%0009%0009%0009
+KEY 7990 INSERT 18525 Actor.java %0009%0009cooldown%0020=%00201.1;%000A%0009%0009%0009%0009%0009shots++;%000A%0009%0009%0009%0009
+KEY 8010 INSERT 18561 Actor.java %0009actionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020if
+KEY 8030 INSERT 18597 Actor.java %0020(preyMemory%0020>%00200)%0020{%000A%0009%0009%0009%0009//%0020Lost%0020sigh
+KEY 8050 INSERT 18633 Actor.java t%0020around%0020a%0020corner:%0020pursue%0020the%0020last%0020k
+KEY 8070 INSERT 18669 Actor.java nown%0020heading%0020and%0020fire%0020probing%0020bank%0020s
+KEY 8090 INSERT 18705 Actor.java hots.%000A%0009%0009%0009%0009aiState%0020=%0020"BANK%0020SHOT";%000A%0009%0009%0009
+KEY 8110 INSERT 18741 Actor.java %0009steerToward(lastPreyHeading,%0020dt,%00204.
+KEY 8130 INSERT 18777 Actor.java 0);%000A%0009%0009%0009%0009moveIntent%0020=%00200.9;%000A%0009%0009%0009%0009if%0020(co
+KEY 8150 INSERT 18813 Actor.java oldown%0020<=%00200%0020&&%0020Math.abs(PerspectiveV
+KEY 8170 INSERT 18849 Actor.java iew.wrapAngle(lastPreyHeading%0020-%0020head
+KEY 8190 INSERT 18885 Actor.java ing))%0020<%00200.3)%0020{%000A%0009%0009%0009%0009%0009view.requestLase
+KEY 8210 INSERT 18921 Actor.java r(-1);%000A%0009%0009%0009%0009%0009pendingLaser%0020=%0020-1;%000A%0009%0009%0009%0009%0009
+KEY 8230 INSERT 18957 Actor.java cooldown%0020=%00201.1;%000A%0009%0009%0009%0009%0009shots++;%000A%0009%0009%0009%0009%0009a
+KEY 8250 INSERT 18993 Actor.java ctionFlash%0020=%00201;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009
+KEY 8270 INSERT 19029 Actor.java %0009%0009aiState%0020=%0020"PATROL";%000A%0009%0009%0009%0009wander(vie
+KEY 8290 INSERT 19065 Actor.java w,%0020dt,%00200.6);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(view.wallAh
+KEY 8310 INSERT 19101 Actor.java ead(28)%0020&&%0020prey%0020==%0020null%0020&&%0020preyMemor
+KEY 8330 INSERT 19137 Actor.java y%0020<=%00200%0020&&%0020!"GLOW_STALK".equals(aiSta
+KEY 8350 INSERT 19173 Actor.java te)
+KEY 8380 DELETE 7219 Arena.java if%0020(daemon.tick("compositor:tick",%0020dt))%0020ticks++;%000A%0009}%000A%000A%0009private%0020void%0020simulate(double%0020dt)%0020{%000A%0009%0009dag.fire("sensor:sweep");%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(!a.alive)%0020continue;%000A%0009%0009%0009PerspectiveView%0020view%0020=%0020perspectives.get(a.id);%000A%0009%0009%0009a.moveIntent%0020=%00200;%000A%0009%0009%0009a.think(view,%0020dt);%000A%0009%0009}%000A%0009%0009//%0020Hunter%0020lasers%0020are%0020resolved%0020immediately%0020(see%0020Actor.Hunter.pendingLaser).%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(a%0020instanceof%0020Actor.Hunter%0020h%0020&&%0020a.alive%0020&&%0020h.pendingLaser%0020!=%0020Actor.Hunter.NO_LASER)%0020{%000A%0009%0009%0009%0009int%0020target%0020=%0020h.pendingLaser;%000A%0009%0009%0009%0009h.pendingLaser%0020=%0020Actor.Hunter.NO_LASER;%000A%0009%0009%0009%0009fireLaser(h,%0020target);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009dag.fire("combat:resolve");%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009a.animPhase%0020+=%0020dt;%000A%0009%0009%0009a.cooldown%0020=%0020Math.max(0,%0020a.cooldown%0020-%0020dt);%000A%0009%0009%0009a.actionFlash%0020=%0020Math.max(0,%0020a.actionFlash%0020-%0020dt%0020*%00203);%000A%0009%0009%0009a.lunge%0020=%0020Math.max(0,%0020a.lunge%0020-%0020dt%0020*%00203);%000A%0009%0009%0009if%0020(!a.alive)%0020{%000A%0009%0009%0009%0009a.respawnTimer%0020-=%0020dt;%000A%0009%0009%0009%0009if%0020(a.respawnTimer%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009a.alive%0020=%0020true;%000A%0009%0009%0009%0009%0009a.health%0020=%0020100;%000A%0009%0009%0009%0009%0009placeFree(a);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009continue;%000A%0009%0009%0009}%000A%0009%0009%0009double%0020speed%0020=%0020a.kind.speed%0020*%0020Math.max(0,%0020Math.min(1.4,%0020a.moveIntent));%000A%0009%0009%0009if%0020(speed%0020>%00200)%0020move(a,%0020Math.cos(a.heading)%0020*%0020speed%0020*%0020dt,%0020Math.sin(a.heading)%0020*%0020speed%0020*%0020dt);%000A%0009%0009}%000A%0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020{%000A%0009%0009%0009if%0020(!r.available)%0020{%000A%0009%0009%0009%0009r.regrow%0020-=%0020dt;%000A%0009%0009%0009%0009if%0020(r.regrow%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009r.available%0020=%0020true;%000A%0009%0009%0009%0009%0009placeFreeResource(r);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009effects.removeIf(fx%0020->%0020(fx.life%0020-=%0020dt)%0020<=%00200);%000A%0009%0009lasers.removeIf(lb%0020->%0020(lb.ttl%0020-=%0020dt)%0020<=%00200);%000A%0009%0009updateRadiance();%000A%0009}%000A%000A%0009/**%0020Beacon%0020colour%0020of%0020an%0020actor%0020class:%0020warm/cool%0020hues%0020chosen%0020so%0020coloured%0020shadows%0020and%0020mixing%0020read%0020clearly.%0020*/%000A%0009public%0020static%0020java.awt.Color%0020beaconColor(Actor.Kind%0020k)%0020{%000A%0009%0009return%0020switch%0020(k)%0020{%000A%0009%0009%0009case%0020SCOUT%0020->%0020new%0020java.awt.Color(0x3CC8FF);%000A%0009%0009%0009case%0020TURRET%0020->%0020new%0020java.awt.Color(0xFFA030);%000A%0009%0009%0009case%0020FORAGER%0020->%0020new%0020java.awt.Color(0x5CFF7A);%000A%0009%0009%0009case%0020HUNTER%0020->%0020new%0020java.awt.Color(0xFF3B5C);%000A%0009%0009};%000A%0009}%000A%000A%0009/**%0020Rebuilds%0020the%0020obstacle%0020+%0020emissive%0020fields%0020from%0020live%0020entities%0020and%0020solves%0020the%0020radiance%0020cascades.%0020*/%000A%0009public%0020void%0020updateRadiance()%0020{%000A%0009%0009radiance.clearScene();%000A%0009%0009for%0020(Rectangle2D.Double%0020o%0020:%0020obstacles)%0020radiance.addObstacle(o.x,%0020o.y,%0020o.width,%0020o.height);%000A%0009%0009double%0020pulse%0020=%00200.85%0020+%00200.15%0020*%0020Math.sin(ticks%0020*%00200.11);%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(!a.alive)%0020continue;%000A%0009%0009%0009java.awt.Color%0020c%0020=%0020beaconColor(a.kind);%000A%0009%0009%0009double%0020intensity%0020=%0020(2.6%0020+%00202.2%0020*%0020a.actionFlash)%0020*%0020pulse;%000A%0009%0009%0009radiance.addEmitter(a.x,%0020a.y,%002034,%0020c.getRed()%0020/%0020255.0,%0020c.getGreen()%0020/%0020255.0,%0020c.getBlue()%0020/%0020255.0,%0020intensity);%000A%0009%0009}%000A%0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020{%000A%0009%0009%0009if%0020(r.available)%0020radiance.addEmitter(r.x,%0020r.y,%002022,%00201.0,%00200.86,%00200.35,%00201.6);%000A%0009%0009}%000A%0009%0009for%0020(Effect%0020fx%0020:%0020effects)%0020{%000A%0009%0009%0009double%0020fade%0020=%0020Math.max(0,%0020fx.life%0020/%0020fx.maxLife);%000A%0009%0009%0009radiance.addEmitterSegment(fx.x0,%0020fx.y0,%0020fx.x1,%0020fx.y1,%002016,%000A%0009%0009%0009%0009%0009fx.color.getRed()%0020/%0020255.0,%0020fx.color.getGreen()%0020/%0020255.0,%0020fx.color.getBlue()%0020/%0020255.0,%00203.0%0020*%0020fade);%000A%0009%0009}%000A%0009%0009for%0020(LaserBeam%0020lb%0020:%0020lasers)%0020{%000A%0009%0009%0009double%0020fade%0020=%0020lb.alpha();%000A%0009%0009%0009for%0020(LaserBeam.Segment%0020s%0020:%0020lb.segments())%0020{%000A%0009%0009%0009%0009radiance.addEmitterSegment(s.x0(),%0020s.y0(),%0020s.x1(),%0020s.y1(),%002018,%00201.0,%00200.12,%00200.42,%00202.4%0020*%0020fade);%000A%0009%0009%0009}%000A%0009%0009%0009for%0020(LaserBeam.Bounce%0020bnc%0020:%0020lb.bounces())%0020{%000A%0009%0009%0009%0009radiance.addEmitter(bnc.x(),%0020bnc.y(),%002026,%00201.0,%00200.25,%00200.85,%00207.0%0020*%0020fade);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(lb.hitActor())%0020radiance.addEmitter(lb.hitX,%0020lb.hitY,%002028,%00201.0,%00200.35,%00200.7,%00208.0%0020*%0020fade);%000A%0009%0009}%000A%0009%0009radiance.solve();%000A%0009%0009radianceMillis%0020=%0020radiance.lastSolveMillis();%000A%0009}%000A%000A%0009private%0020void%0020move(Actor%0020a,%0020double%0020dx,%0020double%0020dy)%0020{%000A%0009%0009double%0020step%0020=%0020Math.hypot(dx,%0020dy);%000A%0009%0009double%0020nx%0020=%0020a.x%0020+%0020dx;%000A%0009%0009boolean%0020bx%0020=%0020free(nx,%0020a.y,%0020a.radius)%0020&&%0020!hitsActor(a,%0020nx,%0020a.y);%000A%0009%0009if%0020(bx)%0020a.x%0020=%0020nx;%000A%0009%0009double%0020ny%0020=%0020a.y%0020+%0020dy;%000A%0009%0009boolean%0020by%0020=%0020free(a.x,%0020ny,%0020a.radius)%0020&&%0020!hitsActor(a,%0020a.x,%0020ny);%000A%0009%0009if%0020(by)%0020a.y%0020=%0020ny;%000A%0009%0009if%0020(!bx%0020||%0020!by)%0020{%000A%0009%0009%0009//%0020Blocked:%0020slide%0020along%0020the%0020obstacle%0020instead%0020of%0020freezing%0020against%0020it.%000A%0009%0009%0009double%0020side%0020=%0020a.scanDir%0020>=%00200%0020?%00201%0020:%0020-1;%000A%0009%0009%0009double%0020sx%0020=%0020a.x%0020+%0020Math.cos(a.heading%0020+%0020side%0020*%0020Math.PI%0020/%00202)%0020*%0020step%0020*%00201.2;%000A%0009%0009%0009double%0020sy%0020=%0020a.y%0020+%0020Math.sin(a.heading%0020+%0020side%0020*%0020Math.PI%0020/%00202)%0020*%0020step%0020*%00201.2;%000A%0009%0009%0009if%0020(free(sx,%0020sy,%0020a.radius)%0020&&%0020!hitsActor(a,%0020sx,%0020sy))%0020{%000A%0009%0009%0009%0009a.x%0020=%0020sx;%000A%0009%0009%0009%0009a.y%0020=%0020sy;%000A%0009%0009%0009}%0020else%0020{%000A%0009%0009%0009%0009a.scanDir%0020=%0020-side;%000A%0009%0009%0009}%000A%0009%0009%0009a.wanderTimer%0020=%00200;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020boolean%0020hitsActor(Actor%0020a,%0020double%0020x,%0020double%0020y)%0020{%000A%0009%0009for%0020(Actor%0020b%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(b%0020!=%0020a%0020&&%0020b.alive%0020&&%0020Math.hypot(b.x%0020-%0020x,%0020b.y%0020-%0020y)%0020<%0020a.radius%0020+%0020b.radius)%0020return%0020true;%000A%0009%0009}%000A%0009%0009return%0020false;%000A%0009}%000A%000A%0009//%0020----%0020Perspective%0020construction%0020-----------------------------------------------------------------%000A%000A%0009public%0020List<WorldEntity>%0020worldEntities()%0020{%000A%0009%0009List<WorldEntity>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009out.add(new%0020WorldEntity(a.id,%0020PerspectiveView.TargetKind.valueOf(a.kind.name()),%0020a.x,%0020a.y,%0020a.name,%0020a.alive));%000A%0009%0009}%000A%0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020{%000A%0009%0009%0009out.add(new%0020WorldEntity(r.id,%0020PerspectiveView.TargetKind.RESOURCE,%0020r.x,%0020r.y,%0020"Resource",%0020r.available));%000A%0009%0009}%000A%0009%0009return%0020out;%000A%0009}%000A%000A%0009/**%0020True%0020when%0020the%0020straight%0020line%0020between%0020two%0020points%0020is%0020blocked%0020by%0020any%0020obstacle.%0020*/%000A%0009public%0020boolean%0020occluded(double%0020x0,%0020double%0020y0,%0020double%0020x1,%0020double%0020y1)%0020{%000A%0009%0009for%0020(Rectangle2D.Double%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009if%0020(o.intersectsLine(x0,%0020y0,%0020x1,%0020y1))%0020return%0020true;%000A%0009%0009}%000A%0009%0009return%0020false;%000A%0009}%000A%000A%0009/**%0020Whether%0020{@code%0020observer}%0020can%0020currently%0020perceive%0020the%0020point%0020(range%0020+%0020cone%0020+%0020occlusion).%0020*/%000A%0009public%0020boolean%0020canSee(Actor%0020observer,%0020double%0020x,%0020double%0020y)%0020{%000A%0009%0009double%0020dx%0020=%0020x%0020-%0020observer.x,%0020dy%0020=%0020y%0020-%0020observer.y;%000A%0009%0009double%0020dist%0020=%0020Math.hypot(dx,%0020dy);%000A%0009%0009if%0020(dist%0020>%0020observer.kind.visionRange)%0020return%0020false;%000A%0009%0009double%0020bearing%0020=%0020Math.abs(PerspectiveView.wrapAngle(Math.atan2(dy,%0020dx)%0020-%0020observer.heading));%000A%0009%0009if%0020(bearing%0020>%0020observer.kind.visionHalfAngle%0020&&%0020dist%0020>%0020observer.radius%0020+%002014)%0020return%0020false;%000A%0009%0009return%0020!occluded(observer.x,%0020observer.y,%0020x,%0020y);%000A%0009}%000A%000A%0009public%0020PerspectiveView%0020buildPerspective(Actor%0020observer)%0020{%000A%0009%0009List<PerspectiveView.Contact>%0020contacts%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(WorldEntity%0020e%0020:%0020worldEntities())%0020{%000A%0009%0009%0009if%0020(e.id%0020==%0020observer.id%0020||%0020!e.active)%0020continue;%000A%0009%0009%0009if%0020(!canSee(observer,%0020e.x,%0020e.y))%0020continue;%000A%0009%0009%0009LocalPoint%0020lp%0020=%0020dag.project(new%0020Sighting(observer,%0020e),%0020LocalPoint.class);%000A%0009%0009%0009contacts.add(new%0020PerspectiveView.Contact(e.id,%0020e.kind,%0020lp.localX(),%0020lp.localY(),%0020lp.distance(),%0020lp.bearing(),%0020e.label));%000A%0009%0009}%000A%0009%0009List<PerspectiveView.WallPoint>%0020walls%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(Rectangle2D.Double%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009//%0020Sample%0020obstacle%0020outlines;%0020keep%0020samples%0020inside%0020the%0020cone%0020with%0020clear%0020line%0020of%0020sight.%000A%0009%0009%0009double[][]%0020corners%0020=%0020{{o.x,%0020o.y},%0020{o.x%0020+%0020o.width,%0020o.y},%0020{o.x%0020+%0020o.width,%0020o.y%0020+%0020o.height},%0020{o.x,%0020o.y%0020+%0020o.height}};%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00204;%0020i++)%0020{%000A%0009%0009%0009%0009double%0020ax%0020=%0020corners[i][0],%0020ay%0020=%0020corners[i][1];%000A%0009%0009%0009%0009double%0020bx%0020=%0020corners[(i%0020+%00201)%0020%0025%00204][0],%0020by%0020=%0020corners[(i%0020+%00201)%0020%0025%00204][1];%000A%0009%0009%0009%0009int%0020n%0020=%0020(int)%0020Math.max(1,%0020Math.hypot(bx%0020-%0020ax,%0020by%0020-%0020ay)%0020/%00208);%000A%0009%0009%0009%0009for%0020(int%0020k%0020=%00200;%0020k%0020<=%0020n;%0020k++)%0020{%000A%0009%0009%0009%0009%0009double%0020px%0020=%0020ax%0020+%0020(bx%0020-%0020ax)%0020*%0020k%0020/%0020n,%0020py%0020=%0020ay%0020+%0020(by%0020-%0020ay)%0020*%0020k%0020/%0020n;%000A%0009%0009%0009%0009%0009double%0020dx%0020=%0020px%0020-%0020observer.x,%0020dy%0020=%0020py%0020-%0020observer.y;%000A%0009%0009%0009%0009%0009double%0020dist%0020=%0020Math.hypot(dx,%0020dy);%000A%0009%0009%0009%0009%0009if%0020(dist%0020>%0020observer.kind.visionRange)%0020continue;%000A%0009%0009%0009%0009%0009if%0020(Math.abs(PerspectiveView.wrapAngle(Math.atan2(dy,%0020dx)%0020-%0020observer.heading))%0020>%0020observer.kind.visionHalfAngle)%0020continue;%000A%0009%0009%0009%0009%0009//%0020Pull%0020the%0020sample%0020slightly%0020toward%0020the%0020observer%0020so%0020the%0020wall%0020face%0020itself%0020does%0020not%0020occlude%0020it.%000A%0009%0009%0009%0009%0009double%0020sx%0020=%0020px%0020-%0020dx%0020/%0020Math.max(dist,%00201e-6)%0020*%00201.5,%0020sy%0020=%0020py%0020-%0020dy%0020/%0020Math.max(dist,%00201e-6)%0020*%00201.5;%000A%0009%0009%0009%0009%0009if%0020(occluded(observer.x,%0020observer.y,%0020sx,%0020sy))%0020continue;%000A%0009%0009%0009%0009%0009double%0020c%0020=%0020Math.cos(-observer.heading),%0020sn%0020=%0020Math.sin(-observer.heading);%000A%0009%0009%0009%0009%0009walls.add(new%0020PerspectiveView.WallPoint(dx%0020*%0020c%0020-%0020dy%0020*%0020sn,%0020dx%0020*%0020sn%0020+%0020dy%0020*%0020c,%0020dist));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009boolean%0020wallAhead%0020=%0020false;%000A%0009%0009for%0020(double%0020d%0020=%0020observer.radius%0020+%00202;%0020d%0020<=%0020observer.radius%0020+%002034;%0020d%0020+=%00204)%0020{%000A%0009%0009%0009double%0020px%0020=%0020observer.x%0020+%0020Math.cos(observer.heading)%0020*%0020d,%0020py%0020=%0020observer.y%0020+%0020Math.sin(observer.heading)%0020*%0020d;%000A%0009%0009%0009if%0020(px%0020<%00204%0020||%0020py%0020<%00204%0020||%0020px%0020>%0020WIDTH%0020-%00204%0020||%0020py%0020>%0020HEIGHT%0020-%00204)%0020wallAhead%0020=%0020true;%000A%0009%0009%0009for%0020(Rectangle2D.Double%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009%0009if%0020(o.contains(px,%0020py))%0020wallAhead%0020=%0020true;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009//%0020Local%0020cascaded-light%0020sensing:%0020only%0020the%0020observer's%0020own%0020position%0020and%0020immediate%0020neighbourhood.%000A%0009%0009double[]%0020glow%0020=%0020radiance.sampleIrradiance(observer.x,%0020observer.y);%000A%0009%0009double%0020glowBearing%0020=%0020PerspectiveView.wrapAngle(radiance.sampleLightDirection(observer.x,%0020observer.y)%0020-%0020observer.heading);%000A%0009%0009double%0020directionality%0020=%0020radiance.sampleDirectionality(observer.x,%0020observer.y);%000A%0009%0009double%0020reach%0020=%0020observer.radius%0020+%002010;%000A%0009%0009double%0020ahead%0020=%0020radiance.sampleLuminance(observer.x%0020+%0020Math.cos(observer.heading)%0020*%0020reach,%0020observer.y%0020+%0020Math.sin(observer.heading)%0020*%0020reach);%000A%0009%0009double%0020behind%0020=%0020radiance.sampleLuminance(observer.x%0020-%0020Math.cos(observer.heading)%0020*%0020reach,%0020observer.y%0020-%0020Math.sin(observer.heading)%0020*%0020reach);%000A%0009%0009return%0020new%0020PerspectiveView(observer,%0020contacts,%0020walls,%0020wallAhead,%0020glow,%0020glowBearing,%0020directionality,%0020(ahead%0020-%0020behind)%0020/%0020(2%0020*%0020reach));%000A%0009}%000A%000A%0009private%0020void%0020buildPerspectives()%0020{%000A%0009%0009perspectives.clear();%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(a.alive)%0020perspectives.put(a.id,%0020buildPerspective(a));%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020int%0020visibleContacts()%0020{%000A%0009%0009int%0020n%0020=%00200;%000A%0009%0009for%0020(PerspectiveView%0020v%0020:%0020perspectives.values())%0020n%0020+=%0020v.contacts().size();%000A%0009%0009return%0020n;%000A%0009}%000A%000A%0009private%0020Actor%0020actorById(int%0020id)%0020{%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(a.id%0020==%0020id)%0020return%0020a;%000A%0009%0009}%000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009private%0020void%0020resolveIntents()%0020{%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009PerspectiveView%0020v%0020=%0020perspectives.get(a.id);%000A%0009%0009%0009if%0020(!a.alive%0020||%0020v%0020==%0020null)%0020continue;%000A%0009%0009%0009for%0020(PerspectiveView.Intent%0020in%0020:%0020v.intents())%0020{%000A%0009%0009%0009%0009Actor%0020target%0020=%0020actorById(in.targetId());%000A%0009%0009%0009%0009switch%0020(in.kind())%0020{%000A%0009%0009%0009%0009%0009case%0020FIRE%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(target%0020==%0020null%0020||%0020!target.alive%0020||%0020!canSee(a,%0020target.x,%0020target.y))%0020break;%000A%0009%0009%0009%0009%0009%0009target.health%0020-=%002020;%000A%0009%0009%0009%0009%0009%0009effects.add(new%0020Effect(a.x,%0020a.y,%0020target.x,%0020target.y,%0020new%0020java.awt.Color(0xFFD27A),%00200.18));%000A%0009%0009%0009%0009%0009%0009if%0020(target.health%0020<=%00200)%0020kill(target,%0020a);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009case%0020STRIKE%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(target%0020==%0020null%0020||%0020!target.alive%0020||%0020Math.hypot(target.x%0020-%0020a.x,%0020target.y%0020-%0020a.y)%0020>%002030)%0020break;%000A%0009%0009%0009%0009%0009%0009target.health%0020-=%002035;%000A%0009%0009%0009%0009%0009%0009effects.add(new%0020Effect(a.x,%0020a.y,%0020target.x,%0020target.y,%0020new%0020java.awt.Color(0xFF5C6C),%00200.25));%000A%0009%0009%0009%0009%0009%0009if%0020(target.health%0020<=%00200)%0020kill(target,%0020a);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009case%0020TAG%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(target%0020==%0020null%0020||%0020!target.alive)%0020break;%000A%0009%0009%0009%0009%0009%0009a.score++;%000A%0009%0009%0009%0009%0009%0009effects.add(new%0020Effect(a.x,%0020a.y,%0020target.x,%0020target.y,%0020new%0020java.awt.Color(0x4FD8FF),%00200.3));%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009case%0020LASER%0020->%0020{%000A%0009%0009%0009%0009%0009%0009//%0020Resolved%0020immediately%0020after%0020thinking%0020via%0020Actor.Hunter.pendingLaser%0020(the%0020deferred%000A%0009%0009%0009%0009%0009%0009//%0020sensor:sweep%0020would%0020otherwise%0020rebuild%0020the%0020perspectives%0020before%0020this%0020listener%0020runs).
+KEY 8400 INSERT 7219 Arena.java //%0020Deterministic%0020per-frame%0020order:%0020th
+KEY 8420 INSERT 7255 Arena.java ink%0020(inside%0020the%0020daemon%0020tick)%0020->%0020comb
+KEY 8440 INSERT 7291 Arena.java at:resolve%0020->%0020sensor:sweep.%000A%0009%0009//%0020Eve
+KEY 8460 INSERT 7327 Arena.java nts%0020fired%0020from%0020inside%0020the%0020daemon%0020tic
+KEY 8480 INSERT 7363 Arena.java k%0020handler%0020are%0020queued%0020until%0020that%0020hand
+KEY 8500 INSERT 7399 Arena.java ler%0020returns,%0020so%0020a%0020sweep%000A%0009%0009//%0020fired%0020i
+KEY 8520 INSERT 7435 Arena.java nside%0020simulate()%0020used%0020to%0020run%0020after%0020t
+KEY 8540 INSERT 7471 Arena.java hinking%0020and%0020rebuild%0020every%0020Perspectiv
+KEY 8560 INSERT 7507 Arena.java eView,%0020wiping%0020the%000A%0009%0009//%0020intents%0020actor
+KEY 8580 INSERT 7543 Arena.java s%0020recorded%0020before%0020the%0020queued%0020combat:
+KEY 8600 INSERT 7579 Arena.java resolve%0020could%0020apply%0020them.%0020Both%0020gated
+KEY 8620 INSERT 7615 Arena.java %0020events%0020are%000A%0009%0009//%0020therefore%0020fired%0020her
+KEY 8640 INSERT 7651 Arena.java e,%0020after%0020the%0020tick%0020returns:%0020combat%0020re
+KEY 8660 INSERT 7687 Arena.java solves%0020this%0020frame's%0020intents,%0020then%0020th
+KEY 8680 INSERT 7723 Arena.java e%0020sweep%000A%0009%0009//%0020rebuilds%0020perspectives%0020f
+KEY 8700 INSERT 7759 Arena.java rom%0020the%0020post-move,%0020post-radiance%0020wor
+KEY 8720 INSERT 7795 Arena.java ld%0020for%0020the%0020next%0020frame%0020and%0020the%0020inspec
+KEY 8740 INSERT 7831 Arena.java tor.%000A%0009%0009if%0020(daemon.tick("compositor:t
+KEY 8760 INSERT 7867 Arena.java ick",%0020dt))%0020ticks++;%000A%0009%0009dag.fire("comb
+KEY 8780 INSERT 7903 Arena.java at:resolve");%000A%0009%0009dag.fire("sensor:swe
+KEY 8800 INSERT 7939 Arena.java ep");%000A%0009}%000A%000A%0009private%0020void%0020simulate(dou
+KEY 8820 INSERT 7975 Arena.java ble%0020dt)%0020{%000A%0009%0009//%0020Perspectives%0020for%0020this
+KEY 8840 INSERT 8011 Arena.java %0020frame%0020were%0020built%0020by%0020the%0020gated%0020senso
+KEY 8860 INSERT 8047 Arena.java r:sweep%0020at%0020the%0020end%0020of%0020the%0020previous%0020s
+KEY 8880 INSERT 8083 Arena.java tep().%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009
+KEY 8900 INSERT 8119 Arena.java %0009if%0020(!a.alive)%0020continue;%000A%0009%0009%0009Perspect
+KEY 8920 INSERT 8155 Arena.java iveView%0020view%0020=%0020perspectives.get(a.id
+KEY 8940 INSERT 8191 Arena.java );%000A%0009%0009%0009a.moveIntent%0020=%00200;%000A%0009%0009%0009a.think(v
+KEY 8960 INSERT 8227 Arena.java iew,%0020dt);%000A%0009%0009}%000A%0009%0009for%0020(Actor%0020a%0020:%0020actor
+KEY 8980 INSERT 8263 Arena.java s)%0020{%000A%0009%0009%0009a.animPhase%0020+=%0020dt;%000A%0009%0009%0009a.cool
+KEY 9000 INSERT 8299 Arena.java down%0020=%0020Math.max(0,%0020a.cooldown%0020-%0020dt);
+KEY 9020 INSERT 8335 Arena.java %000A%0009%0009%0009a.actionFlash%0020=%0020Math.max(0,%0020a.ac
+KEY 9040 INSERT 8371 Arena.java tionFlash%0020-%0020dt%0020*%00203);%000A%0009%0009%0009a.lunge%0020=%0020Ma
+KEY 9060 INSERT 8407 Arena.java th.max(0,%0020a.lunge%0020-%0020dt%0020*%00203);%000A%0009%0009%0009if%0020(
+KEY 9080 INSERT 8443 Arena.java !a.alive)%0020{%000A%0009%0009%0009%0009a.respawnTimer%0020-=%0020dt
+KEY 9100 INSERT 8479 Arena.java ;%000A%0009%0009%0009%0009if%0020(a.respawnTimer%0020<=%00200)%0020{%000A%0009%0009%0009
+KEY 9120 INSERT 8515 Arena.java %0009%0009a.alive%0020=%0020true;%000A%0009%0009%0009%0009%0009a.health%0020=%002010
+KEY 9140 INSERT 8551 Arena.java 0;%000A%0009%0009%0009%0009%0009placeFree(a);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009cont
+KEY 9160 INSERT 8587 Arena.java inue;%000A%0009%0009%0009}%000A%0009%0009%0009double%0020speed%0020=%0020a.kind.
+KEY 9180 INSERT 8623 Arena.java speed%0020*%0020Math.max(0,%0020Math.min(1.4,%0020a.
+KEY 9200 INSERT 8659 Arena.java moveIntent));%000A%0009%0009%0009if%0020(speed%0020>%00200)%0020move
+KEY 9220 INSERT 8695 Arena.java (a,%0020Math.cos(a.heading)%0020*%0020speed%0020*%0020dt
+KEY 9240 INSERT 8731 Arena.java ,%0020Math.sin(a.heading)%0020*%0020speed%0020*%0020dt);
+KEY 9260 INSERT 8767 Arena.java %000A%0009%0009}%000A%0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020
+KEY 9280 INSERT 8803 Arena.java {%000A%0009%0009%0009if%0020(!r.available)%0020{%000A%0009%0009%0009%0009r.regro
+KEY 9300 INSERT 8839 Arena.java w%0020-=%0020dt;%000A%0009%0009%0009%0009if%0020(r.regrow%0020<=%00200)%0020{%000A%0009%0009
+KEY 9320 INSERT 8875 Arena.java %0009%0009%0009r.available%0020=%0020true;%000A%0009%0009%0009%0009%0009placeFre
+KEY 9340 INSERT 8911 Arena.java eResource(r);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009effec
+KEY 9360 INSERT 8947 Arena.java ts.removeIf(fx%0020->%0020(fx.life%0020-=%0020dt)%0020<=
+KEY 9380 INSERT 8983 Arena.java %00200);%000A%0009%0009lasers.removeIf(lb%0020->%0020(lb.ttl
+KEY 9400 INSERT 9019 Arena.java %0020-=%0020dt)%0020<=%00200);%000A%0009%0009updateRadiance();%000A%0009
+KEY 9420 INSERT 9055 Arena.java }%000A%000A%0009/**%0020Beacon%0020colour%0020of%0020an%0020actor%0020cl
+KEY 9440 INSERT 9091 Arena.java ass:%0020warm/cool%0020hues%0020chosen%0020so%0020colour
+KEY 9460 INSERT 9127 Arena.java ed%0020shadows%0020and%0020mixing%0020read%0020clearly.%0020
+KEY 9480 INSERT 9163 Arena.java */%000A%0009public%0020static%0020java.awt.Color%0020bea
+KEY 9500 INSERT 9199 Arena.java conColor(Actor.Kind%0020k)%0020{%000A%0009%0009return%0020sw
+KEY 9520 INSERT 9235 Arena.java itch%0020(k)%0020{%000A%0009%0009%0009case%0020SCOUT%0020->%0020new%0020java
+KEY 9540 INSERT 9271 Arena.java .awt.Color(0x3CC8FF);%000A%0009%0009%0009case%0020TURRET
+KEY 9560 INSERT 9307 Arena.java %0020->%0020new%0020java.awt.Color(0xFFA030);%000A%0009%0009
+KEY 9580 INSERT 9343 Arena.java %0009case%0020FORAGER%0020->%0020new%0020java.awt.Color(
+KEY 9600 INSERT 9379 Arena.java 0x5CFF7A);%000A%0009%0009%0009case%0020HUNTER%0020->%0020new%0020jav
+KEY 9620 INSERT 9415 Arena.java a.awt.Color(0xFF3B5C);%000A%0009%0009};%000A%0009}%000A%000A%0009/**
+KEY 9640 INSERT 9451 Arena.java %0020Rebuilds%0020the%0020obstacle%0020+%0020emissive%0020fi
+KEY 9660 INSERT 9487 Arena.java elds%0020from%0020live%0020entities%0020and%0020solves%0020t
+KEY 9680 INSERT 9523 Arena.java he%0020radiance%0020cascades.%0020*/%000A%0009public%0020voi
+KEY 9700 INSERT 9559 Arena.java d%0020updateRadiance()%0020{%000A%0009%0009radiance.clea
+KEY 9720 INSERT 9595 Arena.java rScene();%000A%0009%0009for%0020(Rectangle2D.Double%0020
+KEY 9740 INSERT 9631 Arena.java o%0020:%0020obstacles)%0020radiance.addObstacle(
+KEY 9760 INSERT 9667 Arena.java o.x,%0020o.y,%0020o.width,%0020o.height);%000A%0009%0009doub
+KEY 9780 INSERT 9703 Arena.java le%0020pulse%0020=%00200.85%0020+%00200.15%0020*%0020Math.sin(ti
+KEY 9800 INSERT 9739 Arena.java cks%0020*%00200.11);%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors
+KEY 9820 INSERT 9775 Arena.java )%0020{%000A%0009%0009%0009if%0020(!a.alive)%0020continue;%000A%0009%0009%0009ja
+KEY 9840 INSERT 9811 Arena.java va.awt.Color%0020c%0020=%0020beaconColor(a.kind)
+KEY 9860 INSERT 9847 Arena.java ;%000A%0009%0009%0009double%0020intensity%0020=%0020(2.6%0020+%00202.2%0020*
+KEY 9880 INSERT 9883 Arena.java %0020a.actionFlash)%0020*%0020pulse;%000A%0009%0009%0009radiance
+KEY 9900 INSERT 9919 Arena.java .addEmitter(a.x,%0020a.y,%002034,%0020c.getRed()
+KEY 9920 INSERT 9955 Arena.java %0020/%0020255.0,%0020c.getGreen()%0020/%0020255.0,%0020c.ge
+KEY 9940 INSERT 9991 Arena.java tBlue()%0020/%0020255.0,%0020intensity);%000A%0009%0009}%000A%0009%0009f
+KEY 9960 INSERT 10027 Arena.java or%0020(Resource%0020r%0020:%0020resources)%0020{%000A%0009%0009%0009if%0020
+KEY 9980 INSERT 10063 Arena.java (r.available)%0020radiance.addEmitter(r.
+KEY 10000 INSERT 10099 Arena.java x,%0020r.y,%002022,%00201.0,%00200.86,%00200.35,%00201.6);%000A%0009
+KEY 10020 INSERT 10135 Arena.java %0009}%000A%0009%0009for%0020(Effect%0020fx%0020:%0020effects)%0020{%000A%0009%0009%0009
+KEY 10040 INSERT 10171 Arena.java double%0020fade%0020=%0020Math.max(0,%0020fx.life%0020/%0020
+KEY 10060 INSERT 10207 Arena.java fx.maxLife);%000A%0009%0009%0009radiance.addEmitterS
+KEY 10080 INSERT 10243 Arena.java egment(fx.x0,%0020fx.y0,%0020fx.x1,%0020fx.y1,%00201
+KEY 10100 INSERT 10279 Arena.java 6,%000A%0009%0009%0009%0009%0009fx.color.getRed()%0020/%0020255.0,%0020f
+KEY 10120 INSERT 10315 Arena.java x.color.getGreen()%0020/%0020255.0,%0020fx.color
+KEY 10140 INSERT 10351 Arena.java .getBlue()%0020/%0020255.0,%00203.0%0020*%0020fade);%000A%0009%0009}
+KEY 10160 INSERT 10387 Arena.java %000A%0009%0009for%0020(LaserBeam%0020lb%0020:%0020lasers)%0020{%000A%0009%0009%0009
+KEY 10180 INSERT 10423 Arena.java double%0020fade%0020=%0020lb.alpha();%000A%0009%0009%0009for%0020(La
+KEY 10200 INSERT 10459 Arena.java serBeam.Segment%0020s%0020:%0020lb.segments())%0020{
+KEY 10220 INSERT 10495 Arena.java %000A%0009%0009%0009%0009radiance.addEmitterSegment(s.x0
+KEY 10240 INSERT 10531 Arena.java (),%0020s.y0(),%0020s.x1(),%0020s.y1(),%002018,%00201.0,
+KEY 10260 INSERT 10567 Arena.java %00200.12,%00200.42,%00202.4%0020*%0020fade);%000A%0009%0009%0009}%000A%0009%0009%0009fo
+KEY 10280 INSERT 10603 Arena.java r%0020(LaserBeam.Bounce%0020bnc%0020:%0020lb.bounces
+KEY 10300 INSERT 10639 Arena.java ())%0020{%000A%0009%0009%0009%0009radiance.addEmitter(bnc.x(
+KEY 10320 INSERT 10675 Arena.java ),%0020bnc.y(),%002026,%00201.0,%00200.25,%00200.85,%00207.0
+KEY 10340 INSERT 10711 Arena.java %0020*%0020fade);%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(lb.hitActor())
+KEY 10360 INSERT 10747 Arena.java %0020radiance.addEmitter(lb.hitX,%0020lb.hit
+KEY 10380 INSERT 10783 Arena.java Y,%002028,%00201.0,%00200.35,%00200.7,%00208.0%0020*%0020fade);%000A
+KEY 10400 INSERT 10819 Arena.java %0009%0009}%000A%0009%0009radiance.solve();%000A%0009%0009radianceMi
+KEY 10420 INSERT 10855 Arena.java llis%0020=%0020radiance.lastSolveMillis();%000A%0009
+KEY 10440 INSERT 10891 Arena.java }%000A%000A%0009private%0020void%0020move(Actor%0020a,%0020doubl
+KEY 10460 INSERT 10927 Arena.java e%0020dx,%0020double%0020dy)%0020{%000A%0009%0009double%0020step%0020=%0020M
+KEY 10480 INSERT 10963 Arena.java ath.hypot(dx,%0020dy);%000A%0009%0009double%0020nx%0020=%0020a.x
+KEY 10500 INSERT 10999 Arena.java %0020+%0020dx;%000A%0009%0009boolean%0020bx%0020=%0020free(nx,%0020a.y,%0020
+KEY 10520 INSERT 11035 Arena.java a.radius)%0020&&%0020!hitsActor(a,%0020nx,%0020a.y);
+KEY 10540 INSERT 11071 Arena.java %000A%0009%0009if%0020(bx)%0020a.x%0020=%0020nx;%000A%0009%0009double%0020ny%0020=%0020a
+KEY 10560 INSERT 11107 Arena.java .y%0020+%0020dy;%000A%0009%0009boolean%0020by%0020=%0020free(a.x,%0020ny
+KEY 10580 INSERT 11143 Arena.java ,%0020a.radius)%0020&&%0020!hitsActor(a,%0020a.x,%0020ny
+KEY 10600 INSERT 11179 Arena.java );%000A%0009%0009if%0020(by)%0020a.y%0020=%0020ny;%000A%0009%0009if%0020(!bx%0020||%0020
+KEY 10620 INSERT 11215 Arena.java !by)%0020{%000A%0009%0009%0009//%0020Blocked:%0020slide%0020along%0020th
+KEY 10640 INSERT 11251 Arena.java e%0020obstacle%0020instead%0020of%0020freezing%0020again
+KEY 10660 INSERT 11287 Arena.java st%0020it.%000A%0009%0009%0009double%0020side%0020=%0020a.scanDir%0020>=
+KEY 10680 INSERT 11323 Arena.java %00200%0020?%00201%0020:%0020-1;%000A%0009%0009%0009double%0020sx%0020=%0020a.x%0020+%0020Ma
+KEY 10700 INSERT 11359 Arena.java th.cos(a.heading%0020+%0020side%0020*%0020Math.PI%0020/%0020
+KEY 10720 INSERT 11395 Arena.java 2)%0020*%0020step%0020*%00201.2;%000A%0009%0009%0009double%0020sy%0020=%0020a.y%0020
+KEY 10740 INSERT 11431 Arena.java +%0020Math.sin(a.heading%0020+%0020side%0020*%0020Math.P
+KEY 10760 INSERT 11467 Arena.java I%0020/%00202)%0020*%0020step%0020*%00201.2;%000A%0009%0009%0009if%0020(free(sx,
+KEY 10780 INSERT 11503 Arena.java %0020sy,%0020a.radius)%0020&&%0020!hitsActor(a,%0020sx,%0020
+KEY 10800 INSERT 11539 Arena.java sy))%0020{%000A%0009%0009%0009%0009a.x%0020=%0020sx;%000A%0009%0009%0009%0009a.y%0020=%0020sy;%000A%0009
+KEY 10820 INSERT 11575 Arena.java %0009%0009}%0020else%0020{%000A%0009%0009%0009%0009a.scanDir%0020=%0020-side;%000A%0009%0009
+KEY 10840 INSERT 11611 Arena.java %0009}%000A%0009%0009%0009a.wanderTimer%0020=%00200;%000A%0009%0009}%000A%0009}%000A%000A%0009pr
+KEY 10860 INSERT 11647 Arena.java ivate%0020boolean%0020hitsActor(Actor%0020a,%0020dou
+KEY 10880 INSERT 11683 Arena.java ble%0020x,%0020double%0020y)%0020{%000A%0009%0009for%0020(Actor%0020b%0020:%0020
+KEY 10900 INSERT 11719 Arena.java actors)%0020{%000A%0009%0009%0009if%0020(b%0020!=%0020a%0020&&%0020b.alive%0020&
+KEY 10920 INSERT 11755 Arena.java &%0020Math.hypot(b.x%0020-%0020x,%0020b.y%0020-%0020y)%0020<%0020a.r
+KEY 10940 INSERT 11791 Arena.java adius%0020+%0020b.radius)%0020return%0020true;%000A%0009%0009}%000A%0009
+KEY 10960 INSERT 11827 Arena.java %0009return%0020false;%000A%0009}%000A%000A%0009//%0020----%0020Perspect
+KEY 10980 INSERT 11863 Arena.java ive%0020construction%0020-------------------
+KEY 11000 INSERT 11899 Arena.java ------------------------------------
+KEY 11020 INSERT 11935 Arena.java ----------%000A%000A%0009public%0020List<WorldEntity
+KEY 11040 INSERT 11971 Arena.java >%0020worldEntities()%0020{%000A%0009%0009List<WorldEnti
+KEY 11060 INSERT 12007 Arena.java ty>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(
+KEY 11080 INSERT 12043 Arena.java Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009out.add(new%0020W
+KEY 11100 INSERT 12079 Arena.java orldEntity(a.id,%0020PerspectiveView.Tar
+KEY 11120 INSERT 12115 Arena.java getKind.valueOf(a.kind.name()),%0020a.x,
+KEY 11140 INSERT 12151 Arena.java %0020a.y,%0020a.name,%0020a.alive));%000A%0009%0009}%000A%0009%0009for%0020(
+KEY 11160 INSERT 12187 Arena.java Resource%0020r%0020:%0020resources)%0020{%000A%0009%0009%0009out.add
+KEY 11180 INSERT 12223 Arena.java (new%0020WorldEntity(r.id,%0020PerspectiveVi
+KEY 11200 INSERT 12259 Arena.java ew.TargetKind.RESOURCE,%0020r.x,%0020r.y,%0020"R
+KEY 11220 INSERT 12295 Arena.java esource",%0020r.available));%000A%0009%0009}%000A%0009%0009retur
+KEY 11240 INSERT 12331 Arena.java n%0020out;%000A%0009}%000A%000A%0009/**%0020True%0020when%0020the%0020straig
+KEY 11260 INSERT 12367 Arena.java ht%0020line%0020between%0020two%0020points%0020is%0020blocke
+KEY 11280 INSERT 12403 Arena.java d%0020by%0020any%0020obstacle.%0020*/%000A%0009public%0020boolea
+KEY 11300 INSERT 12439 Arena.java n%0020occluded(double%0020x0,%0020double%0020y0,%0020dou
+KEY 11320 INSERT 12475 Arena.java ble%0020x1,%0020double%0020y1)%0020{%000A%0009%0009for%0020(Rectangl
+KEY 11340 INSERT 12511 Arena.java e2D.Double%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009if%0020(o
+KEY 11360 INSERT 12547 Arena.java .intersectsLine(x0,%0020y0,%0020x1,%0020y1))%0020ret
+KEY 11380 INSERT 12583 Arena.java urn%0020true;%000A%0009%0009}%000A%0009%0009return%0020false;%000A%0009}%000A%000A%0009/
+KEY 11400 INSERT 12619 Arena.java **%0020Whether%0020{@code%0020observer}%0020can%0020curr
+KEY 11420 INSERT 12655 Arena.java ently%0020perceive%0020the%0020point%0020(range%0020+%0020co
+KEY 11440 INSERT 12691 Arena.java ne%0020+%0020occlusion).%0020*/%000A%0009public%0020boolean%0020
+KEY 11460 INSERT 12727 Arena.java canSee(Actor%0020observer,%0020double%0020x,%0020dou
+KEY 11480 INSERT 12763 Arena.java ble%0020y)%0020{%000A%0009%0009double%0020dx%0020=%0020x%0020-%0020observer.
+KEY 11500 INSERT 12799 Arena.java x,%0020dy%0020=%0020y%0020-%0020observer.y;%000A%0009%0009double%0020dis
+KEY 11520 INSERT 12835 Arena.java t%0020=%0020Math.hypot(dx,%0020dy);%000A%0009%0009if%0020(dist%0020>
+KEY 11540 INSERT 12871 Arena.java %0020observer.kind.visionRange)%0020return%0020f
+KEY 11560 INSERT 12907 Arena.java alse;%000A%0009%0009double%0020bearing%0020=%0020Math.abs(Pe
+KEY 11580 INSERT 12943 Arena.java rspectiveView.wrapAngle(Math.atan2(d
+KEY 11600 INSERT 12979 Arena.java y,%0020dx)%0020-%0020observer.heading));%000A%0009%0009if%0020(b
+KEY 11620 INSERT 13015 Arena.java earing%0020>%0020observer.kind.visionHalfAng
+KEY 11640 INSERT 13051 Arena.java le%0020&&%0020dist%0020>%0020observer.radius%0020+%002014)%0020r
+KEY 11660 INSERT 13087 Arena.java eturn%0020false;%000A%0009%0009return%0020!occluded(obse
+KEY 11680 INSERT 13123 Arena.java rver.x,%0020observer.y,%0020x,%0020y);%000A%0009}%000A%000A%0009publ
+KEY 11700 INSERT 13159 Arena.java ic%0020PerspectiveView%0020buildPerspective(
+KEY 11720 INSERT 13195 Arena.java Actor%0020observer)%0020{%000A%0009%0009List<Perspective
+KEY 11740 INSERT 13231 Arena.java View.Contact>%0020contacts%0020=%0020new%0020ArrayLi
+KEY 11760 INSERT 13267 Arena.java st<>();%000A%0009%0009for%0020(WorldEntity%0020e%0020:%0020world
+KEY 11780 INSERT 13303 Arena.java Entities())%0020{%000A%0009%0009%0009if%0020(e.id%0020==%0020observe
+KEY 11800 INSERT 13339 Arena.java r.id%0020||%0020!e.active)%0020continue;%000A%0009%0009%0009if%0020(
+KEY 11820 INSERT 13375 Arena.java !canSee(observer,%0020e.x,%0020e.y))%0020continu
+KEY 11840 INSERT 13411 Arena.java e;%000A%0009%0009%0009LocalPoint%0020lp%0020=%0020dag.project(ne
+KEY 11860 INSERT 13447 Arena.java w%0020Sighting(observer,%0020e),%0020LocalPoint.
+KEY 11880 INSERT 13483 Arena.java class);%000A%0009%0009%0009contacts.add(new%0020Perspect
+KEY 11900 INSERT 13519 Arena.java iveView.Contact(e.id,%0020e.kind,%0020lp.loc
+KEY 11920 INSERT 13555 Arena.java alX(),%0020lp.localY(),%0020lp.distance(),%0020l
+KEY 11940 INSERT 13591 Arena.java p.bearing(),%0020e.label));%000A%0009%0009}%000A%0009%0009List<P
+KEY 11960 INSERT 13627 Arena.java erspectiveView.WallPoint>%0020walls%0020=%0020ne
+KEY 11980 INSERT 13663 Arena.java w%0020ArrayList<>();%000A%0009%0009for%0020(Rectangle2D.
+KEY 12000 INSERT 13699 Arena.java Double%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009//%0020Sample
+KEY 12020 INSERT 13735 Arena.java %0020obstacle%0020outlines;%0020keep%0020samples%0020ins
+KEY 12040 INSERT 13771 Arena.java ide%0020the%0020cone%0020with%0020clear%0020line%0020of%0020sigh
+KEY 12060 INSERT 13807 Arena.java t.%000A%0009%0009%0009double[][]%0020corners%0020=%0020{{o.x,%0020o.
+KEY 12080 INSERT 13843 Arena.java y},%0020{o.x%0020+%0020o.width,%0020o.y},%0020{o.x%0020+%0020o.w
+KEY 12100 INSERT 13879 Arena.java idth,%0020o.y%0020+%0020o.height},%0020{o.x,%0020o.y%0020+%0020o
+KEY 12120 INSERT 13915 Arena.java .height}};%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%00204;
+KEY 12140 INSERT 13951 Arena.java %0020i++)%0020{%000A%0009%0009%0009%0009double%0020ax%0020=%0020corners[i][0
+KEY 12160 INSERT 13987 Arena.java ],%0020ay%0020=%0020corners[i][1];%000A%0009%0009%0009%0009double%0020bx
+KEY 12180 INSERT 14023 Arena.java %0020=%0020corners[(i%0020+%00201)%0020%0025%00204][0],%0020by%0020=%0020cor
+KEY 12200 INSERT 14059 Arena.java ners[(i%0020+%00201)%0020%0025%00204][1];%000A%0009%0009%0009%0009int%0020n%0020=%0020(i
+KEY 12220 INSERT 14095 Arena.java nt)%0020Math.max(1,%0020Math.hypot(bx%0020-%0020ax,%0020
+KEY 12240 INSERT 14131 Arena.java by%0020-%0020ay)%0020/%00208);%000A%0009%0009%0009%0009for%0020(int%0020k%0020=%00200;%0020k
+KEY 12260 INSERT 14167 Arena.java %0020<=%0020n;%0020k++)%0020{%000A%0009%0009%0009%0009%0009double%0020px%0020=%0020ax%0020+%0020
+KEY 12280 INSERT 14203 Arena.java (bx%0020-%0020ax)%0020*%0020k%0020/%0020n,%0020py%0020=%0020ay%0020+%0020(by%0020-%0020a
+KEY 12300 INSERT 14239 Arena.java y)%0020*%0020k%0020/%0020n;%000A%0009%0009%0009%0009%0009double%0020dx%0020=%0020px%0020-%0020ob
+KEY 12320 INSERT 14275 Arena.java server.x,%0020dy%0020=%0020py%0020-%0020observer.y;%000A%0009%0009%0009%0009
+KEY 12340 INSERT 14311 Arena.java %0009double%0020dist%0020=%0020Math.hypot(dx,%0020dy);%000A%0009
+KEY 12360 INSERT 14347 Arena.java %0009%0009%0009%0009if%0020(dist%0020>%0020observer.kind.visionR
+KEY 12380 INSERT 14383 Arena.java ange)%0020continue;%000A%0009%0009%0009%0009%0009if%0020(Math.abs(Pe
+KEY 12400 INSERT 14419 Arena.java rspectiveView.wrapAngle(Math.atan2(d
+KEY 12420 INSERT 14455 Arena.java y,%0020dx)%0020-%0020observer.heading))%0020>%0020observ
+KEY 12440 INSERT 14491 Arena.java er.kind.visionHalfAngle)%0020continue;%000A%0009
+KEY 12460 INSERT 14527 Arena.java %0009%0009%0009%0009//%0020Pull%0020the%0020sample%0020slightly%0020towa
+KEY 12480 INSERT 14563 Arena.java rd%0020the%0020observer%0020so%0020the%0020wall%0020face%0020its
+KEY 12500 INSERT 14599 Arena.java elf%0020does%0020not%0020occlude%0020it.%000A%0009%0009%0009%0009%0009double
+KEY 12520 INSERT 14635 Arena.java %0020sx%0020=%0020px%0020-%0020dx%0020/%0020Math.max(dist,%00201e-6)
+KEY 12540 INSERT 14671 Arena.java %0020*%00201.5,%0020sy%0020=%0020py%0020-%0020dy%0020/%0020Math.max(dist
+KEY 12560 INSERT 14707 Arena.java ,%00201e-6)%0020*%00201.5;%000A%0009%0009%0009%0009%0009if%0020(occluded(obs
+KEY 12580 INSERT 14743 Arena.java erver.x,%0020observer.y,%0020sx,%0020sy))%0020contin
+KEY 12600 INSERT 14779 Arena.java ue;%000A%0009%0009%0009%0009%0009double%0020c%0020=%0020Math.cos(-observ
+KEY 12620 INSERT 14815 Arena.java er.heading),%0020sn%0020=%0020Math.sin(-observer
+KEY 12640 INSERT 14851 Arena.java .heading);%000A%0009%0009%0009%0009%0009walls.add(new%0020Perspe
+KEY 12660 INSERT 14887 Arena.java ctiveView.WallPoint(dx%0020*%0020c%0020-%0020dy%0020*%0020sn
+KEY 12680 INSERT 14923 Arena.java ,%0020dx%0020*%0020sn%0020+%0020dy%0020*%0020c,%0020dist));%000A%0009%0009%0009%0009}%000A%0009%0009
+KEY 12700 INSERT 14959 Arena.java %0009}%000A%0009%0009}%000A%0009%0009boolean%0020wallAhead%0020=%0020false;%000A
+KEY 12720 INSERT 14995 Arena.java %0009%0009for%0020(double%0020d%0020=%0020observer.radius%0020+%0020
+KEY 12740 INSERT 15031 Arena.java 2;%0020d%0020<=%0020observer.radius%0020+%002034;%0020d%0020+=%00204
+KEY 12760 INSERT 15067 Arena.java )%0020{%000A%0009%0009%0009double%0020px%0020=%0020observer.x%0020+%0020Math
+KEY 12780 INSERT 15103 Arena.java .cos(observer.heading)%0020*%0020d,%0020py%0020=%0020obs
+KEY 12800 INSERT 15139 Arena.java erver.y%0020+%0020Math.sin(observer.heading)
+KEY 12820 INSERT 15175 Arena.java %0020*%0020d;%000A%0009%0009%0009if%0020(px%0020<%00204%0020||%0020py%0020<%00204%0020||%0020px%0020
+KEY 12840 INSERT 15211 Arena.java >%0020WIDTH%0020-%00204%0020||%0020py%0020>%0020HEIGHT%0020-%00204)%0020wall
+KEY 12860 INSERT 15247 Arena.java Ahead%0020=%0020true;%000A%0009%0009%0009for%0020(Rectangle2D.Do
+KEY 12880 INSERT 15283 Arena.java uble%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009%0009if%0020(o.cont
+KEY 12900 INSERT 15319 Arena.java ains(px,%0020py))%0020wallAhead%0020=%0020true;%000A%0009%0009%0009}
+KEY 12920 INSERT 15355 Arena.java %000A%0009%0009}%000A%0009%0009//%0020Local%0020cascaded-light%0020sensi
+KEY 12940 INSERT 15391 Arena.java ng:%0020only%0020the%0020observer's%0020own%0020position
+KEY 12960 INSERT 15427 Arena.java %0020and%0020immediate%0020neighbourhood.%000A%0009%0009doub
+KEY 12980 INSERT 15463 Arena.java le[]%0020glow%0020=%0020radiance.sampleIrradianc
+KEY 13000 INSERT 15499 Arena.java e(observer.x,%0020observer.y);%000A%0009%0009double%0020
+KEY 13020 INSERT 15535 Arena.java glowBearing%0020=%0020PerspectiveView.wrapAn
+KEY 13040 INSERT 15571 Arena.java gle(radiance.sampleLightDirection(ob
+KEY 13060 INSERT 15607 Arena.java server.x,%0020observer.y)%0020-%0020observer.hea
+KEY 13080 INSERT 15643 Arena.java ding);%000A%0009%0009double%0020directionality%0020=%0020rad
+KEY 13100 INSERT 15679 Arena.java iance.sampleDirectionality(observer.
+KEY 13120 INSERT 15715 Arena.java x,%0020observer.y);%000A%0009%0009double%0020reach%0020=%0020obs
+KEY 13140 INSERT 15751 Arena.java erver.radius%0020+%002010;%000A%0009%0009double%0020ahead%0020=%0020
+KEY 13160 INSERT 15787 Arena.java radiance.sampleLuminance(observer.x%0020
+KEY 13180 INSERT 15823 Arena.java +%0020Math.cos(observer.heading)%0020*%0020reach
+KEY 13200 INSERT 15859 Arena.java ,%0020observer.y%0020+%0020Math.sin(observer.hea
+KEY 13220 INSERT 15895 Arena.java ding)%0020*%0020reach);%000A%0009%0009double%0020behind%0020=%0020ra
+KEY 13240 INSERT 15931 Arena.java diance.sampleLuminance(observer.x%0020-%0020
+KEY 13260 INSERT 15967 Arena.java Math.cos(observer.heading)%0020*%0020reach,%0020
+KEY 13280 INSERT 16003 Arena.java observer.y%0020-%0020Math.sin(observer.headi
+KEY 13300 INSERT 16039 Arena.java ng)%0020*%0020reach);%000A%0009%0009return%0020new%0020Perspecti
+KEY 13320 INSERT 16075 Arena.java veView(observer,%0020contacts,%0020walls,%0020wa
+KEY 13340 INSERT 16111 Arena.java llAhead,%0020glow,%0020glowBearing,%0020directio
+KEY 13360 INSERT 16147 Arena.java nality,%0020(ahead%0020-%0020behind)%0020/%0020(2%0020*%0020reac
+KEY 13380 INSERT 16183 Arena.java h));%000A%0009}%000A%000A%0009private%0020void%0020buildPerspect
+KEY 13400 INSERT 16219 Arena.java ives()%0020{%000A%0009%0009perspectives.clear();%000A%0009%0009f
+KEY 13420 INSERT 16255 Arena.java or%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(a.ali
+KEY 13440 INSERT 16291 Arena.java ve)%0020perspectives.put(a.id,%0020buildPers
+KEY 13460 INSERT 16327 Arena.java pective(a));%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020int%0020vis
+KEY 13480 INSERT 16363 Arena.java ibleContacts()%0020{%000A%0009%0009int%0020n%0020=%00200;%000A%0009%0009for%0020
+KEY 13500 INSERT 16399 Arena.java (PerspectiveView%0020v%0020:%0020perspectives.va
+KEY 13520 INSERT 16435 Arena.java lues())%0020n%0020+=%0020v.contacts().size();%000A%0009%0009
+KEY 13540 INSERT 16471 Arena.java return%0020n;%000A%0009}%000A%000A%0009private%0020Actor%0020actorBy
+KEY 13560 INSERT 16507 Arena.java Id(int%0020id)%0020{%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors
+KEY 13580 INSERT 16543 Arena.java )%0020{%000A%0009%0009%0009if%0020(a.id%0020==%0020id)%0020return%0020a;%000A%0009%0009}
+KEY 13600 INSERT 16579 Arena.java %000A%0009%0009return%0020null;%000A%0009}%000A%000A%0009private%0020void%0020re
+KEY 13620 INSERT 16615 Arena.java solveIntents()%0020{%000A%0009%0009for%0020(Actor%0020a%0020:%0020ac
+KEY 13640 INSERT 16651 Arena.java tors)%0020{%000A%0009%0009%0009PerspectiveView%0020v%0020=%0020persp
+KEY 13660 INSERT 16687 Arena.java ectives.get(a.id);%000A%0009%0009%0009if%0020(!a.alive%0020|
+KEY 13680 INSERT 16723 Arena.java |%0020v%0020==%0020null)%0020continue;%000A%0009%0009%0009for%0020(Persp
+KEY 13700 INSERT 16759 Arena.java ectiveView.Intent%0020in%0020:%0020v.intents())%0020
+KEY 13720 INSERT 16795 Arena.java {%000A%0009%0009%0009%0009Actor%0020target%0020=%0020actorById(in.ta
+KEY 13740 INSERT 16831 Arena.java rgetId());%000A%0009%0009%0009%0009switch%0020(in.kind())%0020{%000A
+KEY 13760 INSERT 16867 Arena.java %0009%0009%0009%0009%0009case%0020FIRE%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(target
+KEY 13780 INSERT 16903 Arena.java %0020==%0020null%0020||%0020!target.alive%0020||%0020!canSee
+KEY 13800 INSERT 16939 Arena.java (a,%0020target.x,%0020target.y))%0020break;%000A%0009%0009%0009%0009
+KEY 13820 INSERT 16975 Arena.java %0009%0009target.health%0020-=%002020;%000A%0009%0009%0009%0009%0009%0009effects
+KEY 13840 INSERT 17011 Arena.java .add(new%0020Effect(a.x,%0020a.y,%0020target.x,%0020
+KEY 13860 INSERT 17047 Arena.java target.y,%0020new%0020java.awt.Color(0xFFD27
+KEY 13880 INSERT 17083 Arena.java A),%00200.18));%000A%0009%0009%0009%0009%0009%0009if%0020(target.health%0020
+KEY 13900 INSERT 17119 Arena.java <=%00200)%0020kill(target,%0020a);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009c
+KEY 13920 INSERT 17155 Arena.java ase%0020STRIKE%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(target%0020==%0020
+KEY 13940 INSERT 17191 Arena.java null%0020||%0020!target.alive%0020||%0020Math.hypot(
+KEY 13960 INSERT 17227 Arena.java target.x%0020-%0020a.x,%0020target.y%0020-%0020a.y)%0020>%002030
+KEY 13980 INSERT 17263 Arena.java )%0020break;%000A%0009%0009%0009%0009%0009%0009target.health%0020-=%002035;%000A
+KEY 14000 INSERT 17299 Arena.java %0009%0009%0009%0009%0009%0009effects.add(new%0020Effect(a.x,%0020a.
+KEY 14020 INSERT 17335 Arena.java y,%0020target.x,%0020target.y,%0020new%0020java.awt.
+KEY 14040 INSERT 17371 Arena.java Color(0xFF5C6C),%00200.25));%000A%0009%0009%0009%0009%0009%0009if%0020(t
+KEY 14060 INSERT 17407 Arena.java arget.health%0020<=%00200)%0020kill(target,%0020a);%000A
+KEY 14080 INSERT 17443 Arena.java %0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009case%0020TAG%0020->%0020{%000A%0009%0009%0009%0009%0009%0009if%0020(
+KEY 14100 INSERT 17479 Arena.java target%0020==%0020null%0020||%0020!target.alive)%0020bre
+KEY 14120 INSERT 17515 Arena.java ak;%000A%0009%0009%0009%0009%0009%0009a.score++;%000A%0009%0009%0009%0009%0009%0009effects.a
+KEY 14140 INSERT 17551 Arena.java dd(new%0020Effect(a.x,%0020a.y,%0020target.x,%0020ta
+KEY 14160 INSERT 17587 Arena.java rget.y,%0020new%0020java.awt.Color(0x4FD8FF)
+KEY 14180 INSERT 17623 Arena.java ,%00200.3));%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009case%0020LASER%0020->%0020{
+KEY 14200 INSERT 17659 Arena.java %000A%0009%0009%0009%0009%0009%0009if%0020(a%0020instanceof%0020Actor.Hunter
+KEY 14220 INSERT 17695 Arena.java )%0020fireLaser(a,%0020in.targetId());
+KEY 14240 INSERT 3390 PerspectiveView.java double%0020glowRed()%0020{%000A%0009%0009return%0020glowR;%000A%0009
+KEY 14260 INSERT 3426 PerspectiveView.java }%000A%000A%0009public%0020double%0020glowGreen()%0020{%000A%0009%0009re
+KEY 14280 INSERT 3462 PerspectiveView.java turn%0020glowG;%000A%0009}%000A%000A%0009public%0020double%0020glowB
+KEY 14300 INSERT 3498 PerspectiveView.java lue()%0020{%000A%0009%0009return%0020glowB;%000A%0009}%000A%000A%0009/**%0020Act
+KEY 14320 INSERT 3534 PerspectiveView.java or-local%0020bearing%0020(radians)%0020toward%0020th
+KEY 14340 INSERT 3570 PerspectiveView.java e%0020dominant%0020incoming%0020cascaded%0020light.%0020
+KEY 14360 INSERT 3606 PerspectiveView.java */%000A%0009public%0020double%0020glowBearing()%0020{%000A%0009%0009
+KEY 14380 INSERT 3642 PerspectiveView.java return%0020glowBearing;%000A%0009}%000A%000A%0009/**%0020How%0020dir
+KEY 14400 INSERT 3678 PerspectiveView.java ectional%0020the%0020sensed%0020cascaded%0020glow%0020is
+KEY 14420 INSERT 3714 PerspectiveView.java %0020(0%0020=%0020even,%00201%0020=%0020from%0020one%0020direction).
+KEY 14440 INSERT 3750 PerspectiveView.java %0020*/%000A%0009public%0020double%0020glowDirectionalit
+KEY 14460 INSERT 3786 PerspectiveView.java y()%0020{%000A%0009%0009return%0020glowDirectionality;%000A%0009
+KEY 14480 INSERT 3822 PerspectiveView.java }%000A%000A%0009public%0020
+COMMIT_END

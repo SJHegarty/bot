@@ -79,6 +79,28 @@ public final class PerspectiveView {
 		return 0.2126 * glowR + 0.7152 * glowG + 0.0722 * glowB;
 	}
 
+	public double glowRed() {
+		return glowR;
+	}
+
+	public double glowGreen() {
+		return glowG;
+	}
+
+	public double glowBlue() {
+		return glowB;
+	}
+
+	/** Actor-local bearing (radians) toward the dominant incoming cascaded light. */
+	public double glowBearing() {
+		return glowBearing;
+	}
+
+	/** How directional the sensed cascaded glow is (0 = even, 1 = from one direction). */
+	public double glowDirectionality() {
+		return glowDirectionality;
+	}
+
 	public List<Contact> contacts() {
 		return contacts;
 	}

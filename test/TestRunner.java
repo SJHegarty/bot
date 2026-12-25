@@ -77,6 +77,7 @@ public final class TestRunner {
 		ActorCompositorTests.verifyActorCompositor(workspaceRoot);
 		RadianceCascadesTests.verifyRadianceCascades(workspaceRoot);
 		HunterLaserTests.verifyHunterLasers(workspaceRoot);
+		RadianceAiTests.verifyRadianceAi(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
 		CompactUiDockingTests.verifySingleTargetDispatch();

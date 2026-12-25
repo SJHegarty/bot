@@ -130,6 +130,57 @@ public abstract class Actor {
 		steerToward(heading + c.bearing() + Math.PI, dt, 5.0);
 	}
 
+	// ---- Radiance-driven decisions (local cascaded light only, via PerspectiveView) ----------------
+
+	/** Minimum sensed cascaded luminance for a glow cue to be trusted. */
+	protected static final double GLOW_LUMINANCE_MIN = 1.0;
+	/** Minimum directionality for a glow bearing to be trusted. */
+	protected static final double GLOW_DIRECTIONALITY_MIN = 0.05;
+
+	/** Non-red ambient glow (green forager / cyan scout / yellow energy) leaking in from one direction. */
+	protected static boolean sensesPreyGlow(PerspectiveView view) {
+		return (view.glowGreen() + view.glowBlue()) > view.glowRed() * 1.1
+				&& view.glowLuminance() > GLOW_LUMINANCE_MIN
+				&& view.glowDirectionality() > GLOW_DIRECTIONALITY_MIN;
+	}
+
+	/** Strong red-dominant cascaded light (hunter beacon or crimson laser glow) from one direction. */
+	protected static boolean sensesHunterGlow(PerspectiveView view) {
+		return view.glowRed() > view.glowGreen() * 1.35
+				&& view.glowRed() > view.glowBlue() * 1.35
+				&& view.glowLuminance() > GLOW_LUMINANCE_MIN
+				&& view.glowDirectionality() > GLOW_DIRECTIONALITY_MIN;
+	}
+
+	/** True when a wall (obstacle sample or arena edge) is close to the actor. */
+	protected static boolean nearWall(PerspectiveView view, double distance) {
+		if (view.wallAhead(distance)) return true;
+		for (PerspectiveView.WallPoint w : view.walls()) {
+			if (w.distance() <= distance) return true;
+		}
+		return false;
+	}
+
+	/**
+	 * World heading away from the sensed glow, preferring to tuck behind a nearby visible wall:
+	 * among wall samples within {@code reach} whose bearing is within 75 degrees of straight away
+	 * from the glow, the closest one is chosen.
+	 */
+	protected double shadowHeading(PerspectiveView view, double reach) {
+		double away = heading + view.glowBearing() + Math.PI;
+		double best = away;
+		double bestDist = Double.POSITIVE_INFINITY;
+		for (PerspectiveView.WallPoint w : view.walls()) {
+			if (w.distance() > reach || w.distance() >= bestDist) continue;
+			double worldBearing = heading + Math.atan2(w.localY(), w.localX());
+			if (Math.abs(PerspectiveView.wrapAngle(worldBearing - away)) < Math.toRadians(75)) {
+				bestDist = w.distance();
+				best = worldBearing;
+			}
+		}
+		return PerspectiveView.wrapAngle(best);
+	}
+
 	protected static PerspectiveView.Contact nearest(List<PerspectiveView.Contact> list) {
 		PerspectiveView.Contact best = null;
 		for (PerspectiveView.Contact c : list) {
@@ -167,6 +218,11 @@ public abstract class Actor {
 			if (hunter != null) {
 				aiState = "EVADE";
 				steerAway(hunter, dt);
+				moveIntent = 1.0;
+			} else if (sensesHunterGlow(view)) {
+				// No hunter in sight, but red cascaded light leaks around a corner: duck into shadow.
+				aiState = "SHADOW_DUCK";
+				steerToward(shadowHeading(view, 110), dt, 4.5);
 				moveIntent = 1.0;
 			} else if (prey != null) {
 				aiState = "TRACK";
@@ -302,9 +358,15 @@ public abstract class Actor {
 			for (PerspectiveView.Contact c : view.contacts()) {
 				if (c.kind() == PerspectiveView.TargetKind.RESOURCE && (res == null || c.distance() < res.distance())) res = c;
 			}
+			PerspectiveView.Contact seenHunter = nearest(view.contactsOfKind(Kind.HUNTER));
 			if (threat != null && threat.distance() < 170) {
 				aiState = "FLEE";
 				steerAway(threat, dt);
+				moveIntent = 1.0;
+			} else if (seenHunter == null && sensesHunterGlow(view)) {
+				// No hunter in sight, but red cascaded light leaks around a corner: duck into shadow.
+				aiState = "SHADOW_DUCK";
+				steerToward(shadowHeading(view, 110), dt, 4.0);
 				moveIntent = 1.0;
 			} else if (cargo >= CAPACITY) {
 				aiState = "RETURN";
@@ -377,10 +439,9 @@ public abstract class Actor {
 		public int lasersFired;
 		public int laserHits;
 		/**
-		 * Pending laser request for this tick (-2 = none, -1 = probing bank shot, otherwise target id).
-		 * The compositor resolves it right after thinking, because the ExecutionDag queues the
-		 * {@code sensor:sweep} / {@code combat:resolve} events fired from inside the daemon tick until the
-		 * tick handler returns, so intents recorded on a PerspectiveView are wiped by the deferred sweep.
+		 * Last laser request of this tick (-2 = none, -1 = probing bank shot, otherwise target id).
+		 * Diagnostic only: the laser itself is resolved from the LASER intent on the PerspectiveView by the
+		 * gated {@code combat:resolve} listener, which now runs after thinking and before the next sweep.
 		 */
 		public int pendingLaser = -2;
 		public static final int NO_LASER = -2;
@@ -426,6 +487,20 @@ public abstract class Actor {
 					shots++;
 					actionFlash = 1;
 				}
+			} else if (sensesPreyGlow(view)) {
+				// No prey in sight, but non-red cascaded glow leaks around a corner: stalk the glow.
+				aiState = "GLOW_STALK";
+				double glowHeading = PerspectiveView.wrapAngle(heading + view.glowBearing());
+				steerToward(glowHeading, dt, 3.5);
+				moveIntent = 0.8;
+				// Close to a wall with strong corner glow: probe around it with a bouncing bank shot.
+				if (cooldown <= 0 && nearWall(view, 60) && Math.abs(view.glowBearing()) < 0.35) {
+					view.requestLaser(-1);
+					pendingLaser = -1;
+					cooldown = 1.1;
+					shots++;
+					actionFlash = 1;
+				}
 			} else if (preyMemory > 0) {
 				// Lost sight around a corner: pursue the last known heading and fire probing bank shots.
 				aiState = "BANK SHOT";
@@ -442,7 +517,7 @@ public abstract class Actor {
 				aiState = "PATROL";
 				wander(view, dt, 0.6);
 			}
-			if (view.wallAhead(28) && prey == null && preyMemory <= 0) steerToward(heading + Math.PI * 0.6 * scanDir, dt, 4);
+			if (view.wallAhead(28) && prey == null && preyMemory <= 0 && !"GLOW_STALK".equals(aiState)) steerToward(heading + Math.PI * 0.6 * scanDir, dt, 4);
 		}
 
 		@Override
