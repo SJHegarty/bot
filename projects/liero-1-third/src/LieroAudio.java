@@ -20,7 +20,7 @@ public final class LieroAudio implements AutoCloseable {
 		int soundIdx;
 		int id;
 		int loopsRemaining; // -1 = infinite loop
-		int posFixed; // 16.16 fixed-point index into 22,050 Hz sample
+		long posFixed; // 16.16 fixed-point index into 22,050 Hz sample (64-bit so samples longer than 32,768 bytes cannot overflow)
 	}
 
 	private final LieroSoundBank bank;
@@ -136,7 +136,7 @@ public final class LieroAudio implements AutoCloseable {
 					Channel ch = channels[c];
 					if (!ch.active) continue;
 					byte[] pcm = bank.samples[ch.soundIdx];
-					int idx = ch.posFixed >> 16;
+					int idx = (int) (ch.posFixed >> 16);
 					if (idx >= pcm.length) {
 						if (ch.loopsRemaining == -1) {
 							ch.posFixed = 0;
@@ -152,7 +152,7 @@ public final class LieroAudio implements AutoCloseable {
 					}
 					int s0 = pcm[idx];
 					int s1 = (idx + 1 < pcm.length) ? pcm[idx + 1] : s0;
-					int frac = ch.posFixed & 0xFFFF;
+					int frac = (int) (ch.posFixed & 0xFFFF);
 					int interp = s0 + (((s1 - s0) * frac) >> 16);
 					// Authentic SMIX 8-bit signed PCM scaled for 16-bit stereo headroom
 					mix += interp * 96;

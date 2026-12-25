@@ -53,6 +53,7 @@ public final class TestRunner {
 		StudioShellTests.verifyRuntimeKeyboardFocus(workspaceRoot);
 		LieroCpuAimTests.verifyCpuAimTracksTargets(workspaceRoot);
 		LieroHoldFireTests.verifyHoldFire(workspaceRoot);
+		LieroAudioTests.verifyAudioMixerSurvivesExtremeLevels(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
 		CompactUiDockingTests.verifySingleTargetDispatch();
