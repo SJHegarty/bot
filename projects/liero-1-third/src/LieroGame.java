@@ -584,15 +584,6 @@ public final class LieroGame {
 		public void beginRespawn(LieroGame game) {
 			int tempX = ftoi(x);
 			int tempY = ftoi(y);
-			int enemyX = tempX;
-			int enemyY = tempY;
-			boolean classicPair = game.worms.size() == 2;
-			if (classicPair) {
-				Worm enemy = game.worms.get(index ^ 1);
-				enemyX = ftoi(enemy.x);
-				enemyY = ftoi(enemy.y);
-			}
-
 			int trials = 0;
 			do {
 				x = itof(game.exe.wormSpawnRectX + game.rand.nextInt(Math.max(1, game.exe.wormSpawnRectW)));
@@ -601,9 +592,7 @@ public final class LieroGame {
 					y += itof(1);
 				}
 				if (++trials >= 50000) break;
-			} while (!(classicPair
-					? game.checkRespawnPosition(enemyX, enemyY, tempX, tempY, ftoi(x), ftoi(y))
-					: game.checkRespawnPositionMulti(this, tempX, tempY, ftoi(x), ftoi(y))));
+			} while (!game.checkRespawnPosition(this, tempX, tempY, ftoi(x), ftoi(y)));
 
 			killedTimer = -1;
 		}
@@ -2605,38 +2594,20 @@ public final class LieroGame {
 		return false;
 	}
 
-	public boolean checkRespawnPosition(int x2, int y2, int oldX, int oldY, int x, int y) {
-		int deltaX = oldX - x;
-		int deltaY = oldY - y;
-		int enemyDX = x2 - x;
-		int enemyDY = y2 - y;
-		if ((Math.abs(deltaX) <= exe.wormMinSpawnDistLast && Math.abs(deltaY) <= exe.wormMinSpawnDistLast)
-				|| (Math.abs(enemyDX) <= exe.wormMinSpawnDistEnemy && Math.abs(enemyDY) <= exe.wormMinSpawnDistEnemy)) {
-			return false;
-		}
-		int maxX = Math.min(level.width - 1, x + 3);
-		int maxY = Math.min(level.height - 1, y + 4);
-		int minX = Math.max(0, x - 3);
-		int minY = Math.max(0, y - 4);
-		for (int i = minX; i < maxX; i++) {
-			for (int j = minY; j < maxY; j++) {
-				if (exe.isRock(level.pixel(i, j))) {
-					return false;
-				}
-			}
-		}
-		return true;
-	}
-
-	/** Multi-worm respawn check: same rules as checkRespawnPosition, against every other living worm. */
-	public boolean checkRespawnPositionMulti(Worm self, int oldX, int oldY, int x, int y) {
+	/**
+	 * Unified respawn check for 2..16 worms: rejects candidates within {@code wormMinSpawnDistLast}
+	 * of this worm's previous position ({@code oldX}, {@code oldY}), within {@code wormMinSpawnDistEnemy}
+	 * of any other worm's position (including worms that are respawning, as in the classic 2-worm game),
+	 * or with rock in the spawn footprint [x-3..x+3) x [y-4..y+4) clamped to the level bounds.
+	 */
+	public boolean checkRespawnPosition(Worm self, int oldX, int oldY, int x, int y) {
 		int deltaX = oldX - x;
 		int deltaY = oldY - y;
 		if (Math.abs(deltaX) <= exe.wormMinSpawnDistLast && Math.abs(deltaY) <= exe.wormMinSpawnDistLast) {
 			return false;
 		}
 		for (Worm other : worms) {
-			if (other == self || !other.visible) continue;
+			if (other == self) continue;
 			int enemyDX = ftoi(other.x) - x;
 			int enemyDY = ftoi(other.y) - y;
 			if (Math.abs(enemyDX) <= exe.wormMinSpawnDistEnemy && Math.abs(enemyDY) <= exe.wormMinSpawnDistEnemy) {

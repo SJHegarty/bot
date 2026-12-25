@@ -315,6 +315,94 @@ final class LieroSplitscreenTests {
 		return tick.invoke(menus);
 	}
 
+	static void placeWorm(Object w, int px, int py, boolean visible) throws Exception {
+		set(w, "x", px << 16);
+		set(w, "y", py << 16);
+		set(w, "visible", visible);
+	}
+
+	static boolean respawnOk(Object game, Object self, int oldX, int oldY, int x, int y) throws Exception {
+		Method m = game.getClass().getMethod("checkRespawnPosition", self.getClass(), int.class, int.class, int.class, int.class);
+		return (Boolean) m.invoke(game, self, oldX, oldY, x, y);
+	}
+
+	/** Clears the spawn footprint around (x, y) of rock, mirroring the clamped [x-3..x+3) x [y-4..y+4) check. */
+	static void clearFootprint(Object level, int x, int y) throws Exception {
+		byte[] data = (byte[]) get(level, "data");
+		int w = (Integer) get(level, "width");
+		int h = (Integer) get(level, "height");
+		for (int i = Math.max(0, x - 3); i < Math.min(w - 1, x + 3); i++) {
+			for (int j = Math.max(0, y - 4); j < Math.min(h - 1, y + 4); j++) {
+				data[i + j * w] = 0;
+			}
+		}
+	}
+
+	static void verifyUnifiedRespawnCheck(Path assets) throws Exception {
+		for (int[] grid : new int[][] {{2, 1}, {4, 4}}) {
+			String tag = grid[0] + "x" + grid[1];
+			Sim s = newSim(assets, 77L);
+			setGrid(s, grid[0], grid[1]);
+			startGame(s);
+			Object game = s.game;
+			List<Object> worms = list(game, "worms");
+			int n = worms.size();
+			TestSupport.check(n == grid[0] * grid[1], tag + " respawn check runs with " + n + " worms");
+			for (Method m : game.getClass().getMethods()) {
+				TestSupport.check(!m.getName().equals("checkRespawnPositionMulti"), tag + " has no checkRespawnPositionMulti");
+				TestSupport.check(!(m.getName().equals("checkRespawnPosition") && m.getParameterCount() != 5),
+						tag + " has only the unified 5-arg checkRespawnPosition");
+			}
+			int distLast = (Integer) get(s.exe, "wormMinSpawnDistLast");
+			int distEnemy = (Integer) get(s.exe, "wormMinSpawnDistEnemy");
+			Object level = get(game, "level");
+			byte[] data = (byte[]) get(level, "data");
+			int lw = (Integer) get(level, "width");
+
+			Object self = worms.get(0);
+			int cx = 250, cy = 175;
+			int oldX = 20, oldY = 20; // far from the candidate on both axes
+			clearFootprint(level, cx, cy);
+			// Park every worm far away (beyond both spawn distances on the x axis) and visible.
+			for (int i = 0; i < n; i++) placeWorm(worms.get(i), 20 + i, 330, true);
+
+			TestSupport.check(respawnOk(game, self, oldX, oldY, cx, cy), tag + " accepts a clear spot far from every worm");
+			TestSupport.check(!respawnOk(game, self, cx + distLast, cy - distLast, cx, cy),
+					tag + " rejects a spot within wormMinSpawnDistLast of the worm's last position");
+			TestSupport.check(respawnOk(game, self, cx + distLast + 1, cy, cx, cy),
+					tag + " accepts a spot just beyond wormMinSpawnDistLast of the last position");
+
+			// Every other worm blocks the candidate when nearby, whether visible or respawning (!visible).
+			for (int i = 1; i < n; i++) {
+				Object other = worms.get(i);
+				for (boolean visible : new boolean[] {true, false}) {
+					String state = visible ? "visible" : "respawning (!visible)";
+					placeWorm(other, cx + distEnemy, cy + distEnemy, visible);
+					TestSupport.check(!respawnOk(game, self, oldX, oldY, cx, cy),
+							tag + " rejects a spot within wormMinSpawnDistEnemy of worm " + i + " (" + state + ")");
+					placeWorm(other, cx + distEnemy + 1, cy, visible);
+					TestSupport.check(respawnOk(game, self, oldX, oldY, cx, cy),
+							tag + " accepts a spot just beyond wormMinSpawnDistEnemy of worm " + i + " (" + state + ")");
+				}
+				placeWorm(other, 20 + i, 330, true);
+			}
+
+			// The respawning worm's own position never blocks itself.
+			placeWorm(self, cx, cy, false);
+			TestSupport.check(respawnOk(game, self, oldX, oldY, cx, cy), tag + " ignores the respawning worm itself");
+
+			// Rock inside the footprint rejects; rock just outside the half-open footprint does not.
+			data[(cx + 2) + (cy + 3) * lw] = 19; // palette 19 is rock
+			TestSupport.check(!respawnOk(game, self, oldX, oldY, cx, cy), tag + " rejects rock inside the spawn footprint");
+			data[(cx + 2) + (cy + 3) * lw] = 0;
+			data[(cx + 3) + cy * lw] = 19;
+			data[cx + (cy + 4) * lw] = 19;
+			TestSupport.check(respawnOk(game, self, oldX, oldY, cx, cy), tag + " ignores rock just outside [x-3..x+3) x [y-4..y+4)");
+			data[(cx + 3) + cy * lw] = 0;
+			data[cx + (cy + 4) * lw] = 0;
+		}
+	}
+
 	static void verifySplitscreen(Path workspaceRoot) throws Exception {
 		Path proj = workspaceRoot.resolve("projects").resolve("liero-1-third");
 		compileProject(proj);
@@ -327,5 +415,6 @@ final class LieroSplitscreenTests {
 		verifyGrid(assets, 3, 3, null);
 		verifyGrid(assets, 4, 4, workspaceRoot.resolve("preview-liero-4x4-overlay.png"));
 		verifyMenuConfiguresSplitscreen(assets);
+		verifyUnifiedRespawnCheck(assets);
 	}
 }
