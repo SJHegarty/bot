@@ -168,9 +168,8 @@ final class LieroSplitscreenTests {
 		int[] exp = expectedMinimap(cols, lw, lh);
 		int mw = exp[0], mh = exp[1];
 		int bandH = mh + 4;
-		int sideW = (Integer) game.getClass().getMethod("scoreboardSidebarWidth").invoke(game);
-		TestSupport.check(w == cols * 160 + sideW && h == rows * 200 + bandH, tag + " framebuffer is " + (cols * 160 + sideW) + "x"
-				+ (rows * 200 + bandH) + " including the " + sideW + "px scoreboard sidebar and the " + bandH + "px minimap band (got " + w + "x" + h + ")");
+		TestSupport.check(w == cols * 160 && h == rows * 200 + bandH, tag + " framebuffer is " + (cols * 160) + "x"
+				+ (rows * 200 + bandH) + " (splitscreen grid width, no sidebar, plus the " + bandH + "px minimap band; got " + w + "x" + h + ")");
 		TestSupport.check((Integer) game.getClass().getMethod("minimapBandHeight").invoke(game) == bandH,
 				tag + " minimap band height is " + bandH);
 		boolean mapWas = (Boolean) get(s.settings, "map");
@@ -358,9 +357,8 @@ final class LieroSplitscreenTests {
 		Object lvl = get(game, "level");
 		int[] mm = expectedMinimap(cols, (Integer) get(lvl, "width"), (Integer) get(lvl, "height"));
 		int expH = rows * 200 + mm[1] + 4;
-		int sideW = (Integer) game.getClass().getMethod("scoreboardSidebarWidth").invoke(game);
-		TestSupport.check(w == cols * 160 + sideW && h == expH, tag + " framebuffer is " + (cols * 160 + sideW) + "x" + expH
-				+ " (splitscreen grid plus scoreboard sidebar plus minimap band; got " + w + "x" + h + ")");
+		TestSupport.check(w == cols * 160 && h == expH, tag + " framebuffer is " + (cols * 160) + "x" + expH
+				+ " (splitscreen grid plus minimap band, no sidebar; got " + w + "x" + h + ")");
 
 		Method pf = game.getClass().getMethod("processFrame");
 		Method render = game.getClass().getMethod("renderInGame");
@@ -526,7 +524,7 @@ final class LieroSplitscreenTests {
 		TestSupport.check(done, "weapon select completes for 16 worms (CPU worms auto-ready)");
 		s.game.getClass().getMethod("resizeForGame").invoke(s.game);
 		TestSupport.check(list(s.game, "worms").size() == 16, "4x4 match from menu has 16 worms");
-		TestSupport.check((Integer) get(s.vga, "width") == 640 + (Integer) s.game.getClass().getMethod("scoreboardSidebarWidth").invoke(s.game) && (Integer) get(s.vga, "height") == 800 + 175 + 4, "4x4 match uses 640px grid + scoreboard sidebar wide and 979px tall (800px grid + 179px minimap band)");
+		TestSupport.check((Integer) get(s.vga, "width") == 640 && (Integer) get(s.vga, "height") == 800 + 175 + 4, "4x4 match uses the 640px grid width and 979px tall (800px grid + 179px minimap band)");
 	}
 
 	static Object tickAfter(Object menus, Method tick, Object input, String key) throws Exception {
@@ -625,7 +623,7 @@ final class LieroSplitscreenTests {
 	/**
 	 * Uniform splitscreen spacing: every viewport has the same rectW and rectH, every gap between adjacent
 	 * columns is identical, every gap between adjacent rows is identical, and the rendered black gaps (including
-	 * the trailing gap before the right scoreboard sidebar and before the bottom minimap band) match them.
+	 * the trailing right margin and the gap before the bottom minimap band) match them.
 	 */
 	static void verifyUniformGaps(Path assets, int cols, int rows) throws Exception {
 		String tag = cols + "x" + rows + " uniform gaps";
@@ -712,10 +710,10 @@ final class LieroSplitscreenTests {
 		TestSupport.check(below == rowGap && (m[1] - 1) - lastBottom == rowGap,
 				tag + " black gap between the last viewport row and the minimap frame is " + ((m[1] - 1) - lastBottom)
 						+ "px, expected " + rowGap + "px");
-		// Trailing space right of the last column up to the sidebar divider equals the left outer margin.
+		// Trailing space right of the last column up to the grid edge equals the left outer margin.
 		int lastRight = x1[0][cols - 1] + vw[0][cols - 1];
 		int rightMargin = gridW - lastRight;
-		TestSupport.check(rightMargin == x1[0][0], tag + " right margin before the scoreboard sidebar is " + rightMargin
+		TestSupport.check(rightMargin == x1[0][0], tag + " right margin at the grid edge is " + rightMargin
 				+ "px, left margin is " + x1[0][0] + "px");
 		System.out.println("  " + tag + ": viewport " + vw[0][0] + "x" + vh[0][0] + ", column gap " + colGap
 				+ "px, row gap " + rowGap + "px, bottom gap " + ((m[1] - 1) - lastBottom) + "px, right margin " + rightMargin + "px");

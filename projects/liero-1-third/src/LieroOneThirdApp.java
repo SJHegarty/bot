@@ -3,10 +3,30 @@ package project;
 import studio.StudioApp;
 import studio.StudioContext;
 
+import java.awt.AWTEvent;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.GraphicsEnvironment;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.AWTEventListener;
+import java.awt.event.MouseEvent;
+import java.awt.event.MouseMotionAdapter;
+import java.awt.event.MouseMotionListener;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
 
 /**
  * Liero 1⅓ — 1:1 translation of Liero 1.33's MAIN_GAME procedures running on
@@ -14,6 +34,10 @@ import java.nio.file.Path;
  *   1. LieroVga   (VGA Mode 13h 320x200 8-bit paletted framebuffer + blitters)
  *   2. LieroAudio (SMIX 8-channel 22,050 Hz mixer -> CompactAudio)
  *   3. LieroInput (DOS 177-scancode keyboard matrix + 70 Hz step loop)
+ *
+ * During a match the host window uses a full-height 3-panel widescreen layout: the splitscreen grid and its
+ * matching-width tiled minimap are centred at full scale, a live nearest-neighbour zoom of the hovered worm's
+ * viewport fills the space on the left, and the always-visible live scoreboard fills the space on the right.
  */
 public final class LieroOneThirdApp implements StudioApp {
 
@@ -160,12 +184,373 @@ public final class LieroOneThirdApp implements StudioApp {
 			g.drawString("LIERO 1⅓ error: " + loadError, 12, 24);
 			return;
 		}
+		attachCanvasMouseMotion();
 		switch (state) {
 			case MAIN_MENU -> menus.render();
 			case WEAPON_SELECT -> weapSel.render();
 			case IN_GAME -> game.renderInGame();
 		}
-		vga.present(g, width, height);
+		renderCompositeFrame(g, width, height);
+	}
+
+	// ---- Full-height 3-panel widescreen match layout ---------------------------------------------------------------
+
+	static final Color BACKDROP = new Color(0x08080A);
+	static final Color PANEL_BG = new Color(0x101218);
+	static final Color PANEL_BORDER = new Color(0x3A3F4C);
+	static final Color PANEL_LINE = new Color(0x2A2E3A);
+	static final Color TEXT_WHITE = new Color(0xF2F2F6);
+	static final Color TEXT_RANK = new Color(0xA8A8B8);
+	static final Color TEXT_DIM = new Color(0x5C5C68);
+	static final Color GOLD = new Color(0xFFD040);
+	static final Color HEADER_BG = new Color(0x161922);
+
+	/** Minimum left panel width that shows the hover zoom. */
+	public static final int LEFT_PANEL_MIN_W = 64;
+	/** Minimum right panel width that shows the scoreboard. */
+	public static final int RIGHT_PANEL_MIN_W = 96;
+
+	private final List<int[]> lastScoreboardRows = new ArrayList<>();
+	private int lastScoreboardColumns = 1;
+	private int[] lastZoomRect;
+
+	/** True while the match layout (center grid + side panels) is shown. */
+	public boolean panelsActive() {
+		return game != null && state == State.IN_GAME;
+	}
+
+	/** Center column rectangle {x, y, w, h}: the game framebuffer scaled to fit the panel by aspect ratio, centred. */
+	public int[] centerRect(int panelW, int panelH) {
+		int fbW = Math.max(1, vga.width);
+		int fbH = Math.max(1, vga.height);
+		double scale = Math.min((double) panelW / fbW, (double) panelH / fbH);
+		int centerW = Math.max(1, (int) Math.round(fbW * scale));
+		int centerH = Math.max(1, (int) Math.round(fbH * scale));
+		int centerX = (panelW - centerW) / 2;
+		int centerY = (panelH - centerH) / 2;
+		return new int[] {centerX, centerY, centerW, centerH};
+	}
+
+	/** Left panel rectangle {x, y, w, h}: full window height, all width left of the center column. */
+	public int[] leftPanelRect(int panelW, int panelH) {
+		int[] c = centerRect(panelW, panelH);
+		return new int[] {0, 0, Math.max(0, c[0]), panelH};
+	}
+
+	/** Right panel rectangle {x, y, w, h}: full window height, all width right of the center column. */
+	public int[] rightPanelRect(int panelW, int panelH) {
+		int[] c = centerRect(panelW, panelH);
+		int x = c[0] + c[2];
+		return new int[] {x, 0, Math.max(0, panelW - x), panelH};
+	}
+
+	/**
+	 * Paints the whole host panel: menus / weapon select show the classic framebuffer centred on a dark backdrop;
+	 * a match shows the center column with the full-height hover-zoom panel on the left and scoreboard on the right.
+	 */
+	public void renderCompositeFrame(Graphics2D g2, int panelW, int panelH) {
+		g2.setColor(BACKDROP);
+		g2.fillRect(0, 0, panelW, panelH);
+		if (game == null || vga == null || panelW <= 0 || panelH <= 0) return;
+		BufferedImage fb = vga.getImage();
+		int[] c = centerRect(panelW, panelH);
+		Object oldInterp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+		g2.drawImage(fb, c[0], c[1], c[0] + c[2], c[1] + c[3], 0, 0, vga.width, vga.height, null);
+		if (oldInterp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
+		lastScoreboardRows.clear();
+		lastZoomRect = null;
+		if (!panelsActive()) return;
+		int[] left = leftPanelRect(panelW, panelH);
+		int[] right = rightPanelRect(panelW, panelH);
+		if (left[2] >= LEFT_PANEL_MIN_W) drawHoverZoomPanel(g2, left, fb);
+		if (right[2] >= RIGHT_PANEL_MIN_W) drawScoreboardPanel(g2, right);
+	}
+
+	/**
+	 * Mouse moved inside the host panel (panel coordinates). Over a viewport cell in the center column this selects
+	 * that worm for the left zoom panel; anywhere else the last hovered worm is kept.
+	 */
+	public int handleMouseMove(int mx, int my, int panelW, int panelH) {
+		if (game == null || vga == null || !panelsActive()) return game == null ? 0 : game.hoveredWormIndex();
+		int[] c = centerRect(panelW, panelH);
+		if (mx < c[0] || my < c[1] || mx >= c[0] + c[2] || my >= c[1] + c[3]) return game.hoveredWormIndex();
+		int fbX = (int) Math.floor((mx - c[0]) * (double) vga.width / c[2]);
+		int fbY = (int) Math.floor((my - c[1]) * (double) vga.height / c[3]);
+		return game.updateHoverAtFramebufferPoint(fbX, fbY);
+	}
+
+	public int hoveredWormIndex() {
+		return game == null ? 0 : game.hoveredWormIndex();
+	}
+
+	/** Row rectangles {x, y, w, h} in panel coordinates, in rank order, from the last drawn scoreboard panel. */
+	public List<int[]> scoreboardRowRects() {
+		List<int[]> out = new ArrayList<>();
+		for (int[] r : lastScoreboardRows) out.add(r.clone());
+		return out;
+	}
+
+	/** Number of columns the last drawn scoreboard panel used. */
+	public int scoreboardColumns() {
+		return lastScoreboardColumns;
+	}
+
+	/** Rectangle {x, y, w, h} in panel coordinates where the zoomed viewport was last drawn, or {@code null}. */
+	public int[] zoomImageRect() {
+		return lastZoomRect == null ? null : lastZoomRect.clone();
+	}
+
+	private static Font uiFont(int size, boolean bold) {
+		return new Font(Font.SANS_SERIF, bold ? Font.BOLD : Font.PLAIN, Math.max(6, size));
+	}
+
+	private static String ellipsize(FontMetrics fm, String text, int maxW) {
+		if (text == null) return "";
+		if (fm.stringWidth(text) <= maxW) return text;
+		String t = text;
+		while (!t.isEmpty() && fm.stringWidth(t + "…") > maxW) t = t.substring(0, t.length() - 1);
+		return t.isEmpty() ? "" : t + "…";
+	}
+
+	private static Color rgb(int argb) {
+		return new Color(argb, true);
+	}
+
+	/** Left panel: header for the hovered worm plus its viewport scaled up with nearest-neighbour sampling. */
+	private void drawHoverZoomPanel(Graphics2D g2, int[] left, BufferedImage fb) {
+		int px = left[0], py = left[1], pw = left[2], ph = left[3];
+		g2.setColor(PANEL_BG);
+		g2.fillRect(px, py, pw, ph);
+		g2.setColor(PANEL_BORDER);
+		g2.fillRect(px + pw - 1, py, 1, ph);
+
+		int innerW = pw - 1;
+		int worm = game.hoveredWormIndex();
+		int[] vp = game.viewportRect(worm);
+		if (vp == null || worm >= game.worms.size()) return;
+		LieroGame.Worm w = game.worms.get(worm);
+		boolean out = game.isEliminated(w);
+
+		int headerH = Math.max(34, Math.min(76, ph / 12));
+		int titleSize = Math.max(11, Math.min(26, Math.min(innerW / 12, headerH * 2 / 5)));
+		int subSize = Math.max(9, titleSize * 3 / 4);
+		g2.setColor(HEADER_BG);
+		g2.fillRect(px, py, innerW, headerH);
+		g2.setColor(PANEL_LINE);
+		g2.fillRect(px, py + headerH - 1, innerW, 1);
+
+		int pad = Math.max(6, innerW / 40);
+		int sw = Math.max(10, titleSize);
+		int sx = px + pad;
+		int sy = py + (headerH - sw) / 2;
+		g2.setColor(Color.BLACK);
+		g2.fillRect(sx - 1, sy - 1, sw + 2, sw + 2);
+		g2.setColor(rgb(game.wormBaseRgb(worm)));
+		g2.fillRect(sx, sy, sw, sw);
+
+		int tx = sx + sw + pad;
+		int avail = px + innerW - pad - tx;
+		Font title = uiFont(titleSize, true);
+		Font sub = uiFont(subSize, false);
+		g2.setFont(title);
+		FontMetrics tfm = g2.getFontMetrics();
+		String name = w.settings.name + (out ? " (OUT)" : "");
+		g2.setColor(out ? TEXT_DIM : rgb(game.wormTextRgb(worm)));
+		int line1 = py + headerH / 2 - 2;
+		g2.drawString(ellipsize(tfm, name, avail), tx, line1);
+		g2.setFont(sub);
+		FontMetrics sfm = g2.getFontMetrics();
+		String stats = "#" + game.rankOf(worm) + "   " + game.scoreboardScore(w);
+		g2.setColor(out ? TEXT_DIM : TEXT_WHITE);
+		g2.drawString(ellipsize(sfm, stats, avail), tx, line1 + sfm.getAscent() + 3);
+
+		// Zoom area below the header: fit the 158x198 viewport, preserving aspect ratio, centred.
+		int areaX = px + 4;
+		int areaY = py + headerH + 4;
+		int areaW = innerW - 8;
+		int areaH = ph - headerH - 8;
+		if (areaW <= 0 || areaH <= 0) return;
+		double z = Math.min((double) areaW / vp[2], (double) areaH / vp[3]);
+		int zw = Math.max(1, (int) Math.floor(vp[2] * z));
+		int zh = Math.max(1, (int) Math.floor(vp[3] * z));
+		int zx = areaX + (areaW - zw) / 2;
+		int zy = areaY + (areaH - zh) / 2;
+		int sx1 = Math.max(0, vp[0]), sy1 = Math.max(0, vp[1]);
+		int sx2 = Math.min(fb.getWidth(), vp[0] + vp[2]), sy2 = Math.min(fb.getHeight(), vp[1] + vp[3]);
+		if (sx2 <= sx1 || sy2 <= sy1) return;
+		Object oldInterp = g2.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+		g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+		g2.drawImage(fb, zx, zy, zx + zw, zy + zh, sx1, sy1, sx2, sy2, null);
+		if (oldInterp != null) g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, oldInterp);
+		g2.setColor(rgb(game.wormBaseRgb(worm)));
+		g2.drawRect(zx - 1, zy - 1, zw + 1, zh + 1);
+		lastZoomRect = new int[] {zx, zy, zw, zh};
+	}
+
+	/** Right panel: always-visible live scoreboard filling the full height and available width. */
+	private void drawScoreboardPanel(Graphics2D g2, int[] right) {
+		int px = right[0], py = right[1], pw = right[2], ph = right[3];
+		g2.setColor(PANEL_BG);
+		g2.fillRect(px, py, pw, ph);
+		g2.setColor(PANEL_BORDER);
+		g2.fillRect(px, py, 1, ph);
+
+		List<LieroGame.Worm> ranked = game.rankedWorms();
+		int n = ranked.size();
+		int innerX = px + 1;
+		int innerW = pw - 1;
+		int pad = Math.max(6, Math.min(18, innerW / 30));
+
+		// Header.
+		int headerSize = Math.max(11, Math.min(28, Math.min(innerW / 16, ph / 30)));
+		boolean over = game.gameOver;
+		int headerH = pad + headerSize + (over ? headerSize + 6 : 0) + pad;
+		g2.setColor(HEADER_BG);
+		g2.fillRect(innerX, py, innerW, headerH);
+		g2.setFont(uiFont(headerSize, true));
+		FontMetrics hfm = g2.getFontMetrics();
+		String title = game.gameModeName() + " SCOREBOARD";
+		g2.setColor(TEXT_WHITE);
+		String t = ellipsize(hfm, title, innerW - 2 * pad);
+		g2.drawString(t, innerX + (innerW - hfm.stringWidth(t)) / 2, py + pad + hfm.getAscent());
+		if (over && game.winnerIndex() >= 0) {
+			String win = game.winnerName() + " WINS!";
+			g2.setColor(rgb(game.wormTextRgb(game.winnerIndex())));
+			String wt = ellipsize(hfm, win, innerW - 2 * pad);
+			g2.drawString(wt, innerX + (innerW - hfm.stringWidth(wt)) / 2, py + pad + headerSize + 6 + hfm.getAscent());
+		}
+		g2.setColor(PANEL_LINE);
+		g2.fillRect(innerX, py + headerH - 1, innerW, 1);
+		if (n == 0) return;
+
+		// Choose the column count: 1 column when every worm fits vertically with a comfortable row height,
+		// otherwise more columns when the panel is wide enough.
+		int rowsTop = py + headerH + pad / 2;
+		int availH = py + ph - pad / 2 - rowsTop;
+		int comfortable = 13;
+		int cols = 1;
+		while (cols < 4 && (n + cols - 1) / cols > availH / comfortable && innerW >= (cols + 1) * 150) cols++;
+		int rows = (n + cols - 1) / cols;
+		int rowH = Math.max(8, Math.min(34, availH / Math.max(1, rows)));
+		int colGap = Math.max(6, pad);
+		int colW = (innerW - 2 * pad - (cols - 1) * colGap) / cols;
+		int fontSize = Math.max(8, Math.min(22, rowH * 3 / 5));
+		lastScoreboardColumns = cols;
+
+		Font rowFont = uiFont(fontSize, false);
+		Font boldFont = uiFont(fontSize, true);
+		g2.setFont(rowFont);
+		FontMetrics fm = g2.getFontMetrics();
+		int scoreW = 0;
+		for (LieroGame.Worm w : ranked) scoreW = Math.max(scoreW, fm.stringWidth(game.scoreboardScore(w)));
+		int rankW = fm.stringWidth("#" + n) + Math.max(6, fontSize / 2);
+		int swatch = Math.max(6, Math.min(rowH - 4, fontSize + 2));
+
+		for (int i = 0; i < n; i++) {
+			LieroGame.Worm w = ranked.get(i);
+			int col = i / rows;
+			int row = i % rows;
+			int cx = innerX + pad + col * (colW + colGap);
+			int ry = rowsTop + row * rowH;
+			lastScoreboardRows.add(new int[] {cx, ry, colW, rowH});
+			boolean leader = i == 0;
+			boolean out = game.isEliminated(w);
+			if (leader && rowH >= 10) {
+				g2.setColor(GOLD);
+				g2.drawRect(cx - 4, ry, colW + 6, rowH - 1);
+			}
+			int baseY = ry + (rowH - fm.getHeight()) / 2 + fm.getAscent();
+			g2.setFont(leader ? boldFont : rowFont);
+			g2.setColor(leader ? GOLD : (out ? TEXT_DIM : TEXT_RANK));
+			g2.drawString("#" + (i + 1), cx, baseY);
+
+			int sx = cx + rankW;
+			int sy = ry + (rowH - swatch) / 2;
+			g2.setColor(Color.BLACK);
+			g2.fillRect(sx - 1, sy - 1, swatch + 2, swatch + 2);
+			g2.setColor(rgb(game.wormBaseRgb(w.index)));
+			g2.fillRect(sx, sy, swatch, swatch);
+
+			String score = game.scoreboardScore(w);
+			int scoreX = cx + colW - fm.stringWidth(score);
+			int nameX = sx + swatch + Math.max(6, fontSize / 2);
+			String name = ellipsize(fm, w.settings.name + (out ? " (OUT)" : ""), scoreX - 6 - nameX);
+			Color text = out ? TEXT_DIM : (leader ? TEXT_WHITE : rgb(game.wormTextRgb(w.index)));
+			g2.setColor(text);
+			g2.drawString(name, nameX, baseY);
+			g2.drawString(score, scoreX, baseY);
+		}
+	}
+
+	// ---- Mouse hover tracking on the shared Studio runtime canvas ---------------------------------------------------
+
+	private final Set<Component> hookedCanvases = Collections.newSetFromMap(new IdentityHashMap<>());
+	private final List<Component[]> hooked = new ArrayList<>();
+	private MouseMotionListener hoverMotionListener;
+	private AWTEventListener windowHookListener;
+	private long lastHookScanMs;
+
+	/**
+	 * The Studio paints this app on its shared runtime canvas, which only forwards clicks. Attach a mouse-motion
+	 * listener to that canvas (identified as the CompactUi canvas that already receives mouse clicks) so hovering
+		 * over a viewport updates the zoomed worm. Safe to call every frame; does nothing in headless mode.
+	 */
+	private void attachCanvasMouseMotion() {
+		if (GraphicsEnvironment.isHeadless()) return;
+		long now = System.currentTimeMillis();
+		if (now - lastHookScanMs < 500) return;
+		lastHookScanMs = now;
+		try {
+			if (hoverMotionListener == null) {
+				hoverMotionListener = new MouseMotionAdapter() {
+					@Override public void mouseMoved(MouseEvent e) {
+						handleCanvasMouse(e);
+					}
+					@Override public void mouseDragged(MouseEvent e) {
+						handleCanvasMouse(e);
+					}
+				};
+			}
+			for (Window win : Window.getWindows()) hookCanvases(win);
+			if (windowHookListener == null) {
+				windowHookListener = ev -> {
+					if (ev instanceof java.awt.event.WindowEvent we && we.getWindow() != null) hookCanvases(we.getWindow());
+				};
+				Toolkit.getDefaultToolkit().addAWTEventListener(windowHookListener, AWTEvent.WINDOW_EVENT_MASK);
+			}
+		} catch (RuntimeException ignored) {
+			// Hover tracking is optional; rendering must never fail because of it.
+		}
+	}
+
+	private void hookCanvases(Component c) {
+		if (c == null) return;
+		if (c.getClass().getName().equals("compactui.CompactUi$Canvas") && c.getMouseListeners().length > 0
+				&& !hookedCanvases.contains(c)) {
+			c.addMouseMotionListener(hoverMotionListener);
+			hookedCanvases.add(c);
+		}
+		if (c instanceof Container ct) {
+			for (Component child : ct.getComponents()) hookCanvases(child);
+		}
+	}
+
+	/** Converts canvas coordinates to panel coordinates (the canvas paints the app inset by its 2px bevel). */
+	private void handleCanvasMouse(MouseEvent e) {
+		Component c = e.getComponent();
+		if (c == null) return;
+		int inset = 2;
+		handleMouseMove(e.getX() - inset, e.getY() - inset, c.getWidth() - 2 * inset, c.getHeight() - 2 * inset);
+	}
+
+	private void detachCanvasMouseMotion() {
+		for (Component c : hookedCanvases) c.removeMouseMotionListener(hoverMotionListener);
+		hookedCanvases.clear();
+		if (windowHookListener != null) {
+			Toolkit.getDefaultToolkit().removeAWTEventListener(windowHookListener);
+			windowHookListener = null;
+		}
 	}
 
 	@Override
@@ -228,6 +613,7 @@ public final class LieroOneThirdApp implements StudioApp {
 
 	@Override
 	public void dispose() {
+		detachCanvasMouseMotion();
 		if (audio != null) {
 			audio.close();
 		}

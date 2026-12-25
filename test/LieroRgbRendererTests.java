@@ -223,28 +223,50 @@ final class LieroRgbRendererTests {
 		int fbW = (Integer) get(s.vga, "width");
 		int[] fb = rgb(s);
 
-		// Scoreboard swatches.
+		// Scoreboard swatches live in the host window's right-hand panel.
+		Class<?> appCls = cls("LieroOneThirdApp");
+		Object app = appCls.getConstructor().newInstance();
+		Class<?> ctxCls = Class.forName("studio.StudioContext");
+		Object ctx = ctxCls.getConstructor(Path.class, long.class).newInstance(assets.getParent(), 4242L);
+		appCls.getMethod("init", ctxCls).invoke(app, ctx);
+		Object ag = appCls.getMethod("game").invoke(app);
+		Object aset = appCls.getMethod("settings").invoke(app);
+		aset.getClass().getMethod("setSplitGrid", int.class, int.class).invoke(aset, 8, 8);
+		set(aset, "map", true);
+		ag.getClass().getMethod("startNewGame", Path.class).invoke(ag, assets);
+		set(ag, "gameStarted", true);
+		java.lang.reflect.Field sf = appCls.getDeclaredField("state");
+		sf.setAccessible(true);
+		@SuppressWarnings({"unchecked", "rawtypes"})
+		Object inGame = Enum.valueOf((Class<Enum>) sf.getType(), "IN_GAME");
+		sf.set(app, inGame);
+		ag.getClass().getMethod("renderInGame").invoke(ag);
+		BufferedImage panelImg = new BufferedImage(1920, 1080, BufferedImage.TYPE_INT_RGB);
+		Graphics2D cg = panelImg.createGraphics();
+		appCls.getMethod("renderCompositeFrame", Graphics2D.class, int.class, int.class).invoke(app, cg, 1920, 1080);
+		cg.dispose();
 		@SuppressWarnings("unchecked")
-		List<int[]> rows = (List<int[]>) game.getClass().getMethod("scoreboardRowRects").invoke(game);
+		List<int[]> rows = (List<int[]>) appCls.getMethod("scoreboardRowRects").invoke(app);
 		@SuppressWarnings("unchecked")
-		List<Object> ranked = (List<Object>) game.getClass().getMethod("rankedWorms").invoke(game);
+		List<Object> ranked = (List<Object>) ag.getClass().getMethod("rankedWorms").invoke(ag);
 		TestSupport.check(rows.size() == 64 && ranked.size() == 64, "8x8 scoreboard lists 64 worms");
+		Object avga = get(ag, "vga");
 		int ok = 0;
 		for (int i = 0; i < rows.size(); i++) {
 			int[] r = rows.get(i);
 			int wi = (Integer) get(ranked.get(i), "index");
-			int want = shownBase(s, wi);
+			int want = (Integer) avga.getClass().getMethod("wormBaseRgb", int.class).invoke(avga, wi);
 			boolean found = false;
 			for (int y = r[1]; y < r[1] + r[3] && !found; y++) {
-				for (int x = r[0] + 18; x < r[0] + 28; x++) {
-					if (fb[y * fbW + x] == want) { found = true; break; }
+				for (int x = r[0]; x < r[0] + r[2]; x++) {
+					if (panelImg.getRGB(x, y) == want) { found = true; break; }
 				}
 			}
 			if (found) ok++;
 		}
 		TestSupport.check(ok == 64, "every scoreboard swatch shows its worm's true 32-bit RGB base colour (" + ok + "/64)");
 
-		// Minimap dots: hide the scoreboard, make every worm visible, and look for each worm's colour near its dot.
+		// Minimap dots: make every worm visible, and look for each worm's colour near its dot.
 		game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(game, false);
 		List<Object> worms = list(game, "worms");
 		for (Object w : worms) set(w, "visible", true);

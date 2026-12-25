@@ -2035,7 +2035,9 @@ public final class LieroGame {
 	 */
 	public void resizeForGame() {
 		syncSplitGrid();
-		vga.resize(builtCols * 160 + scoreboardSidebarWidth(), builtRows * 200 + minimapBandHeight());
+		// The in-game framebuffer is exactly the splitscreen grid plus the minimap band underneath it;
+		// the scoreboard and hover-zoom live in the host window's side panels, never in this framebuffer.
+		vga.resize(builtCols * 160, builtRows * 200 + minimapBandHeight());
 	}
 
 	/** Restores the classic 320x200 framebuffer used by menus and weapon select. */
@@ -2244,26 +2246,38 @@ public final class LieroGame {
 		// Dedicated minimap band underneath the splitscreen grid (nothing is drawn over the viewports).
 		drawMinimapBand();
 
-		// Always-visible scoreboard docked in the right-hand sidebar beside the splitscreen grid.
-		drawScoreboard();
+		// Subtle outline on the hovered viewport so the player can see which screen the left zoom panel shows.
+		drawHoveredViewportOutline();
 	}
 
-	// ---- Scoreboard ------------------------------------------------------------------------------------------------
+	// ---- Scoreboard / hover state exposed to the host window ------------------------------------------------------
 
-	private int lastScoreboardColumns = 1;
-	private final List<int[]> lastScoreboardRows = new ArrayList<>();
-
-	/** The docked scoreboard sidebar is always visible during a match (and at game over). */
+	/** The host window's right-hand scoreboard panel is always visible during a match (and at game over). */
 	public boolean isScoreboardVisible() {
 		return true;
 	}
 
-	/** Kept for compatibility: the docked scoreboard is always visible, so this has no effect. */
+	/** Kept for compatibility: the scoreboard panel is always visible, so this has no effect. */
 	public void setScoreboardVisible(boolean visible) {
 	}
 
-	/** Kept for compatibility: the docked scoreboard is always visible, so this has no effect. */
+	/** Kept for compatibility: the scoreboard panel is always visible, so this has no effect. */
 	public void toggleScoreboard() {
+	}
+
+	/** True while a match is running or showing its game-over screen (the host then shows the side panels). */
+	public boolean isInMatch() {
+		return gameStarted;
+	}
+
+	/** Splitscreen grid columns actually built for the current match. */
+	public int splitCols() {
+		return builtCols;
+	}
+
+	/** Splitscreen grid rows actually built for the current match. */
+	public int splitRows() {
+		return builtRows;
 	}
 
 	/**
@@ -2291,7 +2305,8 @@ public final class LieroGame {
 		return ranked;
 	}
 
-	private String gameModeName() {
+	/** Display name of the active game mode. */
+	public String gameModeName() {
 		return switch (settings.gameMode) {
 			case LieroSettings.GM_GAME_OF_TAG -> "GAME OF TAG";
 			case LieroSettings.GM_CTF -> "CAPTURE THE FLAG";
@@ -2300,7 +2315,8 @@ public final class LieroGame {
 		};
 	}
 
-	private String scoreboardScore(Worm w) {
+	/** Mode-specific score text for a worm (K:n L:n, T:ns K:n or F:n K:n). */
+	public String scoreboardScore(Worm w) {
 		return switch (settings.gameMode) {
 			case LieroSettings.GM_GAME_OF_TAG -> "T:" + w.timer + "s K:" + w.kills;
 			case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF -> "F:" + w.flags + " K:" + w.kills;
@@ -2308,34 +2324,31 @@ public final class LieroGame {
 		};
 	}
 
-	private boolean isEliminated(Worm w) {
+	/** True when a Kill'em All worm has run out of lives. */
+	public boolean isEliminated(Worm w) {
 		return settings.gameMode == LieroSettings.GM_KILL_EM_ALL && w.lives <= 0;
 	}
 
-	/** Truncates text (adding "..") so it fits within maxWidth pixels. */
-	private String fitText(String text, int maxWidth) {
-		if (text == null) return "";
-		if (vga.getTextWidth(exe, text) <= maxWidth) return text;
-		String t = text;
-		while (!t.isEmpty() && vga.getTextWidth(exe, t + "..") > maxWidth) {
-			t = t.substring(0, t.length() - 1);
+	/** 1-based rank of a worm in {@link #rankedWorms()}. */
+	public int rankOf(int wormIndex) {
+		List<Worm> ranked = rankedWorms();
+		for (int i = 0; i < ranked.size(); i++) {
+			if (ranked.get(i).index == wormIndex) return i + 1;
 		}
-		return t.isEmpty() ? "" : t + "..";
+		return 0;
 	}
 
-	private static final int SB_ROW_H = 12;
-	private static final int SB_HEADER_H = 24;
-	private static final int SB_PAD = 6;
-	private static final int SB_COL_GAP = 8;
-	private static final int SB_COL_W = 146;
-	private static final int SB_DIVIDER_W = 1;
-	private static final int SB_BG = 0xFF0C0C10;
-	private static final int SB_DIVIDER = 0xFF6C6C6C;
-	private static final int SB_LINE = 0xFF585858;
-	private static final int SB_WHITE = 0xFFFFFFFF;
-	private static final int SB_DIM = 0xFF5C5C5C;
-	private static final int SB_RANK = 0xFFA8A8A8;
-	private static final int SB_GOLD = 0xFFFFD040;
+	/** Name of the leading worm (the winner at game over), or "" when there are no worms. */
+	public String winnerName() {
+		List<Worm> ranked = rankedWorms();
+		return ranked.isEmpty() ? "" : ranked.get(0).settings.name;
+	}
+
+	/** Index of the leading worm, or -1 when there are no worms. */
+	public int winnerIndex() {
+		List<Worm> ranked = rankedWorms();
+		return ranked.isEmpty() ? -1 : ranked.get(0).index;
+	}
 
 	/** Width of the splitscreen grid in pixels (splitCols * 160). */
 	public int gridWidth() {
@@ -2347,130 +2360,62 @@ public final class LieroGame {
 		return builtRows * 200;
 	}
 
+	/** Viewport rectangle {x, y, w, h} of a worm in the in-game framebuffer, or {@code null} if it has none. */
+	public int[] viewportRect(int wormIndex) {
+		if (wormIndex < 0 || wormIndex >= viewports.size()) return null;
+		Viewport v = viewports.get(wormIndex);
+		return new int[] {v.rectX1, v.rectY1, v.rectW, v.rectH};
+	}
+
+	/** Displayed base (middle shade) 32-bit RGB colour of a worm. */
+	public int wormBaseRgb(int wormIndex) {
+		return vga.wormBaseRgb(wormIndex);
+	}
+
+	/** Displayed text / highlight 32-bit RGB colour of a worm. */
+	public int wormTextRgb(int wormIndex) {
+		return vga.wormTextRgb(wormIndex);
+	}
+
 	/**
-	 * Scoreboard columns for n worms in a sidebar of height gridH: 1 column whenever every worm fits vertically
-	 * below the header (2x1, 4x4, 8x8, ...), otherwise 2..4 columns for wide-and-short grids.
+	 * Worm whose splitscreen cell contains the framebuffer point (cells are 160x200 including their 1px borders),
+	 * or -1 when the point is outside the splitscreen grid (dividers, minimap band, side panels).
 	 */
-	int chooseScoreboardColumns(int n, int gridH) {
-		int fit = Math.max(1, (gridH - SB_PAD - SB_HEADER_H - SB_PAD) / SB_ROW_H);
-		int cols = 1;
-		while (cols < 4 && (n + cols - 1) / cols > fit) cols++;
-		return cols;
+	public int wormAtFramebufferPoint(int fbX, int fbY) {
+		if (builtCols <= 0 || builtRows <= 0) return -1;
+		if (fbX < 0 || fbY < 0 || fbX >= builtCols * 160 || fbY >= builtRows * 200) return -1;
+		int idx = (fbY / 200) * builtCols + (fbX / 160);
+		return idx < viewports.size() ? idx : -1;
 	}
 
-	/** Width of one scoreboard column: ~146px, widened if the header text needs more room. */
-	private int scoreboardColumnWidth(int cols) {
-		int headW = vga.getTextWidth(exe, "CAPTURE THE FLAG SCOREBOARD");
-		int perCol = (headW - (cols - 1) * SB_COL_GAP + cols - 1) / cols;
-		return Math.max(SB_COL_W, perCol);
+	/** Worm whose viewport the mouse last hovered over (shown zoomed in the host's left panel). */
+	public int hoveredWormIndex = 0;
+
+	public int hoveredWormIndex() {
+		if (viewports.isEmpty()) return 0;
+		return Math.max(0, Math.min(viewports.size() - 1, hoveredWormIndex));
 	}
 
-	/** Width of the right-hand scoreboard sidebar, including its 1px left divider. */
-	public int scoreboardSidebarWidth() {
-		int cols = chooseScoreboardColumns(Math.max(1, worms.size()), builtRows * 200);
-		int colW = scoreboardColumnWidth(cols);
-		return SB_DIVIDER_W + SB_PAD * 2 + cols * colW + (cols - 1) * SB_COL_GAP;
+	public void setHoveredWormIndex(int wormIndex) {
+		if (wormIndex >= 0 && wormIndex < viewports.size()) hoveredWormIndex = wormIndex;
 	}
 
-	/** Number of columns the docked scoreboard uses for the current grid and worm count. */
-	public int scoreboardColumns() {
-		return chooseScoreboardColumns(Math.max(1, worms.size()), builtRows * 200);
+	/** Updates the hovered worm when the framebuffer point lies on a viewport cell; otherwise keeps the last one. */
+	public int updateHoverAtFramebufferPoint(int fbX, int fbY) {
+		int idx = wormAtFramebufferPoint(fbX, fbY);
+		if (idx >= 0) hoveredWormIndex = idx;
+		return hoveredWormIndex();
 	}
 
-	/** Docked sidebar rectangle {x, y, w, h} = {gridWidth, 0, sidebarWidth, gridHeight}. */
-	public int[] scoreboardPanelRect() {
-		return new int[] {builtCols * 160, 0, scoreboardSidebarWidth(), builtRows * 200};
-	}
+	private static final int HOVER_OUTLINE = 0xFFE8E8F0;
 
-	/** Row rectangles {x, y, w, h} in rank order from the last drawn scoreboard. */
-	public List<int[]> scoreboardRowRects() {
-		List<int[]> out = new ArrayList<>();
-		for (int[] r : lastScoreboardRows) out.add(r.clone());
-		return out;
-	}
-
-	/** Draws the always-visible scoreboard in the right-hand sidebar (never over the viewports or minimap band). */
-	private void drawScoreboard() {
-		List<Worm> ranked = rankedWorms();
-		int n = ranked.size();
-		int gridW = builtCols * 160;
-		int gridH = builtRows * 200;
-		int sideW = scoreboardSidebarWidth();
-		int cols = chooseScoreboardColumns(Math.max(1, n), gridH);
-		int rows = Math.max(1, (n + cols - 1) / cols);
-		int colW = (sideW - SB_DIVIDER_W - SB_PAD * 2 - (cols - 1) * SB_COL_GAP) / cols;
-		lastScoreboardColumns = cols;
-		lastScoreboardRows.clear();
-
-		vga.setClip(gridW, 0, sideW, gridH);
-		try {
-			vga.fillRectRgb(gridW, 0, sideW, gridH, SB_BG);
-			vga.fillRectRgb(gridW, 0, SB_DIVIDER_W, gridH, SB_DIVIDER);
-			if (n == 0) return;
-
-			int px = gridW + SB_DIVIDER_W;
-			int innerW = sideW - SB_DIVIDER_W;
-
-			// Header: mode + SCOREBOARD, plus the winner banner at game over.
-			String title = fitText(gameModeName() + " SCOREBOARD", innerW - 4);
-			vga.drawTextRgb(exe, title, px + (innerW - vga.getTextWidth(exe, title)) / 2, SB_PAD, SB_WHITE);
-			if (gameOver) {
-				Worm winner = ranked.get(0);
-				String sb = fitText(winner.settings.name + " WINS!", innerW - 4);
-				vga.drawTextWorm(exe, sb, px + (innerW - vga.getTextWidth(exe, sb)) / 2, SB_PAD + 10, winner.index, 3);
-			}
-			int sepY = SB_PAD + SB_HEADER_H - 4;
-			vga.fillRectRgb(px + 2, sepY, innerW - 4, 1, SB_LINE);
-
-			int scoreW = 0;
-			for (Worm w : ranked) {
-				scoreW = Math.max(scoreW, vga.getTextWidth(exe, scoreboardScore(w)));
-			}
-
-			int rowsTop = SB_PAD + SB_HEADER_H;
-			for (int i = 0; i < n; i++) {
-				Worm w = ranked.get(i);
-				int col = i / rows;
-				int row = i % rows;
-				int cx = px + SB_PAD + col * (colW + SB_COL_GAP);
-				int ry = rowsTop + row * SB_ROW_H;
-				lastScoreboardRows.add(new int[] {cx, ry, colW, SB_ROW_H});
-				boolean leader = i == 0;
-				boolean out = isEliminated(w);
-
-				if (leader) {
-					// Gold outline around the leader / winner row.
-					vga.drawRectRgb(cx - 3, ry - 1, colW + 6, SB_ROW_H + 1, SB_GOLD);
-				}
-
-				int textY = ry + (SB_ROW_H - 8) / 2;
-				String rank = "#" + (i + 1);
-				vga.drawTextRgb(exe, rank, cx, textY, leader ? SB_GOLD : (out ? SB_DIM : SB_RANK));
-
-				// 6x6 RGB colour swatch with a 1px dark border.
-				int sx = cx + 20;
-				int sy = ry + (SB_ROW_H - 6) / 2;
-				vga.fillRectRgb(sx, sy, 6, 6, 0xFF000000);
-				vga.fillRectWorm(sx + 1, sy + 1, 4, 4, w.index, 2);
-
-				int scoreX = cx + colW - scoreW;
-				int nameX = sx + 10;
-				String name = fitText(w.settings.name + (out ? " (OUT)" : ""), scoreX - 4 - nameX);
-				String score = scoreboardScore(w);
-				if (out) {
-					vga.drawTextRgb(exe, name, nameX, textY, SB_DIM);
-					vga.drawTextRgb(exe, score, scoreX, textY, SB_DIM);
-				} else if (leader) {
-					vga.drawTextRgb(exe, name, nameX, textY, SB_WHITE);
-					vga.drawTextRgb(exe, score, scoreX, textY, SB_WHITE);
-				} else {
-					vga.drawTextWorm(exe, name, nameX, textY, w.index, 3);
-					vga.drawTextWorm(exe, score, scoreX, textY, w.index, 3);
-				}
-			}
-		} finally {
-			vga.resetClip();
-		}
+	/** Draws a crisp subtle 1px outline in the border around the hovered viewport (only with several worms). */
+	private void drawHoveredViewportOutline() {
+		if (worms.size() <= 1 || viewports.isEmpty()) return;
+		int[] r = viewportRect(hoveredWormIndex());
+		if (r == null) return;
+		// On the viewport's own outermost pixel ring, so the uniform black gaps between cells stay untouched.
+		vga.drawRectRgb(r[0], r[1], r[2], r[3], HOVER_OUTLINE);
 	}
 
 	/**

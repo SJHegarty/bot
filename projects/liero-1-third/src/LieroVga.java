@@ -995,6 +995,12 @@ public final class LieroVga {
 		drawTextColoured(exe, str, x, y, wormShadeRgb(worm, shade), true);
 	}
 
+	/** The current 32-bit RGB framebuffer as an image (fbWidth x fbHeight), for host-side panels such as the hover zoom. */
+	public BufferedImage getImage() {
+		System.arraycopy(rgbScreen, 0, fbPixels, 0, Math.min(fbPixels.length, rgbScreen.length));
+		return fb;
+	}
+
 	public void present(Graphics2D g, int width, int height) {
 		System.arraycopy(rgbScreen, 0, fbPixels, 0, Math.min(fbPixels.length, rgbScreen.length));
 		g.setColor(Color.BLACK);

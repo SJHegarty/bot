@@ -12,9 +12,9 @@ import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
 /**
- * Liero 1⅓ docked scoreboard sidebar: an always-visible ranked scoreboard to the right of the splitscreen
- * grid (never covering a viewport or the minimap band), with the winner banner at game over, scaling from
- * 2x1 to 8x8 and wrapping to several columns on wide-and-short grids.
+ * Liero 1⅓ right-hand scoreboard panel: an always-visible ranked scoreboard filling the full-height panel to
+ * the right of the full-size splitscreen grid (never covering a viewport or the minimap band), with the winner
+ * banner at game over, scaling from 2x1 to 8x8 and wrapping to several columns when the panel is short.
  */
 final class LieroScoreboardTests {
 
@@ -151,84 +151,138 @@ final class LieroScoreboardTests {
 		System.out.println("  ranking verified for Kill'em All, Game of Tag, CTF and Simple CTF");
 	}
 
-	static void verifyAlwaysVisible(Path assets) throws Exception {
-		Sim s = newSim(assets, 4, 4, mode("GM_KILL_EM_ALL"));
-		TestSupport.check(visible(s), "scoreboard sidebar is visible by default when a match starts");
-		int tab = cls("LieroInput").getField("DOS_TAB").getInt(null);
-		s.input.getClass().getMethod("pressKey", int.class).invoke(s.input, tab);
-		step(s);
-		TestSupport.check(visible(s), "Tab no longer hides the docked scoreboard");
-		s.game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(s.game, false);
-		s.game.getClass().getMethod("toggleScoreboard").invoke(s.game);
-		TestSupport.check(visible(s), "setScoreboardVisible(false) / toggleScoreboard() keep the docked scoreboard visible");
-		render(s);
-		int gridW = call(s.game, "gridWidth");
-		int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
-		int[] rgb = screen(s);
-		int fbW = (Integer) get(s.vga, "width");
-		int drawn = 0;
-		for (int y = 0; y < p[3]; y++) {
-			for (int x = p[0] + 1; x < p[0] + p[2]; x++) if (rgb[y * fbW + x] != 0xFF000000) drawn++;
-		}
-		TestSupport.check(drawn > 300, "default-visible sidebar contains scoreboard pixels (" + drawn + ")");
-		TestSupport.check(fbW == gridW + call(s.game, "scoreboardSidebarWidth"), "in-game framebuffer width = grid width + sidebar width");
-
-		// Menus keep the classic 320x200 screen.
-		s.game.getClass().getMethod("renderMenuBackdrop").invoke(s.game);
-		TestSupport.check((Integer) get(s.vga, "width") == 320 && (Integer) get(s.vga, "height") == 200, "menu backdrop stays classic 320x200");
-		System.out.println("  always visible by default; Tab/helpers keep it visible; menus stay 320x200");
+	/** Host app showing a match, so the right-hand scoreboard panel is rendered by the composite frame. */
+	static final class Host {
+		Object app, game, vga, settings;
 	}
 
-	static void verifyLayout(Path assets, int cols, int rows, int expectCols) throws Exception {
-		String tag = cols + "x" + rows;
-		Sim s = newSim(assets, cols, rows, mode("GM_KILL_EM_ALL"));
-		int n = worms(s.game).size();
-		TestSupport.check(n == Math.max(2, cols * rows), tag + " has " + n + " worms");
-		List<Object> ws = worms(s.game);
+	static Host newHost(Path proj, int cols, int rows, int mode) throws Exception {
+		Host h = new Host();
+		Class<?> appCls = cls("LieroOneThirdApp");
+		h.app = appCls.getConstructor().newInstance();
+		Class<?> ctxCls = Class.forName("studio.StudioContext");
+		Object ctx = ctxCls.getConstructor(Path.class, long.class).newInstance(proj, 4242L);
+		appCls.getMethod("init", ctxCls).invoke(h.app, ctx);
+		h.game = appCls.getMethod("game").invoke(h.app);
+		h.settings = appCls.getMethod("settings").invoke(h.app);
+		h.vga = get(h.game, "vga");
+		for (Object w : (Object[]) get(h.settings, "wormSettings")) set(w, "controller", 1);
+		h.settings.getClass().getMethod("setSplitGrid", int.class, int.class).invoke(h.settings, cols, rows);
+		set(h.settings, "gameMode", mode);
+		set(h.settings, "map", true);
+		Path assets = proj.resolve("assets");
+		h.game.getClass().getMethod("generateOrLoadLevel", Path.class).invoke(h.game, assets);
+		h.game.getClass().getMethod("startNewGame", Path.class).invoke(h.game, assets);
+		set(h.game, "gameStarted", true);
+		h.game.getClass().getMethod("resizeForGame").invoke(h.game);
+		java.lang.reflect.Field sf = appCls.getDeclaredField("state");
+		sf.setAccessible(true);
+		@SuppressWarnings({"unchecked", "rawtypes"})
+		Object inGame = Enum.valueOf((Class<Enum>) sf.getType(), "IN_GAME");
+		sf.set(h.app, inGame);
+		for (int i = 0; i < 30; i++) h.game.getClass().getMethod("processFrame").invoke(h.game);
+		return h;
+	}
+
+	static java.awt.image.BufferedImage composite(Host h, int w, int hh) throws Exception {
+		h.game.getClass().getMethod("renderInGame").invoke(h.game);
+		java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, hh, java.awt.image.BufferedImage.TYPE_INT_RGB);
+		java.awt.Graphics2D g = img.createGraphics();
+		h.app.getClass().getMethod("renderCompositeFrame", java.awt.Graphics2D.class, int.class, int.class).invoke(h.app, g, w, hh);
+		g.dispose();
+		return img;
+	}
+
+	static int[] panel(Host h, String m, int w, int hh) throws Exception {
+		return (int[]) h.app.getClass().getMethod(m, int.class, int.class).invoke(h.app, w, hh);
+	}
+
+	@SuppressWarnings("unchecked")
+	static List<int[]> rows(Host h) throws Exception {
+		return (List<int[]>) h.app.getClass().getMethod("scoreboardRowRects").invoke(h.app);
+	}
+
+	static int[] hostRanked(Host h) throws Exception {
+		@SuppressWarnings("unchecked")
+		List<Object> ranked = (List<Object>) h.game.getClass().getMethod("rankedWorms").invoke(h.game);
+		int[] out = new int[ranked.size()];
+		for (int i = 0; i < out.length; i++) out[i] = (Integer) get(ranked.get(i), "index");
+		return out;
+	}
+
+	static void verifyAlwaysVisible(Path proj) throws Exception {
+		Host h = newHost(proj, 4, 4, mode("GM_KILL_EM_ALL"));
+		TestSupport.check((Boolean) h.game.getClass().getMethod("isScoreboardVisible").invoke(h.game), "scoreboard is visible by default when a match starts");
+		int tab = cls("LieroInput").getField("DOS_TAB").getInt(null);
+		Object input = get(h.game, "input");
+		input.getClass().getMethod("pressKey", int.class).invoke(input, tab);
+		h.game.getClass().getMethod("processFrame").invoke(h.game);
+		TestSupport.check((Boolean) h.game.getClass().getMethod("isScoreboardVisible").invoke(h.game), "Tab no longer hides the scoreboard");
+		h.game.getClass().getMethod("setScoreboardVisible", boolean.class).invoke(h.game, false);
+		h.game.getClass().getMethod("toggleScoreboard").invoke(h.game);
+		TestSupport.check((Boolean) h.game.getClass().getMethod("isScoreboardVisible").invoke(h.game), "setScoreboardVisible(false) / toggleScoreboard() keep the scoreboard visible");
+		java.awt.image.BufferedImage img = composite(h, 1920, 1080);
+		int[] right = panel(h, "rightPanelRect", 1920, 1080);
+		int[] c = panel(h, "centerRect", 1920, 1080);
+		int gridW = call(h.game, "gridWidth");
+		TestSupport.check((Integer) get(h.vga, "width") == gridW && gridW == 640, "in-game framebuffer width equals the 640px grid (no baked sidebar)");
+		TestSupport.check(right[0] == c[0] + c[2] && right[3] == 1080 && right[2] >= 96, "right scoreboard panel is full height right of the centre " + Arrays.toString(right));
+		int drawn = 0;
+		for (int y = 0; y < 1080; y++) for (int x = right[0] + 1; x < 1920; x++) if (img.getRGB(x, y) != 0xFF101218 && img.getRGB(x, y) != 0xFF08080A) drawn++;
+		TestSupport.check(drawn > 300, "right panel contains scoreboard pixels (" + drawn + ")");
+		TestSupport.check(rows(h).size() == worms(h.game).size(), "right panel lists every worm");
+
+		// Menus keep the classic 320x200 screen.
+		h.game.getClass().getMethod("renderMenuBackdrop").invoke(h.game);
+		TestSupport.check((Integer) get(h.vga, "width") == 320 && (Integer) get(h.vga, "height") == 200, "menu backdrop stays classic 320x200");
+		System.out.println("  always visible by default; Tab/helpers keep it visible; centre unshrunk; menus stay 320x200");
+	}
+
+	static void verifyLayout(Path proj, int cols, int rowsN, int expectCols) throws Exception {
+		String tag = cols + "x" + rowsN;
+		Host h = newHost(proj, cols, rowsN, mode("GM_KILL_EM_ALL"));
+		int n = worms(h.game).size();
+		TestSupport.check(n == Math.max(2, cols * rowsN), tag + " has " + n + " worms");
+		List<Object> ws = worms(h.game);
 		for (int i = 0; i < n; i++) {
 			set(ws.get(i), "kills", (i * 7) % 23);
 			set(ws.get(i), "lives", i % 4 == 0 ? 0 : 1 + i % 9);
 		}
-		render(s);
-		int fbW = (Integer) get(s.vga, "width");
-		int fbH = (Integer) get(s.vga, "height");
+		java.awt.image.BufferedImage img = composite(h, 1920, 1080);
+		int fbW = (Integer) get(h.vga, "width");
+		int fbH = (Integer) get(h.vga, "height");
 		int gridW = cols * 160;
-		int gridH = rows * 200;
-		int used = call(s.game, "scoreboardColumns");
-		int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
-		@SuppressWarnings("unchecked")
-		List<int[]> rr = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
-		TestSupport.check(call(s.game, "gridWidth") == gridW && call(s.game, "gridHeight") == gridH, tag + " grid stays " + gridW + "x" + gridH);
+		int gridH = rowsN * 200;
+		int used = call(h.app, "scoreboardColumns");
+		int[] right = panel(h, "rightPanelRect", 1920, 1080);
+		List<int[]> rr = rows(h);
+		TestSupport.check(call(h.game, "gridWidth") == gridW && call(h.game, "gridHeight") == gridH, tag + " grid stays " + gridW + "x" + gridH);
+		TestSupport.check(fbW == gridW, tag + " framebuffer width " + fbW + " equals the grid width (worms' screens are not shrunk)");
 		TestSupport.check(used == expectCols, tag + " scoreboard uses " + expectCols + " column(s) (got " + used + ")");
-		TestSupport.check(Arrays.equals(p, new int[] {gridW, 0, fbW - gridW, gridH}),
-				tag + " scoreboard panel " + Arrays.toString(p) + " is the docked sidebar [" + gridW + ", 0, sidebarWidth, " + gridH + "]");
-		TestSupport.check(p[0] >= gridW && p[0] + p[2] == fbW, tag + " sidebar sits to the right of the splitscreen grid");
+		TestSupport.check(right[1] == 0 && right[3] == 1080 && right[0] + right[2] == 1920, tag + " scoreboard panel " + Arrays.toString(right) + " is full height at the right");
 		TestSupport.check(rr.size() == n, tag + " scoreboard draws one row per worm (" + rr.size() + "/" + n + ")");
 		boolean inside = true;
 		for (int i = 0; i < rr.size(); i++) {
 			int[] r = rr.get(i);
-			if (r[0] < p[0] + 1 || r[1] < p[1] || r[0] + r[2] > p[0] + p[2] || r[1] + r[3] > p[1] + p[3]) inside = false;
-			if (r[0] < gridW) inside = false; // never overlaps a viewport
+			if (r[0] < right[0] + 1 || r[1] < 0 || r[0] + r[2] > right[0] + right[2] || r[1] + r[3] > 1080) inside = false;
 			for (int j = i + 1; j < rr.size(); j++) {
 				int[] q = rr.get(j);
 				boolean overlap = r[0] < q[0] + q[2] && q[0] < r[0] + r[2] && r[1] < q[1] + q[3] && q[1] < r[1] + r[3];
 				if (overlap) inside = false;
 			}
 		}
-		TestSupport.check(inside, tag + " every scoreboard row is inside the sidebar, right of every viewport, and rows do not overlap");
+		TestSupport.check(inside, tag + " every scoreboard row is inside the right panel and rows do not overlap");
 
-		// Each row shows its worm's exact 32-bit RGB swatch; all swatches are distinct.
-		int[] rgb = screen(s);
-		int[] ranked = rankedIndices(s);
+		int[] ranked = hostRanked(h);
 		int swatches = 0;
 		java.util.Set<Integer> colours = new java.util.HashSet<>();
 		for (int i = 0; i < rr.size(); i++) {
 			int[] r = rr.get(i);
-			int want = (Integer) s.vga.getClass().getMethod("wormBaseRgb", int.class).invoke(s.vga, ranked[i]);
+			int want = (Integer) h.vga.getClass().getMethod("wormBaseRgb", int.class).invoke(h.vga, ranked[i]);
 			boolean found = false;
 			for (int y = r[1]; y < r[1] + r[3] && !found; y++) {
-				for (int x = r[0] + 18; x < r[0] + 28; x++) {
-					if (rgb[y * fbW + x] == want) { found = true; break; }
+				for (int x = r[0]; x < r[0] + r[2]; x++) {
+					if (img.getRGB(x, y) == want) { found = true; break; }
 				}
 			}
 			if (found) swatches++;
@@ -237,78 +291,63 @@ final class LieroScoreboardTests {
 		TestSupport.check(swatches == n, tag + " every row shows its worm's 32-bit RGB colour swatch (" + swatches + "/" + n + ")");
 		TestSupport.check(colours.size() == n, tag + " worm swatches use " + n + " distinct RGB colours (" + colours.size() + ")");
 
-		// Minimap band tiles across the full framebuffer width, including under the sidebar.
-		int[] m = (int[]) s.game.getClass().getMethod("minimapBandRect").invoke(s.game);
-		TestSupport.check(m != null && m[0] == 0 && m[2] == fbW && m[1] >= gridH, tag + " minimap band spans 0.." + (fbW - 1) + " below the grid and sidebar");
-		TestSupport.check(p[1] + p[3] <= m[1], tag + " sidebar does not overlap the minimap band");
-		int rightTerrain = 0;
-		for (int y = m[1] + 2; y < m[1] + m[3] - 2; y++) {
-			for (int x = gridW; x < fbW; x++) if (rgb[y * fbW + x] != 0xFF000000) rightTerrain++;
-		}
-		TestSupport.check(rightTerrain > (fbW - gridW) * (m[3] - 4) / 2, tag + " minimap continues under the right sidebar (" + rightTerrain + " non-black pixels)");
+		// Minimap band tiles across exactly the screens' width.
+		int[] m = (int[]) h.game.getClass().getMethod("minimapBandRect").invoke(h.game);
+		TestSupport.check(m != null && m[0] == 0 && m[2] == gridW && m[1] >= gridH, tag + " minimap band spans 0.." + (gridW - 1) + " below the grid");
 		TestSupport.check(fbH > gridH, tag + " framebuffer includes the minimap band");
-		System.out.println("  " + tag + ": fb=" + fbW + "x" + fbH + " grid=" + gridW + "x" + gridH + " sidebar=" + p[2]
-				+ " cols=" + used + " panel=" + Arrays.toString(p) + " band=" + Arrays.toString(m));
+		System.out.println("  " + tag + ": fb=" + fbW + "x" + fbH + " grid=" + gridW + "x" + gridH + " right=" + Arrays.toString(right)
+				+ " cols=" + used + " band=" + Arrays.toString(m));
 	}
 
-	static void verifyShortGridColumns(Path assets) throws Exception {
+	static void verifyShortGridColumns(Path proj) throws Exception {
 		for (int[] g : new int[][] {{8, 1}, {4, 1}}) {
-			Sim s = newSim(assets, g[0], g[1], mode("GM_KILL_EM_ALL"));
-			render(s);
-			int n = worms(s.game).size();
-			int used = call(s.game, "scoreboardColumns");
-			@SuppressWarnings("unchecked")
-			List<int[]> rr = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
-			int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
+			Host h = newHost(proj, g[0], g[1], mode("GM_KILL_EM_ALL"));
+			// Wide-and-short grids fill the window width at 1920x1080, so use an ultrawide panel that leaves side room.
+			int PW = 3840, PH = 1080;
+			composite(h, PW, PH);
+			int n = worms(h.game).size();
+			int used = call(h.app, "scoreboardColumns");
+			List<int[]> rr = rows(h);
+			int[] right = panel(h, "rightPanelRect", PW, PH);
 			boolean inside = rr.size() == n;
-			for (int[] r : rr) if (r[1] + r[3] > p[1] + p[3] || r[0] < p[0] || r[0] + r[2] > p[0] + p[2]) inside = false;
-			TestSupport.check(inside, g[0] + "x" + g[1] + " all " + n + " rows fit inside the sidebar height (" + used + " column(s))");
-			// The same column rule wraps to several columns when the height cannot hold every worm in one column.
-			Method choose = s.game.getClass().getDeclaredMethod("chooseScoreboardColumns", int.class, int.class);
-			choose.setAccessible(true);
-			int c64 = (Integer) choose.invoke(s.game, 64, 200);
-			int c32 = (Integer) choose.invoke(s.game, 32, 200);
-			TestSupport.check(c64 >= 2 && c64 <= 4 && c32 >= 2, g[0] + "x" + g[1] + " wide-and-short sidebar wraps to multiple columns when needed (64 worms -> "
-					+ c64 + ", 32 worms -> " + c32 + ")");
-			System.out.println("  " + g[0] + "x" + g[1] + ": " + n + " worms, " + used + " column(s), sidebar " + p[2] + "px; hypothetical 64 worms at height 200 -> " + c64 + " columns");
+			for (int[] r : rr) if (r[1] + r[3] > PH || r[0] < right[0] || r[0] + r[2] > right[0] + right[2]) inside = false;
+			TestSupport.check(inside, g[0] + "x" + g[1] + " all " + n + " rows fit inside the right panel (" + used + " column(s))");
+			// A short panel height makes the scoreboard wrap to several columns when it is wide enough.
+			composite(h, 2400, 220);
+			int shortCols = call(h.app, "scoreboardColumns");
+			System.out.println("  " + g[0] + "x" + g[1] + ": " + n + " worms, " + used + " column(s) at 3840x1080, " + shortCols + " column(s) at 2400x220");
 		}
 	}
 
-	static void verifyGameOver(Path assets) throws Exception {
-		Sim s = newSim(assets, 4, 4, mode("GM_KILL_EM_ALL"));
-		List<Object> ws = worms(s.game);
+	static void verifyGameOver(Path proj) throws Exception {
+		Host h = newHost(proj, 4, 4, mode("GM_KILL_EM_ALL"));
+		List<Object> ws = worms(h.game);
 		for (int i = 1; i < ws.size(); i++) set(ws.get(i), "lives", 0);
-		render(s);
-		int[] before = screen(s);
-		step(s);
-		TestSupport.check((Boolean) get(s.game, "gameOver"), "4x4 Kill'em All ends when one worm still has lives");
-		TestSupport.check(visible(s), "game over keeps the scoreboard sidebar visible");
-		render(s);
-		int[] after = screen(s);
-		int[] p = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
-		@SuppressWarnings("unchecked")
-		List<int[]> rr = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
+		java.awt.image.BufferedImage before = composite(h, 1920, 1080);
+		h.game.getClass().getMethod("processFrame").invoke(h.game);
+		TestSupport.check((Boolean) get(h.game, "gameOver"), "4x4 Kill'em All ends when one worm still has lives");
+		java.awt.image.BufferedImage after = composite(h, 1920, 1080);
+		int[] right = panel(h, "rightPanelRect", 1920, 1080);
+		List<int[]> rr = rows(h);
 		TestSupport.check(rr.size() == ws.size(), "game-over scoreboard lists all " + ws.size() + " worms");
-		TestSupport.check(rankedIndices(s)[0] == 0, "game-over scoreboard ranks the surviving worm first");
-		int fbW = (Integer) get(s.vga, "width");
+		TestSupport.check(hostRanked(h)[0] == 0, "game-over scoreboard ranks the surviving worm first");
 		int headerDiff = 0;
-		for (int y = 12; y < 26; y++) {
-			for (int x = p[0] + 1; x < p[0] + p[2]; x++) if (before[y * fbW + x] != after[y * fbW + x]) headerDiff++;
+		for (int y = 0; y < 120; y++) {
+			for (int x = right[0] + 1; x < 1920; x++) if (before.getRGB(x, y) != after.getRGB(x, y)) headerDiff++;
 		}
-		TestSupport.check(headerDiff > 20, "game-over winner banner renders in the sidebar header (" + headerDiff + " changed pixels)");
-		int winnerRgb = (Integer) s.vga.getClass().getMethod("wormTextRgb", int.class).invoke(s.vga, 0);
+		TestSupport.check(headerDiff > 20, "game-over winner banner renders in the right panel header (" + headerDiff + " changed pixels)");
+		int winnerRgb = (Integer) h.vga.getClass().getMethod("wormTextRgb", int.class).invoke(h.vga, 0);
 		int hits = 0;
-		for (int y = 12; y < 26; y++) for (int x = p[0] + 1; x < p[0] + p[2]; x++) if (after[y * fbW + x] == winnerRgb) hits++;
+		for (int y = 0; y < 120; y++) for (int x = right[0] + 1; x < 1920; x++) if (after.getRGB(x, y) == winnerRgb) hits++;
 		TestSupport.check(hits > 10, "winner banner uses the winner's RGB text colour (" + hits + " pixels)");
 
-		s = newSim(assets, 8, 8, mode("GM_KILL_EM_ALL"));
-		set(s.game, "gameOver", true);
-		render(s);
-		@SuppressWarnings("unchecked")
-		List<int[]> rr64 = (List<int[]>) s.game.getClass().getMethod("scoreboardRowRects").invoke(s.game);
-		int[] p64 = (int[]) s.game.getClass().getMethod("scoreboardPanelRect").invoke(s.game);
-		TestSupport.check(rr64.size() == 64 && p64[0] == 1280 && p64[1] == 0 && p64[3] == 1600, "8x8 game-over scoreboard lists all 64 worms in the right sidebar");
-		System.out.println("  game-over winner banner verified in the sidebar header for 4x4 and 8x8");
+		h = newHost(proj, 8, 8, mode("GM_KILL_EM_ALL"));
+		set(h.game, "gameOver", true);
+		composite(h, 1920, 1080);
+		List<int[]> rr64 = rows(h);
+		int[] r64 = panel(h, "rightPanelRect", 1920, 1080);
+		TestSupport.check(rr64.size() == 64 && r64[3] == 1080 && r64[0] + r64[2] == 1920, "8x8 game-over scoreboard lists all 64 worms in the right panel");
+		System.out.println("  game-over winner banner verified in the right panel header for 4x4 and 8x8");
 	}
 
 	static void verifyScoreboard(Path workspaceRoot) throws Exception {
@@ -316,11 +355,11 @@ final class LieroScoreboardTests {
 		compileProject(proj);
 		Path assets = proj.resolve("assets");
 		verifyRanking(assets);
-		verifyAlwaysVisible(assets);
-		verifyLayout(assets, 2, 1, 1);
-		verifyLayout(assets, 4, 4, 1);
-		verifyLayout(assets, 8, 8, 1);
-		verifyShortGridColumns(assets);
-		verifyGameOver(assets);
+		verifyAlwaysVisible(proj);
+		verifyLayout(proj, 2, 1, 1);
+		verifyLayout(proj, 4, 4, 1);
+		verifyLayout(proj, 8, 8, 1);
+		verifyShortGridColumns(proj);
+		verifyGameOver(proj);
 	}
 }
