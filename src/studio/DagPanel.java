@@ -37,6 +37,8 @@ import java.util.ArrayList;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.LinkedHashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -69,6 +71,7 @@ public final class DagPanel extends JPanel {
 
 	private final Actions actions;
 	private final GraphCanvas graphCanvas;
+	private final CompactUi.ScrollView graphScroll;
 	private final CompactUi.Label statusLabel = CompactUi.label("Select a DAG node to checkout or replay.");
 	private final CompactUi.Slider replayScrubber = CompactUi.slider(false, 0, null);
 	private int replayScrubberMax = 1;
@@ -169,8 +172,9 @@ public final class DagPanel extends JPanel {
 		top.add(btnBisect);
 		add(top, BorderLayout.NORTH);
 
-		// Center DAG graph canvas
+		// Center DAG graph canvas, scrollable so wide/tall layouts (many features or stacked fixes) are never clipped
 		graphCanvas = new GraphCanvas();
+		graphScroll = CompactUi.scrollView(graphCanvas).viewBackground(CompactUi.LCD_BG);
 
 		// Bottom: commit inspector (changed-files tree + diff by default, replay secondary) + status bar
 		JPanel bottom = new JPanel(new BorderLayout(4, 2));
@@ -270,7 +274,7 @@ public final class DagPanel extends JPanel {
 		bottom.add(inspector, BorderLayout.CENTER);
 		bottom.add(statusLabel, BorderLayout.SOUTH);
 
-		CompactUi.SplitPane mainSplit = CompactUi.splitPane(false, graphCanvas, bottom);
+		CompactUi.SplitPane mainSplit = CompactUi.splitPane(false, graphScroll, bottom);
 		mainSplit.dividerRatio(0.5);
 		mainSplit.dividerSize(8);
 		add(mainSplit, BorderLayout.CENTER);
@@ -312,7 +316,9 @@ public final class DagPanel extends JPanel {
 
 	public void refresh() {
 		syncCommitFeatureDropdown();
+		graphCanvas.revalidate();
 		graphCanvas.repaint();
+		graphScroll.revalidate();
 		NodeId cur = actions.checkedOutNode();
 		if (selectedFeatureId == null && selectedFixId == null) {
 			selectedFeatureId = cur;
@@ -394,8 +400,124 @@ public final class DagPanel extends JPanel {
 	}
 
 
+	// --- DAG graph layout geometry ---
+	static final int DAG_SUB_W = 126;
+	static final int DAG_SUB_H = 34;
+	static final int DAG_SUB_ROW_GAP = 12;
+	static final int DAG_GUTTER = 14;
+	static final int DAG_COL_GAP = 18;
+	static final int DAG_MARGIN_X = 16;
+	static final int DAG_MARGIN_TOP = 20;
+	static final int DAG_MARGIN_BOTTOM = 16;
+	static final int DAG_FEATURE_TO_SUB_GAP = 28;
+	static final int DAG_FEATURE_H = 42;
+	static final int DAG_FEATURE_W = 108;
+
+	/**
+	 * Computed DAG graph geometry: every top-level feature and every attached subfeature (BUG_FIX or typed
+	 * subfeature, including subfeatures nested under other subfeatures) gets its own non-overlapping rectangle,
+	 * plus the full content size needed to show all of them without clipping.
+	 */
+	public static final class DagLayout {
+		public final Map<NodeId, Rectangle> featureBoxes = new LinkedHashMap<>();
+		public final Map<NodeId, Rectangle> subBoxes = new LinkedHashMap<>();
+		/** Owning top-level feature column of each laid-out subfeature. */
+		public final Map<NodeId, NodeId> subColumn = new LinkedHashMap<>();
+		/** Left edge of each top-level feature column. */
+		public final Map<NodeId, Integer> columnLeft = new LinkedHashMap<>();
+		public int columnWidth;
+		public int width;
+		public int height;
+	}
+
+	/**
+	 * Lays out the DAG: one column per top-level feature, wide enough for a subfeature box plus edge gutters.
+	 * All subfeatures owned by a top-level feature (directly or through nested subfeature parents) are stacked
+	 * vertically in distinct rows of that column, so siblings never share a position. Columns keep a minimum
+	 * pitch and spread out when the viewport is wider than the content.
+	 */
+	public static DagLayout layoutDag(int viewportW, int viewportH, RepoState repo) {
+		DagLayout out = new DagLayout();
+		List<FeatureNode> nodes = new ArrayList<>(repo.topLevelFeatures());
+		int count = Math.max(1, nodes.size());
+		int colW = DAG_GUTTER + DAG_SUB_W + DAG_GUTTER;
+		out.columnWidth = colW;
+		int minContentW = DAG_MARGIN_X * 2 + count * colW + (count - 1) * DAG_COL_GAP;
+		int extra = Math.max(0, viewportW - minContentW);
+		int gap = DAG_COL_GAP + (count > 1 ? extra / (count - 1) : 0);
+		int startX = DAG_MARGIN_X + (count == 1 ? extra / 2 : 0);
+
+		Map<NodeId, List<FeatureNode>> children = new LinkedHashMap<>();
+		for (FeatureNode sub : repo.subfeatures()) {
+			if (sub.parentFeatureId() != null) {
+				children.computeIfAbsent(sub.parentFeatureId(), k -> new ArrayList<>()).add(sub);
+			}
+		}
+
+		int boxW = Math.min(DAG_FEATURE_W, colW - 4);
+		int rowY = DAG_MARGIN_TOP;
+		for (int i = 0; i < nodes.size(); i++) {
+			FeatureNode fn = nodes.get(i);
+			int colX = startX + i * (colW + gap);
+			out.columnLeft.put(fn.id(), colX);
+			out.featureBoxes.put(fn.id(), new Rectangle(colX + (colW - boxW) / 2, rowY, boxW, DAG_FEATURE_H));
+		}
+
+		int maxRows = 0;
+		Set<NodeId> seen = new HashSet<>();
+		for (FeatureNode fn : nodes) {
+			List<FeatureNode> owned = new ArrayList<>();
+			collectOwnedSubfeatures(fn.id(), children, seen, owned);
+			int colX = out.columnLeft.get(fn.id());
+			for (int k = 0; k < owned.size(); k++) {
+				FeatureNode sub = owned.get(k);
+				int y = rowY + DAG_FEATURE_H + DAG_FEATURE_TO_SUB_GAP + k * (DAG_SUB_H + DAG_SUB_ROW_GAP);
+				out.subBoxes.put(sub.id(), new Rectangle(colX + DAG_GUTTER, y, DAG_SUB_W, DAG_SUB_H));
+				out.subColumn.put(sub.id(), fn.id());
+			}
+			maxRows = Math.max(maxRows, owned.size());
+		}
+
+		int contentH = rowY + DAG_FEATURE_H + DAG_MARGIN_BOTTOM;
+		if (maxRows > 0) {
+			contentH = rowY + DAG_FEATURE_H + DAG_FEATURE_TO_SUB_GAP + maxRows * DAG_SUB_H
+					+ (maxRows - 1) * DAG_SUB_ROW_GAP + DAG_MARGIN_BOTTOM;
+		}
+		out.width = Math.max(viewportW, minContentW);
+		out.height = Math.max(viewportH, contentH);
+		return out;
+	}
+
+	/** Depth-first (parent before descendants) collection of subfeatures owned by {@code parent}. */
+	private static void collectOwnedSubfeatures(NodeId parent, Map<NodeId, List<FeatureNode>> children,
+			Set<NodeId> seen, List<FeatureNode> out) {
+		for (FeatureNode c : children.getOrDefault(parent, List.of())) {
+			if (!seen.add(c.id())) continue;
+			out.add(c);
+			collectOwnedSubfeatures(c.id(), children, seen, out);
+		}
+	}
+
+	/**
+	 * Hit-tests a DAG point exactly like the graph canvas mouse handler: subfeature boxes first, then features.
+	 */
+	public static NodeId hitTestDag(Point p, Map<NodeId, Rectangle> featureBoxes, Map<NodeId, Rectangle> subBoxes) {
+		if (subBoxes != null) {
+			for (Map.Entry<NodeId, Rectangle> en : subBoxes.entrySet()) {
+				if (en.getValue().contains(p)) return en.getKey();
+			}
+		}
+		if (featureBoxes != null) {
+			for (Map.Entry<NodeId, Rectangle> en : featureBoxes.entrySet()) {
+				if (en.getValue().contains(p)) return en.getKey();
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Reusable static renderer so headless preview PNG can draw the exact same crisp DAG.
+	 * Nodes are placed by {@link #layoutDag}; the passed hit-box maps receive the laid-out rectangles.
 	 */
 	public static void paintDag(
 			Graphics2D g,
@@ -408,70 +530,82 @@ public final class DagPanel extends JPanel {
 			Map<NodeId, Rectangle> featureHitboxes,
 			Map<NodeId, Rectangle> fixHitboxes
 	) {
+		DagLayout layout = layoutDag(w, h, repo);
+		int cw = Math.max(w, layout.width);
+		int ch = Math.max(h, layout.height);
 		g.setColor(CompactUi.LCD_BG);
-		g.fillRect(0, 0, w, h);
+		g.fillRect(0, 0, cw, ch);
 
 		// Subtle grid
 		g.setColor(new Color(0x111A14));
-		for (int x = 0; x < w; x += 24) g.drawLine(x, 0, x, h);
-		for (int y = 0; y < h; y += 24) g.drawLine(0, y, w, y);
+		for (int x = 0; x < cw; x += 24) g.drawLine(x, 0, x, ch);
+		for (int y = 0; y < ch; y += 24) g.drawLine(0, y, cw, y);
 
 		List<FeatureNode> nodes = new ArrayList<>(repo.topLevelFeatures());
-		int count = Math.max(1, nodes.size());
-		int marginX = 16;
-		int boxW = Math.min(108, Math.max(76, (w - marginX * 2 - (count - 1) * 14) / count));
-		int boxH = 42;
-		int gapX = count > 1 ? Math.max(10, (w - marginX * 2 - boxW * count) / (count - 1)) : 0;
-		int rowY = Math.max(20, (h - 110) / 2);
-
-		Map<NodeId, Point> centers = new LinkedHashMap<>();
-		for (int i = 0; i < nodes.size(); i++) {
-			FeatureNode fn = nodes.get(i);
-			int x = marginX + i * (boxW + gapX);
-			int y = rowY;
-			Rectangle rect = new Rectangle(x, y, boxW, boxH);
-			if (featureHitboxes != null) featureHitboxes.put(fn.id(), rect);
-			centers.put(fn.id(), new Point(x + boxW / 2, y + boxH / 2));
-		}
+		int boxH = DAG_FEATURE_H;
+		Map<NodeId, Rectangle> featureBoxes = layout.featureBoxes;
+		Map<NodeId, Rectangle> subBoxes = layout.subBoxes;
+		if (featureHitboxes != null) featureHitboxes.putAll(featureBoxes);
+		if (fixHitboxes != null) fixHitboxes.putAll(subBoxes);
 
 		// Parent edges
 		g.setStroke(new BasicStroke(1.6f));
 		for (FeatureNode fn : nodes) {
-			Point to = centers.get(fn.id());
+			Rectangle to = featureBoxes.get(fn.id());
 			for (NodeId base : fn.bases()) {
-				Point from = centers.get(base);
+				Rectangle from = featureBoxes.get(base);
 				if (from != null && to != null) {
+					int fy = from.y + from.height / 2;
+					int ty = to.y + to.height / 2;
 					g.setColor(new Color(0x4A72B0));
-					g.drawLine(from.x + boxW / 2, from.y, to.x - boxW / 2, to.y);
+					g.drawLine(from.x + from.width, fy, to.x, ty);
 					// Arrowhead
-					int ax = to.x - boxW / 2;
-					g.fillPolygon(new int[]{ax, ax - 5, ax - 5}, new int[]{to.y, to.y - 3, to.y + 3}, 3);
+					int ax = to.x;
+					g.fillPolygon(new int[]{ax, ax - 5, ax - 5}, new int[]{ty, ty - 3, ty + 3}, 3);
 				}
 			}
 		}
 
-		// Attached subfeature nodes (BUG_FIX and general typed subfeatures) & dashed edges
+		// Attached subfeature nodes (BUG_FIX and general typed subfeatures) & dashed edges to their parent
 		Stroke oldStroke = g.getStroke();
 		Stroke dashed = new BasicStroke(1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 4f, new float[]{4f, 3f}, 0f);
-		int subIdx = 0;
 		for (FeatureNode sub : repo.subfeatures()) {
-			Point target = centers.get(sub.parentFeatureId());
-			if (target == null) continue;
-			int fx = Math.max(10, Math.min(w - 134, target.x - 62 + subIdx * 18));
-			int fy = rowY + boxH + 28;
-			Rectangle rect = new Rectangle(fx, fy, 126, 34);
-			if (fixHitboxes != null) fixHitboxes.put(sub.id(), rect);
-			centers.put(sub.id(), new Point(rect.x + rect.width / 2, rect.y + rect.height / 2));
-
+			Rectangle rect = subBoxes.get(sub.id());
+			if (rect == null) continue;
+			Rectangle parent = featureBoxes.get(sub.parentFeatureId());
+			if (parent == null) parent = subBoxes.get(sub.parentFeatureId());
+			if (parent == null) continue;
 			boolean isBugFix = sub.type() == FeatureType.BUG_FIX;
 			Color accent = isBugFix ? CompactUi.LED : new Color(0x5CCFE6);
-			Color fill = isBugFix ? new Color(0x10341C) : new Color(0x142A3A);
 
 			g.setStroke(dashed);
 			g.setColor(accent);
-			g.drawLine(fx + rect.width / 2, fy, target.x, target.y + boxH / 2);
+			int pcx = parent.x + parent.width / 2;
+			int pBottom = parent.y + parent.height;
+			int gapBelow = rect.y - pBottom;
+			if (gapBelow == DAG_SUB_ROW_GAP || gapBelow == DAG_FEATURE_TO_SUB_GAP) {
+				// Directly below its parent: straight vertical connector.
+				g.drawLine(pcx, pBottom, rect.x + rect.width / 2, rect.y);
+			} else {
+				// Lower in the stack: route down the column's left gutter so the edge never crosses sibling boxes.
+				int colX = layout.columnLeft.get(layout.subColumn.get(sub.id()));
+				int gx = colX + DAG_GUTTER / 2;
+				int midY = pBottom + Math.min(gapBelow / 2, DAG_SUB_ROW_GAP);
+				int cy = rect.y + rect.height / 2;
+				g.drawLine(pcx, pBottom, pcx, midY);
+				g.drawLine(pcx, midY, gx, midY);
+				g.drawLine(gx, midY, gx, cy);
+				g.drawLine(gx, cy, rect.x, cy);
+			}
 			g.setStroke(oldStroke);
+		}
 
+		for (FeatureNode sub : repo.subfeatures()) {
+			Rectangle rect = subBoxes.get(sub.id());
+			if (rect == null) continue;
+			boolean isBugFix = sub.type() == FeatureType.BUG_FIX;
+			Color accent = isBugFix ? CompactUi.LED : new Color(0x5CCFE6);
+			Color fill = isBugFix ? new Color(0x10341C) : new Color(0x142A3A);
 			boolean isSel = sub.id().equals(selectedFix) || sub.id().equals(selectedFeature);
 			g.setColor(fill);
 			g.fillRect(rect.x, rect.y, rect.width, rect.height);
@@ -485,16 +619,11 @@ public final class DagPanel extends JPanel {
 			g.setFont(CompactUi.font(8, false));
 			g.setColor(CompactUi.TEXT);
 			g.drawString(truncate(sub.name(), 19), rect.x + 5, rect.y + 25);
-			subIdx++;
 		}
 
 		// Feature boxes
 		for (FeatureNode fn : nodes) {
-			Rectangle rect = featureHitboxes != null ? featureHitboxes.get(fn.id()) : null;
-			if (rect == null) {
-				Point c = centers.get(fn.id());
-				rect = new Rectangle(c.x - boxW / 2, c.y - boxH / 2, boxW, boxH);
-			}
+			Rectangle rect = featureBoxes.get(fn.id());
 			boolean isHead = fn.id().equals(checkedOut);
 			boolean isSel = fn.id().equals(selectedFeature);
 
@@ -533,6 +662,9 @@ public final class DagPanel extends JPanel {
 	public DiffPane leftDiffPane() { return leftPane; }
 	public DiffPane rightDiffPane() { return rightPane; }
 	public CompactUi.ScrollView leftDiffScroll() { return leftScroll; }
+
+	/** Scroll view hosting the DAG graph canvas (scrollbars appear when the laid-out DAG exceeds the panel). */
+	public CompactUi.ScrollView graphScroll() { return graphScroll; }
 	public CompactUi.ScrollView rightDiffScroll() { return rightScroll; }
 	public SideBySideDiff.Result alignment() { return alignment; }
 	public int hunkCount() { return alignment.hunks().size(); }
@@ -1131,29 +1263,32 @@ public final class DagPanel extends JPanel {
 			addMouseListener(new MouseAdapter() {
 				@Override
 				public void mousePressed(MouseEvent e) {
-					for (Map.Entry<NodeId, Rectangle> en : fixBoxes.entrySet()) {
-						if (en.getValue().contains(e.getPoint())) {
-							selectedFixId = en.getKey();
-							selectedFeatureId = null;
-							FeatureNode sub = actions.repo().feature(selectedFixId);
-							statusLabel.text("Selected " + sub.type().name() + " " + selectedFixId.value() + " -> " + sub.parentFeatureId().value() + " — changed files and diff shown below.");
-							inspectSelectedNode();
-							repaint();
-							return;
-						}
+					NodeId hit = hitTestDag(e.getPoint(), featureBoxes, fixBoxes);
+					if (hit != null && fixBoxes.containsKey(hit)) {
+						selectedFixId = hit;
+						selectedFeatureId = null;
+						FeatureNode sub = actions.repo().feature(selectedFixId);
+						statusLabel.text("Selected " + sub.type().name() + " " + selectedFixId.value() + " -> " + sub.parentFeatureId().value() + " — changed files and diff shown below.");
+						inspectSelectedNode();
+						repaint();
+						return;
 					}
-					for (Map.Entry<NodeId, Rectangle> en : featureBoxes.entrySet()) {
-						if (en.getValue().contains(e.getPoint())) {
-							selectedFeatureId = en.getKey();
-							selectedFixId = null;
-							statusLabel.text("Selected FEATURE " + selectedFeatureId.value() + " — changed files and diff shown below; CHECKOUT to open it.");
-							inspectSelectedNode();
-							repaint();
-							return;
-						}
+					if (hit != null && featureBoxes.containsKey(hit)) {
+						selectedFeatureId = hit;
+						selectedFixId = null;
+						statusLabel.text("Selected FEATURE " + selectedFeatureId.value() + " — changed files and diff shown below; CHECKOUT to open it.");
+						inspectSelectedNode();
+						repaint();
+						return;
 					}
 				}
 			});
+		}
+
+		@Override
+		public Dimension getPreferredSize() {
+			DagLayout layout = layoutDag(0, 0, actions.repo());
+			return new Dimension(layout.width, layout.height);
 		}
 
 		@Override
