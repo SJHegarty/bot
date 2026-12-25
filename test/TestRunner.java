@@ -81,6 +81,7 @@ public final class TestRunner {
 		OkLabTests.verifyOkLab();
 		DeltaVcsDisableFeatureTests.verifyDisableFeature(workspaceRoot);
 		ExecutionDagExperimentTests.verifyExecutionDagExperiments(workspaceRoot);
+		GameExecutionDagTests.verifyGameExecutionDag(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
 		CompactUiDockingTests.verifySingleTargetDispatch();

@@ -151,10 +151,9 @@ public final class Arena {
 		});
 		dag.fire("arena:constructed");
 		daemon = dag.startDaemon("compositor:daemon");
-		daemon.on("compositor:tick", e -> {
-			double dt = e.payload() instanceof Double d ? d : 1.0 / 60.0;
-			simulate(dt);
-		});
+		declareTickPhases();
+		// The tick scope records every compositor:tick; step() then runs the declared causal phases.
+		daemon.on("compositor:tick", e -> { });
 		updateRadiance();
 		dag.fire("sensor:sweep");
 	}
@@ -211,57 +210,120 @@ public final class Arena {
 		disposed = true;
 	}
 
-	/** Advances the compositor by one frame through the daemon tick scope. */
+	/** Advances the compositor by one frame through the daemon tick scope and the declared causal phases. */
 	public void step(double dt) {
 		if (disposed || daemon == null) return;
-		// Deterministic per-frame order: think (inside the daemon tick) -> combat:resolve -> sensor:sweep.
-		// Events fired from inside the daemon tick handler are queued until that handler returns, so a sweep
-		// fired inside simulate() used to run after thinking and rebuild every PerspectiveView, wiping the
-		// intents actors recorded before the queued combat:resolve could apply them. Both gated events are
-		// therefore fired here, after the tick returns: combat resolves this frame's intents, then the sweep
-		// rebuilds perspectives from the post-move, post-radiance world for the next frame and the inspector.
-		if (daemon.tick("compositor:tick", dt)) ticks++;
-		dag.fire("combat:resolve");
-		dag.fire("sensor:sweep");
+		// Deterministic per-frame order, declared as causal phases on the arena's ExecutionDag (see declareTickPhases):
+		// ai -> movement -> cleanup -> lasers -> radiance -> combat -> sensors, with lasers as an independent branch.
+		// The daemon tick scope still receives every compositor:tick (its handler no longer simulates directly);
+		// the gated combat:resolve and sensor:sweep events are fired from inside their phases, after thinking, so
+		// combat resolves this frame's intents and the sweep rebuilds perspectives from the post-move, post-radiance
+		// world for the next frame and the inspector.
+		boolean advanced = daemon.tick("compositor:tick", dt);
+		phaseDt = dt;
+		// The radiance pulse reads ticks, and the original step counted the tick only after simulate() returned.
+		lastPhaseCycle = dag.runPhaseCycle("compositor:tick#" + (ticks + 1));
+		if (advanced) ticks++;
 	}
 
-	private void simulate(double dt) {
-		// Perspectives for this frame were built by the gated sensor:sweep at the end of the previous step().
-		for (Actor a : actors) {
-			if (!a.alive) continue;
-			PerspectiveView view = perspectives.get(a.id);
-			a.moveIntent = 0;
-			a.think(view, dt);
-		}
-		for (Actor a : actors) {
-			a.animPhase += dt;
-			a.cooldown = Math.max(0, a.cooldown - dt);
-			a.actionFlash = Math.max(0, a.actionFlash - dt * 3);
-			a.lunge = Math.max(0, a.lunge - dt * 3);
-			if (!a.alive) {
-				a.respawnTimer -= dt;
-				if (a.respawnTimer <= 0) {
-					a.alive = true;
-					a.health = 100;
-					placeFree(a);
-				}
-				continue;
+	// ---- Declared causal tick phases ---------------------------------------------------------------
+
+	/** Tick phases in declaration order; phaseOrder() yields exactly this order. */
+	public static final List<String> TICK_PHASES = List.of("ai", "movement", "cleanup", "lasers", "radiance", "combat", "sensors");
+
+	private final Map<String, Boolean> phaseEnabled = new LinkedHashMap<>();
+	private ExecutionDag.PhaseCycle lastPhaseCycle;
+	private double phaseDt = 1.0 / 60.0;
+
+	/**
+	 * Declares the compositor tick as causal phases on {@link #dag}:
+	 * <pre>
+	 * ai -&gt; movement -&gt; cleanup -&gt; radiance -&gt; combat -&gt; sensors
+	 * lasers (independent branch, ordered between cleanup and radiance by declaration order)
+	 * </pre>
+	 * The topological order equals the original hand-ordered step: think, move/animate/respawn, resource regrow
+	 * and effect expiry, laser beam expiry, radiance solve, gated combat:resolve, gated sensor:sweep.
+	 */
+	private void declareTickPhases() {
+		if (dag.hasPhase("ai")) return;
+		for (String id : TICK_PHASES) phaseEnabled.put(id, true);
+		dag.addPhase("ai", () -> phaseEnabled.get("ai"), () -> {
+			double dt = phaseDt;
+			// Perspectives for this frame were built by the gated sensor:sweep at the end of the previous step().
+			for (Actor a : actors) {
+				if (!a.alive) continue;
+				PerspectiveView view = perspectives.get(a.id);
+				a.moveIntent = 0;
+				a.think(view, dt);
 			}
-			double speed = a.kind.speed * Math.max(0, Math.min(1.4, a.moveIntent));
-			if (speed > 0) move(a, Math.cos(a.heading) * speed * dt, Math.sin(a.heading) * speed * dt);
-		}
-		for (Resource r : resources) {
-			if (!r.available) {
-				r.regrow -= dt;
-				if (r.regrow <= 0) {
-					r.available = true;
-					placeFreeResource(r);
+		});
+		dag.addPhase("movement", () -> phaseEnabled.get("movement"), () -> {
+			double dt = phaseDt;
+			for (Actor a : actors) {
+				a.animPhase += dt;
+				a.cooldown = Math.max(0, a.cooldown - dt);
+				a.actionFlash = Math.max(0, a.actionFlash - dt * 3);
+				a.lunge = Math.max(0, a.lunge - dt * 3);
+				if (!a.alive) {
+					a.respawnTimer -= dt;
+					if (a.respawnTimer <= 0) {
+						a.alive = true;
+						a.health = 100;
+						placeFree(a);
+					}
+					continue;
+				}
+				double speed = a.kind.speed * Math.max(0, Math.min(1.4, a.moveIntent));
+				if (speed > 0) move(a, Math.cos(a.heading) * speed * dt, Math.sin(a.heading) * speed * dt);
+			}
+		});
+		dag.addPhase("cleanup", () -> phaseEnabled.get("cleanup"), () -> {
+			double dt = phaseDt;
+			for (Resource r : resources) {
+				if (!r.available) {
+					r.regrow -= dt;
+					if (r.regrow <= 0) {
+						r.available = true;
+						placeFreeResource(r);
+					}
 				}
 			}
-		}
-		effects.removeIf(fx -> (fx.life -= dt) <= 0);
-		lasers.removeIf(lb -> (lb.ttl -= dt) <= 0);
-		updateRadiance();
+			effects.removeIf(fx -> (fx.life -= dt) <= 0);
+		});
+		dag.addPhase("lasers", () -> phaseEnabled.get("lasers"), () -> {
+			double dt = phaseDt;
+			lasers.removeIf(lb -> (lb.ttl -= dt) <= 0);
+		});
+		dag.addPhase("radiance", () -> phaseEnabled.get("radiance"), () -> updateRadiance());
+		dag.addPhase("combat", () -> phaseEnabled.get("combat"), () -> dag.fire("combat:resolve"));
+		dag.addPhase("sensors", () -> phaseEnabled.get("sensors"), () -> dag.fire("sensor:sweep"));
+		dag.after("ai", "movement");
+		dag.after("movement", "cleanup");
+		dag.after("cleanup", "radiance");
+		dag.after("radiance", "combat");
+		dag.dependsOn("sensors", "combat");
+	}
+
+	/** The arena's {@link ExecutionDag}: match lifecycle events, the compositor daemon and the declared tick phases. */
+	public ExecutionDag executionDag() {
+		return dag;
+	}
+
+	/** Opens or closes a tick phase's gate at runtime. A closed gate skips the phase and blocks its causal dependents. */
+	public void setPhaseEnabled(String phaseId, boolean enabled) {
+		if (!phaseEnabled.containsKey(phaseId)) throw new IllegalArgumentException("Unknown tick phase: " + phaseId);
+		phaseEnabled.put(phaseId, enabled);
+	}
+
+	/** Whether a tick phase's own gate is open (it may still be blocked by a suppressed causal parent). */
+	public boolean isPhaseEnabled(String phaseId) {
+		if (!phaseEnabled.containsKey(phaseId)) throw new IllegalArgumentException("Unknown tick phase: " + phaseId);
+		return phaseEnabled.get(phaseId);
+	}
+
+	/** Phase outcomes of the most recent {@link #step}, or {@code null} before the first step. */
+	public ExecutionDag.PhaseCycle lastPhaseCycle() {
+		return lastPhaseCycle;
 	}
 
 	/** Beacon colour of an actor class: warm/cool hues chosen so coloured shadows and mixing read clearly. */

@@ -217,12 +217,12 @@ final class RadianceAiTests {
 			System.out.println("    live 300-tick runs (seeds 7, 3): laser shots " + laserShots + ", states " + states);
 
 			RepoState repo = RepoStoreLoad(proj);
-			String[] chain = {"n0", "n1", "n2", "n3"};
+			String[] chain = {"n0", "n1", "n2", "n3", "n4"};
 			for (int i = 1; i < chain.length; i++) {
 				FeatureNode f = repo.feature(new NodeId(chain[i]));
 				TestSupport.check(f.bases().contains(new NodeId(chain[i - 1])), chain[i] + " is based on " + chain[i - 1]);
 			}
-			TestSupport.check(repo.headFeatureId().equals(new NodeId("n3")), "actor-compositor HEAD is n3, got " + repo.headFeatureId());
+			TestSupport.check(repo.headFeatureId().equals(new NodeId("n4")), "actor-compositor HEAD is n4, got " + repo.headFeatureId());
 			for (String id : chain) {
 				FeatureNode f = repo.feature(new NodeId(id));
 				for (DeltaCommit c : f.commits()) TestSupport.check("grok-bot[prime]".equals(c.author()), id + " commit author grok-bot[prime]");
@@ -233,10 +233,10 @@ final class RadianceAiTests {
 				Map<String, String> expected = DagEngine.replayExpectedForFeature(repo, f.id());
 				TestSupport.check(replayed.equals(expected), id + " keystroke replay matches its authored state byte-for-byte");
 			}
-			Map<String, String> tip = DagEngine.authoredState(repo, new NodeId("n3"));
+			Map<String, String> tip = DagEngine.authoredState(repo, new NodeId("n4"));
 			Map<String, String> work = ProjectLoader.readWorkingTree(proj);
-			TestSupport.check(tip.equals(work), "n3 authored state equals the actor-compositor working tree");
-			System.out.println("[PASS] live arena combat intents resolve; n0 -> n1 -> n2 -> n3 replays byte-for-byte");
+			TestSupport.check(tip.equals(work), "n4 authored state equals the actor-compositor working tree");
+			System.out.println("[PASS] live arena combat intents resolve; n0 -> n1 -> n2 -> n3 -> n4 replays byte-for-byte");
 		}
 		System.out.println("  RadianceAiTests: radiance-driven glow stalking, shadow ducking and ordered combat verified");
 	}

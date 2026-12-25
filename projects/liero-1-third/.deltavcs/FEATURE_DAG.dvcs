@@ -297,3 +297,12 @@ DEP feat-liero13-oklch-perceptual-colour-wheel
 CREATED_AT 1798204321361
 COMMENT 1798204321361 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n34/c-n34%0020(Feature%0020on%0020n33).
 PLANNED_END
+PLANNED_BEGIN feat-liero13-execution-dag-tick-phases
+TITLE Liero%00201%2153%0020frame%0020on%0020declared%0020ExecutionDag%0020causal%0020phases%0020(n35%0020FEATURE%0020on%0020n32):%0020LieroGame.processFrame%0020runs%0020clock%0020->%0020weapons%0020->%0020nobjects%0020->%0020sobjects%0020->%0020bobjects%0020->%0020bonuses%0020->%0020worms%0020->%0020viewport-layout%0020->%0020cameras%0020->%0020bonus-drops%0020->%0020palette%0020->%0020scoreboard%0020as%0020phases%0020declared%0020on%0020the%0020match%0020ExecutionDag%0020in%0020exact%0020Liero%00201.33%0020order%0020(CPU%0020AI%0020stays%0020interleaved%0020inside%0020worms);%0020exposes%0020executionDag(),%0020setPhaseEnabled(phaseId,%0020enabled)%0020and%0020lastPhaseCycle();%0020based%0020on%0020n32%0020so%0020it%0020stays%0020active%0020while%0020the%0020OKLCH%0020wheel%0020n33/n34%0020are%0020disabled
+TYPE FEATURE
+DESC Liero%00201%2153%0020frame%0020on%0020declared%0020ExecutionDag%0020causal%0020phases%0020(n35%0020FEATURE%0020on%0020n32):%0020LieroGame.processFrame%0020runs%0020clock%0020->%0020weapons%0020->%0020nobjects%0020->%0020sobjects%0020->%0020bobjects%0020->%0020bonuses%0020->%0020worms%0020->%0020viewport-layout%0020->%0020cameras%0020->%0020bonus-drops%0020->%0020palette%0020->%0020scoreboard%0020as%0020phases%0020declared%0020on%0020the%0020match%0020ExecutionDag%0020in%0020exact%0020Liero%00201.33%0020order%0020(CPU%0020AI%0020stays%0020interleaved%0020inside%0020worms);%0020exposes%0020executionDag(),%0020setPhaseEnabled(phaseId,%0020enabled)%0020and%0020lastPhaseCycle();%0020based%0020on%0020n32%0020so%0020it%0020stays%0020active%0020while%0020the%0020OKLCH%0020wheel%0020n33/n34%0020are%0020disabled
+REASON Recorded%0020as%0020n35%0020(feature/execution-dag-tick-phases)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-cpu-ai-skip-eliminated-targets
+CREATED_AT 1798206520404
+COMMENT 1798206520404 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020subfeature%0020n35/c-n35%0020(Feature%0020on%0020n32).
+PLANNED_END

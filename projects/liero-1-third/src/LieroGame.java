@@ -1,5 +1,7 @@
 package project;
 
+import deltavcs.exec.ExecutionDag;
+
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -2226,74 +2228,178 @@ public final class LieroGame {
 		for (Bonus o : bonuses) o.used = false;
 	}
 
+	/** Advances the match by one 70 Hz frame through the declared causal phases on {@link #executionDag}. */
 	public void processFrame() {
-		cycles++;
-		// Local explosion flashes from earlier ticks fade; flashes spawned later in this tick stay at full strength.
-		decayLocalFlashes();
+		declareTickPhases();
+		lastPhaseCycle = executionDag.runPhaseCycle("liero:frame#" + (cycles + 1));
+	}
 
-		// Colour cycling animations on active palette
-		if ((cycles & 7) == 0) {
-			for (int i = 0; i < 4; i++) {
-				vga.origpal.rotate(vga.colourAnim[i][0], vga.colourAnim[i][1]);
+	// ---- Declared causal tick phases ---------------------------------------------------------------
+
+	/** Tick phases in declaration and execution order (exact Liero 1.33 simulation order). */
+	public static final List<String> TICK_PHASES = List.of("clock", "weapons", "nobjects", "sobjects", "bobjects", "bonuses", "worms", "viewport-layout", "cameras", "bonus-drops", "palette", "scoreboard");
+
+	private final ExecutionDag executionDag = new ExecutionDag();
+	private final java.util.Map<String, Boolean> phaseEnabled = new java.util.LinkedHashMap<>();
+	private ExecutionDag.PhaseCycle lastPhaseCycle;
+	private boolean tickPhasesDeclared;
+
+	/**
+	 * Declares the Liero frame as causal phases: clock -> weapons -> nobjects -> sobjects -> bobjects -> bonuses
+	 * -> worms -> viewport-layout -> cameras -> bonus-drops -> palette -> scoreboard. CPU worm AI stays inside the
+	 * worms phase, interleaved per worm exactly where Worm.process runs it.
+	 */
+	private void declareTickPhases() {
+		if (tickPhasesDeclared) return;
+		tickPhasesDeclared = true;
+		for (String id : TICK_PHASES) phaseEnabled.put(id, true);
+		executionDag.addPhase("clock", () -> phaseEnabled.get("clock"), this::tickClock);
+		executionDag.addPhase("weapons", () -> phaseEnabled.get("weapons"), this::tickWeapons);
+		executionDag.addPhase("nobjects", () -> phaseEnabled.get("nobjects"), this::tickNObjects);
+		executionDag.addPhase("sobjects", () -> phaseEnabled.get("sobjects"), this::tickSObjects);
+		executionDag.addPhase("bobjects", () -> phaseEnabled.get("bobjects"), this::tickBObjects);
+		executionDag.addPhase("bonuses", () -> phaseEnabled.get("bonuses"), this::tickBonuses);
+		executionDag.addPhase("worms", () -> phaseEnabled.get("worms"), this::tickWorms);
+		executionDag.addPhase("viewport-layout", () -> phaseEnabled.get("viewport-layout"), this::tickViewportLayout);
+		executionDag.addPhase("cameras", () -> phaseEnabled.get("cameras"), this::tickCameras);
+		executionDag.addPhase("bonus-drops", () -> phaseEnabled.get("bonus-drops"), this::tickBonusDrops);
+		executionDag.addPhase("palette", () -> phaseEnabled.get("palette"), this::tickPalette);
+		executionDag.addPhase("scoreboard", () -> phaseEnabled.get("scoreboard"), this::tickScoreboard);
+		executionDag.after("clock", "weapons");
+		executionDag.after("weapons", "nobjects");
+		executionDag.after("nobjects", "sobjects");
+		executionDag.after("sobjects", "bobjects");
+		executionDag.after("bobjects", "bonuses");
+		executionDag.after("bonuses", "worms");
+		executionDag.after("worms", "viewport-layout");
+		executionDag.after("viewport-layout", "cameras");
+		executionDag.after("cameras", "bonus-drops");
+		executionDag.after("bonus-drops", "palette");
+		executionDag.after("palette", "scoreboard");
+	}
+
+	/** The match {@link ExecutionDag} that owns the declared causal tick phases. */
+	public ExecutionDag executionDag() {
+		declareTickPhases();
+		return executionDag;
+	}
+
+	/** Opens or closes a tick phase's gate at runtime. A closed gate skips the phase and blocks its causal dependents. */
+	public void setPhaseEnabled(String phaseId, boolean enabled) {
+		declareTickPhases();
+		if (!phaseEnabled.containsKey(phaseId)) throw new IllegalArgumentException("Unknown tick phase: " + phaseId);
+		phaseEnabled.put(phaseId, enabled);
+	}
+
+	/** Whether a tick phase's own gate is open (it may still be blocked by a suppressed causal parent). */
+	public boolean isPhaseEnabled(String phaseId) {
+		declareTickPhases();
+		if (!phaseEnabled.containsKey(phaseId)) throw new IllegalArgumentException("Unknown tick phase: " + phaseId);
+		return phaseEnabled.get(phaseId);
+	}
+
+	/** Phase outcomes of the most recent {@link #processFrame}, or {@code null} before the first frame. */
+	public ExecutionDag.PhaseCycle lastPhaseCycle() {
+		return lastPhaseCycle;
+	}
+
+	private void tickClock() {
+			cycles++;
+			// Local explosion flashes from earlier ticks fade; flashes spawned later in this tick stay at full strength.
+			decayLocalFlashes();
+
+			// Colour cycling animations on active palette
+			if ((cycles & 7) == 0) {
+				for (int i = 0; i < 4; i++) {
+					vga.origpal.rotate(vga.colourAnim[i][0], vga.colourAnim[i][1]);
+				}
 			}
-		}
 
-		// Game of Tag 1-second timer (70 ticks = 1 sec)
-		if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG && (cycles % 70) == 0 && lastKilled != null) {
-			lastKilled.timer++;
-		}
-
-		// Process all simulation entities in exact Liero 1.33 order
-		for (WObject o : wobjects) {
-			if (o.used) {
-				o.process(this);
-				o.x = wrapFixedX(o.x);
+			// Game of Tag 1-second timer (70 ticks = 1 sec)
+			if (settings.gameMode == LieroSettings.GM_GAME_OF_TAG && (cycles % 70) == 0 && lastKilled != null) {
+				lastKilled.timer++;
 			}
-		}
-		for (NObject o : nobjects) {
-			if (o.used) {
-				o.process(this);
-				o.x = wrapFixedX(o.x);
+	}
+
+	private void tickWeapons() {
+			// Process all simulation entities in exact Liero 1.33 order
+			for (WObject o : wobjects) {
+				if (o.used) {
+					o.process(this);
+					o.x = wrapFixedX(o.x);
+				}
 			}
-		}
-		for (SObject o : sobjects) {
-			if (o.used) o.process(this);
-		}
-		for (BObject o : bobjects) {
-			if (o.used) o.process(this);
-		}
-		for (Bonus b : bonuses) {
-			if (b.used) b.process(this);
-		}
-		for (Worm w : worms) {
-			w.ninjarope.process(this, w);
-			w.process(this);
-			// Horizontally looping map: worms wrap across the left/right seam instead of hitting a wall.
-			w.x = wrapFixedX(w.x);
-			w.ninjarope.x = wrapFixedX(w.ninjarope.x);
-		}
-		// Eliminated worms release their screens; living worms expand into the freed cells before cameras move.
-		updateViewportLayout();
-		for (Viewport v : viewports) {
-			v.process(this);
-			if (v.shake > 0) {
-				v.shake = Math.max(0, v.shake - 4000);
+	}
+
+	private void tickNObjects() {
+			for (NObject o : nobjects) {
+				if (o.used) {
+					o.process(this);
+					o.x = wrapFixedX(o.x);
+				}
 			}
-		}
+	}
 
-		// Bonus crate drops
-		if (settings.maxBonuses > 0 && rand.nextInt(Math.max(1, exe.bonusDropChance)) == 0) {
-			createBonus();
-		}
+	private void tickSObjects() {
+			for (SObject o : sobjects) {
+				if (o.used) o.process(this);
+			}
+	}
 
-		// Explosion flashes are local (world space, per viewport); the global palette is never lit up by them.
-		vga.screenFlash = 0;
-		vga.pal.copyFrom(vga.origpal);
-		vga.activatePalette();
+	private void tickBObjects() {
+			for (BObject o : bobjects) {
+				if (o.used) o.process(this);
+			}
+	}
 
-		if (isGameOver()) {
-			gameOver = true;
-		}
+	private void tickBonuses() {
+			for (Bonus b : bonuses) {
+				if (b.used) b.process(this);
+			}
+	}
+
+	private void tickWorms() {
+			for (Worm w : worms) {
+				w.ninjarope.process(this, w);
+				w.process(this);
+				// Horizontally looping map: worms wrap across the left/right seam instead of hitting a wall.
+				w.x = wrapFixedX(w.x);
+				w.ninjarope.x = wrapFixedX(w.ninjarope.x);
+			}
+	}
+
+	private void tickViewportLayout() {
+			// Eliminated worms release their screens; living worms expand into the freed cells before cameras move.
+			updateViewportLayout();
+	}
+
+	private void tickCameras() {
+			for (Viewport v : viewports) {
+				v.process(this);
+				if (v.shake > 0) {
+					v.shake = Math.max(0, v.shake - 4000);
+				}
+			}
+	}
+
+	private void tickBonusDrops() {
+			// Bonus crate drops
+			if (settings.maxBonuses > 0 && rand.nextInt(Math.max(1, exe.bonusDropChance)) == 0) {
+				createBonus();
+			}
+	}
+
+	private void tickPalette() {
+			// Explosion flashes are local (world space, per viewport); the global palette is never lit up by them.
+			vga.screenFlash = 0;
+			vga.pal.copyFrom(vga.origpal);
+			vga.activatePalette();
+	}
+
+	private void tickScoreboard() {
+			if (isGameOver()) {
+				gameOver = true;
+			}
 	}
 
 	public void renderInGame() {

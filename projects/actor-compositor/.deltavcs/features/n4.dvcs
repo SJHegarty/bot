@@ -1,0 +1,242 @@
+FORMAT 1
+FEATURE n4
+NAME feature/execution-dag-tick-phases
+TYPE FEATURE
+DESC Actor%0020Compositor%0020tick%0020on%0020declared%0020ExecutionDag%0020causal%0020phases%0020(n4%0020FEATURE%0020on%0020n3):%0020Arena.step%0020runs%0020ai%0020->%0020movement%0020->%0020cleanup%0020->%0020lasers%0020->%0020radiance%0020->%0020combat%0020->%0020sensors%0020as%0020phases%0020declared%0020on%0020the%0020arena's%0020ExecutionDag,%0020with%0020lasers%0020as%0020an%0020independent%0020branch;%0020exposes%0020executionDag(),%0020setPhaseEnabled(phaseId,%0020enabled)%0020and%0020lastPhaseCycle()%0020so%0020phases%0020can%0020be%0020gated%0020at%0020runtime%0020(a%0020closed%0020gate%0020skips%0020the%0020phase%0020and%0020blocks%0020its%0020causal%0020dependents)
+BASE n3
+COMMIT_BEGIN c-n4 1798206494795 grok-bot[prime] Actor%0020Compositor%0020tick%0020on%0020declared%0020ExecutionDag%0020causal%0020phases%0020(n4%0020FEATURE%0020on%0020n3):%0020Arena.step%0020runs%0020ai%0020->%0020movement%0020->%0020cleanup%0020->%0020lasers%0020->%0020radiance%0020->%0020combat%0020->%0020sensors%0020as%0020phases%0020declared%0020on%0020the%0020arena's%0020ExecutionDag,%0020with%0020lasers%0020as%0020an%0020independent%0020branch;%0020exposes%0020executionDag(),%0020setPhaseEnabled(phaseId,%0020enabled)%0020and%0020lastPhaseCycle()%0020so%0020phases%0020can%0020be%0020gated%0020at%0020runtime%0020(a%0020closed%0020gate%0020skips%0020the%0020phase%0020and%0020blocks%0020its%0020causal%0020dependents)
+FEATURE_ID feat-actor-compositor-execution-dag-tick-phases
+PATCH_BEGIN Arena.java
+HUNK_BEGIN 153 4 153 3
+CB %0009%0009dag.fire("arena:constructed");
+CB %0009%0009daemon%0020=%0020dag.startDaemon("compositor:daemon");
+RM %0009%0009daemon.on("compositor:tick",%0020e%0020->%0020{
+RM %0009%0009%0009double%0020dt%0020=%0020e.payload()%0020instanceof%0020Double%0020d%0020?%0020d%0020:%00201.0%0020/%002060.0;
+RM %0009%0009%0009simulate(dt);
+RM %0009%0009});
+AD %0009%0009declareTickPhases();
+AD %0009%0009//%0020The%0020tick%0020scope%0020records%0020every%0020compositor:tick;%0020step()%0020then%0020runs%0020the%0020declared%0020causal%0020phases.
+AD %0009%0009daemon.on("compositor:tick",%0020e%0020->%0020{%0020});
+CA %0009%0009updateRadiance();
+CA %0009%0009dag.fire("sensor:sweep");
+HUNK_END
+HUNK_BEGIN 213 1 212 1
+CB %0009}
+CB ~
+RM %0009/**%0020Advances%0020the%0020compositor%0020by%0020one%0020frame%0020through%0020the%0020daemon%0020tick%0020scope.%0020*/
+AD %0009/**%0020Advances%0020the%0020compositor%0020by%0020one%0020frame%0020through%0020the%0020daemon%0020tick%0020scope%0020and%0020the%0020declared%0020causal%0020phases.%0020*/
+CA %0009public%0020void%0020step(double%0020dt)%0020{
+CA %0009%0009if%0020(disposed%0020||%0020daemon%0020==%0020null)%0020return;
+HUNK_END
+HUNK_BEGIN 216 9 215 11
+CB %0009public%0020void%0020step(double%0020dt)%0020{
+CB %0009%0009if%0020(disposed%0020||%0020daemon%0020==%0020null)%0020return;
+RM %0009%0009//%0020Deterministic%0020per-frame%0020order:%0020think%0020(inside%0020the%0020daemon%0020tick)%0020->%0020combat:resolve%0020->%0020sensor:sweep.
+RM %0009%0009//%0020Events%0020fired%0020from%0020inside%0020the%0020daemon%0020tick%0020handler%0020are%0020queued%0020until%0020that%0020handler%0020returns,%0020so%0020a%0020sweep
+RM %0009%0009//%0020fired%0020inside%0020simulate()%0020used%0020to%0020run%0020after%0020thinking%0020and%0020rebuild%0020every%0020PerspectiveView,%0020wiping%0020the
+RM %0009%0009//%0020intents%0020actors%0020recorded%0020before%0020the%0020queued%0020combat:resolve%0020could%0020apply%0020them.%0020Both%0020gated%0020events%0020are
+RM %0009%0009//%0020therefore%0020fired%0020here,%0020after%0020the%0020tick%0020returns:%0020combat%0020resolves%0020this%0020frame's%0020intents,%0020then%0020the%0020sweep
+RM %0009%0009//%0020rebuilds%0020perspectives%0020from%0020the%0020post-move,%0020post-radiance%0020world%0020for%0020the%0020next%0020frame%0020and%0020the%0020inspector.
+RM %0009%0009if%0020(daemon.tick("compositor:tick",%0020dt))%0020ticks++;
+RM %0009%0009dag.fire("combat:resolve");
+RM %0009%0009dag.fire("sensor:sweep");
+AD %0009%0009//%0020Deterministic%0020per-frame%0020order,%0020declared%0020as%0020causal%0020phases%0020on%0020the%0020arena's%0020ExecutionDag%0020(see%0020declareTickPhases):
+AD %0009%0009//%0020ai%0020->%0020movement%0020->%0020cleanup%0020->%0020lasers%0020->%0020radiance%0020->%0020combat%0020->%0020sensors,%0020with%0020lasers%0020as%0020an%0020independent%0020branch.
+AD %0009%0009//%0020The%0020daemon%0020tick%0020scope%0020still%0020receives%0020every%0020compositor:tick%0020(its%0020handler%0020no%0020longer%0020simulates%0020directly);
+AD %0009%0009//%0020the%0020gated%0020combat:resolve%0020and%0020sensor:sweep%0020events%0020are%0020fired%0020from%0020inside%0020their%0020phases,%0020after%0020thinking,%0020so
+AD %0009%0009//%0020combat%0020resolves%0020this%0020frame's%0020intents%0020and%0020the%0020sweep%0020rebuilds%0020perspectives%0020from%0020the%0020post-move,%0020post-radiance
+AD %0009%0009//%0020world%0020for%0020the%0020next%0020frame%0020and%0020the%0020inspector.
+AD %0009%0009boolean%0020advanced%0020=%0020daemon.tick("compositor:tick",%0020dt);
+AD %0009%0009phaseDt%0020=%0020dt;
+AD %0009%0009//%0020The%0020radiance%0020pulse%0020reads%0020ticks,%0020and%0020the%0020original%0020step%0020counted%0020the%0020tick%0020only%0020after%0020simulate()%0020returned.
+AD %0009%0009lastPhaseCycle%0020=%0020dag.runPhaseCycle("compositor:tick#"%0020+%0020(ticks%0020+%00201));
+AD %0009%0009if%0020(advanced)%0020ticks++;
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 227 31 228 60
+CB %0009}
+CB ~
+RM %0009private%0020void%0020simulate(double%0020dt)%0020{
+RM %0009%0009//%0020Perspectives%0020for%0020this%0020frame%0020were%0020built%0020by%0020the%0020gated%0020sensor:sweep%0020at%0020the%0020end%0020of%0020the%0020previous%0020step().
+RM %0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+RM %0009%0009%0009if%0020(!a.alive)%0020continue;
+RM %0009%0009%0009PerspectiveView%0020view%0020=%0020perspectives.get(a.id);
+RM %0009%0009%0009a.moveIntent%0020=%00200;
+RM %0009%0009%0009a.think(view,%0020dt);
+RM %0009%0009}
+RM %0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+RM %0009%0009%0009a.animPhase%0020+=%0020dt;
+RM %0009%0009%0009a.cooldown%0020=%0020Math.max(0,%0020a.cooldown%0020-%0020dt);
+RM %0009%0009%0009a.actionFlash%0020=%0020Math.max(0,%0020a.actionFlash%0020-%0020dt%0020*%00203);
+RM %0009%0009%0009a.lunge%0020=%0020Math.max(0,%0020a.lunge%0020-%0020dt%0020*%00203);
+RM %0009%0009%0009if%0020(!a.alive)%0020{
+RM %0009%0009%0009%0009a.respawnTimer%0020-=%0020dt;
+RM %0009%0009%0009%0009if%0020(a.respawnTimer%0020<=%00200)%0020{
+RM %0009%0009%0009%0009%0009a.alive%0020=%0020true;
+RM %0009%0009%0009%0009%0009a.health%0020=%0020100;
+RM %0009%0009%0009%0009%0009placeFree(a);
+RM %0009%0009%0009%0009}
+RM %0009%0009%0009%0009continue;
+RM %0009%0009%0009}
+RM %0009%0009%0009double%0020speed%0020=%0020a.kind.speed%0020*%0020Math.max(0,%0020Math.min(1.4,%0020a.moveIntent));
+RM %0009%0009%0009if%0020(speed%0020>%00200)%0020move(a,%0020Math.cos(a.heading)%0020*%0020speed%0020*%0020dt,%0020Math.sin(a.heading)%0020*%0020speed%0020*%0020dt);
+RM %0009%0009}
+RM %0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020{
+RM %0009%0009%0009if%0020(!r.available)%0020{
+RM %0009%0009%0009%0009r.regrow%0020-=%0020dt;
+RM %0009%0009%0009%0009if%0020(r.regrow%0020<=%00200)%0020{
+RM %0009%0009%0009%0009%0009r.available%0020=%0020true;
+RM %0009%0009%0009%0009%0009placeFreeResource(r);
+AD %0009//%0020----%0020Declared%0020causal%0020tick%0020phases%0020---------------------------------------------------------------
+AD ~
+AD %0009/**%0020Tick%0020phases%0020in%0020declaration%0020order;%0020phaseOrder()%0020yields%0020exactly%0020this%0020order.%0020*/
+AD %0009public%0020static%0020final%0020List<String>%0020TICK_PHASES%0020=%0020List.of("ai",%0020"movement",%0020"cleanup",%0020"lasers",%0020"radiance",%0020"combat",%0020"sensors");
+AD ~
+AD %0009private%0020final%0020Map<String,%0020Boolean>%0020phaseEnabled%0020=%0020new%0020LinkedHashMap<>();
+AD %0009private%0020ExecutionDag.PhaseCycle%0020lastPhaseCycle;
+AD %0009private%0020double%0020phaseDt%0020=%00201.0%0020/%002060.0;
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Declares%0020the%0020compositor%0020tick%0020as%0020causal%0020phases%0020on%0020{@link%0020#dag}:
+AD %0009%0020*%0020<pre>
+AD %0009%0020*%0020ai%0020-&gt;%0020movement%0020-&gt;%0020cleanup%0020-&gt;%0020radiance%0020-&gt;%0020combat%0020-&gt;%0020sensors
+AD %0009%0020*%0020lasers%0020(independent%0020branch,%0020ordered%0020between%0020cleanup%0020and%0020radiance%0020by%0020declaration%0020order)
+AD %0009%0020*%0020</pre>
+AD %0009%0020*%0020The%0020topological%0020order%0020equals%0020the%0020original%0020hand-ordered%0020step:%0020think,%0020move/animate/respawn,%0020resource%0020regrow
+AD %0009%0020*%0020and%0020effect%0020expiry,%0020laser%0020beam%0020expiry,%0020radiance%0020solve,%0020gated%0020combat:resolve,%0020gated%0020sensor:sweep.
+AD %0009%0020*/
+AD %0009private%0020void%0020declareTickPhases()%0020{
+AD %0009%0009if%0020(dag.hasPhase("ai"))%0020return;
+AD %0009%0009for%0020(String%0020id%0020:%0020TICK_PHASES)%0020phaseEnabled.put(id,%0020true);
+AD %0009%0009dag.addPhase("ai",%0020()%0020->%0020phaseEnabled.get("ai"),%0020()%0020->%0020{
+AD %0009%0009%0009double%0020dt%0020=%0020phaseDt;
+AD %0009%0009%0009//%0020Perspectives%0020for%0020this%0020frame%0020were%0020built%0020by%0020the%0020gated%0020sensor:sweep%0020at%0020the%0020end%0020of%0020the%0020previous%0020step().
+AD %0009%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+AD %0009%0009%0009%0009if%0020(!a.alive)%0020continue;
+AD %0009%0009%0009%0009PerspectiveView%0020view%0020=%0020perspectives.get(a.id);
+AD %0009%0009%0009%0009a.moveIntent%0020=%00200;
+AD %0009%0009%0009%0009a.think(view,%0020dt);
+AD %0009%0009%0009}
+AD %0009%0009});
+AD %0009%0009dag.addPhase("movement",%0020()%0020->%0020phaseEnabled.get("movement"),%0020()%0020->%0020{
+AD %0009%0009%0009double%0020dt%0020=%0020phaseDt;
+AD %0009%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{
+AD %0009%0009%0009%0009a.animPhase%0020+=%0020dt;
+AD %0009%0009%0009%0009a.cooldown%0020=%0020Math.max(0,%0020a.cooldown%0020-%0020dt);
+AD %0009%0009%0009%0009a.actionFlash%0020=%0020Math.max(0,%0020a.actionFlash%0020-%0020dt%0020*%00203);
+AD %0009%0009%0009%0009a.lunge%0020=%0020Math.max(0,%0020a.lunge%0020-%0020dt%0020*%00203);
+AD %0009%0009%0009%0009if%0020(!a.alive)%0020{
+AD %0009%0009%0009%0009%0009a.respawnTimer%0020-=%0020dt;
+AD %0009%0009%0009%0009%0009if%0020(a.respawnTimer%0020<=%00200)%0020{
+AD %0009%0009%0009%0009%0009%0009a.alive%0020=%0020true;
+AD %0009%0009%0009%0009%0009%0009a.health%0020=%0020100;
+AD %0009%0009%0009%0009%0009%0009placeFree(a);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009continue;
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009%0009double%0020speed%0020=%0020a.kind.speed%0020*%0020Math.max(0,%0020Math.min(1.4,%0020a.moveIntent));
+AD %0009%0009%0009%0009if%0020(speed%0020>%00200)%0020move(a,%0020Math.cos(a.heading)%0020*%0020speed%0020*%0020dt,%0020Math.sin(a.heading)%0020*%0020speed%0020*%0020dt);
+AD %0009%0009%0009}
+AD %0009%0009});
+AD %0009%0009dag.addPhase("cleanup",%0020()%0020->%0020phaseEnabled.get("cleanup"),%0020()%0020->%0020{
+AD %0009%0009%0009double%0020dt%0020=%0020phaseDt;
+AD %0009%0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020{
+AD %0009%0009%0009%0009if%0020(!r.available)%0020{
+AD %0009%0009%0009%0009%0009r.regrow%0020-=%0020dt;
+AD %0009%0009%0009%0009%0009if%0020(r.regrow%0020<=%00200)%0020{
+AD %0009%0009%0009%0009%0009%0009r.available%0020=%0020true;
+AD %0009%0009%0009%0009%0009%0009placeFreeResource(r);
+AD %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009}
+CA %0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 260 4 290 14
+CB %0009%0009%0009%0009}
+CB %0009%0009%0009}
+RM %0009%0009}
+RM %0009%0009effects.removeIf(fx%0020->%0020(fx.life%0020-=%0020dt)%0020<=%00200);
+RM %0009%0009lasers.removeIf(lb%0020->%0020(lb.ttl%0020-=%0020dt)%0020<=%00200);
+RM %0009%0009updateRadiance();
+AD %0009%0009%0009effects.removeIf(fx%0020->%0020(fx.life%0020-=%0020dt)%0020<=%00200);
+AD %0009%0009});
+AD %0009%0009dag.addPhase("lasers",%0020()%0020->%0020phaseEnabled.get("lasers"),%0020()%0020->%0020{
+AD %0009%0009%0009double%0020dt%0020=%0020phaseDt;
+AD %0009%0009%0009lasers.removeIf(lb%0020->%0020(lb.ttl%0020-=%0020dt)%0020<=%00200);
+AD %0009%0009});
+AD %0009%0009dag.addPhase("radiance",%0020()%0020->%0020phaseEnabled.get("radiance"),%0020()%0020->%0020updateRadiance());
+AD %0009%0009dag.addPhase("combat",%0020()%0020->%0020phaseEnabled.get("combat"),%0020()%0020->%0020dag.fire("combat:resolve"));
+AD %0009%0009dag.addPhase("sensors",%0020()%0020->%0020phaseEnabled.get("sensors"),%0020()%0020->%0020dag.fire("sensor:sweep"));
+AD %0009%0009dag.after("ai",%0020"movement");
+AD %0009%0009dag.after("movement",%0020"cleanup");
+AD %0009%0009dag.after("cleanup",%0020"radiance");
+AD %0009%0009dag.after("radiance",%0020"combat");
+AD %0009%0009dag.dependsOn("sensors",%0020"combat");
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 266 0 306 22
+CB %0009}
+CB ~
+AD %0009/**%0020The%0020arena's%0020{@link%0020ExecutionDag}:%0020match%0020lifecycle%0020events,%0020the%0020compositor%0020daemon%0020and%0020the%0020declared%0020tick%0020phases.%0020*/
+AD %0009public%0020ExecutionDag%0020executionDag()%0020{
+AD %0009%0009return%0020dag;
+AD %0009}
+AD ~
+AD %0009/**%0020Opens%0020or%0020closes%0020a%0020tick%0020phase's%0020gate%0020at%0020runtime.%0020A%0020closed%0020gate%0020skips%0020the%0020phase%0020and%0020blocks%0020its%0020causal%0020dependents.%0020*/
+AD %0009public%0020void%0020setPhaseEnabled(String%0020phaseId,%0020boolean%0020enabled)%0020{
+AD %0009%0009if%0020(!phaseEnabled.containsKey(phaseId))%0020throw%0020new%0020IllegalArgumentException("Unknown%0020tick%0020phase:%0020"%0020+%0020phaseId);
+AD %0009%0009phaseEnabled.put(phaseId,%0020enabled);
+AD %0009}
+AD ~
+AD %0009/**%0020Whether%0020a%0020tick%0020phase's%0020own%0020gate%0020is%0020open%0020(it%0020may%0020still%0020be%0020blocked%0020by%0020a%0020suppressed%0020causal%0020parent).%0020*/
+AD %0009public%0020boolean%0020isPhaseEnabled(String%0020phaseId)%0020{
+AD %0009%0009if%0020(!phaseEnabled.containsKey(phaseId))%0020throw%0020new%0020IllegalArgumentException("Unknown%0020tick%0020phase:%0020"%0020+%0020phaseId);
+AD %0009%0009return%0020phaseEnabled.get(phaseId);
+AD %0009}
+AD ~
+AD %0009/**%0020Phase%0020outcomes%0020of%0020the%0020most%0020recent%0020{@link%0020#step},%0020or%0020{@code%0020null}%0020before%0020the%0020first%0020step.%0020*/
+AD %0009public%0020ExecutionDag.PhaseCycle%0020lastPhaseCycle()%0020{
+AD %0009%0009return%0020lastPhaseCycle;
+AD %0009}
+AD ~
+CA %0009/**%0020Beacon%0020colour%0020of%0020an%0020actor%0020class:%0020warm/cool%0020hues%0020chosen%0020so%0020coloured%0020shadows%0020and%0020mixing%0020read%0020clearly.%0020*/
+CA %0009public%0020static%0020java.awt.Color%0020beaconColor(Actor.Kind%0020k)%0020{
+HUNK_END
+PATCH_END
+KEY 100 DELETE 5507 Arena.java aemon.on("compositor:tick",%0020e%0020->%0020{%000A%0009%0009%0009double%0020dt%0020=%0020e.payload()%0020instanceof%0020Double%0020d%0020?%0020d%0020:%00201.0%0020/%002060.0;%000A%0009%0009%0009simulate(dt);%000A%0009%0009});%000A%0009%0009updateRadiance();%000A%0009%0009dag.fire("sensor:sweep");%000A%0009}%000A%000A%0009private%0020void%0020addActor(Actor%0020a)%0020{%000A%0009%0009actors.add(a);%000A%0009}%000A%000A%0009private%0020boolean%0020free(double%0020x,%0020double%0020y,%0020double%0020r)%0020{%000A%0009%0009if%0020(x%0020<%0020r%0020+%00208%0020||%0020y%0020<%0020r%0020+%00208%0020||%0020x%0020>%0020WIDTH%0020-%0020r%0020-%00208%0020||%0020y%0020>%0020HEIGHT%0020-%0020r%0020-%00208)%0020return%0020false;%000A%0009%0009for%0020(Rectangle2D.Double%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009if%0020(o.x%0020-%0020r%0020-%00204%0020<%0020x%0020&&%0020x%0020<%0020o.x%0020+%0020o.width%0020+%0020r%0020+%00204%0020&&%0020o.y%0020-%0020r%0020-%00204%0020<%0020y%0020&&%0020y%0020<%0020o.y%0020+%0020o.height%0020+%0020r%0020+%00204)%0020return%0020false;%000A%0009%0009}%000A%0009%0009return%0020true;%000A%0009}%000A%000A%0009private%0020void%0020placeFree(Actor%0020a)%0020{%000A%0009%0009for%0020(int%0020tries%0020=%00200;%0020tries%0020<%0020500;%0020tries++)%0020{%000A%0009%0009%0009double%0020x%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(WIDTH%0020-%002060);%000A%0009%0009%0009double%0020y%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(HEIGHT%0020-%002060);%000A%0009%0009%0009boolean%0020ok%0020=%0020free(x,%0020y,%0020a.radius%0020+%002010);%000A%0009%0009%0009for%0020(Actor%0020b%0020:%0020actors)%0020{%000A%0009%0009%0009%0009if%0020(b%0020!=%0020a%0020&&%0020b.x%0020!=%00200%0020&&%0020Math.hypot(b.x%0020-%0020x,%0020b.y%0020-%0020y)%0020<%002070)%0020ok%0020=%0020false;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(ok)%0020{%000A%0009%0009%0009%0009a.x%0020=%0020x;%000A%0009%0009%0009%0009a.y%0020=%0020y;%000A%0009%0009%0009%0009a.heading%0020=%0020rng.nextDouble()%0020*%00202%0020*%0020Math.PI%0020-%0020Math.PI;%000A%0009%0009%0009%0009a.wanderHeading%0020=%0020a.heading;%000A%0009%0009%0009%0009if%0020(a%0020instanceof%0020Actor.Turret%0020t)%0020t.barrelAngle%0020=%0020a.heading;%000A%0009%0009%0009%0009return;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009a.x%0020=%0020WIDTH%0020/%00202;%000A%0009%0009a.y%0020=%0020HEIGHT%0020/%00202;%000A%0009}%000A%000A%0009private%0020void%0020placeFreeResource(Resource%0020r)%0020{%000A%0009%0009for%0020(int%0020tries%0020=%00200;%0020tries%0020<%0020500;%0020tries++)%0020{%000A%0009%0009%0009double%0020x%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(WIDTH%0020-%002060);%000A%0009%0009%0009double%0020y%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(HEIGHT%0020-%002060);%000A%0009%0009%0009if%0020(free(x,%0020y,%00208))%0020{%000A%0009%0009%0009%0009r.x%0020=%0020x;%000A%0009%0009%0009%0009r.y%0020=%0020y;%000A%0009%0009%0009%0009return;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020dispose()%0020{%000A%0009%0009if%0020(disposed)%0020return;%000A%0009%0009dag.fire("arena:disposed");%000A%0009%0009if%0020(daemon%0020!=%0020null)%0020daemon.stop();%000A%0009%0009disposed%0020=%0020true;%000A%0009}%000A%000A%0009/**%0020Advances%0020the%0020compositor%0020by%0020one%0020frame%0020through%0020the%0020daemon%0020tick%0020scope.%0020*/%000A%0009public%0020void%0020step(double%0020dt)%0020{%000A%0009%0009if%0020(disposed%0020||%0020daemon%0020==%0020null)%0020return;%000A%0009%0009//%0020Deterministic%0020per-frame%0020order:%0020think%0020(inside%0020the%0020daemon%0020tick)%0020->%0020combat:resolve%0020->%0020sensor:sweep.%000A%0009%0009//%0020Events%0020fired%0020from%0020inside%0020the%0020daemon%0020tick%0020handler%0020are%0020queued%0020until%0020that%0020handler%0020returns,%0020so%0020a%0020sweep%000A%0009%0009//%0020fired%0020inside%0020simulate()%0020used%0020to%0020run%0020after%0020thinking%0020and%0020rebuild%0020every%0020PerspectiveView,%0020wiping%0020the%000A%0009%0009//%0020intents%0020actors%0020recorded%0020before%0020the%0020queued%0020combat:resolve%0020could%0020apply%0020them.%0020Both%0020gated%0020events%0020are%000A%0009%0009//%0020therefore%0020fired%0020here,%0020after%0020the%0020tick%0020returns:%0020combat%0020resolves%0020this%0020frame's%0020intents,%0020then%0020the%0020sweep%000A%0009%0009//%0020rebuilds%0020perspectives%0020from%0020the%0020post-move,%0020post-radiance%0020world%0020for%0020the%0020next%0020frame%0020and%0020the%0020inspector.%000A%0009%0009if%0020(daemon.tick("compositor:tick",%0020dt))%0020ticks++;%000A%0009%0009dag.fire("combat:resolve");%000A%0009%0009dag.fire("sensor:sweep");%000A%0009}%000A%000A%0009private%0020void%0020simulate(double%0020dt)%0020{%000A%0009%0009//%0020Perspectives%0020for%0020this%0020frame%0020were%0020built%0020by%0020the%0020gated%0020sensor:sweep%0020at%0020the%0020end%0020of%0020the%0020previous%0020step().%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009if%0020(!a.alive)%0020continue;%000A%0009%0009%0009PerspectiveView%0020view%0020=%0020perspectives.get(a.id);%000A%0009%0009%0009a.moveIntent%0020=%00200;%000A%0009%0009%0009a.think(view,%0020dt);%000A%0009%0009}%000A%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009a.animPhase%0020+=%0020dt;%000A%0009%0009%0009a.cooldown%0020=%0020Math.max(0,%0020a.cooldown%0020-%0020dt);%000A%0009%0009%0009a.actionFlash%0020=%0020Math.max(0,%0020a.actionFlash%0020-%0020dt%0020*%00203);%000A%0009%0009%0009a.lunge%0020=%0020Math.max(0,%0020a.lunge%0020-%0020dt%0020*%00203);%000A%0009%0009%0009if%0020(!a.alive)%0020{%000A%0009%0009%0009%0009a.respawnTimer%0020-=%0020dt;%000A%0009%0009%0009%0009if%0020(a.respawnTimer%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009a.alive%0020=%0020true;%000A%0009%0009%0009%0009%0009a.health%0020=%0020100;%000A%0009%0009%0009%0009%0009placeFree(a);%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009continue;%000A%0009%0009%0009}%000A%0009%0009%0009double%0020speed%0020=%0020a.kind.speed%0020*%0020Math.max(0,%0020Math.min(1.4,%0020a.moveIntent));%000A%0009%0009%0009if%0020(speed%0020>%00200)%0020move(a,%0020Math.cos(a.heading)%0020*%0020speed%0020*%0020dt,%0020Math.sin(a.heading)%0020*%0020speed%0020*%0020dt);%000A%0009%0009}%000A%0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020{%000A%0009%0009%0009if%0020(!r.available)%0020{%000A%0009%0009%0009%0009r.regrow%0020-=%0020dt;%000A%0009%0009%0009%0009if%0020(r.regrow%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009r.available%0020=%0020true;%000A%0009%0009%0009%0009%0009placeFreeResource(r);%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009effects.removeIf(fx%0020->%0020(fx.life%0020-=%0020dt)%0020<=%00200);%000A%0009%0009lasers.removeIf(lb%0020->%0020(lb.ttl%0020-=%0020dt)%0020<=%00200);%000A%0009%0009updateRadiance()
+KEY 140 INSERT 5507 Arena.java eclareTickPhases();%000A%0009%0009//%0020The%0020tick%0020scope%0020records%0020every%0020compositor:tick;%0020step()%0020then%0020runs%0020the%0020declared%0020causal%0020phases.%000A%0009%0009daemon.on("compositor:tick",%0020e%0020->%0020{%0020});%000A%0009%0009updateRadiance();%000A%0009%0009dag.fire("sensor:swe
+KEY 155 INSERT 5707 Arena.java ep");%000A%0009}%000A%000A%0009private%0020void%0020addActor(Actor%0020a)%0020{%000A%0009%0009actors.add(a);%000A%0009}%000A%000A%0009private%0020boolean%0020free(double%0020x,%0020double%0020y,%0020double%0020r)%0020{%000A%0009%0009if%0020(x%0020<%0020r%0020+%00208%0020||%0020y%0020<%0020r%0020+%00208%0020||%0020x%0020>%0020WIDTH%0020-%0020r%0020-%00208%0020||%0020y%0020>%0020HEIGHT%0020-%0020r%0020-%00208)%0020return%0020f
+KEY 170 INSERT 5907 Arena.java alse;%000A%0009%0009for%0020(Rectangle2D.Double%0020o%0020:%0020obstacles)%0020{%000A%0009%0009%0009if%0020(o.x%0020-%0020r%0020-%00204%0020<%0020x%0020&&%0020x%0020<%0020o.x%0020+%0020o.width%0020+%0020r%0020+%00204%0020&&%0020o.y%0020-%0020r%0020-%00204%0020<%0020y%0020&&%0020y%0020<%0020o.y%0020+%0020o.height%0020+%0020r%0020+%00204)%0020return%0020false;%000A%0009%0009}%000A%0009%0009return%0020true;%000A%0009}%000A%000A%0009private%0020voi
+KEY 185 INSERT 6107 Arena.java d%0020placeFree(Actor%0020a)%0020{%000A%0009%0009for%0020(int%0020tries%0020=%00200;%0020tries%0020<%0020500;%0020tries++)%0020{%000A%0009%0009%0009double%0020x%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(WIDTH%0020-%002060);%000A%0009%0009%0009double%0020y%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(HEIGHT%0020-%002060);%000A%0009%0009%0009boolean%0020ok%0020=%0020free(x,%0020y,
+KEY 200 INSERT 6307 Arena.java %0020a.radius%0020+%002010);%000A%0009%0009%0009for%0020(Actor%0020b%0020:%0020actors)%0020{%000A%0009%0009%0009%0009if%0020(b%0020!=%0020a%0020&&%0020b.x%0020!=%00200%0020&&%0020Math.hypot(b.x%0020-%0020x,%0020b.y%0020-%0020y)%0020<%002070)%0020ok%0020=%0020false;%000A%0009%0009%0009}%000A%0009%0009%0009if%0020(ok)%0020{%000A%0009%0009%0009%0009a.x%0020=%0020x;%000A%0009%0009%0009%0009a.y%0020=%0020y;%000A%0009%0009%0009%0009a.heading%0020=%0020rng.nextDouble()%0020*
+KEY 215 INSERT 6507 Arena.java %00202%0020*%0020Math.PI%0020-%0020Math.PI;%000A%0009%0009%0009%0009a.wanderHeading%0020=%0020a.heading;%000A%0009%0009%0009%0009if%0020(a%0020instanceof%0020Actor.Turret%0020t)%0020t.barrelAngle%0020=%0020a.heading;%000A%0009%0009%0009%0009return;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009a.x%0020=%0020WIDTH%0020/%00202;%000A%0009%0009a.y%0020=%0020HEIGHT%0020/%00202;%000A%0009}%000A%000A%0009private%0020void%0020p
+KEY 230 INSERT 6707 Arena.java laceFreeResource(Resource%0020r)%0020{%000A%0009%0009for%0020(int%0020tries%0020=%00200;%0020tries%0020<%0020500;%0020tries++)%0020{%000A%0009%0009%0009double%0020x%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(WIDTH%0020-%002060);%000A%0009%0009%0009double%0020y%0020=%002030%0020+%0020rng.nextDouble()%0020*%0020(HEIGHT%0020-%002060);%000A%0009%0009%0009if%0020(free(x,%0020y,%0020
+KEY 245 INSERT 6907 Arena.java 8))%0020{%000A%0009%0009%0009%0009r.x%0020=%0020x;%000A%0009%0009%0009%0009r.y%0020=%0020y;%000A%0009%0009%0009%0009return;%000A%0009%0009%0009}%000A%0009%0009}%000A%0009}%000A%000A%0009public%0020void%0020dispose()%0020{%000A%0009%0009if%0020(disposed)%0020return;%000A%0009%0009dag.fire("arena:disposed");%000A%0009%0009if%0020(daemon%0020!=%0020null)%0020daemon.stop();%000A%0009%0009disposed%0020=%0020true;%000A%0009}%000A%000A%0009/**
+KEY 260 INSERT 7107 Arena.java %0020Advances%0020the%0020compositor%0020by%0020one%0020frame%0020through%0020the%0020daemon%0020tick%0020scope%0020and%0020the%0020declared%0020causal%0020phases.%0020*/%000A%0009public%0020void%0020step(double%0020dt)%0020{%000A%0009%0009if%0020(disposed%0020||%0020daemon%0020==%0020null)%0020return;%000A%0009%0009//%0020Deterministic%0020per-f
+KEY 275 INSERT 7307 Arena.java rame%0020order,%0020declared%0020as%0020causal%0020phases%0020on%0020the%0020arena's%0020ExecutionDag%0020(see%0020declareTickPhases):%000A%0009%0009//%0020ai%0020->%0020movement%0020->%0020cleanup%0020->%0020lasers%0020->%0020radiance%0020->%0020combat%0020->%0020sensors,%0020with%0020lasers%0020as%0020an%0020independent%0020bran
+KEY 290 INSERT 7507 Arena.java ch.%000A%0009%0009//%0020The%0020daemon%0020tick%0020scope%0020still%0020receives%0020every%0020compositor:tick%0020(its%0020handler%0020no%0020longer%0020simulates%0020directly);%000A%0009%0009//%0020the%0020gated%0020combat:resolve%0020and%0020sensor:sweep%0020events%0020are%0020fired%0020from%0020inside%0020their%0020phases
+KEY 305 INSERT 7707 Arena.java ,%0020after%0020thinking,%0020so%000A%0009%0009//%0020combat%0020resolves%0020this%0020frame's%0020intents%0020and%0020the%0020sweep%0020rebuilds%0020perspectives%0020from%0020the%0020post-move,%0020post-radiance%000A%0009%0009//%0020world%0020for%0020the%0020next%0020frame%0020and%0020the%0020inspector.%000A%0009%0009boolean%0020advanced
+KEY 320 INSERT 7907 Arena.java %0020=%0020daemon.tick("compositor:tick",%0020dt);%000A%0009%0009phaseDt%0020=%0020dt;%000A%0009%0009//%0020The%0020radiance%0020pulse%0020reads%0020ticks,%0020and%0020the%0020original%0020step%0020counted%0020the%0020tick%0020only%0020after%0020simulate()%0020returned.%000A%0009%0009lastPhaseCycle%0020=%0020dag.runPhaseCycle(
+KEY 335 INSERT 8107 Arena.java "compositor:tick#"%0020+%0020(ticks%0020+%00201));%000A%0009%0009if%0020(advanced)%0020ticks++;%000A%0009}%000A%000A%0009//%0020----%0020Declared%0020causal%0020tick%0020phases%0020---------------------------------------------------------------%000A%000A%0009/**%0020Tick%0020phases%0020in%0020declaration%0020or
+KEY 350 INSERT 8307 Arena.java der;%0020phaseOrder()%0020yields%0020exactly%0020this%0020order.%0020*/%000A%0009public%0020static%0020final%0020List<String>%0020TICK_PHASES%0020=%0020List.of("ai",%0020"movement",%0020"cleanup",%0020"lasers",%0020"radiance",%0020"combat",%0020"sensors");%000A%000A%0009private%0020final%0020Map<Str
+KEY 365 INSERT 8507 Arena.java ing,%0020Boolean>%0020phaseEnabled%0020=%0020new%0020LinkedHashMap<>();%000A%0009private%0020ExecutionDag.PhaseCycle%0020lastPhaseCycle;%000A%0009private%0020double%0020phaseDt%0020=%00201.0%0020/%002060.0;%000A%000A%0009/**%000A%0009%0020*%0020Declares%0020the%0020compositor%0020tick%0020as%0020causal%0020phases%0020on%0020{@
+KEY 380 INSERT 8707 Arena.java link%0020#dag}:%000A%0009%0020*%0020<pre>%000A%0009%0020*%0020ai%0020-&gt;%0020movement%0020-&gt;%0020cleanup%0020-&gt;%0020radiance%0020-&gt;%0020combat%0020-&gt;%0020sensors%000A%0009%0020*%0020lasers%0020(independent%0020branch,%0020ordered%0020between%0020cleanup%0020and%0020radiance%0020by%0020declaration%0020order)%000A%0009%0020*%0020</pre
+KEY 395 INSERT 8907 Arena.java >%000A%0009%0020*%0020The%0020topological%0020order%0020equals%0020the%0020original%0020hand-ordered%0020step:%0020think,%0020move/animate/respawn,%0020resource%0020regrow%000A%0009%0020*%0020and%0020effect%0020expiry,%0020laser%0020beam%0020expiry,%0020radiance%0020solve,%0020gated%0020combat:resolve,%0020gated%0020se
+KEY 410 INSERT 9107 Arena.java nsor:sweep.%000A%0009%0020*/%000A%0009private%0020void%0020declareTickPhases()%0020{%000A%0009%0009if%0020(dag.hasPhase("ai"))%0020return;%000A%0009%0009for%0020(String%0020id%0020:%0020TICK_PHASES)%0020phaseEnabled.put(id,%0020true);%000A%0009%0009dag.addPhase("ai",%0020()%0020->%0020phaseEnabled.get("ai"),%0020()
+KEY 425 INSERT 9307 Arena.java %0020->%0020{%000A%0009%0009%0009double%0020dt%0020=%0020phaseDt;%000A%0009%0009%0009//%0020Perspectives%0020for%0020this%0020frame%0020were%0020built%0020by%0020the%0020gated%0020sensor:sweep%0020at%0020the%0020end%0020of%0020the%0020previous%0020step().%000A%0009%0009%0009for%0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009%0009if%0020(!a.alive)%0020continue;%000A%0009%0009%0009%0009Pers
+KEY 440 INSERT 9507 Arena.java pectiveView%0020view%0020=%0020perspectives.get(a.id);%000A%0009%0009%0009%0009a.moveIntent%0020=%00200;%000A%0009%0009%0009%0009a.think(view,%0020dt);%000A%0009%0009%0009}%000A%0009%0009});%000A%0009%0009dag.addPhase("movement",%0020()%0020->%0020phaseEnabled.get("movement"),%0020()%0020->%0020{%000A%0009%0009%0009double%0020dt%0020=%0020phaseDt;%000A%0009%0009%0009for
+KEY 455 INSERT 9707 Arena.java %0020(Actor%0020a%0020:%0020actors)%0020{%000A%0009%0009%0009%0009a.animPhase%0020+=%0020dt;%000A%0009%0009%0009%0009a.cooldown%0020=%0020Math.max(0,%0020a.cooldown%0020-%0020dt);%000A%0009%0009%0009%0009a.actionFlash%0020=%0020Math.max(0,%0020a.actionFlash%0020-%0020dt%0020*%00203);%000A%0009%0009%0009%0009a.lunge%0020=%0020Math.max(0,%0020a.lunge%0020-%0020dt%0020*%00203);%000A%0009%0009%0009%0009if
+KEY 470 INSERT 9907 Arena.java %0020(!a.alive)%0020{%000A%0009%0009%0009%0009%0009a.respawnTimer%0020-=%0020dt;%000A%0009%0009%0009%0009%0009if%0020(a.respawnTimer%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009%0009a.alive%0020=%0020true;%000A%0009%0009%0009%0009%0009%0009a.health%0020=%0020100;%000A%0009%0009%0009%0009%0009%0009placeFree(a);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009continue;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009double%0020speed%0020=%0020a.kind.speed%0020*%0020M
+KEY 485 INSERT 10107 Arena.java ath.max(0,%0020Math.min(1.4,%0020a.moveIntent));%000A%0009%0009%0009%0009if%0020(speed%0020>%00200)%0020move(a,%0020Math.cos(a.heading)%0020*%0020speed%0020*%0020dt,%0020Math.sin(a.heading)%0020*%0020speed%0020*%0020dt);%000A%0009%0009%0009}%000A%0009%0009});%000A%0009%0009dag.addPhase("cleanup",%0020()%0020->%0020phaseEnabled.get("cl
+KEY 500 INSERT 10307 Arena.java eanup"),%0020()%0020->%0020{%000A%0009%0009%0009double%0020dt%0020=%0020phaseDt;%000A%0009%0009%0009for%0020(Resource%0020r%0020:%0020resources)%0020{%000A%0009%0009%0009%0009if%0020(!r.available)%0020{%000A%0009%0009%0009%0009%0009r.regrow%0020-=%0020dt;%000A%0009%0009%0009%0009%0009if%0020(r.regrow%0020<=%00200)%0020{%000A%0009%0009%0009%0009%0009%0009r.available%0020=%0020true;%000A%0009%0009%0009%0009%0009%0009placeFreeResource(r);%000A
+KEY 515 INSERT 10507 Arena.java %0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009effects.removeIf(fx%0020->%0020(fx.life%0020-=%0020dt)%0020<=%00200);%000A%0009%0009});%000A%0009%0009dag.addPhase("lasers",%0020()%0020->%0020phaseEnabled.get("lasers"),%0020()%0020->%0020{%000A%0009%0009%0009double%0020dt%0020=%0020phaseDt;%000A%0009%0009%0009lasers.removeIf(lb%0020->%0020(lb.ttl%0020-=%0020
+KEY 530 INSERT 10707 Arena.java dt)%0020<=%00200);%000A%0009%0009});%000A%0009%0009dag.addPhase("radiance",%0020()%0020->%0020phaseEnabled.get("radiance"),%0020()%0020->%0020updateRadiance());%000A%0009%0009dag.addPhase("combat",%0020()%0020->%0020phaseEnabled.get("combat"),%0020()%0020->%0020dag.fire("combat:resolve"));%000A%0009
+KEY 545 INSERT 10907 Arena.java %0009dag.addPhase("sensors",%0020()%0020->%0020phaseEnabled.get("sensors"),%0020()%0020->%0020dag.fire("sensor:sweep"));%000A%0009%0009dag.after("ai",%0020"movement");%000A%0009%0009dag.after("movement",%0020"cleanup");%000A%0009%0009dag.after("cleanup",%0020"radiance");%000A%0009%0009da
+KEY 560 INSERT 11107 Arena.java g.after("radiance",%0020"combat");%000A%0009%0009dag.dependsOn("sensors",%0020"combat");%000A%0009}%000A%000A%0009/**%0020The%0020arena's%0020{@link%0020ExecutionDag}:%0020match%0020lifecycle%0020events,%0020the%0020compositor%0020daemon%0020and%0020the%0020declared%0020tick%0020phases.%0020*/%000A%0009public%0020E
+KEY 575 INSERT 11307 Arena.java xecutionDag%0020executionDag()%0020{%000A%0009%0009return%0020dag;%000A%0009}%000A%000A%0009/**%0020Opens%0020or%0020closes%0020a%0020tick%0020phase's%0020gate%0020at%0020runtime.%0020A%0020closed%0020gate%0020skips%0020the%0020phase%0020and%0020blocks%0020its%0020causal%0020dependents.%0020*/%000A%0009public%0020void%0020setPhaseEnabled(Stri
+KEY 590 INSERT 11507 Arena.java ng%0020phaseId,%0020boolean%0020enabled)%0020{%000A%0009%0009if%0020(!phaseEnabled.containsKey(phaseId))%0020throw%0020new%0020IllegalArgumentException("Unknown%0020tick%0020phase:%0020"%0020+%0020phaseId);%000A%0009%0009phaseEnabled.put(phaseId,%0020enabled);%000A%0009}%000A%000A%0009/**%0020Whether%0020a%0020
+KEY 605 INSERT 11707 Arena.java tick%0020phase's%0020own%0020gate%0020is%0020open%0020(it%0020may%0020still%0020be%0020blocked%0020by%0020a%0020suppressed%0020causal%0020parent).%0020*/%000A%0009public%0020boolean%0020isPhaseEnabled(String%0020phaseId)%0020{%000A%0009%0009if%0020(!phaseEnabled.containsKey(phaseId))%0020throw%0020new%0020IllegalAr
+KEY 620 INSERT 11907 Arena.java gumentException("Unknown%0020tick%0020phase:%0020"%0020+%0020phaseId);%000A%0009%0009return%0020phaseEnabled.get(phaseId);%000A%0009}%000A%000A%0009/**%0020Phase%0020outcomes%0020of%0020the%0020most%0020recent%0020{@link%0020#step},%0020or%0020{@code%0020null}%0020before%0020the%0020first%0020step.%0020*/%000A%0009public%0020Execu
+KEY 635 INSERT 12107 Arena.java tionDag.PhaseCycle%0020lastPhaseCycle()%0020{%000A%0009%0009return%0020lastPhaseCycle
+COMMIT_END

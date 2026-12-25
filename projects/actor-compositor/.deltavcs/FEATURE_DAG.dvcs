@@ -6,3 +6,12 @@ DESC Perspective%0020Actor%0020Compositor%0020experiment
 REASON Recorded%0020as%0020n0%0020(root)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
 COMMENT 1798196871772 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n0/c-n0.
 PLANNED_END
+PLANNED_BEGIN feat-actor-compositor-execution-dag-tick-phases
+TITLE Actor%0020Compositor%0020tick%0020on%0020declared%0020ExecutionDag%0020causal%0020phases%0020(n4%0020FEATURE%0020on%0020n3):%0020Arena.step%0020runs%0020ai%0020->%0020movement%0020->%0020cleanup%0020->%0020lasers%0020->%0020radiance%0020->%0020combat%0020->%0020sensors%0020as%0020phases%0020declared%0020on%0020the%0020arena's%0020ExecutionDag,%0020with%0020lasers%0020as%0020an%0020independent%0020branch;%0020exposes%0020executionDag(),%0020setPhaseEnabled(phaseId,%0020enabled)%0020and%0020lastPhaseCycle()%0020so%0020phases%0020can%0020be%0020gated%0020at%0020runtime%0020(a%0020closed%0020gate%0020skips%0020the%0020phase%0020and%0020blocks%0020its%0020causal%0020dependents)
+TYPE FEATURE
+DESC Actor%0020Compositor%0020tick%0020on%0020declared%0020ExecutionDag%0020causal%0020phases%0020(n4%0020FEATURE%0020on%0020n3):%0020Arena.step%0020runs%0020ai%0020->%0020movement%0020->%0020cleanup%0020->%0020lasers%0020->%0020radiance%0020->%0020combat%0020->%0020sensors%0020as%0020phases%0020declared%0020on%0020the%0020arena's%0020ExecutionDag,%0020with%0020lasers%0020as%0020an%0020independent%0020branch;%0020exposes%0020executionDag(),%0020setPhaseEnabled(phaseId,%0020enabled)%0020and%0020lastPhaseCycle()%0020so%0020phases%0020can%0020be%0020gated%0020at%0020runtime%0020(a%0020closed%0020gate%0020skips%0020the%0020phase%0020and%0020blocks%0020its%0020causal%0020dependents)
+REASON Recorded%0020as%0020n4%0020(feature/execution-dag-tick-phases)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-actor-compositor-root
+CREATED_AT 1798206494795
+COMMENT 1798206494795 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n4/c-n4%0020(Feature%0020on%0020n3).
+PLANNED_END
