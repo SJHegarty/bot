@@ -465,9 +465,17 @@ public final class LieroOneThirdApp implements StudioApp {
 
 		// Choose the column count: 1 column when every worm fits vertically with a comfortable row height,
 		// otherwise more columns when the panel is wide enough.
-		int rowsTop = py + headerH + pad / 2;
+		// Kill'em All shows tabular PTS / KILLS / LIVES columns under a column-header row in each column.
+		boolean keaColumns = "KILL'EM ALL".equals(game.gameModeName());
+		int colHeaderH = 0;
+		if (keaColumns) {
+			FontMetrics cfm = g2.getFontMetrics(uiFont(Math.max(8, Math.min(16, ph / 60)), true));
+			colHeaderH = cfm.getHeight() + 4;
+		}
+		int rowsTop = py + headerH + pad / 2 + colHeaderH;
 		int availH = py + ph - pad / 2 - rowsTop;
-		int comfortable = 13;
+		// Kill'em All rows carry three stat columns, so keep a single wide column (full worm names) down to 10px rows.
+		int comfortable = keaColumns ? 10 : 13;
 		int cols = 1;
 		while (cols < 4 && (n + cols - 1) / cols > availH / comfortable && innerW >= (cols + 1) * 150) cols++;
 		int rows = (n + cols - 1) / cols;
@@ -483,8 +491,43 @@ public final class LieroOneThirdApp implements StudioApp {
 		FontMetrics fm = g2.getFontMetrics();
 		int scoreW = 0;
 		for (LieroGame.Worm w : ranked) scoreW = Math.max(scoreW, fm.stringWidth(game.scoreboardScore(w)));
+		// Tabular Kill'em All columns: each is wide enough for its header and the widest value, right-aligned.
+		int statGap = Math.max(6, fontSize / 2);
+		int ptsW = 0, killsW = 0, livesW = 0;
+		if (keaColumns) {
+			FontMetrics bfm = g2.getFontMetrics(boldFont);
+			ptsW = bfm.stringWidth("PTS");
+			killsW = bfm.stringWidth("KILLS");
+			livesW = bfm.stringWidth("LIVES");
+			for (LieroGame.Worm w : ranked) {
+				ptsW = Math.max(ptsW, fm.stringWidth(Integer.toString(w.points())));
+				killsW = Math.max(killsW, fm.stringWidth(Integer.toString(w.kills)));
+				livesW = Math.max(livesW, fm.stringWidth(Integer.toString(Math.max(0, w.lives))));
+			}
+			scoreW = ptsW + statGap + killsW + statGap + livesW;
+		}
 		int rankW = fm.stringWidth("#" + n) + Math.max(6, fontSize / 2);
 		int swatch = Math.max(6, Math.min(rowH - 4, fontSize + 2));
+
+		if (keaColumns) {
+			int chSize = Math.max(8, Math.min(16, Math.min(ph / 60, fontSize)));
+			g2.setFont(uiFont(chSize, true));
+			FontMetrics cfm = g2.getFontMetrics();
+			int chBase = rowsTop - colHeaderH + cfm.getAscent();
+			g2.setColor(TEXT_RANK);
+			for (int c = 0; c < cols; c++) {
+				int cx = innerX + pad + c * (colW + colGap);
+				int rightEdge = cx + colW;
+				int livesRight = rightEdge;
+				int killsRight = livesRight - livesW - statGap;
+				int ptsRight = killsRight - killsW - statGap;
+				g2.drawString("PTS", ptsRight - cfm.stringWidth("PTS"), chBase);
+				g2.drawString("KILLS", killsRight - cfm.stringWidth("KILLS"), chBase);
+				g2.drawString("LIVES", livesRight - cfm.stringWidth("LIVES"), chBase);
+			}
+			g2.setColor(PANEL_LINE);
+			g2.fillRect(innerX + pad / 2, rowsTop - 2, innerW - pad, 1);
+		}
 
 		for (int i = 0; i < n; i++) {
 			LieroGame.Worm w = ranked.get(i);
@@ -512,13 +555,29 @@ public final class LieroOneThirdApp implements StudioApp {
 			g2.fillRect(sx, sy, swatch, swatch);
 
 			String score = game.scoreboardScore(w);
-			int scoreX = cx + colW - fm.stringWidth(score);
+			int scoreX = cx + colW - (keaColumns ? scoreW : fm.stringWidth(score));
 			int nameX = sx + swatch + Math.max(6, fontSize / 2);
 			String name = ellipsize(fm, w.settings.name + (out ? " (OUT)" : ""), scoreX - 6 - nameX);
 			Color text = out ? TEXT_DIM : (leader ? TEXT_WHITE : rgb(game.wormTextRgb(w.index)));
 			g2.setColor(text);
 			g2.drawString(name, nameX, baseY);
-			g2.drawString(score, scoreX, baseY);
+			if (keaColumns) {
+				FontMetrics rfm = g2.getFontMetrics();
+				int livesRight = cx + colW;
+				int killsRight = livesRight - livesW - statGap;
+				int ptsRight = killsRight - killsW - statGap;
+				String pts = Integer.toString(w.points());
+				String kills = Integer.toString(w.kills);
+				String lives = Integer.toString(Math.max(0, w.lives));
+				// Points are the ranking key: highlight them for the leader, keep the other columns in the row colour.
+				g2.setColor(leader ? GOLD : text);
+				g2.drawString(pts, ptsRight - rfm.stringWidth(pts), baseY);
+				g2.setColor(text);
+				g2.drawString(kills, killsRight - rfm.stringWidth(kills), baseY);
+				g2.drawString(lives, livesRight - rfm.stringWidth(lives), baseY);
+			} else {
+				g2.drawString(score, scoreX, baseY);
+			}
 		}
 	}
 

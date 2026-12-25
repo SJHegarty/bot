@@ -187,6 +187,13 @@ public final class LieroGame {
 		public int health;
 		public int lives;
 		public int kills;
+		/** Deaths caused by this worm's own weapon, projectile or explosion (Kill'em All points = kills - suicides). */
+		public int suicides;
+
+		/** Kill'em All points: kills minus suicides (negative when suicides exceed kills). */
+		public int points() {
+			return kills - suicides;
+		}
 		public int timer;
 		public int killedTimer;
 		public int currentFrame;
@@ -456,6 +463,9 @@ public final class LieroGame {
 
 						if (lastKilledBy != null && lastKilledBy != this) {
 							lastKilledBy.kills++;
+						} else if (lastKilledBy == this) {
+							// Killed by its own weapon / projectile / explosion: a suicide (counted once per death).
+							suicides++;
 						}
 
 						visible = false;
@@ -2149,6 +2159,7 @@ public final class LieroGame {
 		for (Worm w : worms) {
 			w.lives = settings.lives;
 			w.kills = 0;
+			w.suicides = 0;
 			w.timer = 0;
 			w.flags = 0;
 			w.flag = false;
@@ -2621,7 +2632,8 @@ public final class LieroGame {
 
 	/**
 	 * Worms ranked for the active game mode, best first:
-	 * Kill'em All by lives, Game of Tag by lowest tag time (the worm that reaches timeToLose loses, so less
+	 * Kill'em All by points (kills - suicides) descending, then kills descending, then lives descending, then worm index;
+	 * Game of Tag by lowest tag time (the worm that reaches timeToLose loses, so less
 	 * tag time ranks higher), CTF / Simple CTF by flags; ties break by kills (descending), then worm index.
 	 */
 	public List<Worm> rankedWorms() {
@@ -2634,7 +2646,11 @@ public final class LieroGame {
 			} else if (mode == LieroSettings.GM_CTF || mode == LieroSettings.GM_SIMPLE_CTF) {
 				c = Integer.compare(b.flags, a.flags);
 			} else {
-				c = Integer.compare(b.lives, a.lives);
+				c = Integer.compare(b.points(), a.points());
+				if (c == 0) c = Integer.compare(b.kills, a.kills);
+				if (c == 0) c = Integer.compare(b.lives, a.lives);
+				if (c != 0) return c;
+				return Integer.compare(a.index, b.index);
 			}
 			if (c != 0) return c;
 			c = Integer.compare(b.kills, a.kills);
@@ -2654,12 +2670,12 @@ public final class LieroGame {
 		};
 	}
 
-	/** Mode-specific score text for a worm (K:n L:n, T:ns K:n or F:n K:n). */
+	/** Mode-specific score text for a worm (P:n K:n L:n, T:ns K:n or F:n K:n). */
 	public String scoreboardScore(Worm w) {
 		return switch (settings.gameMode) {
 			case LieroSettings.GM_GAME_OF_TAG -> "T:" + w.timer + "s K:" + w.kills;
 			case LieroSettings.GM_CTF, LieroSettings.GM_SIMPLE_CTF -> "F:" + w.flags + " K:" + w.kills;
-			default -> "K:" + w.kills + " L:" + Math.max(0, w.lives);
+			default -> "P:" + w.points() + " K:" + w.kills + " L:" + Math.max(0, w.lives);
 		};
 	}
 
@@ -2678,15 +2694,30 @@ public final class LieroGame {
 	}
 
 	/** Name of the leading worm (the winner at game over), or "" when there are no worms. */
-	public String winnerName() {
+	/**
+	 * Worm announced as the winner: in Kill'em All the match ends when at most one worm still has lives, so the
+	 * highest-ranked living worm wins even if an eliminated worm has more points; otherwise the top-ranked worm.
+	 */
+	Worm winnerWorm() {
 		List<Worm> ranked = rankedWorms();
-		return ranked.isEmpty() ? "" : ranked.get(0).settings.name;
+		if (ranked.isEmpty()) return null;
+		if (settings.gameMode == LieroSettings.GM_KILL_EM_ALL) {
+			for (Worm w : ranked) {
+				if (w.lives > 0) return w;
+			}
+		}
+		return ranked.get(0);
 	}
 
-	/** Index of the leading worm, or -1 when there are no worms. */
+	public String winnerName() {
+		Worm w = winnerWorm();
+		return w == null ? "" : w.settings.name;
+	}
+
+	/** Index of the winning worm, or -1 when there are no worms. */
 	public int winnerIndex() {
-		List<Worm> ranked = rankedWorms();
-		return ranked.isEmpty() ? -1 : ranked.get(0).index;
+		Worm w = winnerWorm();
+		return w == null ? -1 : w.index;
 	}
 
 	/** Width of the splitscreen grid in pixels (splitCols * 160). */

@@ -115,7 +115,7 @@ final class LieroScoreboardTests {
 	}
 
 	static void verifyRanking(Path assets) throws Exception {
-		// Kill'em All: lives desc, kills desc, index asc.
+		// Kill'em All: points (kills - suicides) desc, kills desc, lives desc, index asc.
 		Sim s = newSim(assets, 2, 2, mode("GM_KILL_EM_ALL"));
 		List<Object> w = worms(s.game);
 		int[][] kea = {{3, 5}, {5, 1}, {5, 4}, {3, 5}};
@@ -123,8 +123,9 @@ final class LieroScoreboardTests {
 			set(w.get(i), "lives", kea[i][0]);
 			set(w.get(i), "kills", kea[i][1]);
 		}
-		TestSupport.check(Arrays.equals(rankedIndices(s), new int[] {2, 1, 0, 3}),
-				"Kill'em All ranking: lives desc, then kills desc, then index asc (got " + Arrays.toString(rankedIndices(s)) + ")");
+		// points: w0 5, w1 1, w2 4, w3 5 -> 0 and 3 tie on points/kills/lives, broken by index.
+		TestSupport.check(Arrays.equals(rankedIndices(s), new int[] {0, 3, 2, 1}),
+				"Kill'em All ranking: points desc, then kills desc, then lives desc, then index asc (got " + Arrays.toString(rankedIndices(s)) + ")");
 
 		// Game of Tag: lowest tag time first (reaching timeToLose loses), kills desc, index asc.
 		s = newSim(assets, 2, 2, mode("GM_GAME_OF_TAG"));
