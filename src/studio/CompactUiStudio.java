@@ -1284,7 +1284,7 @@ public final class CompactUiStudio {
 		}
 		if (fileTree != null) {
 			List<String> files = new ArrayList<>(new TreeSet<>(workingFiles.keySet()));
-			CompactUi.TreeNode<String> rootNode = CompactUi.node(project.dir().getFileName() + "/src/", null);
+			CompactUi.TreeNode<String> rootNode = CompactUi.node(project.dir().getFileName() + "/", null);
 			Map<String, CompactUi.TreeNode<String>> dirs = new LinkedHashMap<>();
 			for (String f : files) {
 				String[] parts = f.split("/");
@@ -1446,7 +1446,7 @@ public final class CompactUiStudio {
 		fy += 10;
 		g.setFont(new Font(Font.MONOSPACED, Font.BOLD, 10));
 		g.setColor(CompactUi.LED);
-		g.drawString("v src/ (" + workingFiles.size() + " files):", leftX + 8, fy);
+		g.drawString("v files (" + workingFiles.size() + "):", leftX + 8, fy);
 		fy += 17;
 		g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 10));
 		List<String> files = new ArrayList<>(new TreeSet<>(workingFiles.keySet()));

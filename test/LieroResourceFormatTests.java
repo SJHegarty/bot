@@ -222,7 +222,13 @@ final class LieroResourceFormatTests {
 		TestSupport.check(StudioContext.projectResourceRoots().contains(res.toAbsolutePath().normalize()),
 				"StudioContext registers <projectDir>/resources as a project resource root");
 		URL viaLoader = cr.classLoader().getResource("weapons.cfg");
-		TestSupport.check(viaLoader != null && Path.of(viaLoader.toURI()).equals(res.resolve("weapons.cfg").toAbsolutePath().normalize()),
+		String viaLoaderText = null;
+		if (viaLoader != null) {
+			try (java.io.InputStream in = viaLoader.openStream()) {
+				viaLoaderText = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+			}
+		}
+		TestSupport.check(viaLoaderText != null && viaLoaderText.equals(Files.readString(res.resolve("weapons.cfg"))),
 				"in-memory compiled classes find resources/weapons.cfg on their classpath (" + viaLoader + ")");
 		verifyLoadedData(memExe.getMethod("embedded").invoke(null), "DeltaVCS replay in-memory compile");
 

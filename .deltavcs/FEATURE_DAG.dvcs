@@ -76,3 +76,11 @@ REASON Recorded%0020as%0020n37%0020(feature/project-resources-classpath)%0020in%
 DEP feat-studio-top-tabs
 COMMENT 1798180035110 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n37/c-n37.
 PLANNED_END
+PLANNED_BEGIN feat-studio-deltavcs-resources-tracking
+TITLE Track%0020project%0020resources/%0020directories%0020in%0020DeltaVCS:%0020ProjectLoader.readWorkingTree%0020scans%0020<projectDir>/resources/%0020recursively%0020and%0020stores%0020text%0020resources%0020as%0020resources/<relPath>%0020while%0020src/%0020files%0020keep%0020their%0020unprefixed%0020keys,%0020saveWorkingTree%0020writes%0020resources/...%0020keys%0020under%0020resources/,%0020the%0020in-memory%0020compiler%0020skips%0020resources/...%0020entries%0020and%0020serves%0020a%0020compiled%0020DAG%0020snapshot's%0020resources%0020(as%0020<relPath>%0020and%0020resources/<relPath>)%0020ahead%0020of%0020on-disk%0020project%0020resources,%0020and%0020the%0020file%0020trees%0020label%0020project%0020files%0020generically%0020so%0020resource%0020diffs%0020render%0020in%0020Capabilities/History
+TYPE FEATURE
+DESC Track%0020project%0020resources/%0020directories%0020in%0020DeltaVCS:%0020ProjectLoader.readWorkingTree%0020scans%0020<projectDir>/resources/%0020recursively%0020and%0020stores%0020text%0020resources%0020as%0020resources/<relPath>%0020while%0020src/%0020files%0020keep%0020their%0020unprefixed%0020keys,%0020saveWorkingTree%0020writes%0020resources/...%0020keys%0020under%0020resources/,%0020the%0020in-memory%0020compiler%0020skips%0020resources/...%0020entries%0020and%0020serves%0020a%0020compiled%0020DAG%0020snapshot's%0020resources%0020(as%0020<relPath>%0020and%0020resources/<relPath>)%0020ahead%0020of%0020on-disk%0020project%0020resources,%0020and%0020the%0020file%0020trees%0020label%0020project%0020files%0020generically%0020so%0020resource%0020diffs%0020render%0020in%0020Capabilities/History
+REASON Recorded%0020as%0020n38%0020(feature/deltavcs-resources-tracking)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-studio-project-resources-classpath
+COMMENT 1798180695381 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n38/c-n38.
+PLANNED_END

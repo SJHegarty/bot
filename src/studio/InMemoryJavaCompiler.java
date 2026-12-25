@@ -111,10 +111,13 @@ public final class InMemoryJavaCompiler {
 			);
 		}
 
+		Map<String, byte[]> snapshotResources = snapshotResources(sourceFiles);
+
 		List<JavaFileObject> units = new ArrayList<>();
 		for (Map.Entry<String, String> entry : sourceFiles.entrySet()) {
 			String fileName = entry.getKey();
-			if (!fileName.endsWith(".java")) {
+			// Only src/ Java sources are compilation units; resources/... entries (even .java ones) are data.
+			if (!fileName.endsWith(".java") || isResourceKey(fileName)) {
 				continue;
 			}
 			String code = entry.getValue();
@@ -164,7 +167,8 @@ public final class InMemoryJavaCompiler {
 
 			MemoryClassLoader loader = new MemoryClassLoader(
 					InMemoryJavaCompiler.class.getClassLoader(),
-					compiledBytes
+					compiledBytes,
+					snapshotResources
 			);
 			return new CompileResult(
 					true,
@@ -183,6 +187,36 @@ public final class InMemoryJavaCompiler {
 					elapsedMs
 			);
 		}
+	}
+
+	/** Prefix of working-tree keys that hold {@code <projectDir>/resources/} files. */
+	public static final String RESOURCES_PREFIX = "resources/";
+
+	/**
+	 * Marker resource served by the class loader of a snapshot that carries {@code resources/...} entries.
+	 * Project loaders can probe it to learn that the snapshot's resources are authoritative, so a resource
+	 * missing from the snapshot must not silently fall back to the on-disk copy.
+	 */
+	public static final String SNAPSHOT_MARKER = "resources/.deltavcs-snapshot";
+
+	static boolean isResourceKey(String key) {
+		return key != null && key.replace('\\', '/').startsWith(RESOURCES_PREFIX)
+				&& key.length() > RESOURCES_PREFIX.length();
+	}
+
+	/**
+	 * Extracts the {@code resources/<relPath>} entries of a materialized DAG snapshot, keyed by
+	 * {@code <relPath>} (forward slashes). Empty when the snapshot predates resource tracking.
+	 */
+	public static Map<String, byte[]> snapshotResources(Map<String, String> files) {
+		Map<String, byte[]> out = new LinkedHashMap<>();
+		if (files == null) return out;
+		for (Map.Entry<String, String> e : files.entrySet()) {
+			String key = e.getKey() == null ? "" : e.getKey().replace('\\', '/');
+			if (!isResourceKey(key) || e.getValue() == null) continue;
+			out.put(key.substring(RESOURCES_PREFIX.length()), e.getValue().getBytes(StandardCharsets.UTF_8));
+		}
+		return out;
 	}
 
 	private static String extractPackage(String source) {
@@ -248,41 +282,109 @@ public final class InMemoryJavaCompiler {
 		}
 	}
 
-	private static final class MemoryClassLoader extends ClassLoader {
+	static final class MemoryClassLoader extends ClassLoader {
 		private final Map<String, byte[]> classes;
+		/** Resources carried by the compiled DAG snapshot, keyed relative to resources/. Empty = no snapshot resources. */
+		private final Map<String, byte[]> snapshotResources;
 
-		MemoryClassLoader(ClassLoader parent, Map<String, byte[]> classes) {
+		MemoryClassLoader(ClassLoader parent, Map<String, byte[]> classes, Map<String, byte[]> snapshotResources) {
 			super(parent);
 			this.classes = Collections.unmodifiableMap(new LinkedHashMap<>(classes));
+			this.snapshotResources = Collections.unmodifiableMap(new LinkedHashMap<>(snapshotResources));
+		}
+
+		/** True when the compiled snapshot carries resources/... entries, which then override on-disk resources. */
+		boolean hasSnapshotResources() {
+			return !snapshotResources.isEmpty();
+		}
+
+		/**
+		 * Snapshot lookup. Returns the bytes, or {@code null} when absent. When the snapshot carries resources
+		 * it is authoritative: callers must not fall back to disk for a project resource it does not contain.
+		 */
+		private byte[] snapshotResource(String rel) {
+			if (snapshotResources.isEmpty() || rel == null) return null;
+			String key = rel.startsWith("/") ? rel.substring(1) : rel;
+			if (key.startsWith(RESOURCES_PREFIX)) key = key.substring(RESOURCES_PREFIX.length());
+			if (key.isEmpty() || key.contains("..")) return null;
+			return snapshotResources.get(key);
+		}
+
+		private URL findSnapshotResource(String name) {
+			if (snapshotResources.isEmpty() || name == null) return null;
+			String rel = name.startsWith("/") ? name.substring(1) : name;
+			if (SNAPSHOT_MARKER.equals(rel)) {
+				return memoryUrl(SNAPSHOT_MARKER, "deltavcs-snapshot\n".getBytes(StandardCharsets.UTF_8));
+			}
+			byte[] data = snapshotResource(rel);
+			return data == null ? null : memoryUrl(rel, data);
+		}
+
+		/** True when {@code name} addresses a project resource rather than a class or JDK resource. */
+		private static boolean isProjectResourceLookup(String name) {
+			if (name == null) return false;
+			String rel = name.startsWith("/") ? name.substring(1) : name;
+			return !rel.endsWith(".class");
 		}
 
 		@Override
 		public URL getResource(String name) {
+			URL snap = findSnapshotResource(name);
+			if (snap != null) return snap;
+			if (hasSnapshotResources() && isProjectResourceLookup(name) && !SNAPSHOT_MARKER.equals(name)) {
+				// The snapshot is authoritative for project resources: no on-disk fallback.
+				return super.getResource(name);
+			}
 			URL found = findProjectResource(name);
 			return found != null ? found : super.getResource(name);
 		}
 
 		@Override
 		public InputStream getResourceAsStream(String name) {
-			URL found = findProjectResource(name);
-			if (found != null) {
-				try {
-					return found.openStream();
-				} catch (IOException e) {
-					return null;
-				}
+			URL found = getResource(name);
+			if (found == null) return null;
+			try {
+				return found.openStream();
+			} catch (IOException e) {
+				return null;
 			}
-			return super.getResourceAsStream(name);
 		}
 
 		@Override
 		public java.util.Enumeration<URL> getResources(String name) throws IOException {
 			List<URL> all = new ArrayList<>();
-			URL found = findProjectResource(name);
-			if (found != null) all.add(found);
+			URL snap = findSnapshotResource(name);
+			if (snap != null) all.add(snap);
+			if (!(hasSnapshotResources() && isProjectResourceLookup(name))) {
+				URL found = findProjectResource(name);
+				if (found != null) all.add(found);
+			}
 			java.util.Enumeration<URL> parent = super.getResources(name);
 			while (parent.hasMoreElements()) all.add(parent.nextElement());
 			return Collections.enumeration(all);
+		}
+
+		private static URL memoryUrl(String name, byte[] data) {
+			try {
+				String safe = name.replace(" ", "%20");
+				return URL.of(URI.create("deltavcs-snapshot:/" + safe), new java.net.URLStreamHandler() {
+					@Override
+					protected java.net.URLConnection openConnection(URL u) {
+						return new java.net.URLConnection(u) {
+							@Override
+							public void connect() {
+							}
+
+							@Override
+							public InputStream getInputStream() {
+								return new java.io.ByteArrayInputStream(data);
+							}
+						};
+					}
+				});
+			} catch (IllegalArgumentException | java.net.MalformedURLException e) {
+				return null;
+			}
 		}
 
 		/** Looks up {@code name} in the registered project resources/ directories (generic, any project). */
@@ -290,13 +392,17 @@ public final class InMemoryJavaCompiler {
 			if (name == null) return null;
 			String rel = name.startsWith("/") ? name.substring(1) : name;
 			if (rel.isEmpty()) return null;
+			String sub = rel.startsWith(RESOURCES_PREFIX) ? rel.substring(RESOURCES_PREFIX.length()) : rel;
 			for (Path root : StudioContext.projectResourceRoots()) {
-				Path p = root.resolve(rel).normalize();
-				if (p.startsWith(root) && java.nio.file.Files.isRegularFile(p)) {
-					try {
-						return p.toUri().toURL();
-					} catch (java.net.MalformedURLException e) {
-						return null;
+				for (String candidate : new String[] {rel, sub}) {
+					if (candidate.isEmpty()) continue;
+					Path p = root.resolve(candidate).normalize();
+					if (p.startsWith(root) && java.nio.file.Files.isRegularFile(p)) {
+						try {
+							return p.toUri().toURL();
+						} catch (java.net.MalformedURLException e) {
+							return null;
+						}
 					}
 				}
 			}

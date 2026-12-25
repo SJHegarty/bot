@@ -102,3 +102,11 @@ REASON Recorded%0020as%0020n12%0020(feature/named-resource-files)%0020in%0020the
 DEP feat-liero13-readable-embedded-strings
 COMMENT 1798180021908 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020commit%0020n12/c-n12.
 PLANNED_END
+PLANNED_BEGIN feat-liero13-version-resources-in-deltavcs
+TITLE Commit%0020the%0020Liero%00201%2153%0020resources/%0020directory%0020(weapons.cfg,%0020nobjects.cfg,%0020sobjects.cfg,%0020misc.cfg,%0020graphics/palette.cfg,%0020graphics/tables.cfg,%0020graphics/font.cfg)%0020into%0020the%0020DeltaVCS%0020DAG%0020as%0020resources/<relPath>;%0020LieroResourceLoader%0020reads%0020the%0020compiled%0020DAG%0020snapshot's%0020resources%0020from%0020Studio's%0020in-memory%0020class%0020loader%0020before%0020any%0020on-disk%0020resources/%0020directory,%0020so%0020running%0020a%0020commit%0020uses%0020that%0020commit's%0020resource%0020files
+TYPE FEATURE
+DESC Commit%0020the%0020Liero%00201%2153%0020resources/%0020directory%0020(weapons.cfg,%0020nobjects.cfg,%0020sobjects.cfg,%0020misc.cfg,%0020graphics/palette.cfg,%0020graphics/tables.cfg,%0020graphics/font.cfg)%0020into%0020the%0020DeltaVCS%0020DAG%0020as%0020resources/<relPath>;%0020LieroResourceLoader%0020reads%0020the%0020compiled%0020DAG%0020snapshot's%0020resources%0020from%0020Studio's%0020in-memory%0020class%0020loader%0020before%0020any%0020on-disk%0020resources/%0020directory,%0020so%0020running%0020a%0020commit%0020uses%0020that%0020commit's%0020resource%0020files
+REASON Recorded%0020as%0020n13%0020(feature/version-resources-in-deltavcs)%0020in%0020the%0020project's%0020DeltaVCS%0020DAG.
+DEP feat-liero13-named-resource-files
+COMMENT 1798180629290 grok-bot[prime] Linked%0020to%0020DeltaVCS%0020subfeature%0020n13/c-n13%0020(Feature%0020on%0020n12).
+PLANNED_END

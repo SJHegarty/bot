@@ -55,6 +55,9 @@ public final class TestRunner {
 		LieroHoldFireTests.verifyHoldFire(workspaceRoot);
 		LieroResourceFormatTests.verifyLieroResources(workspaceRoot);
 		LieroAudioTests.verifyAudioMixerSurvivesExtremeLevels(workspaceRoot);
+		DeltaVcsResourcesTests.verifyResourcesTrackedInDag(workspaceRoot);
+		DeltaVcsResourcesTests.verifyLieroTipSnapshot(workspaceRoot);
+		DeltaVcsResourcesTests.verifyRootHistoryStillReplays(workspaceRoot);
 		System.out.println("=== ALL GENERIC VERIFICATION SUITES PASSED 100% ===");
 		CompactUiDockingTests.verifyDockedEdgeCoupledResize();
 		CompactUiDockingTests.verifySingleTargetDispatch();

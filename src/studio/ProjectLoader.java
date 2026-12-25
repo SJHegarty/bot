@@ -32,6 +32,7 @@ import java.util.stream.Stream;
  * Project directory format:
  *   <projectDir>/project.properties  (name, entryClass, layoutClass)
  *   <projectDir>/src/ (*.java files)       (plain Java sources implementing studio.StudioApp)
+ *   <projectDir>/resources/          (optional text resources, versioned as resources/<relPath>)
  *   <projectDir>/assets/             (optional project-owned assets)
  *   <projectDir>/.deltavcs/          (optional persisted Delta-DAG history)
  */
@@ -87,20 +88,7 @@ public final class ProjectLoader {
 		String entryClass = props.getProperty("entryClass", "MainApp");
 		String layoutClass = props.getProperty("layoutClass", "UiLayout");
 
-		Map<String, String> sources = new LinkedHashMap<>();
-		Path srcDir = abs.resolve("src");
-		if (Files.isDirectory(srcDir)) {
-			try (Stream<Path> s = Files.walk(srcDir)) {
-				List<Path> javaFiles = s.filter(Files::isRegularFile)
-						.filter(p -> p.getFileName().toString().endsWith(".java"))
-						.sorted(Comparator.comparing(p -> srcDir.relativize(p).toString().replace('\\', '/')))
-						.toList();
-				for (Path jf : javaFiles) {
-					String rel = srcDir.relativize(jf).toString().replace('\\', '/');
-					sources.put(rel, Files.readString(jf, StandardCharsets.UTF_8));
-				}
-			}
-		}
+		Map<String, String> sources = readWorkingTree(abs);
 
 		RepoState repo;
 		Path dvcsDir = abs.resolve(".deltavcs");
@@ -113,11 +101,94 @@ public final class ProjectLoader {
 		return new LoadedProject(abs, name, entryClass, layoutClass, sources, repo);
 	}
 
+	/** Prefix under which {@code <projectDir>/resources/} files are stored in working trees and DAG commits. */
+	public static final String RESOURCES_PREFIX = "resources/";
+
+	/** True when {@code key} names a project resource ({@code resources/<relPath>}) rather than a {@code src/} file. */
+	public static boolean isResourceKey(String key) {
+		return key != null && key.startsWith(RESOURCES_PREFIX) && key.length() > RESOURCES_PREFIX.length();
+	}
+
+	/**
+	 * Reads a project's working tree: every {@code .java} file under {@code <projectDir>/src/} keyed by its
+	 * path relative to {@code src/} (no {@code src/} prefix, as every existing commit stores it), plus every
+	 * UTF-8 text file under {@code <projectDir>/resources/} (recursively) keyed as {@code resources/<relPath>}.
+	 */
+	public static Map<String, String> readWorkingTree(Path projectDir) throws IOException {
+		Path abs = projectDir.toAbsolutePath().normalize();
+		Map<String, String> files = new LinkedHashMap<>();
+		Path srcDir = abs.resolve("src");
+		if (Files.isDirectory(srcDir)) {
+			try (Stream<Path> s = Files.walk(srcDir)) {
+				List<Path> javaFiles = s.filter(Files::isRegularFile)
+						.filter(p -> p.getFileName().toString().endsWith(".java"))
+						.sorted(Comparator.comparing(p -> srcDir.relativize(p).toString().replace('\\', '/')))
+						.toList();
+				for (Path jf : javaFiles) {
+					String rel = srcDir.relativize(jf).toString().replace('\\', '/');
+					files.put(rel, Files.readString(jf, StandardCharsets.UTF_8));
+				}
+			}
+		}
+		Path resDir = abs.resolve("resources");
+		if (Files.isDirectory(resDir)) {
+			try (Stream<Path> s = Files.walk(resDir)) {
+				List<Path> resFiles = s.filter(Files::isRegularFile)
+						.sorted(Comparator.comparing(p -> resDir.relativize(p).toString().replace('\\', '/')))
+						.toList();
+				for (Path rf : resFiles) {
+					String rel = resDir.relativize(rf).toString().replace('\\', '/');
+					String text = readTextResource(rf);
+					if (text != null) {
+						files.put(RESOURCES_PREFIX + rel, text);
+					}
+				}
+			}
+		}
+		return files;
+	}
+
+	/** Reads a resource as strict UTF-8 text; returns {@code null} for binary files (which contain NUL bytes or invalid UTF-8). */
+	private static String readTextResource(Path file) throws IOException {
+		byte[] bytes = Files.readAllBytes(file);
+		for (byte b : bytes) {
+			if (b == 0) return null;
+		}
+		try {
+			return StandardCharsets.UTF_8.newDecoder()
+					.onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+					.onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+					.decode(java.nio.ByteBuffer.wrap(bytes))
+					.toString();
+		} catch (java.nio.charset.CharacterCodingException e) {
+			return null;
+		}
+	}
+
+	/**
+	 * Resolves a working-tree key to its on-disk location: {@code resources/<relPath>} maps to
+	 * {@code <projectDir>/resources/<relPath>}, every other key to {@code <projectDir>/src/<key>}.
+	 * Returns {@code null} for keys that would escape their directory.
+	 */
+	public static Path workingTreePath(Path projectDir, String key) {
+		boolean resource = isResourceKey(key);
+		Path base = projectDir.resolve(resource ? "resources" : "src").toAbsolutePath().normalize();
+		String rel = resource ? key.substring(RESOURCES_PREFIX.length()) : key;
+		Path target = base.resolve(rel).normalize();
+		return target.startsWith(base) && !target.equals(base) ? target : null;
+	}
+
+	/**
+	 * Writes a working tree to disk: {@code resources/...} keys under {@code <projectDir>/resources/},
+	 * all other keys under {@code <projectDir>/src/} (creating parent directories as needed).
+	 * Files absent from {@code files} are left alone, and untracked directories such as {@code assets/}
+	 * are never touched.
+	 */
 	public static void saveWorkingTree(Path projectDir, Map<String, String> files) throws IOException {
-		Path srcDir = projectDir.resolve("src");
-		Files.createDirectories(srcDir);
+		Files.createDirectories(projectDir.resolve("src"));
 		for (Map.Entry<String, String> e : files.entrySet()) {
-			Path target = srcDir.resolve(e.getKey());
+			Path target = workingTreePath(projectDir, e.getKey());
+			if (target == null) continue;
 			Path parent = target.getParent();
 			if (parent != null) {
 				Files.createDirectories(parent);

@@ -255,7 +255,8 @@ final class LieroResourceLoader {
 
 	/**
 	 * Finds the project's {@code resources/} directory:
-	 * explicit override, system property {@code liero.resources}, directories registered by
+	 * explicit override, system property {@code liero.resources}, the compiled DeltaVCS snapshot's resources
+	 * (when run from a Studio in-memory compile whose snapshot carries {@code resources/...} entries), directories registered by
 	 * {@link StudioContext} (the live Studio project and replay runs), the classpath
 	 * (when {@code resources/} is on it), then {@code resources/} or {@code projects/<name>/resources/}
 	 * relative to the working directory and its parents.
@@ -273,6 +274,9 @@ final class LieroResourceLoader {
 			if (isResourcesDir(p)) return p;
 			tried.add(p.toString());
 		}
+		// A DeltaVCS snapshot compiled in Studio that carries resources/... entries is served by its class
+		// loader and is authoritative, so it is checked before any on-disk <projectDir>/resources/ directory.
+		if (snapshotResourcesAvailable()) return SNAPSHOT_DIR;
 		for (Path root : StudioContext.projectResourceRoots()) {
 			if (isResourcesDir(root)) return root;
 			tried.add(root.toString());
@@ -317,7 +321,44 @@ final class LieroResourceLoader {
 		}
 	}
 
+	/** Sentinel directory meaning "read from the compiled DeltaVCS snapshot's class loader". */
+	static final Path SNAPSHOT_DIR = Path.of("deltavcs-snapshot-resources");
+
+	/** Marker resource exposed by Studio's in-memory class loader when the snapshot carries resources. */
+	static final String SNAPSHOT_MARKER = "resources/.deltavcs-snapshot";
+
+	static boolean snapshotResourcesAvailable() {
+		ClassLoader cl = LieroResourceLoader.class.getClassLoader();
+		try {
+			return cl != null && cl.getResource(SNAPSHOT_MARKER) != null;
+		} catch (RuntimeException e) {
+			return false;
+		}
+	}
+
+	/** Reads {@code relative} (or {@code resources/<relative>}) from the class loader; {@code null} if absent. */
+	static String readFromClassLoader(String relative) {
+		ClassLoader cl = LieroResourceLoader.class.getClassLoader();
+		if (cl == null) return null;
+		for (String name : new String[] {relative, "resources/" + relative}) {
+			try (InputStream in = cl.getResourceAsStream(name)) {
+				if (in != null) return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+			} catch (IOException ignored) {
+				// Try the next name.
+			}
+		}
+		return null;
+	}
+
 	static String read(Path dir, String relative) {
+		if (SNAPSHOT_DIR.equals(dir)) {
+			String text = readFromClassLoader(relative);
+			if (text == null) {
+				throw new IllegalStateException("Liero resource " + relative
+						+ " is missing from the DeltaVCS snapshot being run");
+			}
+			return text;
+		}
 		Path p = dir.resolve(relative);
 		try {
 			return Files.readString(p, StandardCharsets.UTF_8);

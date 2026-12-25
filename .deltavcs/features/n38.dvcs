@@ -1,0 +1,1032 @@
+FORMAT 1
+FEATURE n38
+NAME feature/deltavcs-resources-tracking
+TYPE FEATURE
+DESC Track%0020project%0020resources/%0020directories%0020in%0020DeltaVCS:%0020ProjectLoader.readWorkingTree%0020scans%0020<projectDir>/resources/%0020recursively%0020and%0020stores%0020text%0020resources%0020as%0020resources/<relPath>%0020while%0020src/%0020files%0020keep%0020their%0020unprefixed%0020keys,%0020saveWorkingTree%0020writes%0020resources/...%0020keys%0020under%0020resources/,%0020the%0020in-memory%0020compiler%0020skips%0020resources/...%0020entries%0020and%0020serves%0020a%0020compiled%0020DAG%0020snapshot's%0020resources%0020(as%0020<relPath>%0020and%0020resources/<relPath>)%0020ahead%0020of%0020on-disk%0020project%0020resources,%0020and%0020the%0020file%0020trees%0020label%0020project%0020files%0020generically%0020so%0020resource%0020diffs%0020render%0020in%0020Capabilities/History
+BASE n37
+COMMIT_BEGIN c-n38 1798180695380 grok-bot[prime] Track%0020project%0020resources/%0020directories%0020in%0020DeltaVCS:%0020ProjectLoader.readWorkingTree%0020scans%0020<projectDir>/resources/%0020recursively%0020and%0020stores%0020text%0020resources%0020as%0020resources/<relPath>%0020while%0020src/%0020files%0020keep%0020their%0020unprefixed%0020keys,%0020saveWorkingTree%0020writes%0020resources/...%0020keys%0020under%0020resources/,%0020the%0020in-memory%0020compiler%0020skips%0020resources/...%0020entries%0020and%0020serves%0020a%0020compiled%0020DAG%0020snapshot's%0020resources%0020(as%0020<relPath>%0020and%0020resources/<relPath>)%0020ahead%0020of%0020on-disk%0020project%0020resources,%0020and%0020the%0020file%0020trees%0020label%0020project%0020files%0020generically%0020so%0020resource%0020diffs%0020render%0020in%0020Capabilities/History
+FEATURE_ID feat-studio-deltavcs-resources-tracking
+PATCH_BEGIN studio/CompactUiStudio.java
+HUNK_BEGIN 1231 1 1231 1
+CB %0009%0009if%0020(fileTree%0020!=%0020null)%0020{
+CB %0009%0009%0009List<String>%0020files%0020=%0020new%0020ArrayList<>(new%0020TreeSet<>(workingFiles.keySet()));
+RM %0009%0009%0009CompactUi.TreeNode<String>%0020rootNode%0020=%0020CompactUi.node(project.dir().getFileName()%0020+%0020"/src/",%0020null);
+AD %0009%0009%0009CompactUi.TreeNode<String>%0020rootNode%0020=%0020CompactUi.node(project.dir().getFileName()%0020+%0020"/",%0020null);
+CA %0009%0009%0009Map<String,%0020CompactUi.TreeNode<String>>%0020dirs%0020=%0020new%0020LinkedHashMap<>();
+CA %0009%0009%0009for%0020(String%0020f%0020:%0020files)%0020{
+HUNK_END
+HUNK_BEGIN 1393 1 1393 1
+CB %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002010));
+CB %0009%0009g.setColor(CompactUi.LED);
+RM %0009%0009g.drawString("v%0020src/%0020("%0020+%0020workingFiles.size()%0020+%0020"%0020files):",%0020leftX%0020+%00208,%0020fy);
+AD %0009%0009g.drawString("v%0020files%0020("%0020+%0020workingFiles.size()%0020+%0020"):",%0020leftX%0020+%00208,%0020fy);
+CA %0009%0009fy%0020+=%002017;
+CA %0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));
+HUNK_END
+PATCH_END
+PATCH_BEGIN studio/InMemoryJavaCompiler.java
+HUNK_BEGIN 113 0 113 2
+CB %0009%0009}
+CB ~
+AD %0009%0009Map<String,%0020byte[]>%0020snapshotResources%0020=%0020snapshotResources(sourceFiles);
+AD ~
+CA %0009%0009List<JavaFileObject>%0020units%0020=%0020new%0020ArrayList<>();
+CA %0009%0009for%0020(Map.Entry<String,%0020String>%0020entry%0020:%0020sourceFiles.entrySet())%0020{
+HUNK_END
+HUNK_BEGIN 116 1 118 2
+CB %0009%0009for%0020(Map.Entry<String,%0020String>%0020entry%0020:%0020sourceFiles.entrySet())%0020{
+CB %0009%0009%0009String%0020fileName%0020=%0020entry.getKey();
+RM %0009%0009%0009if%0020(!fileName.endsWith(".java"))%0020{
+AD %0009%0009%0009//%0020Only%0020src/%0020Java%0020sources%0020are%0020compilation%0020units;%0020resources/...%0020entries%0020(even%0020.java%0020ones)%0020are%0020data.
+AD %0009%0009%0009if%0020(!fileName.endsWith(".java")%0020||%0020isResourceKey(fileName))%0020{
+CA %0009%0009%0009%0009continue;
+CA %0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 166 1 169 2
+CB %0009%0009%0009MemoryClassLoader%0020loader%0020=%0020new%0020MemoryClassLoader(
+CB %0009%0009%0009%0009%0009InMemoryJavaCompiler.class.getClassLoader(),
+RM %0009%0009%0009%0009%0009compiledBytes
+AD %0009%0009%0009%0009%0009compiledBytes,
+AD %0009%0009%0009%0009%0009snapshotResources
+CA %0009%0009%0009);
+CA %0009%0009%0009return%0020new%0020CompileResult(
+HUNK_END
+HUNK_BEGIN 187 0 191 30
+CB %0009}
+CB ~
+AD %0009/**%0020Prefix%0020of%0020working-tree%0020keys%0020that%0020hold%0020{@code%0020<projectDir>/resources/}%0020files.%0020*/
+AD %0009public%0020static%0020final%0020String%0020RESOURCES_PREFIX%0020=%0020"resources/";
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Marker%0020resource%0020served%0020by%0020the%0020class%0020loader%0020of%0020a%0020snapshot%0020that%0020carries%0020{@code%0020resources/...}%0020entries.
+AD %0009%0020*%0020Project%0020loaders%0020can%0020probe%0020it%0020to%0020learn%0020that%0020the%0020snapshot's%0020resources%0020are%0020authoritative,%0020so%0020a%0020resource
+AD %0009%0020*%0020missing%0020from%0020the%0020snapshot%0020must%0020not%0020silently%0020fall%0020back%0020to%0020the%0020on-disk%0020copy.
+AD %0009%0020*/
+AD %0009public%0020static%0020final%0020String%0020SNAPSHOT_MARKER%0020=%0020"resources/.deltavcs-snapshot";
+AD ~
+AD %0009static%0020boolean%0020isResourceKey(String%0020key)%0020{
+AD %0009%0009return%0020key%0020!=%0020null%0020&&%0020key.replace('\\',%0020'/').startsWith(RESOURCES_PREFIX)
+AD %0009%0009%0009%0009&&%0020key.length()%0020>%0020RESOURCES_PREFIX.length();
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Extracts%0020the%0020{@code%0020resources/<relPath>}%0020entries%0020of%0020a%0020materialized%0020DAG%0020snapshot,%0020keyed%0020by
+AD %0009%0020*%0020{@code%0020<relPath>}%0020(forward%0020slashes).%0020Empty%0020when%0020the%0020snapshot%0020predates%0020resource%0020tracking.
+AD %0009%0020*/
+AD %0009public%0020static%0020Map<String,%0020byte[]>%0020snapshotResources(Map<String,%0020String>%0020files)%0020{
+AD %0009%0009Map<String,%0020byte[]>%0020out%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009if%0020(files%0020==%0020null)%0020return%0020out;
+AD %0009%0009for%0020(Map.Entry<String,%0020String>%0020e%0020:%0020files.entrySet())%0020{
+AD %0009%0009%0009String%0020key%0020=%0020e.getKey()%0020==%0020null%0020?%0020""%0020:%0020e.getKey().replace('\\',%0020'/');
+AD %0009%0009%0009if%0020(!isResourceKey(key)%0020||%0020e.getValue()%0020==%0020null)%0020continue;
+AD %0009%0009%0009out.put(key.substring(RESOURCES_PREFIX.length()),%0020e.getValue().getBytes(StandardCharsets.UTF_8));
+AD %0009%0009}
+AD %0009%0009return%0020out;
+AD %0009}
+AD ~
+CA %0009private%0020static%0020String%0020extractPackage(String%0020source)%0020{
+CA %0009%0009Matcher%0020m%0020=%0020PACKAGE_PATTERN.matcher(source);
+HUNK_END
+HUNK_BEGIN 250 4 284 6
+CB %0009}
+CB ~
+RM %0009private%0020static%0020final%0020class%0020MemoryClassLoader%0020extends%0020ClassLoader%0020{
+RM %0009%0009private%0020final%0020Map<String,%0020byte[]>%0020classes;
+RM ~
+RM %0009%0009MemoryClassLoader(ClassLoader%0020parent,%0020Map<String,%0020byte[]>%0020classes)%0020{
+AD %0009static%0020final%0020class%0020MemoryClassLoader%0020extends%0020ClassLoader%0020{
+AD %0009%0009private%0020final%0020Map<String,%0020byte[]>%0020classes;
+AD %0009%0009/**%0020Resources%0020carried%0020by%0020the%0020compiled%0020DAG%0020snapshot,%0020keyed%0020relative%0020to%0020resources/.%0020Empty%0020=%0020no%0020snapshot%0020resources.%0020*/
+AD %0009%0009private%0020final%0020Map<String,%0020byte[]>%0020snapshotResources;
+AD ~
+AD %0009%0009MemoryClassLoader(ClassLoader%0020parent,%0020Map<String,%0020byte[]>%0020classes,%0020Map<String,%0020byte[]>%0020snapshotResources)%0020{
+CA %0009%0009%0009super(parent);
+CA %0009%0009%0009this.classes%0020=%0020Collections.unmodifiableMap(new%0020LinkedHashMap<>(classes));
+HUNK_END
+HUNK_BEGIN 256 0 292 1
+CB %0009%0009%0009super(parent);
+CB %0009%0009%0009this.classes%0020=%0020Collections.unmodifiableMap(new%0020LinkedHashMap<>(classes));
+AD %0009%0009%0009this.snapshotResources%0020=%0020Collections.unmodifiableMap(new%0020LinkedHashMap<>(snapshotResources));
+CA %0009%0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 258 0 295 34
+CB %0009%0009}
+CB ~
+AD %0009%0009/**%0020True%0020when%0020the%0020compiled%0020snapshot%0020carries%0020resources/...%0020entries,%0020which%0020then%0020override%0020on-disk%0020resources.%0020*/
+AD %0009%0009boolean%0020hasSnapshotResources()%0020{
+AD %0009%0009%0009return%0020!snapshotResources.isEmpty();
+AD %0009%0009}
+AD ~
+AD %0009%0009/**
+AD %0009%0009%0020*%0020Snapshot%0020lookup.%0020Returns%0020the%0020bytes,%0020or%0020{@code%0020null}%0020when%0020absent.%0020When%0020the%0020snapshot%0020carries%0020resources
+AD %0009%0009%0020*%0020it%0020is%0020authoritative:%0020callers%0020must%0020not%0020fall%0020back%0020to%0020disk%0020for%0020a%0020project%0020resource%0020it%0020does%0020not%0020contain.
+AD %0009%0009%0020*/
+AD %0009%0009private%0020byte[]%0020snapshotResource(String%0020rel)%0020{
+AD %0009%0009%0009if%0020(snapshotResources.isEmpty()%0020||%0020rel%0020==%0020null)%0020return%0020null;
+AD %0009%0009%0009String%0020key%0020=%0020rel.startsWith("/")%0020?%0020rel.substring(1)%0020:%0020rel;
+AD %0009%0009%0009if%0020(key.startsWith(RESOURCES_PREFIX))%0020key%0020=%0020key.substring(RESOURCES_PREFIX.length());
+AD %0009%0009%0009if%0020(key.isEmpty()%0020||%0020key.contains(".."))%0020return%0020null;
+AD %0009%0009%0009return%0020snapshotResources.get(key);
+AD %0009%0009}
+AD ~
+AD %0009%0009private%0020URL%0020findSnapshotResource(String%0020name)%0020{
+AD %0009%0009%0009if%0020(snapshotResources.isEmpty()%0020||%0020name%0020==%0020null)%0020return%0020null;
+AD %0009%0009%0009String%0020rel%0020=%0020name.startsWith("/")%0020?%0020name.substring(1)%0020:%0020name;
+AD %0009%0009%0009if%0020(SNAPSHOT_MARKER.equals(rel))%0020{
+AD %0009%0009%0009%0009return%0020memoryUrl(SNAPSHOT_MARKER,%0020"deltavcs-snapshot\n".getBytes(StandardCharsets.UTF_8));
+AD %0009%0009%0009}
+AD %0009%0009%0009byte[]%0020data%0020=%0020snapshotResource(rel);
+AD %0009%0009%0009return%0020data%0020==%0020null%0020?%0020null%0020:%0020memoryUrl(rel,%0020data);
+AD %0009%0009}
+AD ~
+AD %0009%0009/**%0020True%0020when%0020{@code%0020name}%0020addresses%0020a%0020project%0020resource%0020rather%0020than%0020a%0020class%0020or%0020JDK%0020resource.%0020*/
+AD %0009%0009private%0020static%0020boolean%0020isProjectResourceLookup(String%0020name)%0020{
+AD %0009%0009%0009if%0020(name%0020==%0020null)%0020return%0020false;
+AD %0009%0009%0009String%0020rel%0020=%0020name.startsWith("/")%0020?%0020name.substring(1)%0020:%0020name;
+AD %0009%0009%0009return%0020!rel.endsWith(".class");
+AD %0009%0009}
+AD ~
+CA %0009%0009@Override
+CA %0009%0009public%0020URL%0020getResource(String%0020name)%0020{
+HUNK_END
+HUNK_BEGIN 260 0 331 6
+CB %0009%0009@Override
+CB %0009%0009public%0020URL%0020getResource(String%0020name)%0020{
+AD %0009%0009%0009URL%0020snap%0020=%0020findSnapshotResource(name);
+AD %0009%0009%0009if%0020(snap%0020!=%0020null)%0020return%0020snap;
+AD %0009%0009%0009if%0020(hasSnapshotResources()%0020&&%0020isProjectResourceLookup(name)%0020&&%0020!SNAPSHOT_MARKER.equals(name))%0020{
+AD %0009%0009%0009%0009//%0020The%0020snapshot%0020is%0020authoritative%0020for%0020project%0020resources:%0020no%0020on-disk%0020fallback.
+AD %0009%0009%0009%0009return%0020super.getResource(name);
+AD %0009%0009%0009}
+CA %0009%0009%0009URL%0020found%0020=%0020findProjectResource(name);
+CA %0009%0009%0009return%0020found%0020!=%0020null%0020?%0020found%0020:%0020super.getResource(name);
+HUNK_END
+HUNK_BEGIN 266 9 343 7
+CB %0009%0009@Override
+CB %0009%0009public%0020InputStream%0020getResourceAsStream(String%0020name)%0020{
+RM %0009%0009%0009URL%0020found%0020=%0020findProjectResource(name);
+RM %0009%0009%0009if%0020(found%0020!=%0020null)%0020{
+RM %0009%0009%0009%0009try%0020{
+RM %0009%0009%0009%0009%0009return%0020found.openStream();
+RM %0009%0009%0009%0009}%0020catch%0020(IOException%0020e)%0020{
+RM %0009%0009%0009%0009%0009return%0020null;
+RM %0009%0009%0009%0009}
+RM %0009%0009%0009}
+RM %0009%0009%0009return%0020super.getResourceAsStream(name);
+AD %0009%0009%0009URL%0020found%0020=%0020getResource(name);
+AD %0009%0009%0009if%0020(found%0020==%0020null)%0020return%0020null;
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009return%0020found.openStream();
+AD %0009%0009%0009}%0020catch%0020(IOException%0020e)%0020{
+AD %0009%0009%0009%0009return%0020null;
+AD %0009%0009%0009}
+CA %0009%0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 280 2 355 6
+CB %0009%0009public%0020java.util.Enumeration<URL>%0020getResources(String%0020name)%0020throws%0020IOException%0020{
+CB %0009%0009%0009List<URL>%0020all%0020=%0020new%0020ArrayList<>();
+RM %0009%0009%0009URL%0020found%0020=%0020findProjectResource(name);
+RM %0009%0009%0009if%0020(found%0020!=%0020null)%0020all.add(found);
+AD %0009%0009%0009URL%0020snap%0020=%0020findSnapshotResource(name);
+AD %0009%0009%0009if%0020(snap%0020!=%0020null)%0020all.add(snap);
+AD %0009%0009%0009if%0020(!(hasSnapshotResources()%0020&&%0020isProjectResourceLookup(name)))%0020{
+AD %0009%0009%0009%0009URL%0020found%0020=%0020findProjectResource(name);
+AD %0009%0009%0009%0009if%0020(found%0020!=%0020null)%0020all.add(found);
+AD %0009%0009%0009}
+CA %0009%0009%0009java.util.Enumeration<URL>%0020parent%0020=%0020super.getResources(name);
+CA %0009%0009%0009while%0020(parent.hasMoreElements())%0020all.add(parent.nextElement());
+HUNK_END
+HUNK_BEGIN 287 0 366 23
+CB %0009%0009}
+CB ~
+AD %0009%0009private%0020static%0020URL%0020memoryUrl(String%0020name,%0020byte[]%0020data)%0020{
+AD %0009%0009%0009try%0020{
+AD %0009%0009%0009%0009String%0020safe%0020=%0020name.replace("%0020",%0020"%002520");
+AD %0009%0009%0009%0009return%0020URL.of(URI.create("deltavcs-snapshot:/"%0020+%0020safe),%0020new%0020java.net.URLStreamHandler()%0020{
+AD %0009%0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009%0009protected%0020java.net.URLConnection%0020openConnection(URL%0020u)%0020{
+AD %0009%0009%0009%0009%0009%0009return%0020new%0020java.net.URLConnection(u)%0020{
+AD %0009%0009%0009%0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009%0009%0009%0009public%0020void%0020connect()%0020{
+AD %0009%0009%0009%0009%0009%0009%0009}
+AD ~
+AD %0009%0009%0009%0009%0009%0009%0009@Override
+AD %0009%0009%0009%0009%0009%0009%0009public%0020InputStream%0020getInputStream()%0020{
+AD %0009%0009%0009%0009%0009%0009%0009%0009return%0020new%0020java.io.ByteArrayInputStream(data);
+AD %0009%0009%0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009%0009%0009};
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009});
+AD %0009%0009%0009}%0020catch%0020(IllegalArgumentException%0020|%0020java.net.MalformedURLException%0020e)%0020{
+AD %0009%0009%0009%0009return%0020null;
+AD %0009%0009%0009}
+AD %0009%0009}
+AD ~
+CA %0009%0009/**%0020Looks%0020up%0020{@code%0020name}%0020in%0020the%0020registered%0020project%0020resources/%0020directories%0020(generic,%0020any%0020project).%0020*/
+CA %0009%0009private%0020static%0020URL%0020findProjectResource(String%0020name)%0020{
+HUNK_END
+HUNK_BEGIN 292 7 394 11
+CB %0009%0009%0009String%0020rel%0020=%0020name.startsWith("/")%0020?%0020name.substring(1)%0020:%0020name;
+CB %0009%0009%0009if%0020(rel.isEmpty())%0020return%0020null;
+RM %0009%0009%0009for%0020(Path%0020root%0020:%0020StudioContext.projectResourceRoots())%0020{
+RM %0009%0009%0009%0009Path%0020p%0020=%0020root.resolve(rel).normalize();
+RM %0009%0009%0009%0009if%0020(p.startsWith(root)%0020&&%0020java.nio.file.Files.isRegularFile(p))%0020{
+RM %0009%0009%0009%0009%0009try%0020{
+RM %0009%0009%0009%0009%0009%0009return%0020p.toUri().toURL();
+RM %0009%0009%0009%0009%0009}%0020catch%0020(java.net.MalformedURLException%0020e)%0020{
+RM %0009%0009%0009%0009%0009%0009return%0020null;
+AD %0009%0009%0009String%0020sub%0020=%0020rel.startsWith(RESOURCES_PREFIX)%0020?%0020rel.substring(RESOURCES_PREFIX.length())%0020:%0020rel;
+AD %0009%0009%0009for%0020(Path%0020root%0020:%0020StudioContext.projectResourceRoots())%0020{
+AD %0009%0009%0009%0009for%0020(String%0020candidate%0020:%0020new%0020String[]%0020{rel,%0020sub})%0020{
+AD %0009%0009%0009%0009%0009if%0020(candidate.isEmpty())%0020continue;
+AD %0009%0009%0009%0009%0009Path%0020p%0020=%0020root.resolve(candidate).normalize();
+AD %0009%0009%0009%0009%0009if%0020(p.startsWith(root)%0020&&%0020java.nio.file.Files.isRegularFile(p))%0020{
+AD %0009%0009%0009%0009%0009%0009try%0020{
+AD %0009%0009%0009%0009%0009%0009%0009return%0020p.toUri().toURL();
+AD %0009%0009%0009%0009%0009%0009}%0020catch%0020(java.net.MalformedURLException%0020e)%0020{
+AD %0009%0009%0009%0009%0009%0009%0009return%0020null;
+AD %0009%0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009%0009}
+CA %0009%0009%0009%0009}
+HUNK_END
+PATCH_END
+PATCH_BEGIN studio/ProjectLoader.java
+HUNK_BEGIN 34 0 34 1
+CB %0020*%0020%0020%0020<projectDir>/project.properties%0020%0020(name,%0020entryClass,%0020layoutClass)
+CB %0020*%0020%0020%0020<projectDir>/src/%0020(*.java%0020files)%0020%0020%0020%0020%0020%0020%0020(plain%0020Java%0020sources%0020implementing%0020studio.StudioApp)
+AD %0020*%0020%0020%0020<projectDir>/resources/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020text%0020resources,%0020versioned%0020as%0020resources/<relPath>)
+CA %0020*%0020%0020%0020<projectDir>/assets/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020project-owned%0020assets)
+CA %0020*%0020%0020%0020<projectDir>/.deltavcs/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020persisted%0020Delta-DAG%0020history)
+HUNK_END
+HUNK_BEGIN 89 1 90 29
+CB %0009%0009String%0020layoutClass%0020=%0020props.getProperty("layoutClass",%0020"UiLayout");
+CB ~
+RM %0009%0009Map<String,%0020String>%0020sources%0020=%0020new%0020LinkedHashMap<>();
+AD %0009%0009Map<String,%0020String>%0020sources%0020=%0020readWorkingTree(abs);
+AD ~
+AD %0009%0009RepoState%0020repo;
+AD %0009%0009Path%0020dvcsDir%0020=%0020abs.resolve(".deltavcs");
+AD %0009%0009if%0020(Files.isDirectory(dvcsDir)%0020&&%0020Files.isRegularFile(dvcsDir.resolve("HEAD")))%0020{
+AD %0009%0009%0009repo%0020=%0020RepoStore.load(abs).withUnlinkedCommitsSurfaced();
+AD %0009%0009}%0020else%0020{
+AD %0009%0009%0009repo%0020=%0020initRootRepo(sources,%0020"Initial%0020import:%0020"%0020+%0020name);
+AD %0009%0009}
+AD ~
+AD %0009%0009return%0020new%0020LoadedProject(abs,%0020name,%0020entryClass,%0020layoutClass,%0020sources,%0020repo);
+AD %0009}
+AD ~
+AD %0009/**%0020Prefix%0020under%0020which%0020{@code%0020<projectDir>/resources/}%0020files%0020are%0020stored%0020in%0020working%0020trees%0020and%0020DAG%0020commits.%0020*/
+AD %0009public%0020static%0020final%0020String%0020RESOURCES_PREFIX%0020=%0020"resources/";
+AD ~
+AD %0009/**%0020True%0020when%0020{@code%0020key}%0020names%0020a%0020project%0020resource%0020({@code%0020resources/<relPath>})%0020rather%0020than%0020a%0020{@code%0020src/}%0020file.%0020*/
+AD %0009public%0020static%0020boolean%0020isResourceKey(String%0020key)%0020{
+AD %0009%0009return%0020key%0020!=%0020null%0020&&%0020key.startsWith(RESOURCES_PREFIX)%0020&&%0020key.length()%0020>%0020RESOURCES_PREFIX.length();
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Reads%0020a%0020project's%0020working%0020tree:%0020every%0020{@code%0020.java}%0020file%0020under%0020{@code%0020<projectDir>/src/}%0020keyed%0020by%0020its
+AD %0009%0020*%0020path%0020relative%0020to%0020{@code%0020src/}%0020(no%0020{@code%0020src/}%0020prefix,%0020as%0020every%0020existing%0020commit%0020stores%0020it),%0020plus%0020every
+AD %0009%0020*%0020UTF-8%0020text%0020file%0020under%0020{@code%0020<projectDir>/resources/}%0020(recursively)%0020keyed%0020as%0020{@code%0020resources/<relPath>}.
+AD %0009%0020*/
+AD %0009public%0020static%0020Map<String,%0020String>%0020readWorkingTree(Path%0020projectDir)%0020throws%0020IOException%0020{
+AD %0009%0009Path%0020abs%0020=%0020projectDir.toAbsolutePath().normalize();
+AD %0009%0009Map<String,%0020String>%0020files%0020=%0020new%0020LinkedHashMap<>();
+CA %0009%0009Path%0020srcDir%0020=%0020abs.resolve("src");
+CA %0009%0009if%0020(Files.isDirectory(srcDir))%0020{
+HUNK_END
+HUNK_BEGIN 99 1 128 1
+CB %0009%0009%0009%0009for%0020(Path%0020jf%0020:%0020javaFiles)%0020{
+CB %0009%0009%0009%0009%0009String%0020rel%0020=%0020srcDir.relativize(jf).toString().replace('\\',%0020'/');
+RM %0009%0009%0009%0009%0009sources.put(rel,%0020Files.readString(jf,%0020StandardCharsets.UTF_8));
+AD %0009%0009%0009%0009%0009files.put(rel,%0020Files.readString(jf,%0020StandardCharsets.UTF_8));
+CA %0009%0009%0009%0009}
+CA %0009%0009%0009}
+HUNK_END
+HUNK_BEGIN 103 10 132 46
+CB %0009%0009%0009}
+CB %0009%0009}
+RM ~
+RM %0009%0009RepoState%0020repo;
+RM %0009%0009Path%0020dvcsDir%0020=%0020abs.resolve(".deltavcs");
+RM %0009%0009if%0020(Files.isDirectory(dvcsDir)%0020&&%0020Files.isRegularFile(dvcsDir.resolve("HEAD")))%0020{
+RM %0009%0009%0009repo%0020=%0020RepoStore.load(abs).withUnlinkedCommitsSurfaced();
+RM %0009%0009}%0020else%0020{
+RM %0009%0009%0009repo%0020=%0020initRootRepo(sources,%0020"Initial%0020import:%0020"%0020+%0020name);
+RM %0009%0009}
+RM ~
+RM %0009%0009return%0020new%0020LoadedProject(abs,%0020name,%0020entryClass,%0020layoutClass,%0020sources,%0020repo);
+AD %0009%0009Path%0020resDir%0020=%0020abs.resolve("resources");
+AD %0009%0009if%0020(Files.isDirectory(resDir))%0020{
+AD %0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.walk(resDir))%0020{
+AD %0009%0009%0009%0009List<Path>%0020resFiles%0020=%0020s.filter(Files::isRegularFile)
+AD %0009%0009%0009%0009%0009%0009.sorted(Comparator.comparing(p%0020->%0020resDir.relativize(p).toString().replace('\\',%0020'/')))
+AD %0009%0009%0009%0009%0009%0009.toList();
+AD %0009%0009%0009%0009for%0020(Path%0020rf%0020:%0020resFiles)%0020{
+AD %0009%0009%0009%0009%0009String%0020rel%0020=%0020resDir.relativize(rf).toString().replace('\\',%0020'/');
+AD %0009%0009%0009%0009%0009String%0020text%0020=%0020readTextResource(rf);
+AD %0009%0009%0009%0009%0009if%0020(text%0020!=%0020null)%0020{
+AD %0009%0009%0009%0009%0009%0009files.put(RESOURCES_PREFIX%0020+%0020rel,%0020text);
+AD %0009%0009%0009%0009%0009}
+AD %0009%0009%0009%0009}
+AD %0009%0009%0009}
+AD %0009%0009}
+AD %0009%0009return%0020files;
+AD %0009}
+AD ~
+AD %0009/**%0020Reads%0020a%0020resource%0020as%0020strict%0020UTF-8%0020text;%0020returns%0020{@code%0020null}%0020for%0020binary%0020files%0020(which%0020contain%0020NUL%0020bytes%0020or%0020invalid%0020UTF-8).%0020*/
+AD %0009private%0020static%0020String%0020readTextResource(Path%0020file)%0020throws%0020IOException%0020{
+AD %0009%0009byte[]%0020bytes%0020=%0020Files.readAllBytes(file);
+AD %0009%0009for%0020(byte%0020b%0020:%0020bytes)%0020{
+AD %0009%0009%0009if%0020(b%0020==%00200)%0020return%0020null;
+AD %0009%0009}
+AD %0009%0009try%0020{
+AD %0009%0009%0009return%0020StandardCharsets.UTF_8.newDecoder()
+AD %0009%0009%0009%0009%0009.onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+AD %0009%0009%0009%0009%0009.onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+AD %0009%0009%0009%0009%0009.decode(java.nio.ByteBuffer.wrap(bytes))
+AD %0009%0009%0009%0009%0009.toString();
+AD %0009%0009}%0020catch%0020(java.nio.charset.CharacterCodingException%0020e)%0020{
+AD %0009%0009%0009return%0020null;
+AD %0009%0009}
+AD %0009}
+AD ~
+AD %0009/**
+AD %0009%0020*%0020Resolves%0020a%0020working-tree%0020key%0020to%0020its%0020on-disk%0020location:%0020{@code%0020resources/<relPath>}%0020maps%0020to
+AD %0009%0020*%0020{@code%0020<projectDir>/resources/<relPath>},%0020every%0020other%0020key%0020to%0020{@code%0020<projectDir>/src/<key>}.
+AD %0009%0020*%0020Returns%0020{@code%0020null}%0020for%0020keys%0020that%0020would%0020escape%0020their%0020directory.
+AD %0009%0020*/
+AD %0009public%0020static%0020Path%0020workingTreePath(Path%0020projectDir,%0020String%0020key)%0020{
+AD %0009%0009boolean%0020resource%0020=%0020isResourceKey(key);
+AD %0009%0009Path%0020base%0020=%0020projectDir.resolve(resource%0020?%0020"resources"%0020:%0020"src").toAbsolutePath().normalize();
+AD %0009%0009String%0020rel%0020=%0020resource%0020?%0020key.substring(RESOURCES_PREFIX.length())%0020:%0020key;
+AD %0009%0009Path%0020target%0020=%0020base.resolve(rel).normalize();
+AD %0009%0009return%0020target.startsWith(base)%0020&&%0020!target.equals(base)%0020?%0020target%0020:%0020null;
+CA %0009}
+CA ~
+HUNK_END
+HUNK_BEGIN 115 5 180 11
+CB %0009}
+CB ~
+RM %0009public%0020static%0020void%0020saveWorkingTree(Path%0020projectDir,%0020Map<String,%0020String>%0020files)%0020throws%0020IOException%0020{
+RM %0009%0009Path%0020srcDir%0020=%0020projectDir.resolve("src");
+RM %0009%0009Files.createDirectories(srcDir);
+RM %0009%0009for%0020(Map.Entry<String,%0020String>%0020e%0020:%0020files.entrySet())%0020{
+RM %0009%0009%0009Path%0020target%0020=%0020srcDir.resolve(e.getKey());
+AD %0009/**
+AD %0009%0020*%0020Writes%0020a%0020working%0020tree%0020to%0020disk:%0020{@code%0020resources/...}%0020keys%0020under%0020{@code%0020<projectDir>/resources/},
+AD %0009%0020*%0020all%0020other%0020keys%0020under%0020{@code%0020<projectDir>/src/}%0020(creating%0020parent%0020directories%0020as%0020needed).
+AD %0009%0020*%0020Files%0020absent%0020from%0020{@code%0020files}%0020are%0020left%0020alone,%0020and%0020untracked%0020directories%0020such%0020as%0020{@code%0020assets/}
+AD %0009%0020*%0020are%0020never%0020touched.
+AD %0009%0020*/
+AD %0009public%0020static%0020void%0020saveWorkingTree(Path%0020projectDir,%0020Map<String,%0020String>%0020files)%0020throws%0020IOException%0020{
+AD %0009%0009Files.createDirectories(projectDir.resolve("src"));
+AD %0009%0009for%0020(Map.Entry<String,%0020String>%0020e%0020:%0020files.entrySet())%0020{
+AD %0009%0009%0009Path%0020target%0020=%0020workingTreePath(projectDir,%0020e.getKey());
+AD %0009%0009%0009if%0020(target%0020==%0020null)%0020continue;
+CA %0009%0009%0009Path%0020parent%0020=%0020target.getParent();
+CA %0009%0009%0009if%0020(parent%0020!=%0020null)%0020{
+HUNK_END
+PATCH_END
+KEY 130 DELETE 50080 studio/CompactUiStudio.java src/",%0020null);%000A%0009%0009%0009Map<String,%0020CompactUi.TreeNode<String>>%0020dirs%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009%0009for%0020(String%0020f%0020:%0020files)%0020{%000A%0009%0009%0009%0009String[]%0020parts%0020=%0020f.split("/");%000A%0009%0009%0009%0009CompactUi.TreeNode<String>%0020parent%0020=%0020rootNode;%000A%0009%0009%0009%0009StringBuilder%0020dirKey%0020=%0020new%0020StringBuilder();%000A%0009%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020parts.length%0020-%00201;%0020i++)%0020{%000A%0009%0009%0009%0009%0009if%0020(dirKey.length()%0020>%00200)%0020dirKey.append('/');%000A%0009%0009%0009%0009%0009dirKey.append(parts[i]);%000A%0009%0009%0009%0009%0009String%0020key%0020=%0020dirKey.toString();%000A%0009%0009%0009%0009%0009CompactUi.TreeNode<String>%0020dirNode%0020=%0020dirs.get(key);%000A%0009%0009%0009%0009%0009if%0020(dirNode%0020==%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009dirNode%0020=%0020CompactUi.node(parts[i]%0020+%0020"/",%0020null);%000A%0009%0009%0009%0009%0009%0009parent.add(dirNode);%000A%0009%0009%0009%0009%0009%0009dirs.put(key,%0020dirNode);%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009parent%0020=%0020dirNode;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009parent.add(CompactUi.node(parts[parts.length%0020-%00201],%0020f));%000A%0009%0009%0009}%000A%0009%0009%0009fileTree.roots(List.of(rootNode)).expandAll().highlightValue(activeFile);%000A%0009%0009}%000A%0009%0009if%0020(codeEditor%0020!=%0020null%0020&&%0020activeFile%0020!=%0020null)%0020{%000A%0009%0009%0009suppressDocEvents%0020=%0020true;%000A%0009%0009%0009codeEditor.text(workingFiles.getOrDefault(activeFile,%0020""));%000A%0009%0009%0009suppressDocEvents%0020=%0020false;%000A%0009%0009}%000A%0009%0009if%0020(uiBuilderPanel%0020!=%0020null)%0020uiBuilderPanel.refresh();%000A%0009%0009if%0020(dagPanel%0020!=%0020null)%0020dagPanel.refresh();%000A%0009%0009if%0020(featuresPanel%0020!=%0020null)%0020featuresPanel.refresh();%000A%0009%0009updateRecLabel();%000A%0009}%000A%000A%0009private%0020void%0020updateDiagnosticUi()%0020{%000A%0009%0009if%0020(diagBanner%0020==%0020null%0020||%0020lastCompile%0020==%0020null)%0020return;%000A%0009%0009if%0020(lastCompile.success())%0020{%000A%0009%0009%0009diagBanner.color(CompactUi.LED);%000A%0009%0009%0009diagBanner.text("COMPILED%0020OK%0020("%0020+%0020lastCompile.elapsedMs()%0020+%0020"%0020ms)%0020%2014%0020"%0020+%0020lastCompile.classNames().size()%0020+%0020"%0020classes");%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009diagBanner.color(new%0020Color(0xFF9C9C));%000A%0009%0009%0009diagBanner.text("ERROR:%0020"%0020+%0020lastCompile.firstErrorSummary());%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020void%0020updateRecLabel()%0020{%000A%0009%0009if%0020(recLabel%0020!=%0020null)%0020{%000A%0009%0009%0009recLabel.text("REC:%0020"%0020+%0020recorder.count()%0020+%0020"%0020evts");%000A%0009%0009}%000A%0009}%000A%000A%000A%000A%0009private%0020static%0020List<LinePatch>%0020computePatches(Map<String,%0020String>%0020before,%0020Map<String,%0020String>%0020after)%0020{%000A%0009%0009List<LinePatch>%0020patches%0020=%0020new%0020ArrayList<>();%000A%0009%0009TreeSet<String>%0020all%0020=%0020new%0020TreeSet<>();%000A%0009%0009all.addAll(before.keySet());%000A%0009%0009all.addAll(after.keySet());%000A%0009%0009for%0020(String%0020f%0020:%0020all)%0020{%000A%0009%0009%0009String%0020a%0020=%0020before.getOrDefault(f,%0020"");%000A%0009%0009%0009String%0020b%0020=%0020after.getOrDefault(f,%0020"");%000A%0009%0009%0009if%0020(!a.equals(b))%0020patches.add(PatchEngine.diff(f,%0020a,%0020b));%000A%0009%0009}%000A%0009%0009return%0020patches;%000A%0009}%000A%000A%0009private%0020static%0020List<KeystrokeEvent>%0020synthesizeTape(Map<String,%0020String>%0020before,%0020Map<String,%0020String>%0020after)%0020{%000A%0009%0009List<KeystrokeEvent>%0020out%0020=%0020new%0020ArrayList<>();%000A%0009%0009TreeSet<String>%0020all%0020=%0020new%0020TreeSet<>();%000A%0009%0009all.addAll(before.keySet());%000A%0009%0009all.addAll(after.keySet());%000A%0009%0009long%0020t%0020=%00200L;%000A%0009%0009for%0020(String%0020f%0020:%0020all)%0020{%000A%0009%0009%0009String%0020a%0020=%0020before.getOrDefault(f,%0020"");%000A%0009%0009%0009String%0020b%0020=%0020after.getOrDefault(f,%0020"");%000A%0009%0009%0009if%0020(!a.equals(b))%0020t%0020=%0020ProjectLoader.appendKeystrokes(f,%0020a,%0020b,%0020out,%0020t);%000A%0009%0009}%000A%0009%0009return%0020out;%000A%0009}%000A%000A%0009//%0020-------------------------------------------------------------------------%000A%0009//%0020Generic%0020Headless%0020Studio%0020Preview%0020Renderer%0020(--render)%000A%0009//%0020-------------------------------------------------------------------------%000A%000A%0009public%0020void%0020renderPreviewPng(Path%0020outPath)%0020throws%0020Exception%0020{%000A%0009%0009if%0020(activeApp%0020!=%0020null)%0020{%000A%0009%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%002095;%0020i++)%0020{%000A%0009%0009%0009%0009activeApp.step(1.0%0020/%002060.0);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009String%0020bisectSummary%0020=%0020runBisect();%000A%000A%0009%0009int%0020W%0020=%00201360;%000A%0009%0009int%0020H%0020=%0020820;%000A%0009%0009BufferedImage%0020img%0020=%0020new%0020BufferedImage(W,%0020H,%0020BufferedImage.TYPE_INT_RGB);%000A%0009%0009Graphics2D%0020g%0020=%0020img.createGraphics();%000A%0009%0009g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,%0020RenderingHints.VALUE_ANTIALIAS_ON);%000A%0009%0009g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,%0020RenderingHints.VALUE_TEXT_ANTIALIAS_ON);%000A%000A%0009%0009g.setPaint(new%0020GradientPaint(0,%00200,%0020new%0020Color(0x161920),%00200,%0020H,%0020new%0020Color(0x0B0D11)));%000A%0009%0009g.fillRect(0,%00200,%0020W,%0020H);%000A%000A%0009%0009int%0020pad%0020=%002014;%000A%0009%0009int%0020wx%0020=%0020pad,%0020wy%0020=%0020pad,%0020ww%0020=%0020W%0020-%0020pad%0020*%00202,%0020wh%0020=%0020H%0020-%0020pad%0020*%00202;%000A%0009%0009g.setColor(CompactUi.BG);%000A%0009%0009g.fillRect(wx,%0020wy,%0020ww,%0020wh);%000A%0009%0009CompactUi.bevel(g,%0020wx,%0020wy,%0020ww,%0020wh,%0020false);%000A%000A%0009%0009//%0020Titlebar%000A%0009%0009g.setPaint(new%0020GradientPaint(0,%0020wy,%0020CompactUi.TITLE_TOP,%00200,%0020wy%0020+%002024,%0020CompactUi.TITLE_BOT));%000A%0009%0009g.fillRect(wx%0020+%00201,%0020wy%0020+%00201,%0020ww%0020-%00202,%002024);%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002012));%000A%0009%0009g.setColor(CompactUi.TITLE_TEXT);%000A%0009%0009g.drawString("COMPACTUI%0020STUDIO%0020%0020%2014%0020%0020PROJECT:%0020"%0020+%0020project.name().toUpperCase(Locale.ROOT),%0020wx%0020+%002012,%0020wy%0020+%002017);%000A%0009%0009g.setColor(CompactUi.LED);%000A%0009%0009String%0020okBadge%0020=%0020"JAVAC%0020IN-MEMORY:%0020OK%0020("%0020+%0020(lastCompile%0020!=%0020null%0020?%0020lastCompile.elapsedMs()%0020:%00200)%0020+%0020"ms)";%000A%0009%0009g.drawString(okBadge,%0020wx%0020+%0020ww%0020-%0020265,%0020wy%0020+%002017);%000A%000A%0009%0009//%0020Toolbar%0020strip%000A%0009%0009int%0020ty%0020=%0020wy%0020+%002027;%000A%0009%0009g.setColor(CompactUi.BG_LO);%000A%0009%0009g.fillRect(wx%0020+%00204,%0020ty,%0020ww%0020-%00208,%002024);%000A%0009%0009String[]%0020pills%0020=%0020{"[RUN%0020/%0020REBUILD]",%0020"[OPEN%0020PROJECT]",%0020"[NEW%0020PROJECT]",%0020"[CODE%0020IDE]",%0020"[UI%0020BUILDER]",%0020"[DELTA-DAG]"};%000A%0009%0009int%0020px%0020=%0020wx%0020+%002010;%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002010));%000A%0009%0009for%0020(int%0020i%0020=%00200;%0020i%0020<%0020pills.length;%0020i++)%0020{%000A%0009%0009%0009int%0020pw%0020=%0020g.getFontMetrics().stringWidth(pills[i])%0020+%002010;%000A%0009%0009%0009g.setColor(i%0020==%00200%0020?%0020new%0020Color(0x163822)%0020:%0020CompactUi.BG_HI);%000A%0009%0009%0009g.fillRect(px,%0020ty%0020+%00203,%0020pw,%002018);%000A%0009%0009%0009CompactUi.bevel(g,%0020px,%0020ty%0020+%00203,%0020pw,%002018,%0020false);%000A%0009%0009%0009g.setColor(i%0020==%00200%0020?%0020CompactUi.LED%0020:%0020(i%0020==%00201%0020?%0020CompactUi.ACCENT%0020:%0020CompactUi.TEXT));%000A%0009%0009%0009g.drawString(pills[i],%0020px%0020+%00205,%0020ty%0020+%002015);%000A%0009%0009%0009px%0020+=%0020pw%0020+%00206;%000A%0009%0009}%000A%0009%0009g.setColor(new%0020Color(0xFF7B7B));%000A%0009%0009g.drawString("%25CF%0020REC%0020KEYSTROKES%0020%0020|%0020%0020HEAD="%0020+%0020checkedOutNode.value(),%0020wx%0020+%0020ww%0020-%0020315,%0020ty%0020+%002015);%000A%000A%0009%0009int%0020topY%0020=%0020ty%0020+%002030;%000A%0009%0009int%0020topH%0020=%0020430;%000A%000A%0009%0009//%00201)%0020Left%0020Sidebar:%0020Projects%0020+%0020Project%0020Files%000A%0009%0009int%0020leftX%0020=%0020wx%0020+%00206,%0020leftW%0020=%0020205;%000A%0009%0009drawPanelFrame(g,%0020leftX,%0020topY,%0020leftW,%0020topH,%0020"WORKSPACE%0020&%0020FILES");%000A%0009%0009int%0020fy%0020=%0020topY%0020+%002034;%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002010));%000A%0009%0009g.setColor(CompactUi.ACCENT);%000A%0009%0009g.drawString("v%0020PROJECTS%0020(open%0020any):",%0020leftX%0020+%00208,%0020fy);%000A%0009%0009fy%0020+=%002017;%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.PLAIN,%002010));%000A%0009%0009for%0020(Path%0020p%0020:%0020discoveredProjects)%0020{%000A%0009%0009%0009boolean%0020cur%0020=%0020p.equals(project.dir());%000A%0009%0009%0009if%0020(cur)%0020{%000A%0009%0009%0009%0009g.setColor(CompactUi.SEL);%000A%0009%0009%0009%0009g.fillRect(leftX%0020+%00205,%0020fy%0020-%002011,%0020leftW%0020-%002010,%002015);%000A%0009%0009%0009}%000A%0009%0009%0009g.setColor(cur%0020?%0020CompactUi.LED%0020:%0020CompactUi.TEXT_DIM);%000A%0009%0009%0009String%0020lbl%0020=%0020p.equals(workspaceRoot)%0020?%0020".%0020(Studio%0020IDE)"%0020:%0020"projects/"%0020+%0020p.getFileName();%000A%0009%0009%0009g.drawString((cur%0020?%0020"%0020*%0020"%0020:%0020"%0020%0020%0020")%0020+%0020lbl,%0020leftX%0020+%00208,%0020fy);%000A%0009%0009%0009fy%0020+=%002016;%000A%0009%0009}%000A%0009%0009fy%0020+=%002010;%000A%0009%0009g.setFont(new%0020Font(Font.MONOSPACED,%0020Font.BOLD,%002010));%000A%0009%0009g.setColor(CompactUi.LED);%000A%0009%0009g.drawString("v%0020src/%0020("%0020+%0020workingFiles.size()%0020+%0020"%0020files
+KEY 150 INSERT 50080 studio/CompactUiStudio.java ",%0020null);%000A%0009%0009%0009Map<String,%0020CompactUi.T
+KEY 170 INSERT 50116 studio/CompactUiStudio.java reeNode<String>>%0020dirs%0020=%0020new%0020LinkedHa
+KEY 190 INSERT 50152 studio/CompactUiStudio.java shMap<>();%000A%0009%0009%0009for%0020(String%0020f%0020:%0020files)
+KEY 210 INSERT 50188 studio/CompactUiStudio.java %0020{%000A%0009%0009%0009%0009String[]%0020parts%0020=%0020f.split("/")
+KEY 230 INSERT 50224 studio/CompactUiStudio.java ;%000A%0009%0009%0009%0009CompactUi.TreeNode<String>%0020par
+KEY 250 INSERT 50260 studio/CompactUiStudio.java ent%0020=%0020rootNode;%000A%0009%0009%0009%0009StringBuilder%0020di
+KEY 270 INSERT 50296 studio/CompactUiStudio.java rKey%0020=%0020new%0020StringBuilder();%000A%0009%0009%0009%0009for%0020
+KEY 290 INSERT 50332 studio/CompactUiStudio.java (int%0020i%0020=%00200;%0020i%0020<%0020parts.length%0020-%00201;%0020i+
+KEY 310 INSERT 50368 studio/CompactUiStudio.java +)%0020{%000A%0009%0009%0009%0009%0009if%0020(dirKey.length()%0020>%00200)%0020d
+KEY 330 INSERT 50404 studio/CompactUiStudio.java irKey.append('/');%000A%0009%0009%0009%0009%0009dirKey.appen
+KEY 350 INSERT 50440 studio/CompactUiStudio.java d(parts[i]);%000A%0009%0009%0009%0009%0009String%0020key%0020=%0020dirKe
+KEY 370 INSERT 50476 studio/CompactUiStudio.java y.toString();%000A%0009%0009%0009%0009%0009CompactUi.TreeNod
+KEY 390 INSERT 50512 studio/CompactUiStudio.java e<String>%0020dirNode%0020=%0020dirs.get(key);%000A%0009
+KEY 410 INSERT 50548 studio/CompactUiStudio.java %0009%0009%0009%0009if%0020(dirNode%0020==%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009dir
+KEY 430 INSERT 50584 studio/CompactUiStudio.java Node%0020=%0020CompactUi.node(parts[i]%0020+%0020"/"
+KEY 450 INSERT 50620 studio/CompactUiStudio.java ,%0020null);%000A%0009%0009%0009%0009%0009%0009parent.add(dirNode);%000A
+KEY 470 INSERT 50656 studio/CompactUiStudio.java %0009%0009%0009%0009%0009%0009dirs.put(key,%0020dirNode);%000A%0009%0009%0009%0009%0009}
+KEY 490 INSERT 50692 studio/CompactUiStudio.java %000A%0009%0009%0009%0009%0009parent%0020=%0020dirNode;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009pa
+KEY 510 INSERT 50728 studio/CompactUiStudio.java rent.add(CompactUi.node(parts[parts.
+KEY 530 INSERT 50764 studio/CompactUiStudio.java length%0020-%00201],%0020f));%000A%0009%0009%0009}%000A%0009%0009%0009fileTree.r
+KEY 550 INSERT 50800 studio/CompactUiStudio.java oots(List.of(rootNode)).expandAll().
+KEY 570 INSERT 50836 studio/CompactUiStudio.java highlightValue(activeFile);%000A%0009%0009}%000A%0009%0009if
+KEY 590 INSERT 50872 studio/CompactUiStudio.java %0020(codeEditor%0020!=%0020null%0020&&%0020activeFile%0020!
+KEY 610 INSERT 50908 studio/CompactUiStudio.java =%0020null)%0020{%000A%0009%0009%0009suppressDocEvents%0020=%0020tru
+KEY 630 INSERT 50944 studio/CompactUiStudio.java e;%000A%0009%0009%0009codeEditor.text(workingFiles.g
+KEY 650 INSERT 50980 studio/CompactUiStudio.java etOrDefault(activeFile,%0020""));%000A%0009%0009%0009sup
+KEY 670 INSERT 51016 studio/CompactUiStudio.java pressDocEvents%0020=%0020false;%000A%0009%0009}%000A%0009%0009if%0020(ui
+KEY 690 INSERT 51052 studio/CompactUiStudio.java BuilderPanel%0020!=%0020null)%0020uiBuilderPanel
+KEY 710 INSERT 51088 studio/CompactUiStudio.java .refresh();%000A%0009%0009if%0020(dagPanel%0020!=%0020null)%0020
+KEY 730 INSERT 51124 studio/CompactUiStudio.java dagPanel.refresh();%000A%0009%0009if%0020(featuresPa
+KEY 750 INSERT 51160 studio/CompactUiStudio.java nel%0020!=%0020null)%0020featuresPanel.refresh()
+KEY 770 INSERT 51196 studio/CompactUiStudio.java ;%000A%0009%0009updateRecLabel();%000A%0009}%000A%000A%0009private%0020v
+KEY 790 INSERT 51232 studio/CompactUiStudio.java oid%0020updateDiagnosticUi()%0020{%000A%0009%0009if%0020(dia
+KEY 810 INSERT 51268 studio/CompactUiStudio.java gBanner%0020==%0020null%0020||%0020lastCompile%0020==%0020nu
+KEY 830 INSERT 51304 studio/CompactUiStudio.java ll)%0020return;%000A%0009%0009if%0020(lastCompile.succes
+KEY 850 INSERT 51340 studio/CompactUiStudio.java s())%0020{%000A%0009%0009%0009diagBanner.color(CompactUi
+KEY 870 INSERT 51376 studio/CompactUiStudio.java .LED);%000A%0009%0009%0009diagBanner.text("COMPILED%0020
+KEY 890 INSERT 51412 studio/CompactUiStudio.java OK%0020("%0020+%0020lastCompile.elapsedMs()%0020+%0020"%0020
+KEY 910 INSERT 51448 studio/CompactUiStudio.java ms)%0020%2014%0020"%0020+%0020lastCompile.classNames().s
+KEY 930 INSERT 51484 studio/CompactUiStudio.java ize()%0020+%0020"%0020classes");%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009d
+KEY 950 INSERT 51520 studio/CompactUiStudio.java iagBanner.color(new%0020Color(0xFF9C9C))
+KEY 970 INSERT 51556 studio/CompactUiStudio.java ;%000A%0009%0009%0009diagBanner.text("ERROR:%0020"%0020+%0020las
+KEY 990 INSERT 51592 studio/CompactUiStudio.java tCompile.firstErrorSummary());%000A%0009%0009}%000A%0009
+KEY 1010 INSERT 51628 studio/CompactUiStudio.java }%000A%000A%0009private%0020void%0020updateRecLabel()%0020{%000A
+KEY 1030 INSERT 51664 studio/CompactUiStudio.java %0009%0009if%0020(recLabel%0020!=%0020null)%0020{%000A%0009%0009%0009recLabe
+KEY 1050 INSERT 51700 studio/CompactUiStudio.java l.text("REC:%0020"%0020+%0020recorder.count()%0020+%0020
+KEY 1070 INSERT 51736 studio/CompactUiStudio.java "%0020evts");%000A%0009%0009}%000A%0009}%000A%000A%000A%000A%0009private%0020static%0020
+KEY 1090 INSERT 51772 studio/CompactUiStudio.java List<LinePatch>%0020computePatches(Map<S
+KEY 1110 INSERT 51808 studio/CompactUiStudio.java tring,%0020String>%0020before,%0020Map<String,%0020S
+KEY 1130 INSERT 51844 studio/CompactUiStudio.java tring>%0020after)%0020{%000A%0009%0009List<LinePatch>%0020pa
+KEY 1150 INSERT 51880 studio/CompactUiStudio.java tches%0020=%0020new%0020ArrayList<>();%000A%0009%0009TreeSet
+KEY 1170 INSERT 51916 studio/CompactUiStudio.java <String>%0020all%0020=%0020new%0020TreeSet<>();%000A%0009%0009al
+KEY 1190 INSERT 51952 studio/CompactUiStudio.java l.addAll(before.keySet());%000A%0009%0009all.add
+KEY 1210 INSERT 51988 studio/CompactUiStudio.java All(after.keySet());%000A%0009%0009for%0020(String%0020f
+KEY 1230 INSERT 52024 studio/CompactUiStudio.java %0020:%0020all)%0020{%000A%0009%0009%0009String%0020a%0020=%0020before.getOr
+KEY 1250 INSERT 52060 studio/CompactUiStudio.java Default(f,%0020"");%000A%0009%0009%0009String%0020b%0020=%0020after.
+KEY 1270 INSERT 52096 studio/CompactUiStudio.java getOrDefault(f,%0020"");%000A%0009%0009%0009if%0020(!a.equal
+KEY 1290 INSERT 52132 studio/CompactUiStudio.java s(b))%0020patches.add(PatchEngine.diff(f
+KEY 1310 INSERT 52168 studio/CompactUiStudio.java ,%0020a,%0020b));%000A%0009%0009}%000A%0009%0009return%0020patches;%000A%0009}%000A%000A
+KEY 1330 INSERT 52204 studio/CompactUiStudio.java %0009private%0020static%0020List<KeystrokeEvent>
+KEY 1350 INSERT 52240 studio/CompactUiStudio.java %0020synthesizeTape(Map<String,%0020String>%0020
+KEY 1370 INSERT 52276 studio/CompactUiStudio.java before,%0020Map<String,%0020String>%0020after)%0020{
+KEY 1390 INSERT 52312 studio/CompactUiStudio.java %000A%0009%0009List<KeystrokeEvent>%0020out%0020=%0020new%0020Ar
+KEY 1410 INSERT 52348 studio/CompactUiStudio.java rayList<>();%000A%0009%0009TreeSet<String>%0020all%0020=
+KEY 1430 INSERT 52384 studio/CompactUiStudio.java %0020new%0020TreeSet<>();%000A%0009%0009all.addAll(befor
+KEY 1450 INSERT 52420 studio/CompactUiStudio.java e.keySet());%000A%0009%0009all.addAll(after.keyS
+KEY 1470 INSERT 52456 studio/CompactUiStudio.java et());%000A%0009%0009long%0020t%0020=%00200L;%000A%0009%0009for%0020(String%0020
+KEY 1490 INSERT 52492 studio/CompactUiStudio.java f%0020:%0020all)%0020{%000A%0009%0009%0009String%0020a%0020=%0020before.getO
+KEY 1510 INSERT 52528 studio/CompactUiStudio.java rDefault(f,%0020"");%000A%0009%0009%0009String%0020b%0020=%0020after
+KEY 1530 INSERT 52564 studio/CompactUiStudio.java .getOrDefault(f,%0020"");%000A%0009%0009%0009if%0020(!a.equa
+KEY 1550 INSERT 52600 studio/CompactUiStudio.java ls(b))%0020t%0020=%0020ProjectLoader.appendKeyst
+KEY 1570 INSERT 52636 studio/CompactUiStudio.java rokes(f,%0020a,%0020b,%0020out,%0020t);%000A%0009%0009}%000A%0009%0009return
+KEY 1590 INSERT 52672 studio/CompactUiStudio.java %0020out;%000A%0009}%000A%000A%0009//%0020----------------------
+KEY 1610 INSERT 52708 studio/CompactUiStudio.java ------------------------------------
+KEY 1630 INSERT 52744 studio/CompactUiStudio.java ---------------%000A%0009//%0020Generic%0020Headless
+KEY 1650 INSERT 52780 studio/CompactUiStudio.java %0020Studio%0020Preview%0020Renderer%0020(--render)%000A
+KEY 1670 INSERT 52816 studio/CompactUiStudio.java %0009//%0020--------------------------------
+KEY 1690 INSERT 52852 studio/CompactUiStudio.java ------------------------------------
+KEY 1710 INSERT 52888 studio/CompactUiStudio.java -----%000A%000A%0009public%0020void%0020renderPreviewPng
+KEY 1730 INSERT 52924 studio/CompactUiStudio.java (Path%0020outPath)%0020throws%0020Exception%0020{%000A%0009%0009
+KEY 1750 INSERT 52960 studio/CompactUiStudio.java if%0020(activeApp%0020!=%0020null)%0020{%000A%0009%0009%0009for%0020(int
+KEY 1770 INSERT 52996 studio/CompactUiStudio.java %0020i%0020=%00200;%0020i%0020<%002095;%0020i++)%0020{%000A%0009%0009%0009%0009activeApp
+KEY 1790 INSERT 53032 studio/CompactUiStudio.java .step(1.0%0020/%002060.0);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009String
+KEY 1810 INSERT 53068 studio/CompactUiStudio.java %0020bisectSummary%0020=%0020runBisect();%000A%000A%0009%0009int
+KEY 1830 INSERT 53104 studio/CompactUiStudio.java %0020W%0020=%00201360;%000A%0009%0009int%0020H%0020=%0020820;%000A%0009%0009Buffered
+KEY 1850 INSERT 53140 studio/CompactUiStudio.java Image%0020img%0020=%0020new%0020BufferedImage(W,%0020H,%0020
+KEY 1870 INSERT 53176 studio/CompactUiStudio.java BufferedImage.TYPE_INT_RGB);%000A%0009%0009Graph
+KEY 1890 INSERT 53212 studio/CompactUiStudio.java ics2D%0020g%0020=%0020img.createGraphics();%000A%0009%0009g.
+KEY 1910 INSERT 53248 studio/CompactUiStudio.java setRenderingHint(RenderingHints.KEY_
+KEY 1930 INSERT 53284 studio/CompactUiStudio.java ANTIALIASING,%0020RenderingHints.VALUE_A
+KEY 1950 INSERT 53320 studio/CompactUiStudio.java NTIALIAS_ON);%000A%0009%0009g.setRenderingHint(R
+KEY 1970 INSERT 53356 studio/CompactUiStudio.java enderingHints.KEY_TEXT_ANTIALIASING,
+KEY 1990 INSERT 53392 studio/CompactUiStudio.java %0020RenderingHints.VALUE_TEXT_ANTIALIAS
+KEY 2010 INSERT 53428 studio/CompactUiStudio.java _ON);%000A%000A%0009%0009g.setPaint(new%0020GradientPain
+KEY 2030 INSERT 53464 studio/CompactUiStudio.java t(0,%00200,%0020new%0020Color(0x161920),%00200,%0020H,%0020n
+KEY 2050 INSERT 53500 studio/CompactUiStudio.java ew%0020Color(0x0B0D11)));%000A%0009%0009g.fillRect(0
+KEY 2070 INSERT 53536 studio/CompactUiStudio.java ,%00200,%0020W,%0020H);%000A%000A%0009%0009int%0020pad%0020=%002014;%000A%0009%0009int%0020w
+KEY 2090 INSERT 53572 studio/CompactUiStudio.java x%0020=%0020pad,%0020wy%0020=%0020pad,%0020ww%0020=%0020W%0020-%0020pad%0020*%00202,
+KEY 2110 INSERT 53608 studio/CompactUiStudio.java %0020wh%0020=%0020H%0020-%0020pad%0020*%00202;%000A%0009%0009g.setColor(Comp
+KEY 2130 INSERT 53644 studio/CompactUiStudio.java actUi.BG);%000A%0009%0009g.fillRect(wx,%0020wy,%0020ww,%0020
+KEY 2150 INSERT 53680 studio/CompactUiStudio.java wh);%000A%0009%0009CompactUi.bevel(g,%0020wx,%0020wy,%0020ww
+KEY 2170 INSERT 53716 studio/CompactUiStudio.java ,%0020wh,%0020false);%000A%000A%0009%0009//%0020Titlebar%000A%0009%0009g.set
+KEY 2190 INSERT 53752 studio/CompactUiStudio.java Paint(new%0020GradientPaint(0,%0020wy,%0020Compa
+KEY 2210 INSERT 53788 studio/CompactUiStudio.java ctUi.TITLE_TOP,%00200,%0020wy%0020+%002024,%0020CompactU
+KEY 2230 INSERT 53824 studio/CompactUiStudio.java i.TITLE_BOT));%000A%0009%0009g.fillRect(wx%0020+%00201,%0020
+KEY 2250 INSERT 53860 studio/CompactUiStudio.java wy%0020+%00201,%0020ww%0020-%00202,%002024);%000A%0009%0009g.setFont(new
+KEY 2270 INSERT 53896 studio/CompactUiStudio.java %0020Font(Font.MONOSPACED,%0020Font.BOLD,%002012
+KEY 2290 INSERT 53932 studio/CompactUiStudio.java ));%000A%0009%0009g.setColor(CompactUi.TITLE_TEX
+KEY 2310 INSERT 53968 studio/CompactUiStudio.java T);%000A%0009%0009g.drawString("COMPACTUI%0020STUDIO
+KEY 2330 INSERT 54004 studio/CompactUiStudio.java %0020%0020%2014%0020%0020PROJECT:%0020"%0020+%0020project.name().toU
+KEY 2350 INSERT 54040 studio/CompactUiStudio.java pperCase(Locale.ROOT),%0020wx%0020+%002012,%0020wy%0020+
+KEY 2370 INSERT 54076 studio/CompactUiStudio.java %002017);%000A%0009%0009g.setColor(CompactUi.LED);%000A%0009
+KEY 2390 INSERT 54112 studio/CompactUiStudio.java %0009String%0020okBadge%0020=%0020"JAVAC%0020IN-MEMORY:%0020
+KEY 2410 INSERT 54148 studio/CompactUiStudio.java OK%0020("%0020+%0020(lastCompile%0020!=%0020null%0020?%0020lastC
+KEY 2430 INSERT 54184 studio/CompactUiStudio.java ompile.elapsedMs()%0020:%00200)%0020+%0020"ms)";%000A%0009%0009g
+KEY 2450 INSERT 54220 studio/CompactUiStudio.java .drawString(okBadge,%0020wx%0020+%0020ww%0020-%0020265,%0020
+KEY 2470 INSERT 54256 studio/CompactUiStudio.java wy%0020+%002017);%000A%000A%0009%0009//%0020Toolbar%0020strip%000A%0009%0009int%0020
+KEY 2490 INSERT 54292 studio/CompactUiStudio.java ty%0020=%0020wy%0020+%002027;%000A%0009%0009g.setColor(CompactUi
+KEY 2510 INSERT 54328 studio/CompactUiStudio.java .BG_LO);%000A%0009%0009g.fillRect(wx%0020+%00204,%0020ty,%0020ww
+KEY 2530 INSERT 54364 studio/CompactUiStudio.java %0020-%00208,%002024);%000A%0009%0009String[]%0020pills%0020=%0020{"[RUN
+KEY 2550 INSERT 54400 studio/CompactUiStudio.java %0020/%0020REBUILD]",%0020"[OPEN%0020PROJECT]",%0020"[NE
+KEY 2570 INSERT 54436 studio/CompactUiStudio.java W%0020PROJECT]",%0020"[CODE%0020IDE]",%0020"[UI%0020BUIL
+KEY 2590 INSERT 54472 studio/CompactUiStudio.java DER]",%0020"[DELTA-DAG]"};%000A%0009%0009int%0020px%0020=%0020wx
+KEY 2610 INSERT 54508 studio/CompactUiStudio.java %0020+%002010;%000A%0009%0009g.setFont(new%0020Font(Font.MON
+KEY 2630 INSERT 54544 studio/CompactUiStudio.java OSPACED,%0020Font.BOLD,%002010));%000A%0009%0009for%0020(int
+KEY 2650 INSERT 54580 studio/CompactUiStudio.java %0020i%0020=%00200;%0020i%0020<%0020pills.length;%0020i++)%0020{%000A%0009%0009%0009
+KEY 2670 INSERT 54616 studio/CompactUiStudio.java int%0020pw%0020=%0020g.getFontMetrics().stringWi
+KEY 2690 INSERT 54652 studio/CompactUiStudio.java dth(pills[i])%0020+%002010;%000A%0009%0009%0009g.setColor(i%0020
+KEY 2710 INSERT 54688 studio/CompactUiStudio.java ==%00200%0020?%0020new%0020Color(0x163822)%0020:%0020Compact
+KEY 2730 INSERT 54724 studio/CompactUiStudio.java Ui.BG_HI);%000A%0009%0009%0009g.fillRect(px,%0020ty%0020+%00203,
+KEY 2750 INSERT 54760 studio/CompactUiStudio.java %0020pw,%002018);%000A%0009%0009%0009CompactUi.bevel(g,%0020px,%0020
+KEY 2770 INSERT 54796 studio/CompactUiStudio.java ty%0020+%00203,%0020pw,%002018,%0020false);%000A%0009%0009%0009g.setColo
+KEY 2790 INSERT 54832 studio/CompactUiStudio.java r(i%0020==%00200%0020?%0020CompactUi.LED%0020:%0020(i%0020==%00201%0020?
+KEY 2810 INSERT 54868 studio/CompactUiStudio.java %0020CompactUi.ACCENT%0020:%0020CompactUi.TEXT))
+KEY 2830 INSERT 54904 studio/CompactUiStudio.java ;%000A%0009%0009%0009g.drawString(pills[i],%0020px%0020+%00205,%0020
+KEY 2850 INSERT 54940 studio/CompactUiStudio.java ty%0020+%002015);%000A%0009%0009%0009px%0020+=%0020pw%0020+%00206;%000A%0009%0009}%000A%0009%0009g.s
+KEY 2870 INSERT 54976 studio/CompactUiStudio.java etColor(new%0020Color(0xFF7B7B));%000A%0009%0009g.dr
+KEY 2890 INSERT 55012 studio/CompactUiStudio.java awString("%25CF%0020REC%0020KEYSTROKES%0020%0020|%0020%0020HEAD=
+KEY 2910 INSERT 55048 studio/CompactUiStudio.java "%0020+%0020checkedOutNode.value(),%0020wx%0020+%0020ww%0020
+KEY 2930 INSERT 55084 studio/CompactUiStudio.java -%0020315,%0020ty%0020+%002015);%000A%000A%0009%0009int%0020topY%0020=%0020ty%0020+%0020
+KEY 2950 INSERT 55120 studio/CompactUiStudio.java 30;%000A%0009%0009int%0020topH%0020=%0020430;%000A%000A%0009%0009//%00201)%0020Left%0020
+KEY 2970 INSERT 55156 studio/CompactUiStudio.java Sidebar:%0020Projects%0020+%0020Project%0020Files%000A%0009%0009
+KEY 2990 INSERT 55192 studio/CompactUiStudio.java int%0020leftX%0020=%0020wx%0020+%00206,%0020leftW%0020=%0020205;%000A%0009%0009d
+KEY 3010 INSERT 55228 studio/CompactUiStudio.java rawPanelFrame(g,%0020leftX,%0020topY,%0020leftW,
+KEY 3030 INSERT 55264 studio/CompactUiStudio.java %0020topH,%0020"WORKSPACE%0020&%0020FILES");%000A%0009%0009int%0020f
+KEY 3050 INSERT 55300 studio/CompactUiStudio.java y%0020=%0020topY%0020+%002034;%000A%0009%0009g.setFont(new%0020Font(
+KEY 3070 INSERT 55336 studio/CompactUiStudio.java Font.MONOSPACED,%0020Font.BOLD,%002010));%000A%0009%0009
+KEY 3090 INSERT 55372 studio/CompactUiStudio.java g.setColor(CompactUi.ACCENT);%000A%0009%0009g.dr
+KEY 3110 INSERT 55408 studio/CompactUiStudio.java awString("v%0020PROJECTS%0020(open%0020any):",%0020l
+KEY 3130 INSERT 55444 studio/CompactUiStudio.java eftX%0020+%00208,%0020fy);%000A%0009%0009fy%0020+=%002017;%000A%0009%0009g.setFo
+KEY 3150 INSERT 55480 studio/CompactUiStudio.java nt(new%0020Font(Font.MONOSPACED,%0020Font.PL
+KEY 3170 INSERT 55516 studio/CompactUiStudio.java AIN,%002010));%000A%0009%0009for%0020(Path%0020p%0020:%0020discovere
+KEY 3190 INSERT 55552 studio/CompactUiStudio.java dProjects)%0020{%000A%0009%0009%0009boolean%0020cur%0020=%0020p.equa
+KEY 3210 INSERT 55588 studio/CompactUiStudio.java ls(project.dir());%000A%0009%0009%0009if%0020(cur)%0020{%000A%0009%0009%0009
+KEY 3230 INSERT 55624 studio/CompactUiStudio.java %0009g.setColor(CompactUi.SEL);%000A%0009%0009%0009%0009g.fi
+KEY 3250 INSERT 55660 studio/CompactUiStudio.java llRect(leftX%0020+%00205,%0020fy%0020-%002011,%0020leftW%0020-%00201
+KEY 3270 INSERT 55696 studio/CompactUiStudio.java 0,%002015);%000A%0009%0009%0009}%000A%0009%0009%0009g.setColor(cur%0020?%0020Com
+KEY 3290 INSERT 55732 studio/CompactUiStudio.java pactUi.LED%0020:%0020CompactUi.TEXT_DIM);%000A%0009%0009
+KEY 3310 INSERT 55768 studio/CompactUiStudio.java %0009String%0020lbl%0020=%0020p.equals(workspaceRoot
+KEY 3330 INSERT 55804 studio/CompactUiStudio.java )%0020?%0020".%0020(Studio%0020IDE)"%0020:%0020"projects/"%0020+
+KEY 3350 INSERT 55840 studio/CompactUiStudio.java %0020p.getFileName();%000A%0009%0009%0009g.drawString((c
+KEY 3370 INSERT 55876 studio/CompactUiStudio.java ur%0020?%0020"%0020*%0020"%0020:%0020"%0020%0020%0020")%0020+%0020lbl,%0020leftX%0020+%00208
+KEY 3390 INSERT 55912 studio/CompactUiStudio.java ,%0020fy);%000A%0009%0009%0009fy%0020+=%002016;%000A%0009%0009}%000A%0009%0009fy%0020+=%002010;%000A
+KEY 3410 INSERT 55948 studio/CompactUiStudio.java %0009%0009g.setFont(new%0020Font(Font.MONOSPACED
+KEY 3430 INSERT 55984 studio/CompactUiStudio.java ,%0020Font.BOLD,%002010));%000A%0009%0009g.setColor(Comp
+KEY 3450 INSERT 56020 studio/CompactUiStudio.java actUi.LED);%000A%0009%0009g.drawString("v%0020files%0020
+KEY 3470 INSERT 56056 studio/CompactUiStudio.java ("%0020+%0020workingFiles.size()%0020+%0020"
+KEY 3500 DELETE 3297 studio/InMemoryJavaCompiler.java List<JavaFileObject>%0020units%0020=%0020new%0020ArrayList<>();%000A%0009%0009for%0020(Map.Entry<String,%0020String>%0020entry%0020:%0020sourceFiles.entrySet())%0020{%000A%0009%0009%0009String%0020fileName%0020=%0020entry.getKey();%000A%0009%0009%0009if%0020(!fileName.endsWith(".java"))%0020{%000A%0009%0009%0009%0009continue;%000A%0009%0009%0009}%000A%0009%0009%0009String%0020code%0020=%0020entry.getValue();%000A%0009%0009%0009String%0020pkg%0020=%0020extractPackage(code);%000A%0009%0009%0009String%0020baseName%0020=%0020fileName.contains("/")%000A%0009%0009%0009%0009%0009?%0020fileName.substring(fileName.lastIndexOf('/')%0020+%00201)%000A%0009%0009%0009%0009%0009:%0020fileName;%000A%0009%0009%0009String%0020uriPath%0020=%0020pkg.isEmpty()%000A%0009%0009%0009%0009%0009?%0020"/"%0020+%0020baseName%000A%0009%0009%0009%0009%0009:%0020"/"%0020+%0020pkg.replace('.',%0020'/')%0020+%0020"/"%0020+%0020baseName;%000A%0009%0009%0009units.add(new%0020MemoryJavaSource(uriPath,%0020code));%000A%0009%0009}%000A%000A%0009%0009DiagnosticCollector<JavaFileObject>%0020diagCollector%0020=%0020new%0020DiagnosticCollector<>();%000A%0009%0009Map<String,%0020byte[]>%0020compiledBytes%0020=%0020new%0020LinkedHashMap<>();%000A%000A%0009%0009try%0020(StandardJavaFileManager%0020stdFm%0020=%0020compiler.getStandardFileManager(diagCollector,%0020Locale.ROOT,%0020StandardCharsets.UTF_8);%000A%0009%0009%0009%0009MemoryFileManager%0020memFm%0020=%0020new%0020MemoryFileManager(stdFm,%0020compiledBytes))%0020{%000A%000A%0009%0009%0009String%0020cp%0020=%0020System.getProperty("java.class.path",%0020".");%000A%0009%0009%0009List<String>%0020options%0020=%0020List.of("-classpath",%0020cp,%0020"-proc:none");%000A%0009%0009%0009JavaCompiler.CompilationTask%0020task%0020=%0020compiler.getTask(%000A%0009%0009%0009%0009%0009null,%0020memFm,%0020diagCollector,%0020options,%0020null,%0020units%000A%0009%0009%0009);%000A%0009%0009%0009boolean%0020ok%0020=%0020Boolean.TRUE.equals(task.call());%000A%000A%0009%0009%0009List<DiagnosticEntry>%0020entries%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009for%0020(Diagnostic<?%0020extends%0020JavaFileObject>%0020d%0020:%0020diagCollector.getDiagnostics())%0020{%000A%0009%0009%0009%0009String%0020srcName%0020=%0020"<source>";%000A%0009%0009%0009%0009if%0020(d.getSource()%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009String%0020n%0020=%0020d.getSource().getName();%000A%0009%0009%0009%0009%0009srcName%0020=%0020n.contains("/")%0020?%0020n.substring(n.lastIndexOf('/')%0020+%00201)%0020:%0020n;%000A%0009%0009%0009%0009}%000A%0009%0009%0009%0009entries.add(new%0020DiagnosticEntry(%000A%0009%0009%0009%0009%0009%0009srcName,%000A%0009%0009%0009%0009%0009%0009d.getLineNumber(),%000A%0009%0009%0009%0009%0009%0009d.getColumnNumber(),%000A%0009%0009%0009%0009%0009%0009d.getKind().name(),%000A%0009%0009%0009%0009%0009%0009d.getMessage(Locale.ROOT)%000A%0009%0009%0009%0009));%000A%0009%0009%0009}%000A%000A%0009%0009%0009long%0020elapsedMs%0020=%0020Math.max(1L,%0020(System.nanoTime()%0020-%0020t0)%0020/%00201_000_000L);%000A%0009%0009%0009if%0020(!ok)%0020{%000A%0009%0009%0009%0009return%0020new%0020CompileResult(false,%0020List.copyOf(entries),%0020null,%0020List.of(),%0020elapsedMs);%000A%0009%0009%0009}%000A%000A%0009%0009%0009MemoryClassLoader%0020loader%0020=%0020new%0020MemoryClassLoader(%000A%0009%0009%0009%0009%0009InMemoryJavaCompiler.class.getClassLoader(),%000A%0009%0009%0009%0009%0009compiledBytes%000A%0009%0009%0009);%000A%0009%0009%0009return%0020new%0020CompileResult(%000A%0009%0009%0009%0009%0009true,%000A%0009%0009%0009%0009%0009List.copyOf(entries),%000A%0009%0009%0009%0009%0009loader,%000A%0009%0009%0009%0009%0009List.copyOf(compiledBytes.keySet()),%000A%0009%0009%0009%0009%0009elapsedMs%000A%0009%0009%0009);%000A%0009%0009}%0020catch%0020(IOException%0020ex)%0020{%000A%0009%0009%0009long%0020elapsedMs%0020=%0020Math.max(1L,%0020(System.nanoTime()%0020-%0020t0)%0020/%00201_000_000L);%000A%0009%0009%0009return%0020new%0020CompileResult(%000A%0009%0009%0009%0009%0009false,%000A%0009%0009%0009%0009%0009List.of(new%0020DiagnosticEntry("<io>",%00200,%00200,%0020"ERROR",%0020ex.getMessage())),%000A%0009%0009%0009%0009%0009null,%000A%0009%0009%0009%0009%0009List.of(),%000A%0009%0009%0009%0009%0009elapsedMs%000A%0009%0009%0009);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020String%0020extractPackage(String%0020source)%0020{%000A%0009%0009Matcher%0020m%0020=%0020PACKAGE_PATTERN.matcher(source);%000A%0009%0009return%0020m.find()%0020?%0020m.group(1)%0020:%0020"";%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020MemoryJavaSource%0020extends%0020SimpleJavaFileObject%0020{%000A%0009%0009private%0020final%0020String%0020code;%000A%000A%0009%0009MemoryJavaSource(String%0020uriPath,%0020String%0020code)%0020{%000A%0009%0009%0009super(URI.create("string://"%0020+%0020uriPath),%0020Kind.SOURCE);%000A%0009%0009%0009this.code%0020=%0020code;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020CharSequence%0020getCharContent(boolean%0020ignoreEncodingErrors)%0020{%000A%0009%0009%0009return%0020code;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020MemoryClassFile%0020extends%0020SimpleJavaFileObject%0020{%000A%0009%0009private%0020final%0020String%0020className;%000A%0009%0009private%0020final%0020Map<String,%0020byte[]>%0020store;%000A%000A%0009%0009MemoryClassFile(String%0020className,%0020Map<String,%0020byte[]>%0020store)%0020{%000A%0009%0009%0009super(URI.create("mem:///"%0020+%0020className.replace('.',%0020'/')%0020+%0020Kind.CLASS.extension),%0020Kind.CLASS);%000A%0009%0009%0009this.className%0020=%0020className;%000A%0009%0009%0009this.store%0020=%0020store;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020OutputStream%0020openOutputStream()%0020{%000A%0009%0009%0009return%0020new%0020ByteArrayOutputStream()%0020{%000A%0009%0009%0009%0009@Override%000A%0009%0009%0009%0009public%0020void%0020close()%0020throws%0020IOException%0020{%000A%0009%0009%0009%0009%0009super.close();%000A%0009%0009%0009%0009%0009store.put(className,%0020toByteArray());%000A%0009%0009%0009%0009}%000A%0009%0009%0009};%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020MemoryFileManager%0020extends%0020ForwardingJavaFileManager<JavaFileManager>%0020{%000A%0009%0009private%0020final%0020Map<String,%0020byte[]>%0020store;%000A%000A%0009%0009MemoryFileManager(JavaFileManager%0020delegate,%0020Map<String,%0020byte[]>%0020store)%0020{%000A%0009%0009%0009super(delegate);%000A%0009%0009%0009this.store%0020=%0020store;%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020JavaFileObject%0020getJavaFileForOutput(%000A%0009%0009%0009%0009Location%0020location,%000A%0009%0009%0009%0009String%0020className,%000A%0009%0009%0009%0009JavaFileObject.Kind%0020kind,%000A%0009%0009%0009%0009FileObject%0020sibling%000A%0009%0009)%0020throws%0020IOException%0020{%000A%0009%0009%0009if%0020(kind%0020==%0020JavaFileObject.Kind.CLASS)%0020{%000A%0009%0009%0009%0009return%0020new%0020MemoryClassFile(className,%0020store);%000A%0009%0009%0009}%000A%0009%0009%0009return%0020super.getJavaFileForOutput(location,%0020className,%0020kind,%0020sibling);%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020static%0020final%0020class%0020MemoryClassLoader%0020extends%0020ClassLoader%0020{%000A%0009%0009private%0020final%0020Map<String,%0020byte[]>%0020classes;%000A%000A%0009%0009MemoryClassLoader(ClassLoader%0020parent,%0020Map<String,%0020byte[]>%0020classes)%0020{%000A%0009%0009%0009super(parent);%000A%0009%0009%0009this.classes%0020=%0020Collections.unmodifiableMap(new%0020LinkedHashMap<>(classes));%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020URL%0020getResource(String%0020name)%0020{%000A%0009%0009%0009URL%0020found%0020=%0020findProjectResource(name);%000A%0009%0009%0009return%0020found%0020!=%0020null%0020?%0020found%0020:%0020super.getResource(name);%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020InputStream%0020getResourceAsStream(String%0020name)%0020{%000A%0009%0009%0009URL%0020found%0020=%0020findProjectResource(name);%000A%0009%0009%0009if%0020(found%0020!=%0020null)%0020{%000A%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009return%0020found.openStream();%000A%0009%0009%0009%0009}%0020catch%0020(IOException%0020e)%0020{%000A%0009%0009%0009%0009%0009return%0020null;%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009%0009return%0020super.getResourceAsStream(name);%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009public%0020java.util.Enumeration<URL>%0020getResources(String%0020name)%0020throws%0020IOException%0020{%000A%0009%0009%0009List<URL>%0020all%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009URL%0020found%0020=%0020findProjectResource(name);%000A%0009%0009%0009if%0020(found%0020!=%0020null)%0020all.add(found);%000A%0009%0009%0009java.util.Enumeration<URL>%0020parent%0020=%0020super.getResources(name);%000A%0009%0009%0009while%0020(parent.hasMoreElements())%0020all.add(parent.nextElement());%000A%0009%0009%0009return%0020Collections.enumeration(all);%000A%0009%0009}%000A%000A%0009%0009/**%0020Looks%0020up%0020{@code%0020name}%0020in%0020the%0020registered%0020project%0020resources/%0020directories%0020(generic,%0020any%0020project).%0020*/%000A%0009%0009private%0020static%0020URL%0020findProjectResource(String%0020name)%0020{%000A%0009%0009%0009if%0020(name%0020==%0020null)%0020return%0020null;%000A%0009%0009%0009String%0020rel%0020=%0020name.startsWith("/")%0020?%0020name.substring(1)%0020:%0020name;%000A%0009%0009%0009if%0020(rel.isEmpty())%0020return%0020null;%000A%0009%0009%0009for%0020(Path%0020root%0020:%0020StudioContext.projectResourceRoots())%0020{%000A%0009%0009%0009%0009Path%0020p%0020=%0020root.resolve(rel).normalize();%000A%0009%0009%0009%0009if%0020(p.startsWith(root)%0020&&%0020java.nio.file.Files.isRegularFile(p))%0020{%000A%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009%0009return%0020p.toUri().toURL();%000A%0009%0009%0009%0009%0009}%0020catch%0020(java.net.MalformedURLException%0020e)%0020{%000A%0009%0009%0009%0009%0009%0009return%0020null;
+KEY 3520 INSERT 3297 studio/InMemoryJavaCompiler.java Map<String,%0020byte[]>%0020snapshotResource
+KEY 3540 INSERT 3333 studio/InMemoryJavaCompiler.java s%0020=%0020snapshotResources(sourceFiles);%000A
+KEY 3560 INSERT 3369 studio/InMemoryJavaCompiler.java %000A%0009%0009List<JavaFileObject>%0020units%0020=%0020new%0020
+KEY 3580 INSERT 3405 studio/InMemoryJavaCompiler.java ArrayList<>();%000A%0009%0009for%0020(Map.Entry<Stri
+KEY 3600 INSERT 3441 studio/InMemoryJavaCompiler.java ng,%0020String>%0020entry%0020:%0020sourceFiles.entr
+KEY 3620 INSERT 3477 studio/InMemoryJavaCompiler.java ySet())%0020{%000A%0009%0009%0009String%0020fileName%0020=%0020entry
+KEY 3640 INSERT 3513 studio/InMemoryJavaCompiler.java .getKey();%000A%0009%0009%0009//%0020Only%0020src/%0020Java%0020sour
+KEY 3660 INSERT 3549 studio/InMemoryJavaCompiler.java ces%0020are%0020compilation%0020units;%0020resources
+KEY 3680 INSERT 3585 studio/InMemoryJavaCompiler.java /...%0020entries%0020(even%0020.java%0020ones)%0020are%0020d
+KEY 3700 INSERT 3621 studio/InMemoryJavaCompiler.java ata.%000A%0009%0009%0009if%0020(!fileName.endsWith(".jav
+KEY 3720 INSERT 3657 studio/InMemoryJavaCompiler.java a")%0020||%0020isResourceKey(fileName))%0020{%000A%0009%0009
+KEY 3740 INSERT 3693 studio/InMemoryJavaCompiler.java %0009%0009continue;%000A%0009%0009%0009}%000A%0009%0009%0009String%0020code%0020=%0020en
+KEY 3760 INSERT 3729 studio/InMemoryJavaCompiler.java try.getValue();%000A%0009%0009%0009String%0020pkg%0020=%0020extr
+KEY 3780 INSERT 3765 studio/InMemoryJavaCompiler.java actPackage(code);%000A%0009%0009%0009String%0020baseName
+KEY 3800 INSERT 3801 studio/InMemoryJavaCompiler.java %0020=%0020fileName.contains("/")%000A%0009%0009%0009%0009%0009?%0020fil
+KEY 3820 INSERT 3837 studio/InMemoryJavaCompiler.java eName.substring(fileName.lastIndexOf
+KEY 3840 INSERT 3873 studio/InMemoryJavaCompiler.java ('/')%0020+%00201)%000A%0009%0009%0009%0009%0009:%0020fileName;%000A%0009%0009%0009Strin
+KEY 3860 INSERT 3909 studio/InMemoryJavaCompiler.java g%0020uriPath%0020=%0020pkg.isEmpty()%000A%0009%0009%0009%0009%0009?%0020"/"
+KEY 3880 INSERT 3945 studio/InMemoryJavaCompiler.java %0020+%0020baseName%000A%0009%0009%0009%0009%0009:%0020"/"%0020+%0020pkg.replace
+KEY 3900 INSERT 3981 studio/InMemoryJavaCompiler.java ('.',%0020'/')%0020+%0020"/"%0020+%0020baseName;%000A%0009%0009%0009unit
+KEY 3920 INSERT 4017 studio/InMemoryJavaCompiler.java s.add(new%0020MemoryJavaSource(uriPath,%0020
+KEY 3940 INSERT 4053 studio/InMemoryJavaCompiler.java code));%000A%0009%0009}%000A%000A%0009%0009DiagnosticCollector<J
+KEY 3960 INSERT 4089 studio/InMemoryJavaCompiler.java avaFileObject>%0020diagCollector%0020=%0020new%0020D
+KEY 3980 INSERT 4125 studio/InMemoryJavaCompiler.java iagnosticCollector<>();%000A%0009%0009Map<String
+KEY 4000 INSERT 4161 studio/InMemoryJavaCompiler.java ,%0020byte[]>%0020compiledBytes%0020=%0020new%0020Linked
+KEY 4020 INSERT 4197 studio/InMemoryJavaCompiler.java HashMap<>();%000A%000A%0009%0009try%0020(StandardJavaFil
+KEY 4040 INSERT 4233 studio/InMemoryJavaCompiler.java eManager%0020stdFm%0020=%0020compiler.getStandar
+KEY 4060 INSERT 4269 studio/InMemoryJavaCompiler.java dFileManager(diagCollector,%0020Locale.R
+KEY 4080 INSERT 4305 studio/InMemoryJavaCompiler.java OOT,%0020StandardCharsets.UTF_8);%000A%0009%0009%0009%0009Me
+KEY 4100 INSERT 4341 studio/InMemoryJavaCompiler.java moryFileManager%0020memFm%0020=%0020new%0020MemoryFi
+KEY 4120 INSERT 4377 studio/InMemoryJavaCompiler.java leManager(stdFm,%0020compiledBytes))%0020{%000A%000A
+KEY 4140 INSERT 4413 studio/InMemoryJavaCompiler.java %0009%0009%0009String%0020cp%0020=%0020System.getProperty("j
+KEY 4160 INSERT 4449 studio/InMemoryJavaCompiler.java ava.class.path",%0020".");%000A%0009%0009%0009List<Strin
+KEY 4180 INSERT 4485 studio/InMemoryJavaCompiler.java g>%0020options%0020=%0020List.of("-classpath",%0020c
+KEY 4200 INSERT 4521 studio/InMemoryJavaCompiler.java p,%0020"-proc:none");%000A%0009%0009%0009JavaCompiler.Co
+KEY 4220 INSERT 4557 studio/InMemoryJavaCompiler.java mpilationTask%0020task%0020=%0020compiler.getTas
+KEY 4240 INSERT 4593 studio/InMemoryJavaCompiler.java k(%000A%0009%0009%0009%0009%0009null,%0020memFm,%0020diagCollector,%0020
+KEY 4260 INSERT 4629 studio/InMemoryJavaCompiler.java options,%0020null,%0020units%000A%0009%0009%0009);%000A%0009%0009%0009boolea
+KEY 4280 INSERT 4665 studio/InMemoryJavaCompiler.java n%0020ok%0020=%0020Boolean.TRUE.equals(task.call
+KEY 4300 INSERT 4701 studio/InMemoryJavaCompiler.java ());%000A%000A%0009%0009%0009List<DiagnosticEntry>%0020entri
+KEY 4320 INSERT 4737 studio/InMemoryJavaCompiler.java es%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009for%0020(Diag
+KEY 4340 INSERT 4773 studio/InMemoryJavaCompiler.java nostic<?%0020extends%0020JavaFileObject>%0020d%0020:
+KEY 4360 INSERT 4809 studio/InMemoryJavaCompiler.java %0020diagCollector.getDiagnostics())%0020{%000A%0009
+KEY 4380 INSERT 4845 studio/InMemoryJavaCompiler.java %0009%0009%0009String%0020srcName%0020=%0020"<source>";%000A%0009%0009%0009%0009
+KEY 4400 INSERT 4881 studio/InMemoryJavaCompiler.java if%0020(d.getSource()%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009St
+KEY 4420 INSERT 4917 studio/InMemoryJavaCompiler.java ring%0020n%0020=%0020d.getSource().getName();%000A%0009%0009
+KEY 4440 INSERT 4953 studio/InMemoryJavaCompiler.java %0009%0009%0009srcName%0020=%0020n.contains("/")%0020?%0020n.sub
+KEY 4460 INSERT 4989 studio/InMemoryJavaCompiler.java string(n.lastIndexOf('/')%0020+%00201)%0020:%0020n;%000A
+KEY 4480 INSERT 5025 studio/InMemoryJavaCompiler.java %0009%0009%0009%0009}%000A%0009%0009%0009%0009entries.add(new%0020Diagnostic
+KEY 4500 INSERT 5061 studio/InMemoryJavaCompiler.java Entry(%000A%0009%0009%0009%0009%0009%0009srcName,%000A%0009%0009%0009%0009%0009%0009d.getLin
+KEY 4520 INSERT 5097 studio/InMemoryJavaCompiler.java eNumber(),%000A%0009%0009%0009%0009%0009%0009d.getColumnNumber()
+KEY 4540 INSERT 5133 studio/InMemoryJavaCompiler.java ,%000A%0009%0009%0009%0009%0009%0009d.getKind().name(),%000A%0009%0009%0009%0009%0009%0009d.
+KEY 4560 INSERT 5169 studio/InMemoryJavaCompiler.java getMessage(Locale.ROOT)%000A%0009%0009%0009%0009));%000A%0009%0009%0009}
+KEY 4580 INSERT 5205 studio/InMemoryJavaCompiler.java %000A%000A%0009%0009%0009long%0020elapsedMs%0020=%0020Math.max(1L,%0020(
+KEY 4600 INSERT 5241 studio/InMemoryJavaCompiler.java System.nanoTime()%0020-%0020t0)%0020/%00201_000_000L
+KEY 4620 INSERT 5277 studio/InMemoryJavaCompiler.java );%000A%0009%0009%0009if%0020(!ok)%0020{%000A%0009%0009%0009%0009return%0020new%0020Comp
+KEY 4640 INSERT 5313 studio/InMemoryJavaCompiler.java ileResult(false,%0020List.copyOf(entries
+KEY 4660 INSERT 5349 studio/InMemoryJavaCompiler.java ),%0020null,%0020List.of(),%0020elapsedMs);%000A%0009%0009%0009}
+KEY 4680 INSERT 5385 studio/InMemoryJavaCompiler.java %000A%000A%0009%0009%0009MemoryClassLoader%0020loader%0020=%0020new%0020
+KEY 4700 INSERT 5421 studio/InMemoryJavaCompiler.java MemoryClassLoader(%000A%0009%0009%0009%0009%0009InMemoryJava
+KEY 4720 INSERT 5457 studio/InMemoryJavaCompiler.java Compiler.class.getClassLoader(),%000A%0009%0009%0009
+KEY 4740 INSERT 5493 studio/InMemoryJavaCompiler.java %0009%0009compiledBytes,%000A%0009%0009%0009%0009%0009snapshotResour
+KEY 4760 INSERT 5529 studio/InMemoryJavaCompiler.java ces%000A%0009%0009%0009);%000A%0009%0009%0009return%0020new%0020CompileResul
+KEY 4780 INSERT 5565 studio/InMemoryJavaCompiler.java t(%000A%0009%0009%0009%0009%0009true,%000A%0009%0009%0009%0009%0009List.copyOf(entri
+KEY 4800 INSERT 5601 studio/InMemoryJavaCompiler.java es),%000A%0009%0009%0009%0009%0009loader,%000A%0009%0009%0009%0009%0009List.copyOf(c
+KEY 4820 INSERT 5637 studio/InMemoryJavaCompiler.java ompiledBytes.keySet()),%000A%0009%0009%0009%0009%0009elapsed
+KEY 4840 INSERT 5673 studio/InMemoryJavaCompiler.java Ms%000A%0009%0009%0009);%000A%0009%0009}%0020catch%0020(IOException%0020ex)%0020
+KEY 4860 INSERT 5709 studio/InMemoryJavaCompiler.java {%000A%0009%0009%0009long%0020elapsedMs%0020=%0020Math.max(1L,%0020(
+KEY 4880 INSERT 5745 studio/InMemoryJavaCompiler.java System.nanoTime()%0020-%0020t0)%0020/%00201_000_000L
+KEY 4900 INSERT 5781 studio/InMemoryJavaCompiler.java );%000A%0009%0009%0009return%0020new%0020CompileResult(%000A%0009%0009%0009%0009
+KEY 4920 INSERT 5817 studio/InMemoryJavaCompiler.java %0009false,%000A%0009%0009%0009%0009%0009List.of(new%0020DiagnosticE
+KEY 4940 INSERT 5853 studio/InMemoryJavaCompiler.java ntry("<io>",%00200,%00200,%0020"ERROR",%0020ex.getMe
+KEY 4960 INSERT 5889 studio/InMemoryJavaCompiler.java ssage())),%000A%0009%0009%0009%0009%0009null,%000A%0009%0009%0009%0009%0009List.of()
+KEY 4980 INSERT 5925 studio/InMemoryJavaCompiler.java ,%000A%0009%0009%0009%0009%0009elapsedMs%000A%0009%0009%0009);%000A%0009%0009}%000A%0009}%000A%000A%0009/**%0020
+KEY 5000 INSERT 5961 studio/InMemoryJavaCompiler.java Prefix%0020of%0020working-tree%0020keys%0020that%0020hol
+KEY 5020 INSERT 5997 studio/InMemoryJavaCompiler.java d%0020{@code%0020<projectDir>/resources/}%0020fi
+KEY 5040 INSERT 6033 studio/InMemoryJavaCompiler.java les.%0020*/%000A%0009public%0020static%0020final%0020String%0020
+KEY 5060 INSERT 6069 studio/InMemoryJavaCompiler.java RESOURCES_PREFIX%0020=%0020"resources/";%000A%000A%0009/
+KEY 5080 INSERT 6105 studio/InMemoryJavaCompiler.java **%000A%0009%0020*%0020Marker%0020resource%0020served%0020by%0020the
+KEY 5100 INSERT 6141 studio/InMemoryJavaCompiler.java %0020class%0020loader%0020of%0020a%0020snapshot%0020that%0020car
+KEY 5120 INSERT 6177 studio/InMemoryJavaCompiler.java ries%0020{@code%0020resources/...}%0020entries.%000A
+KEY 5140 INSERT 6213 studio/InMemoryJavaCompiler.java %0009%0020*%0020Project%0020loaders%0020can%0020probe%0020it%0020to%0020
+KEY 5160 INSERT 6249 studio/InMemoryJavaCompiler.java learn%0020that%0020the%0020snapshot's%0020resources%0020
+KEY 5180 INSERT 6285 studio/InMemoryJavaCompiler.java are%0020authoritative,%0020so%0020a%0020resource%000A%0009%0020*
+KEY 5200 INSERT 6321 studio/InMemoryJavaCompiler.java %0020missing%0020from%0020the%0020snapshot%0020must%0020not%0020
+KEY 5220 INSERT 6357 studio/InMemoryJavaCompiler.java silently%0020fall%0020back%0020to%0020the%0020on-disk%0020co
+KEY 5240 INSERT 6393 studio/InMemoryJavaCompiler.java py.%000A%0009%0020*/%000A%0009public%0020static%0020final%0020String
+KEY 5260 INSERT 6429 studio/InMemoryJavaCompiler.java %0020SNAPSHOT_MARKER%0020=%0020"resources/.delta
+KEY 5280 INSERT 6465 studio/InMemoryJavaCompiler.java vcs-snapshot";%000A%000A%0009static%0020boolean%0020isRe
+KEY 5300 INSERT 6501 studio/InMemoryJavaCompiler.java sourceKey(String%0020key)%0020{%000A%0009%0009return%0020key
+KEY 5320 INSERT 6537 studio/InMemoryJavaCompiler.java %0020!=%0020null%0020&&%0020key.replace('\\',%0020'/').s
+KEY 5340 INSERT 6573 studio/InMemoryJavaCompiler.java tartsWith(RESOURCES_PREFIX)%000A%0009%0009%0009%0009&&%0020k
+KEY 5360 INSERT 6609 studio/InMemoryJavaCompiler.java ey.length()%0020>%0020RESOURCES_PREFIX.lengt
+KEY 5380 INSERT 6645 studio/InMemoryJavaCompiler.java h();%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Extracts%0020the%0020{@cod
+KEY 5400 INSERT 6681 studio/InMemoryJavaCompiler.java e%0020resources/<relPath>}%0020entries%0020of%0020a%0020
+KEY 5420 INSERT 6717 studio/InMemoryJavaCompiler.java materialized%0020DAG%0020snapshot,%0020keyed%0020by%000A
+KEY 5440 INSERT 6753 studio/InMemoryJavaCompiler.java %0009%0020*%0020{@code%0020<relPath>}%0020(forward%0020slash
+KEY 5460 INSERT 6789 studio/InMemoryJavaCompiler.java es).%0020Empty%0020when%0020the%0020snapshot%0020predate
+KEY 5480 INSERT 6825 studio/InMemoryJavaCompiler.java s%0020resource%0020tracking.%000A%0009%0020*/%000A%0009public%0020st
+KEY 5500 INSERT 6861 studio/InMemoryJavaCompiler.java atic%0020Map<String,%0020byte[]>%0020snapshotRes
+KEY 5520 INSERT 6897 studio/InMemoryJavaCompiler.java ources(Map<String,%0020String>%0020files)%0020{%000A
+KEY 5540 INSERT 6933 studio/InMemoryJavaCompiler.java %0009%0009Map<String,%0020byte[]>%0020out%0020=%0020new%0020Link
+KEY 5560 INSERT 6969 studio/InMemoryJavaCompiler.java edHashMap<>();%000A%0009%0009if%0020(files%0020==%0020null)%0020
+KEY 5580 INSERT 7005 studio/InMemoryJavaCompiler.java return%0020out;%000A%0009%0009for%0020(Map.Entry<String,
+KEY 5600 INSERT 7041 studio/InMemoryJavaCompiler.java %0020String>%0020e%0020:%0020files.entrySet())%0020{%000A%0009%0009%0009
+KEY 5620 INSERT 7077 studio/InMemoryJavaCompiler.java String%0020key%0020=%0020e.getKey()%0020==%0020null%0020?%0020""
+KEY 5640 INSERT 7113 studio/InMemoryJavaCompiler.java %0020:%0020e.getKey().replace('\\',%0020'/');%000A%0009%0009
+KEY 5660 INSERT 7149 studio/InMemoryJavaCompiler.java %0009if%0020(!isResourceKey(key)%0020||%0020e.getVal
+KEY 5680 INSERT 7185 studio/InMemoryJavaCompiler.java ue()%0020==%0020null)%0020continue;%000A%0009%0009%0009out.put(k
+KEY 5700 INSERT 7221 studio/InMemoryJavaCompiler.java ey.substring(RESOURCES_PREFIX.length
+KEY 5720 INSERT 7257 studio/InMemoryJavaCompiler.java ()),%0020e.getValue().getBytes(StandardC
+KEY 5740 INSERT 7293 studio/InMemoryJavaCompiler.java harsets.UTF_8));%000A%0009%0009}%000A%0009%0009return%0020out;%000A%0009
+KEY 5760 INSERT 7329 studio/InMemoryJavaCompiler.java }%000A%000A%0009private%0020static%0020String%0020extractPac
+KEY 5780 INSERT 7365 studio/InMemoryJavaCompiler.java kage(String%0020source)%0020{%000A%0009%0009Matcher%0020m%0020=%0020
+KEY 5800 INSERT 7401 studio/InMemoryJavaCompiler.java PACKAGE_PATTERN.matcher(source);%000A%0009%0009r
+KEY 5820 INSERT 7437 studio/InMemoryJavaCompiler.java eturn%0020m.find()%0020?%0020m.group(1)%0020:%0020"";%000A%0009}
+KEY 5840 INSERT 7473 studio/InMemoryJavaCompiler.java %000A%000A%0009private%0020static%0020final%0020class%0020Memory
+KEY 5860 INSERT 7509 studio/InMemoryJavaCompiler.java JavaSource%0020extends%0020SimpleJavaFileObj
+KEY 5880 INSERT 7545 studio/InMemoryJavaCompiler.java ect%0020{%000A%0009%0009private%0020final%0020String%0020code;%000A%000A
+KEY 5900 INSERT 7581 studio/InMemoryJavaCompiler.java %0009%0009MemoryJavaSource(String%0020uriPath,%0020S
+KEY 5920 INSERT 7617 studio/InMemoryJavaCompiler.java tring%0020code)%0020{%000A%0009%0009%0009super(URI.create("s
+KEY 5940 INSERT 7653 studio/InMemoryJavaCompiler.java tring://"%0020+%0020uriPath),%0020Kind.SOURCE);%000A
+KEY 5960 INSERT 7689 studio/InMemoryJavaCompiler.java %0009%0009%0009this.code%0020=%0020code;%000A%0009%0009}%000A%000A%0009%0009@Overrid
+KEY 5980 INSERT 7725 studio/InMemoryJavaCompiler.java e%000A%0009%0009public%0020CharSequence%0020getCharConte
+KEY 6000 INSERT 7761 studio/InMemoryJavaCompiler.java nt(boolean%0020ignoreEncodingErrors)%0020{%000A%0009
+KEY 6020 INSERT 7797 studio/InMemoryJavaCompiler.java %0009%0009return%0020code;%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020stat
+KEY 6040 INSERT 7833 studio/InMemoryJavaCompiler.java ic%0020final%0020class%0020MemoryClassFile%0020exten
+KEY 6060 INSERT 7869 studio/InMemoryJavaCompiler.java ds%0020SimpleJavaFileObject%0020{%000A%0009%0009private%0020
+KEY 6080 INSERT 7905 studio/InMemoryJavaCompiler.java final%0020String%0020className;%000A%0009%0009private%0020fi
+KEY 6100 INSERT 7941 studio/InMemoryJavaCompiler.java nal%0020Map<String,%0020byte[]>%0020store;%000A%000A%0009%0009Me
+KEY 6120 INSERT 7977 studio/InMemoryJavaCompiler.java moryClassFile(String%0020className,%0020Map<
+KEY 6140 INSERT 8013 studio/InMemoryJavaCompiler.java String,%0020byte[]>%0020store)%0020{%000A%0009%0009%0009super(UR
+KEY 6160 INSERT 8049 studio/InMemoryJavaCompiler.java I.create("mem:///"%0020+%0020className.repla
+KEY 6180 INSERT 8085 studio/InMemoryJavaCompiler.java ce('.',%0020'/')%0020+%0020Kind.CLASS.extension)
+KEY 6200 INSERT 8121 studio/InMemoryJavaCompiler.java ,%0020Kind.CLASS);%000A%0009%0009%0009this.className%0020=%0020c
+KEY 6220 INSERT 8157 studio/InMemoryJavaCompiler.java lassName;%000A%0009%0009%0009this.store%0020=%0020store;%000A%0009%0009}
+KEY 6240 INSERT 8193 studio/InMemoryJavaCompiler.java %000A%000A%0009%0009@Override%000A%0009%0009public%0020OutputStream%0020
+KEY 6260 INSERT 8229 studio/InMemoryJavaCompiler.java openOutputStream()%0020{%000A%0009%0009%0009return%0020new%0020B
+KEY 6280 INSERT 8265 studio/InMemoryJavaCompiler.java yteArrayOutputStream()%0020{%000A%0009%0009%0009%0009@Overri
+KEY 6300 INSERT 8301 studio/InMemoryJavaCompiler.java de%000A%0009%0009%0009%0009public%0020void%0020close()%0020throws%0020IO
+KEY 6320 INSERT 8337 studio/InMemoryJavaCompiler.java Exception%0020{%000A%0009%0009%0009%0009%0009super.close();%000A%0009%0009%0009%0009
+KEY 6340 INSERT 8373 studio/InMemoryJavaCompiler.java %0009store.put(className,%0020toByteArray())
+KEY 6360 INSERT 8409 studio/InMemoryJavaCompiler.java ;%000A%0009%0009%0009%0009}%000A%0009%0009%0009};%000A%0009%0009}%000A%0009}%000A%000A%0009private%0020stati
+KEY 6380 INSERT 8445 studio/InMemoryJavaCompiler.java c%0020final%0020class%0020MemoryFileManager%0020exte
+KEY 6400 INSERT 8481 studio/InMemoryJavaCompiler.java nds%0020ForwardingJavaFileManager<JavaFi
+KEY 6420 INSERT 8517 studio/InMemoryJavaCompiler.java leManager>%0020{%000A%0009%0009private%0020final%0020Map<Str
+KEY 6440 INSERT 8553 studio/InMemoryJavaCompiler.java ing,%0020byte[]>%0020store;%000A%000A%0009%0009MemoryFileMan
+KEY 6460 INSERT 8589 studio/InMemoryJavaCompiler.java ager(JavaFileManager%0020delegate,%0020Map<S
+KEY 6480 INSERT 8625 studio/InMemoryJavaCompiler.java tring,%0020byte[]>%0020store)%0020{%000A%0009%0009%0009super(del
+KEY 6500 INSERT 8661 studio/InMemoryJavaCompiler.java egate);%000A%0009%0009%0009this.store%0020=%0020store;%000A%0009%0009}%000A%000A
+KEY 6520 INSERT 8697 studio/InMemoryJavaCompiler.java %0009%0009@Override%000A%0009%0009public%0020JavaFileObject%0020
+KEY 6540 INSERT 8733 studio/InMemoryJavaCompiler.java getJavaFileForOutput(%000A%0009%0009%0009%0009Location%0020l
+KEY 6560 INSERT 8769 studio/InMemoryJavaCompiler.java ocation,%000A%0009%0009%0009%0009String%0020className,%000A%0009%0009%0009%0009J
+KEY 6580 INSERT 8805 studio/InMemoryJavaCompiler.java avaFileObject.Kind%0020kind,%000A%0009%0009%0009%0009FileObj
+KEY 6600 INSERT 8841 studio/InMemoryJavaCompiler.java ect%0020sibling%000A%0009%0009)%0020throws%0020IOException%0020{
+KEY 6620 INSERT 8877 studio/InMemoryJavaCompiler.java %000A%0009%0009%0009if%0020(kind%0020==%0020JavaFileObject.Kind.
+KEY 6640 INSERT 8913 studio/InMemoryJavaCompiler.java CLASS)%0020{%000A%0009%0009%0009%0009return%0020new%0020MemoryClassF
+KEY 6660 INSERT 8949 studio/InMemoryJavaCompiler.java ile(className,%0020store);%000A%0009%0009%0009}%000A%0009%0009%0009retur
+KEY 6680 INSERT 8985 studio/InMemoryJavaCompiler.java n%0020super.getJavaFileForOutput(locatio
+KEY 6700 INSERT 9021 studio/InMemoryJavaCompiler.java n,%0020className,%0020kind,%0020sibling);%000A%0009%0009}%000A%0009}
+KEY 6720 INSERT 9057 studio/InMemoryJavaCompiler.java %000A%000A%0009static%0020final%0020class%0020MemoryClassLoa
+KEY 6740 INSERT 9093 studio/InMemoryJavaCompiler.java der%0020extends%0020ClassLoader%0020{%000A%0009%0009private%0020
+KEY 6760 INSERT 9129 studio/InMemoryJavaCompiler.java final%0020Map<String,%0020byte[]>%0020classes;%000A%0009
+KEY 6780 INSERT 9165 studio/InMemoryJavaCompiler.java %0009/**%0020Resources%0020carried%0020by%0020the%0020compil
+KEY 6800 INSERT 9201 studio/InMemoryJavaCompiler.java ed%0020DAG%0020snapshot,%0020keyed%0020relative%0020to%0020r
+KEY 6820 INSERT 9237 studio/InMemoryJavaCompiler.java esources/.%0020Empty%0020=%0020no%0020snapshot%0020resou
+KEY 6840 INSERT 9273 studio/InMemoryJavaCompiler.java rces.%0020*/%000A%0009%0009private%0020final%0020Map<String,
+KEY 6860 INSERT 9309 studio/InMemoryJavaCompiler.java %0020byte[]>%0020snapshotResources;%000A%000A%0009%0009Memor
+KEY 6880 INSERT 9345 studio/InMemoryJavaCompiler.java yClassLoader(ClassLoader%0020parent,%0020Map
+KEY 6900 INSERT 9381 studio/InMemoryJavaCompiler.java <String,%0020byte[]>%0020classes,%0020Map<String
+KEY 6920 INSERT 9417 studio/InMemoryJavaCompiler.java ,%0020byte[]>%0020snapshotResources)%0020{%000A%0009%0009%0009su
+KEY 6940 INSERT 9453 studio/InMemoryJavaCompiler.java per(parent);%000A%0009%0009%0009this.classes%0020=%0020Colle
+KEY 6960 INSERT 9489 studio/InMemoryJavaCompiler.java ctions.unmodifiableMap(new%0020LinkedHas
+KEY 6980 INSERT 9525 studio/InMemoryJavaCompiler.java hMap<>(classes));%000A%0009%0009%0009this.snapshotRe
+KEY 7000 INSERT 9561 studio/InMemoryJavaCompiler.java sources%0020=%0020Collections.unmodifiableMa
+KEY 7020 INSERT 9597 studio/InMemoryJavaCompiler.java p(new%0020LinkedHashMap<>(snapshotResour
+KEY 7040 INSERT 9633 studio/InMemoryJavaCompiler.java ces));%000A%0009%0009}%000A%000A%0009%0009/**%0020True%0020when%0020the%0020comp
+KEY 7060 INSERT 9669 studio/InMemoryJavaCompiler.java iled%0020snapshot%0020carries%0020resources/...%0020
+KEY 7080 INSERT 9705 studio/InMemoryJavaCompiler.java entries,%0020which%0020then%0020override%0020on-disk
+KEY 7100 INSERT 9741 studio/InMemoryJavaCompiler.java %0020resources.%0020*/%000A%0009%0009boolean%0020hasSnapshot
+KEY 7120 INSERT 9777 studio/InMemoryJavaCompiler.java Resources()%0020{%000A%0009%0009%0009return%0020!snapshotRes
+KEY 7140 INSERT 9813 studio/InMemoryJavaCompiler.java ources.isEmpty();%000A%0009%0009}%000A%000A%0009%0009/**%000A%0009%0009%0020*%0020Sn
+KEY 7160 INSERT 9849 studio/InMemoryJavaCompiler.java apshot%0020lookup.%0020Returns%0020the%0020bytes,%0020or
+KEY 7180 INSERT 9885 studio/InMemoryJavaCompiler.java %0020{@code%0020null}%0020when%0020absent.%0020When%0020the%0020
+KEY 7200 INSERT 9921 studio/InMemoryJavaCompiler.java snapshot%0020carries%0020resources%000A%0009%0009%0020*%0020it%0020i
+KEY 7220 INSERT 9957 studio/InMemoryJavaCompiler.java s%0020authoritative:%0020callers%0020must%0020not%0020fa
+KEY 7240 INSERT 9993 studio/InMemoryJavaCompiler.java ll%0020back%0020to%0020disk%0020for%0020a%0020project%0020resour
+KEY 7260 INSERT 10029 studio/InMemoryJavaCompiler.java ce%0020it%0020does%0020not%0020contain.%000A%0009%0009%0020*/%000A%0009%0009priv
+KEY 7280 INSERT 10065 studio/InMemoryJavaCompiler.java ate%0020byte[]%0020snapshotResource(String%0020r
+KEY 7300 INSERT 10101 studio/InMemoryJavaCompiler.java el)%0020{%000A%0009%0009%0009if%0020(snapshotResources.isEmp
+KEY 7320 INSERT 10137 studio/InMemoryJavaCompiler.java ty()%0020||%0020rel%0020==%0020null)%0020return%0020null;%000A%0009%0009
+KEY 7340 INSERT 10173 studio/InMemoryJavaCompiler.java %0009String%0020key%0020=%0020rel.startsWith("/")%0020?%0020
+KEY 7360 INSERT 10209 studio/InMemoryJavaCompiler.java rel.substring(1)%0020:%0020rel;%000A%0009%0009%0009if%0020(key.s
+KEY 7380 INSERT 10245 studio/InMemoryJavaCompiler.java tartsWith(RESOURCES_PREFIX))%0020key%0020=%0020k
+KEY 7400 INSERT 10281 studio/InMemoryJavaCompiler.java ey.substring(RESOURCES_PREFIX.length
+KEY 7420 INSERT 10317 studio/InMemoryJavaCompiler.java ());%000A%0009%0009%0009if%0020(key.isEmpty()%0020||%0020key.con
+KEY 7440 INSERT 10353 studio/InMemoryJavaCompiler.java tains(".."))%0020return%0020null;%000A%0009%0009%0009return%0020
+KEY 7460 INSERT 10389 studio/InMemoryJavaCompiler.java snapshotResources.get(key);%000A%0009%0009}%000A%000A%0009%0009p
+KEY 7480 INSERT 10425 studio/InMemoryJavaCompiler.java rivate%0020URL%0020findSnapshotResource(Stri
+KEY 7500 INSERT 10461 studio/InMemoryJavaCompiler.java ng%0020name)%0020{%000A%0009%0009%0009if%0020(snapshotResources.
+KEY 7520 INSERT 10497 studio/InMemoryJavaCompiler.java isEmpty()%0020||%0020name%0020==%0020null)%0020return%0020nu
+KEY 7540 INSERT 10533 studio/InMemoryJavaCompiler.java ll;%000A%0009%0009%0009String%0020rel%0020=%0020name.startsWith(
+KEY 7560 INSERT 10569 studio/InMemoryJavaCompiler.java "/")%0020?%0020name.substring(1)%0020:%0020name;%000A%0009%0009%0009
+KEY 7580 INSERT 10605 studio/InMemoryJavaCompiler.java if%0020(SNAPSHOT_MARKER.equals(rel))%0020{%000A%0009
+KEY 7600 INSERT 10641 studio/InMemoryJavaCompiler.java %0009%0009%0009return%0020memoryUrl(SNAPSHOT_MARKER,
+KEY 7620 INSERT 10677 studio/InMemoryJavaCompiler.java %0020"deltavcs-snapshot\n".getBytes(Stan
+KEY 7640 INSERT 10713 studio/InMemoryJavaCompiler.java dardCharsets.UTF_8));%000A%0009%0009%0009}%000A%0009%0009%0009byte[]
+KEY 7660 INSERT 10749 studio/InMemoryJavaCompiler.java %0020data%0020=%0020snapshotResource(rel);%000A%0009%0009%0009re
+KEY 7680 INSERT 10785 studio/InMemoryJavaCompiler.java turn%0020data%0020==%0020null%0020?%0020null%0020:%0020memoryUrl
+KEY 7700 INSERT 10821 studio/InMemoryJavaCompiler.java (rel,%0020data);%000A%0009%0009}%000A%000A%0009%0009/**%0020True%0020when%0020{@
+KEY 7720 INSERT 10857 studio/InMemoryJavaCompiler.java code%0020name}%0020addresses%0020a%0020project%0020resou
+KEY 7740 INSERT 10893 studio/InMemoryJavaCompiler.java rce%0020rather%0020than%0020a%0020class%0020or%0020JDK%0020resou
+KEY 7760 INSERT 10929 studio/InMemoryJavaCompiler.java rce.%0020*/%000A%0009%0009private%0020static%0020boolean%0020isP
+KEY 7780 INSERT 10965 studio/InMemoryJavaCompiler.java rojectResourceLookup(String%0020name)%0020{%000A
+KEY 7800 INSERT 11001 studio/InMemoryJavaCompiler.java %0009%0009%0009if%0020(name%0020==%0020null)%0020return%0020false;%000A%0009
+KEY 7820 INSERT 11037 studio/InMemoryJavaCompiler.java %0009%0009String%0020rel%0020=%0020name.startsWith("/")%0020
+KEY 7840 INSERT 11073 studio/InMemoryJavaCompiler.java ?%0020name.substring(1)%0020:%0020name;%000A%0009%0009%0009retur
+KEY 7860 INSERT 11109 studio/InMemoryJavaCompiler.java n%0020!rel.endsWith(".class");%000A%0009%0009}%000A%000A%0009%0009@O
+KEY 7880 INSERT 11145 studio/InMemoryJavaCompiler.java verride%000A%0009%0009public%0020URL%0020getResource(Str
+KEY 7900 INSERT 11181 studio/InMemoryJavaCompiler.java ing%0020name)%0020{%000A%0009%0009%0009URL%0020snap%0020=%0020findSnapsh
+KEY 7920 INSERT 11217 studio/InMemoryJavaCompiler.java otResource(name);%000A%0009%0009%0009if%0020(snap%0020!=%0020nul
+KEY 7940 INSERT 11253 studio/InMemoryJavaCompiler.java l)%0020return%0020snap;%000A%0009%0009%0009if%0020(hasSnapshotRe
+KEY 7960 INSERT 11289 studio/InMemoryJavaCompiler.java sources()%0020&&%0020isProjectResourceLookup
+KEY 7980 INSERT 11325 studio/InMemoryJavaCompiler.java (name)%0020&&%0020!SNAPSHOT_MARKER.equals(na
+KEY 8000 INSERT 11361 studio/InMemoryJavaCompiler.java me))%0020{%000A%0009%0009%0009%0009//%0020The%0020snapshot%0020is%0020author
+KEY 8020 INSERT 11397 studio/InMemoryJavaCompiler.java itative%0020for%0020project%0020resources:%0020no%0020on
+KEY 8040 INSERT 11433 studio/InMemoryJavaCompiler.java -disk%0020fallback.%000A%0009%0009%0009%0009return%0020super.get
+KEY 8060 INSERT 11469 studio/InMemoryJavaCompiler.java Resource(name);%000A%0009%0009%0009}%000A%0009%0009%0009URL%0020found%0020=%0020
+KEY 8080 INSERT 11505 studio/InMemoryJavaCompiler.java findProjectResource(name);%000A%0009%0009%0009return
+KEY 8100 INSERT 11541 studio/InMemoryJavaCompiler.java %0020found%0020!=%0020null%0020?%0020found%0020:%0020super.getRe
+KEY 8120 INSERT 11577 studio/InMemoryJavaCompiler.java source(name);%000A%0009%0009}%000A%000A%0009%0009@Override%000A%0009%0009pub
+KEY 8140 INSERT 11613 studio/InMemoryJavaCompiler.java lic%0020InputStream%0020getResourceAsStream(
+KEY 8160 INSERT 11649 studio/InMemoryJavaCompiler.java String%0020name)%0020{%000A%0009%0009%0009URL%0020found%0020=%0020getRes
+KEY 8180 INSERT 11685 studio/InMemoryJavaCompiler.java ource(name);%000A%0009%0009%0009if%0020(found%0020==%0020null)%0020r
+KEY 8200 INSERT 11721 studio/InMemoryJavaCompiler.java eturn%0020null;%000A%0009%0009%0009try%0020{%000A%0009%0009%0009%0009return%0020foun
+KEY 8220 INSERT 11757 studio/InMemoryJavaCompiler.java d.openStream();%000A%0009%0009%0009}%0020catch%0020(IOExcept
+KEY 8240 INSERT 11793 studio/InMemoryJavaCompiler.java ion%0020e)%0020{%000A%0009%0009%0009%0009return%0020null;%000A%0009%0009%0009}%000A%0009%0009}%000A%000A
+KEY 8260 INSERT 11829 studio/InMemoryJavaCompiler.java %0009%0009@Override%000A%0009%0009public%0020java.util.Enume
+KEY 8280 INSERT 11865 studio/InMemoryJavaCompiler.java ration<URL>%0020getResources(String%0020name
+KEY 8300 INSERT 11901 studio/InMemoryJavaCompiler.java )%0020throws%0020IOException%0020{%000A%0009%0009%0009List<URL>%0020
+KEY 8320 INSERT 11937 studio/InMemoryJavaCompiler.java all%0020=%0020new%0020ArrayList<>();%000A%0009%0009%0009URL%0020snap
+KEY 8340 INSERT 11973 studio/InMemoryJavaCompiler.java %0020=%0020findSnapshotResource(name);%000A%0009%0009%0009if
+KEY 8360 INSERT 12009 studio/InMemoryJavaCompiler.java %0020(snap%0020!=%0020null)%0020all.add(snap);%000A%0009%0009%0009if
+KEY 8380 INSERT 12045 studio/InMemoryJavaCompiler.java %0020(!(hasSnapshotResources()%0020&&%0020isProj
+KEY 8400 INSERT 12081 studio/InMemoryJavaCompiler.java ectResourceLookup(name)))%0020{%000A%0009%0009%0009%0009URL%0020
+KEY 8420 INSERT 12117 studio/InMemoryJavaCompiler.java found%0020=%0020findProjectResource(name);%000A%0009
+KEY 8440 INSERT 12153 studio/InMemoryJavaCompiler.java %0009%0009%0009if%0020(found%0020!=%0020null)%0020all.add(found)
+KEY 8460 INSERT 12189 studio/InMemoryJavaCompiler.java ;%000A%0009%0009%0009}%000A%0009%0009%0009java.util.Enumeration<URL>
+KEY 8480 INSERT 12225 studio/InMemoryJavaCompiler.java %0020parent%0020=%0020super.getResources(name);%000A
+KEY 8500 INSERT 12261 studio/InMemoryJavaCompiler.java %0009%0009%0009while%0020(parent.hasMoreElements())%0020
+KEY 8520 INSERT 12297 studio/InMemoryJavaCompiler.java all.add(parent.nextElement());%000A%0009%0009%0009re
+KEY 8540 INSERT 12333 studio/InMemoryJavaCompiler.java turn%0020Collections.enumeration(all);%000A%0009
+KEY 8560 INSERT 12369 studio/InMemoryJavaCompiler.java %0009}%000A%000A%0009%0009private%0020static%0020URL%0020memoryUrl(S
+KEY 8580 INSERT 12405 studio/InMemoryJavaCompiler.java tring%0020name,%0020byte[]%0020data)%0020{%000A%0009%0009%0009try%0020{%000A
+KEY 8600 INSERT 12441 studio/InMemoryJavaCompiler.java %0009%0009%0009%0009String%0020safe%0020=%0020name.replace("%0020",%0020
+KEY 8620 INSERT 12477 studio/InMemoryJavaCompiler.java "%002520");%000A%0009%0009%0009%0009return%0020URL.of(URI.create
+KEY 8640 INSERT 12513 studio/InMemoryJavaCompiler.java ("deltavcs-snapshot:/"%0020+%0020safe),%0020new%0020
+KEY 8660 INSERT 12549 studio/InMemoryJavaCompiler.java java.net.URLStreamHandler()%0020{%000A%0009%0009%0009%0009%0009@
+KEY 8680 INSERT 12585 studio/InMemoryJavaCompiler.java Override%000A%0009%0009%0009%0009%0009protected%0020java.net.URL
+KEY 8700 INSERT 12621 studio/InMemoryJavaCompiler.java Connection%0020openConnection(URL%0020u)%0020{%000A%0009
+KEY 8720 INSERT 12657 studio/InMemoryJavaCompiler.java %0009%0009%0009%0009%0009return%0020new%0020java.net.URLConnecti
+KEY 8740 INSERT 12693 studio/InMemoryJavaCompiler.java on(u)%0020{%000A%0009%0009%0009%0009%0009%0009%0009@Override%000A%0009%0009%0009%0009%0009%0009%0009publ
+KEY 8760 INSERT 12729 studio/InMemoryJavaCompiler.java ic%0020void%0020connect()%0020{%000A%0009%0009%0009%0009%0009%0009%0009}%000A%000A%0009%0009%0009%0009%0009%0009
+KEY 8780 INSERT 12765 studio/InMemoryJavaCompiler.java %0009@Override%000A%0009%0009%0009%0009%0009%0009%0009public%0020InputStream
+KEY 8800 INSERT 12801 studio/InMemoryJavaCompiler.java %0020getInputStream()%0020{%000A%0009%0009%0009%0009%0009%0009%0009%0009return%0020n
+KEY 8820 INSERT 12837 studio/InMemoryJavaCompiler.java ew%0020java.io.ByteArrayInputStream(data
+KEY 8840 INSERT 12873 studio/InMemoryJavaCompiler.java );%000A%0009%0009%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009%0009%0009};%000A%0009%0009%0009%0009%0009}%000A%0009%0009%0009%0009});%000A
+KEY 8860 INSERT 12909 studio/InMemoryJavaCompiler.java %0009%0009%0009}%0020catch%0020(IllegalArgumentException
+KEY 8880 INSERT 12945 studio/InMemoryJavaCompiler.java %0020|%0020java.net.MalformedURLException%0020e)
+KEY 8900 INSERT 12981 studio/InMemoryJavaCompiler.java %0020{%000A%0009%0009%0009%0009return%0020null;%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009/**%0020
+KEY 8920 INSERT 13017 studio/InMemoryJavaCompiler.java Looks%0020up%0020{@code%0020name}%0020in%0020the%0020registe
+KEY 8940 INSERT 13053 studio/InMemoryJavaCompiler.java red%0020project%0020resources/%0020directories%0020(
+KEY 8960 INSERT 13089 studio/InMemoryJavaCompiler.java generic,%0020any%0020project).%0020*/%000A%0009%0009private%0020
+KEY 8980 INSERT 13125 studio/InMemoryJavaCompiler.java static%0020URL%0020findProjectResource(Strin
+KEY 9000 INSERT 13161 studio/InMemoryJavaCompiler.java g%0020name)%0020{%000A%0009%0009%0009if%0020(name%0020==%0020null)%0020retur
+KEY 9020 INSERT 13197 studio/InMemoryJavaCompiler.java n%0020null;%000A%0009%0009%0009String%0020rel%0020=%0020name.startsW
+KEY 9040 INSERT 13233 studio/InMemoryJavaCompiler.java ith("/")%0020?%0020name.substring(1)%0020:%0020name;
+KEY 9060 INSERT 13269 studio/InMemoryJavaCompiler.java %000A%0009%0009%0009if%0020(rel.isEmpty())%0020return%0020null;%000A
+KEY 9080 INSERT 13305 studio/InMemoryJavaCompiler.java %0009%0009%0009String%0020sub%0020=%0020rel.startsWith(RESOU
+KEY 9100 INSERT 13341 studio/InMemoryJavaCompiler.java RCES_PREFIX)%0020?%0020rel.substring(RESOURC
+KEY 9120 INSERT 13377 studio/InMemoryJavaCompiler.java ES_PREFIX.length())%0020:%0020rel;%000A%0009%0009%0009for%0020(P
+KEY 9140 INSERT 13413 studio/InMemoryJavaCompiler.java ath%0020root%0020:%0020StudioContext.projectReso
+KEY 9160 INSERT 13449 studio/InMemoryJavaCompiler.java urceRoots())%0020{%000A%0009%0009%0009%0009for%0020(String%0020candi
+KEY 9180 INSERT 13485 studio/InMemoryJavaCompiler.java date%0020:%0020new%0020String[]%0020{rel,%0020sub})%0020{%000A%0009%0009
+KEY 9200 INSERT 13521 studio/InMemoryJavaCompiler.java %0009%0009%0009if%0020(candidate.isEmpty())%0020continue
+KEY 9220 INSERT 13557 studio/InMemoryJavaCompiler.java ;%000A%0009%0009%0009%0009%0009Path%0020p%0020=%0020root.resolve(candida
+KEY 9240 INSERT 13593 studio/InMemoryJavaCompiler.java te).normalize();%000A%0009%0009%0009%0009%0009if%0020(p.startsWi
+KEY 9260 INSERT 13629 studio/InMemoryJavaCompiler.java th(root)%0020&&%0020java.nio.file.Files.isRe
+KEY 9280 INSERT 13665 studio/InMemoryJavaCompiler.java gularFile(p))%0020{%000A%0009%0009%0009%0009%0009%0009try%0020{%000A%0009%0009%0009%0009%0009%0009%0009r
+KEY 9300 INSERT 13701 studio/InMemoryJavaCompiler.java eturn%0020p.toUri().toURL();%000A%0009%0009%0009%0009%0009%0009}%0020cat
+KEY 9320 INSERT 13737 studio/InMemoryJavaCompiler.java ch%0020(java.net.MalformedURLException%0020e
+KEY 9340 INSERT 13773 studio/InMemoryJavaCompiler.java )%0020{%000A%0009%0009%0009%0009%0009%0009%0009return%0020null;%000A%0009%0009%0009%0009%0009%0009}
+KEY 9370 DELETE 1064 studio/ProjectLoader.java assets/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020project-owned%0020assets)%000A%0020*%0020%0020%0020<projectDir>/.deltavcs/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020persisted%0020Delta-DAG%0020history)%000A%0020*/%000Apublic%0020final%0020class%0020ProjectLoader%0020{%000A%000A%0009public%0020record%0020LoadedProject(%000A%0009%0009%0009Path%0020dir,%000A%0009%0009%0009String%0020name,%000A%0009%0009%0009String%0020entryClass,%000A%0009%0009%0009String%0020layoutClass,%000A%0009%0009%0009Map<String,%0020String>%0020sourceFiles,%000A%0009%0009%0009RepoState%0020repo%000A%0009)%0020{}%000A%000A%0009private%0020ProjectLoader()%0020{}%000A%000A%0009/**%000A%0009%0020*%0020Generically%0020discovers%0020all%0020projects%0020under%0020{@code%0020workspaceRoot}:%000A%0009%0020*%0020checks%0020{@code%0020workspaceRoot}%0020itself%0020(if%0020it%0020has%0020{@code%0020project.properties})%000A%0009%0020*%0020and%0020all%0020subdirectories%0020of%0020{@code%0020workspaceRoot/projects/}.%000A%0009%0020*/%000A%0009public%0020static%0020List<Path>%0020discoverProjects(Path%0020workspaceRoot)%0020throws%0020IOException%0020{%000A%0009%0009List<Path>%0020found%0020=%0020new%0020ArrayList<>();%000A%0009%0009if%0020(workspaceRoot%0020==%0020null%0020||%0020!Files.isDirectory(workspaceRoot))%0020{%000A%0009%0009%0009return%0020found;%000A%0009%0009}%000A%0009%0009Path%0020absRoot%0020=%0020workspaceRoot.toAbsolutePath().normalize();%000A%0009%0009Path%0020projectsSub%0020=%0020absRoot.resolve("projects");%000A%0009%0009if%0020(Files.isDirectory(projectsSub))%0020{%000A%0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.list(projectsSub))%0020{%000A%0009%0009%0009%0009s.filter(Files::isDirectory)%000A%0009%0009%0009%0009%0009%0009.filter(p%0020->%0020Files.isRegularFile(p.resolve("project.properties")))%000A%0009%0009%0009%0009%0009%0009.sorted(Comparator.comparing(p%0020->%0020p.getFileName().toString()))%000A%0009%0009%0009%0009%0009%0009.forEach(found::add);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(Files.isRegularFile(absRoot.resolve("project.properties")))%0020{%000A%0009%0009%0009found.add(absRoot);%000A%0009%0009}%000A%0009%0009return%0020found;%000A%0009}%000A%000A%0009public%0020static%0020LoadedProject%0020load(Path%0020projectDir)%0020throws%0020IOException%0020{%000A%0009%0009Path%0020abs%0020=%0020projectDir.toAbsolutePath().normalize();%000A%0009%0009Properties%0020props%0020=%0020new%0020Properties();%000A%0009%0009Path%0020propsPath%0020=%0020abs.resolve("project.properties");%000A%0009%0009if%0020(Files.isRegularFile(propsPath))%0020{%000A%0009%0009%0009try%0020(InputStream%0020in%0020=%0020Files.newInputStream(propsPath))%0020{%000A%0009%0009%0009%0009props.load(in);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009String%0020name%0020=%0020props.getProperty("name",%0020abs.getFileName().toString());%000A%0009%0009String%0020entryClass%0020=%0020props.getProperty("entryClass",%0020"MainApp");%000A%0009%0009String%0020layoutClass%0020=%0020props.getProperty("layoutClass",%0020"UiLayout");%000A%000A%0009%0009Map<String,%0020String>%0020sources%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009Path%0020srcDir%0020=%0020abs.resolve("src");%000A%0009%0009if%0020(Files.isDirectory(srcDir))%0020{%000A%0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.walk(srcDir))%0020{%000A%0009%0009%0009%0009List<Path>%0020javaFiles%0020=%0020s.filter(Files::isRegularFile)%000A%0009%0009%0009%0009%0009%0009.filter(p%0020->%0020p.getFileName().toString().endsWith(".java"))%000A%0009%0009%0009%0009%0009%0009.sorted(Comparator.comparing(p%0020->%0020srcDir.relativize(p).toString().replace('\\',%0020'/')))%000A%0009%0009%0009%0009%0009%0009.toList();%000A%0009%0009%0009%0009for%0020(Path%0020jf%0020:%0020javaFiles)%0020{%000A%0009%0009%0009%0009%0009String%0020rel%0020=%0020srcDir.relativize(jf).toString().replace('\\',%0020'/');%000A%0009%0009%0009%0009%0009sources.put(rel,%0020Files.readString(jf,%0020StandardCharsets.UTF_8));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%000A%0009%0009RepoState%0020repo;%000A%0009%0009Path%0020dvcsDir%0020=%0020abs.resolve(".deltavcs");%000A%0009%0009if%0020(Files.isDirectory(dvcsDir)%0020&&%0020Files.isRegularFile(dvcsDir.resolve("HEAD")))%0020{%000A%0009%0009%0009repo%0020=%0020RepoStore.load(abs).withUnlinkedCommitsSurfaced();%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009repo%0020=%0020initRootRepo(sources,%0020"Initial%0020import:%0020"%0020+%0020name);%000A%0009%0009}%000A%000A%0009%0009return%0020new%0020LoadedProject(abs,%0020name,%0020entryClass,%0020layoutClass,%0020sources,%0020repo);%000A%0009}%000A%000A%0009public%0020static%0020void%0020saveWorkingTree(Path%0020projectDir,%0020Map<String,%0020String>%0020files)%0020throws%0020IOException%0020{%000A%0009%0009Path%0020srcDir%0020=%0020projectDir.resolve("src");%000A%0009%0009Files.createDirectories(srcDir);%000A%0009%0009for%0020(Map.Entry<String,%0020String>%0020e%0020:%0020files.entrySet())%0020{%000A%0009%0009%0009Path%0020target%0020=%0020srcDir.resolve(e.getKey())
+KEY 9390 INSERT 1064 studio/ProjectLoader.java resources/%0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020text%0020r
+KEY 9410 INSERT 1100 studio/ProjectLoader.java esources,%0020versioned%0020as%0020resources/<re
+KEY 9430 INSERT 1136 studio/ProjectLoader.java lPath>)%000A%0020*%0020%0020%0020<projectDir>/assets/%0020%0020%0020
+KEY 9450 INSERT 1172 studio/ProjectLoader.java %0020%0020%0020%0020%0020%0020%0020%0020%0020%0020(optional%0020project-owned%0020as
+KEY 9470 INSERT 1208 studio/ProjectLoader.java sets)%000A%0020*%0020%0020%0020<projectDir>/.deltavcs/%0020%0020
+KEY 9490 INSERT 1244 studio/ProjectLoader.java %0020%0020%0020%0020%0020%0020%0020%0020(optional%0020persisted%0020Delta-DA
+KEY 9510 INSERT 1280 studio/ProjectLoader.java G%0020history)%000A%0020*/%000Apublic%0020final%0020class%0020Pr
+KEY 9530 INSERT 1316 studio/ProjectLoader.java ojectLoader%0020{%000A%000A%0009public%0020record%0020Loaded
+KEY 9550 INSERT 1352 studio/ProjectLoader.java Project(%000A%0009%0009%0009Path%0020dir,%000A%0009%0009%0009String%0020name
+KEY 9570 INSERT 1388 studio/ProjectLoader.java ,%000A%0009%0009%0009String%0020entryClass,%000A%0009%0009%0009String%0020la
+KEY 9590 INSERT 1424 studio/ProjectLoader.java youtClass,%000A%0009%0009%0009Map<String,%0020String>%0020so
+KEY 9610 INSERT 1460 studio/ProjectLoader.java urceFiles,%000A%0009%0009%0009RepoState%0020repo%000A%0009)%0020{}%000A%000A
+KEY 9630 INSERT 1496 studio/ProjectLoader.java %0009private%0020ProjectLoader()%0020{}%000A%000A%0009/**%000A%0009%0020
+KEY 9650 INSERT 1532 studio/ProjectLoader.java *%0020Generically%0020discovers%0020all%0020projects
+KEY 9670 INSERT 1568 studio/ProjectLoader.java %0020under%0020{@code%0020workspaceRoot}:%000A%0009%0020*%0020ch
+KEY 9690 INSERT 1604 studio/ProjectLoader.java ecks%0020{@code%0020workspaceRoot}%0020itself%0020(i
+KEY 9710 INSERT 1640 studio/ProjectLoader.java f%0020it%0020has%0020{@code%0020project.properties})
+KEY 9730 INSERT 1676 studio/ProjectLoader.java %000A%0009%0020*%0020and%0020all%0020subdirectories%0020of%0020{@cod
+KEY 9750 INSERT 1712 studio/ProjectLoader.java e%0020workspaceRoot/projects/}.%000A%0009%0020*/%000A%0009pu
+KEY 9770 INSERT 1748 studio/ProjectLoader.java blic%0020static%0020List<Path>%0020discoverProje
+KEY 9790 INSERT 1784 studio/ProjectLoader.java cts(Path%0020workspaceRoot)%0020throws%0020IOExc
+KEY 9810 INSERT 1820 studio/ProjectLoader.java eption%0020{%000A%0009%0009List<Path>%0020found%0020=%0020new%0020Ar
+KEY 9830 INSERT 1856 studio/ProjectLoader.java rayList<>();%000A%0009%0009if%0020(workspaceRoot%0020==%0020
+KEY 9850 INSERT 1892 studio/ProjectLoader.java null%0020||%0020!Files.isDirectory(workspace
+KEY 9870 INSERT 1928 studio/ProjectLoader.java Root))%0020{%000A%0009%0009%0009return%0020found;%000A%0009%0009}%000A%0009%0009Path
+KEY 9890 INSERT 1964 studio/ProjectLoader.java %0020absRoot%0020=%0020workspaceRoot.toAbsoluteP
+KEY 9910 INSERT 2000 studio/ProjectLoader.java ath().normalize();%000A%0009%0009Path%0020projectsSu
+KEY 9930 INSERT 2036 studio/ProjectLoader.java b%0020=%0020absRoot.resolve("projects");%000A%0009%0009i
+KEY 9950 INSERT 2072 studio/ProjectLoader.java f%0020(Files.isDirectory(projectsSub))%0020{
+KEY 9970 INSERT 2108 studio/ProjectLoader.java %000A%0009%0009%0009try%0020(Stream<Path>%0020s%0020=%0020Files.list
+KEY 9990 INSERT 2144 studio/ProjectLoader.java (projectsSub))%0020{%000A%0009%0009%0009%0009s.filter(Files:
+KEY 10010 INSERT 2180 studio/ProjectLoader.java :isDirectory)%000A%0009%0009%0009%0009%0009%0009.filter(p%0020->%0020Fil
+KEY 10030 INSERT 2216 studio/ProjectLoader.java es.isRegularFile(p.resolve("project.
+KEY 10050 INSERT 2252 studio/ProjectLoader.java properties")))%000A%0009%0009%0009%0009%0009%0009.sorted(Compara
+KEY 10070 INSERT 2288 studio/ProjectLoader.java tor.comparing(p%0020->%0020p.getFileName().t
+KEY 10090 INSERT 2324 studio/ProjectLoader.java oString()))%000A%0009%0009%0009%0009%0009%0009.forEach(found::ad
+KEY 10110 INSERT 2360 studio/ProjectLoader.java d);%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009if%0020(Files.isRegularFi
+KEY 10130 INSERT 2396 studio/ProjectLoader.java le(absRoot.resolve("project.properti
+KEY 10150 INSERT 2432 studio/ProjectLoader.java es")))%0020{%000A%0009%0009%0009found.add(absRoot);%000A%0009%0009}%000A
+KEY 10170 INSERT 2468 studio/ProjectLoader.java %0009%0009return%0020found;%000A%0009}%000A%000A%0009public%0020static%0020L
+KEY 10190 INSERT 2504 studio/ProjectLoader.java oadedProject%0020load(Path%0020projectDir)%0020t
+KEY 10210 INSERT 2540 studio/ProjectLoader.java hrows%0020IOException%0020{%000A%0009%0009Path%0020abs%0020=%0020pro
+KEY 10230 INSERT 2576 studio/ProjectLoader.java jectDir.toAbsolutePath().normalize()
+KEY 10250 INSERT 2612 studio/ProjectLoader.java ;%000A%0009%0009Properties%0020props%0020=%0020new%0020Propertie
+KEY 10270 INSERT 2648 studio/ProjectLoader.java s();%000A%0009%0009Path%0020propsPath%0020=%0020abs.resolve(
+KEY 10290 INSERT 2684 studio/ProjectLoader.java "project.properties");%000A%0009%0009if%0020(Files.i
+KEY 10310 INSERT 2720 studio/ProjectLoader.java sRegularFile(propsPath))%0020{%000A%0009%0009%0009try%0020(I
+KEY 10330 INSERT 2756 studio/ProjectLoader.java nputStream%0020in%0020=%0020Files.newInputStream
+KEY 10350 INSERT 2792 studio/ProjectLoader.java (propsPath))%0020{%000A%0009%0009%0009%0009props.load(in);%000A%0009
+KEY 10370 INSERT 2828 studio/ProjectLoader.java %0009%0009}%000A%0009%0009}%000A%0009%0009String%0020name%0020=%0020props.getPro
+KEY 10390 INSERT 2864 studio/ProjectLoader.java perty("name",%0020abs.getFileName().toSt
+KEY 10410 INSERT 2900 studio/ProjectLoader.java ring());%000A%0009%0009String%0020entryClass%0020=%0020props
+KEY 10430 INSERT 2936 studio/ProjectLoader.java .getProperty("entryClass",%0020"MainApp"
+KEY 10450 INSERT 2972 studio/ProjectLoader.java );%000A%0009%0009String%0020layoutClass%0020=%0020props.getP
+KEY 10470 INSERT 3008 studio/ProjectLoader.java roperty("layoutClass",%0020"UiLayout");%000A
+KEY 10490 INSERT 3044 studio/ProjectLoader.java %000A%0009%0009Map<String,%0020String>%0020sources%0020=%0020rea
+KEY 10510 INSERT 3080 studio/ProjectLoader.java dWorkingTree(abs);%000A%000A%0009%0009RepoState%0020repo
+KEY 10530 INSERT 3116 studio/ProjectLoader.java ;%000A%0009%0009Path%0020dvcsDir%0020=%0020abs.resolve(".del
+KEY 10550 INSERT 3152 studio/ProjectLoader.java tavcs");%000A%0009%0009if%0020(Files.isDirectory(dvc
+KEY 10570 INSERT 3188 studio/ProjectLoader.java sDir)%0020&&%0020Files.isRegularFile(dvcsDir
+KEY 10590 INSERT 3224 studio/ProjectLoader.java .resolve("HEAD")))%0020{%000A%0009%0009%0009repo%0020=%0020RepoS
+KEY 10610 INSERT 3260 studio/ProjectLoader.java tore.load(abs).withUnlinkedCommitsSu
+KEY 10630 INSERT 3296 studio/ProjectLoader.java rfaced();%000A%0009%0009}%0020else%0020{%000A%0009%0009%0009repo%0020=%0020initR
+KEY 10650 INSERT 3332 studio/ProjectLoader.java ootRepo(sources,%0020"Initial%0020import:%0020"%0020
+KEY 10670 INSERT 3368 studio/ProjectLoader.java +%0020name);%000A%0009%0009}%000A%000A%0009%0009return%0020new%0020LoadedPro
+KEY 10690 INSERT 3404 studio/ProjectLoader.java ject(abs,%0020name,%0020entryClass,%0020layoutCl
+KEY 10710 INSERT 3440 studio/ProjectLoader.java ass,%0020sources,%0020repo);%000A%0009}%000A%000A%0009/**%0020Prefix
+KEY 10730 INSERT 3476 studio/ProjectLoader.java %0020under%0020which%0020{@code%0020<projectDir>/res
+KEY 10750 INSERT 3512 studio/ProjectLoader.java ources/}%0020files%0020are%0020stored%0020in%0020working
+KEY 10770 INSERT 3548 studio/ProjectLoader.java %0020trees%0020and%0020DAG%0020commits.%0020*/%000A%0009public%0020s
+KEY 10790 INSERT 3584 studio/ProjectLoader.java tatic%0020final%0020String%0020RESOURCES_PREFIX%0020
+KEY 10810 INSERT 3620 studio/ProjectLoader.java =%0020"resources/";%000A%000A%0009/**%0020True%0020when%0020{@co
+KEY 10830 INSERT 3656 studio/ProjectLoader.java de%0020key}%0020names%0020a%0020project%0020resource%0020({@
+KEY 10850 INSERT 3692 studio/ProjectLoader.java code%0020resources/<relPath>})%0020rather%0020th
+KEY 10870 INSERT 3728 studio/ProjectLoader.java an%0020a%0020{@code%0020src/}%0020file.%0020*/%000A%0009public%0020s
+KEY 10890 INSERT 3764 studio/ProjectLoader.java tatic%0020boolean%0020isResourceKey(String%0020k
+KEY 10910 INSERT 3800 studio/ProjectLoader.java ey)%0020{%000A%0009%0009return%0020key%0020!=%0020null%0020&&%0020key.st
+KEY 10930 INSERT 3836 studio/ProjectLoader.java artsWith(RESOURCES_PREFIX)%0020&&%0020key.le
+KEY 10950 INSERT 3872 studio/ProjectLoader.java ngth()%0020>%0020RESOURCES_PREFIX.length();%000A
+KEY 10970 INSERT 3908 studio/ProjectLoader.java %0009}%000A%000A%0009/**%000A%0009%0020*%0020Reads%0020a%0020project's%0020worki
+KEY 10990 INSERT 3944 studio/ProjectLoader.java ng%0020tree:%0020every%0020{@code%0020.java}%0020file%0020un
+KEY 11010 INSERT 3980 studio/ProjectLoader.java der%0020{@code%0020<projectDir>/src/}%0020keyed%0020
+KEY 11030 INSERT 4016 studio/ProjectLoader.java by%0020its%000A%0009%0020*%0020path%0020relative%0020to%0020{@code%0020s
+KEY 11050 INSERT 4052 studio/ProjectLoader.java rc/}%0020(no%0020{@code%0020src/}%0020prefix,%0020as%0020eve
+KEY 11070 INSERT 4088 studio/ProjectLoader.java ry%0020existing%0020commit%0020stores%0020it),%0020plus%0020
+KEY 11090 INSERT 4124 studio/ProjectLoader.java every%000A%0009%0020*%0020UTF-8%0020text%0020file%0020under%0020{@co
+KEY 11110 INSERT 4160 studio/ProjectLoader.java de%0020<projectDir>/resources/}%0020(recursi
+KEY 11130 INSERT 4196 studio/ProjectLoader.java vely)%0020keyed%0020as%0020{@code%0020resources/<rel
+KEY 11150 INSERT 4232 studio/ProjectLoader.java Path>}.%000A%0009%0020*/%000A%0009public%0020static%0020Map<Stri
+KEY 11170 INSERT 4268 studio/ProjectLoader.java ng,%0020String>%0020readWorkingTree(Path%0020pro
+KEY 11190 INSERT 4304 studio/ProjectLoader.java jectDir)%0020throws%0020IOException%0020{%000A%0009%0009Path
+KEY 11210 INSERT 4340 studio/ProjectLoader.java %0020abs%0020=%0020projectDir.toAbsolutePath().n
+KEY 11230 INSERT 4376 studio/ProjectLoader.java ormalize();%000A%0009%0009Map<String,%0020String>%0020fi
+KEY 11250 INSERT 4412 studio/ProjectLoader.java les%0020=%0020new%0020LinkedHashMap<>();%000A%0009%0009Path%0020
+KEY 11270 INSERT 4448 studio/ProjectLoader.java srcDir%0020=%0020abs.resolve("src");%000A%0009%0009if%0020(F
+KEY 11290 INSERT 4484 studio/ProjectLoader.java iles.isDirectory(srcDir))%0020{%000A%0009%0009%0009try%0020(
+KEY 11310 INSERT 4520 studio/ProjectLoader.java Stream<Path>%0020s%0020=%0020Files.walk(srcDir))
+KEY 11330 INSERT 4556 studio/ProjectLoader.java %0020{%000A%0009%0009%0009%0009List<Path>%0020javaFiles%0020=%0020s.filt
+KEY 11350 INSERT 4592 studio/ProjectLoader.java er(Files::isRegularFile)%000A%0009%0009%0009%0009%0009%0009.filt
+KEY 11370 INSERT 4628 studio/ProjectLoader.java er(p%0020->%0020p.getFileName().toString().e
+KEY 11390 INSERT 4664 studio/ProjectLoader.java ndsWith(".java"))%000A%0009%0009%0009%0009%0009%0009.sorted(Comp
+KEY 11410 INSERT 4700 studio/ProjectLoader.java arator.comparing(p%0020->%0020srcDir.relativ
+KEY 11430 INSERT 4736 studio/ProjectLoader.java ize(p).toString().replace('\\',%0020'/')
+KEY 11450 INSERT 4772 studio/ProjectLoader.java ))%000A%0009%0009%0009%0009%0009%0009.toList();%000A%0009%0009%0009%0009for%0020(Path%0020jf
+KEY 11470 INSERT 4808 studio/ProjectLoader.java %0020:%0020javaFiles)%0020{%000A%0009%0009%0009%0009%0009String%0020rel%0020=%0020sr
+KEY 11490 INSERT 4844 studio/ProjectLoader.java cDir.relativize(jf).toString().repla
+KEY 11510 INSERT 4880 studio/ProjectLoader.java ce('\\',%0020'/');%000A%0009%0009%0009%0009%0009files.put(rel,%0020F
+KEY 11530 INSERT 4916 studio/ProjectLoader.java iles.readString(jf,%0020StandardCharsets
+KEY 11550 INSERT 4952 studio/ProjectLoader.java .UTF_8));%000A%0009%0009%0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009Path%0020resD
+KEY 11570 INSERT 4988 studio/ProjectLoader.java ir%0020=%0020abs.resolve("resources");%000A%0009%0009if%0020
+KEY 11590 INSERT 5024 studio/ProjectLoader.java (Files.isDirectory(resDir))%0020{%000A%0009%0009%0009try
+KEY 11610 INSERT 5060 studio/ProjectLoader.java %0020(Stream<Path>%0020s%0020=%0020Files.walk(resDir
+KEY 11630 INSERT 5096 studio/ProjectLoader.java ))%0020{%000A%0009%0009%0009%0009List<Path>%0020resFiles%0020=%0020s.fil
+KEY 11650 INSERT 5132 studio/ProjectLoader.java ter(Files::isRegularFile)%000A%0009%0009%0009%0009%0009%0009.sor
+KEY 11670 INSERT 5168 studio/ProjectLoader.java ted(Comparator.comparing(p%0020->%0020resDir
+KEY 11690 INSERT 5204 studio/ProjectLoader.java .relativize(p).toString().replace('\
+KEY 11710 INSERT 5240 studio/ProjectLoader.java \',%0020'/')))%000A%0009%0009%0009%0009%0009%0009.toList();%000A%0009%0009%0009%0009for%0020
+KEY 11730 INSERT 5276 studio/ProjectLoader.java (Path%0020rf%0020:%0020resFiles)%0020{%000A%0009%0009%0009%0009%0009String%0020r
+KEY 11750 INSERT 5312 studio/ProjectLoader.java el%0020=%0020resDir.relativize(rf).toString(
+KEY 11770 INSERT 5348 studio/ProjectLoader.java ).replace('\\',%0020'/');%000A%0009%0009%0009%0009%0009String%0020te
+KEY 11790 INSERT 5384 studio/ProjectLoader.java xt%0020=%0020readTextResource(rf);%000A%0009%0009%0009%0009%0009if%0020(
+KEY 11810 INSERT 5420 studio/ProjectLoader.java text%0020!=%0020null)%0020{%000A%0009%0009%0009%0009%0009%0009files.put(RESO
+KEY 11830 INSERT 5456 studio/ProjectLoader.java URCES_PREFIX%0020+%0020rel,%0020text);%000A%0009%0009%0009%0009%0009}%000A%0009%0009
+KEY 11850 INSERT 5492 studio/ProjectLoader.java %0009%0009}%000A%0009%0009%0009}%000A%0009%0009}%000A%0009%0009return%0020files;%000A%0009}%000A%000A%0009/*
+KEY 11870 INSERT 5528 studio/ProjectLoader.java *%0020Reads%0020a%0020resource%0020as%0020strict%0020UTF-8%0020t
+KEY 11890 INSERT 5564 studio/ProjectLoader.java ext;%0020returns%0020{@code%0020null}%0020for%0020binary
+KEY 11910 INSERT 5600 studio/ProjectLoader.java %0020files%0020(which%0020contain%0020NUL%0020bytes%0020or%0020i
+KEY 11930 INSERT 5636 studio/ProjectLoader.java nvalid%0020UTF-8).%0020*/%000A%0009private%0020static%0020St
+KEY 11950 INSERT 5672 studio/ProjectLoader.java ring%0020readTextResource(Path%0020file)%0020thr
+KEY 11970 INSERT 5708 studio/ProjectLoader.java ows%0020IOException%0020{%000A%0009%0009byte[]%0020bytes%0020=%0020F
+KEY 11990 INSERT 5744 studio/ProjectLoader.java iles.readAllBytes(file);%000A%0009%0009for%0020(byte
+KEY 12010 INSERT 5780 studio/ProjectLoader.java %0020b%0020:%0020bytes)%0020{%000A%0009%0009%0009if%0020(b%0020==%00200)%0020return%0020
+KEY 12030 INSERT 5816 studio/ProjectLoader.java null;%000A%0009%0009}%000A%0009%0009try%0020{%000A%0009%0009%0009return%0020Standard
+KEY 12050 INSERT 5852 studio/ProjectLoader.java Charsets.UTF_8.newDecoder()%000A%0009%0009%0009%0009%0009.on
+KEY 12070 INSERT 5888 studio/ProjectLoader.java MalformedInput(java.nio.charset.Codi
+KEY 12090 INSERT 5924 studio/ProjectLoader.java ngErrorAction.REPORT)%000A%0009%0009%0009%0009%0009.onUnmapp
+KEY 12110 INSERT 5960 studio/ProjectLoader.java ableCharacter(java.nio.charset.Codin
+KEY 12130 INSERT 5996 studio/ProjectLoader.java gErrorAction.REPORT)%000A%0009%0009%0009%0009%0009.decode(ja
+KEY 12150 INSERT 6032 studio/ProjectLoader.java va.nio.ByteBuffer.wrap(bytes))%000A%0009%0009%0009%0009%0009
+KEY 12170 INSERT 6068 studio/ProjectLoader.java .toString();%000A%0009%0009}%0020catch%0020(java.nio.cha
+KEY 12190 INSERT 6104 studio/ProjectLoader.java rset.CharacterCodingException%0020e)%0020{%000A%0009
+KEY 12210 INSERT 6140 studio/ProjectLoader.java %0009%0009return%0020null;%000A%0009%0009}%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Reso
+KEY 12230 INSERT 6176 studio/ProjectLoader.java lves%0020a%0020working-tree%0020key%0020to%0020its%0020on-di
+KEY 12250 INSERT 6212 studio/ProjectLoader.java sk%0020location:%0020{@code%0020resources/<relPa
+KEY 12270 INSERT 6248 studio/ProjectLoader.java th>}%0020maps%0020to%000A%0009%0020*%0020{@code%0020<projectDir>
+KEY 12290 INSERT 6284 studio/ProjectLoader.java /resources/<relPath>},%0020every%0020other%0020k
+KEY 12310 INSERT 6320 studio/ProjectLoader.java ey%0020to%0020{@code%0020<projectDir>/src/<key>}
+KEY 12330 INSERT 6356 studio/ProjectLoader.java .%000A%0009%0020*%0020Returns%0020{@code%0020null}%0020for%0020keys%0020
+KEY 12350 INSERT 6392 studio/ProjectLoader.java that%0020would%0020escape%0020their%0020directory.%000A%0009
+KEY 12370 INSERT 6428 studio/ProjectLoader.java %0020*/%000A%0009public%0020static%0020Path%0020workingTreeP
+KEY 12390 INSERT 6464 studio/ProjectLoader.java ath(Path%0020projectDir,%0020String%0020key)%0020{%000A%0009
+KEY 12410 INSERT 6500 studio/ProjectLoader.java %0009boolean%0020resource%0020=%0020isResourceKey(ke
+KEY 12430 INSERT 6536 studio/ProjectLoader.java y);%000A%0009%0009Path%0020base%0020=%0020projectDir.resolve
+KEY 12450 INSERT 6572 studio/ProjectLoader.java (resource%0020?%0020"resources"%0020:%0020"src").toA
+KEY 12470 INSERT 6608 studio/ProjectLoader.java bsolutePath().normalize();%000A%0009%0009String%0020
+KEY 12490 INSERT 6644 studio/ProjectLoader.java rel%0020=%0020resource%0020?%0020key.substring(RESOU
+KEY 12510 INSERT 6680 studio/ProjectLoader.java RCES_PREFIX.length())%0020:%0020key;%000A%0009%0009Path%0020
+KEY 12530 INSERT 6716 studio/ProjectLoader.java target%0020=%0020base.resolve(rel).normalize
+KEY 12550 INSERT 6752 studio/ProjectLoader.java ();%000A%0009%0009return%0020target.startsWith(base)
+KEY 12570 INSERT 6788 studio/ProjectLoader.java %0020&&%0020!target.equals(base)%0020?%0020target%0020:%0020
+KEY 12590 INSERT 6824 studio/ProjectLoader.java null;%000A%0009}%000A%000A%0009/**%000A%0009%0020*%0020Writes%0020a%0020working%0020
+KEY 12610 INSERT 6860 studio/ProjectLoader.java tree%0020to%0020disk:%0020{@code%0020resources/...}%0020
+KEY 12630 INSERT 6896 studio/ProjectLoader.java keys%0020under%0020{@code%0020<projectDir>/resou
+KEY 12650 INSERT 6932 studio/ProjectLoader.java rces/},%000A%0009%0020*%0020all%0020other%0020keys%0020under%0020{@c
+KEY 12670 INSERT 6968 studio/ProjectLoader.java ode%0020<projectDir>/src/}%0020(creating%0020par
+KEY 12690 INSERT 7004 studio/ProjectLoader.java ent%0020directories%0020as%0020needed).%000A%0009%0020*%0020File
+KEY 12710 INSERT 7040 studio/ProjectLoader.java s%0020absent%0020from%0020{@code%0020files}%0020are%0020left
+KEY 12730 INSERT 7076 studio/ProjectLoader.java %0020alone,%0020and%0020untracked%0020directories%0020su
+KEY 12750 INSERT 7112 studio/ProjectLoader.java ch%0020as%0020{@code%0020assets/}%000A%0009%0020*%0020are%0020never%0020
+KEY 12770 INSERT 7148 studio/ProjectLoader.java touched.%000A%0009%0020*/%000A%0009public%0020static%0020void%0020sa
+KEY 12790 INSERT 7184 studio/ProjectLoader.java veWorkingTree(Path%0020projectDir,%0020Map<S
+KEY 12810 INSERT 7220 studio/ProjectLoader.java tring,%0020String>%0020files)%0020throws%0020IOExcep
+KEY 12830 INSERT 7256 studio/ProjectLoader.java tion%0020{%000A%0009%0009Files.createDirectories(pro
+KEY 12850 INSERT 7292 studio/ProjectLoader.java jectDir.resolve("src"));%000A%0009%0009for%0020(Map.
+KEY 12870 INSERT 7328 studio/ProjectLoader.java Entry<String,%0020String>%0020e%0020:%0020files.entr
+KEY 12890 INSERT 7364 studio/ProjectLoader.java ySet())%0020{%000A%0009%0009%0009Path%0020target%0020=%0020workingTr
+KEY 12910 INSERT 7400 studio/ProjectLoader.java eePath(projectDir,%0020e.getKey());%000A%0009%0009%0009i
+KEY 12930 INSERT 7436 studio/ProjectLoader.java f%0020(target%0020==%0020null)%0020continue
+COMMIT_END

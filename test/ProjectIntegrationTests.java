@@ -62,6 +62,8 @@ final class ProjectIntegrationTests {
 			// 1. Verify HEAD compiles in memory and runs 30+ ticks
 			DagEngine.MaterializedState headMat = DagEngine.materialize(repo, repo.headFeatureId());
 			for (Map.Entry<String, String> en : headMat.files().entrySet()) {
+				// Tab indentation is a Java source convention; resources/... data files keep their own layout.
+				if (ProjectLoader.isResourceKey(en.getKey())) continue;
 				TestSupport.check(en.getValue().contains("\t") && !en.getValue().contains("\n    "),
 						"Tab-indentation verified for " + proj.name() + " :: " + en.getKey());
 			}
