@@ -125,6 +125,21 @@ final class DiffNavigationTests {
 		TestSupport.check(barPos.x + bar.getWidth() <= hdrPos.x + 2,
 				"nav bar is left of the header: bar x=" + barPos.x + " w=" + bar.getWidth() + " header x=" + hdrPos.x);
 		TestSupport.check(fp.associatedChangesHeader().text().contains("ASSOCIATED SOURCE CHANGES"), "header text");
+		// Header text is centred horizontally across the whole header row; the nav bar stays anchored left.
+		Container hdrRow = hdr.getParent();
+		Point rowPos = SwingUtilities.convertPoint(hdrRow, 0, 0, fp);
+		compactui.CompactUi.Label hdrLabel = fp.associatedChangesHeader();
+		int textW = hdrLabel.getFontMetrics(compactui.CompactUi.font(8, true)).stringWidth(hdrLabel.text());
+		double textCentre = hdrPos.x + (hdr.getWidth() - textW) / 2.0 + textW / 2.0;
+		double rowCentre = rowPos.x + hdrRow.getWidth() / 2.0;
+		TestSupport.check(Math.abs(textCentre - rowCentre) <= 1.5,
+				"ASSOCIATED SOURCE CHANGES is horizontally centred in the header row: text centre=" + textCentre
+						+ " row centre=" + rowCentre + " row w=" + hdrRow.getWidth());
+		TestSupport.check(hdrPos.x + (hdr.getWidth() - textW) / 2 >= barPos.x + bar.getWidth(),
+				"centred header text does not overlap the nav bar");
+		TestSupport.check(barPos.x - rowPos.x <= 6, "nav bar stays anchored on the left: bar x=" + barPos.x + " row x=" + rowPos.x);
+		System.out.println("[INFO] header row w=" + hdrRow.getWidth() + " text centre=" + textCentre + " row centre=" + rowCentre
+				+ " nav bar right=" + (barPos.x + bar.getWidth()) + " text left=" + (hdrPos.x + (hdr.getWidth() - textW) / 2));
 		TestSupport.check(isDescendant(bar, fp.prevDiffButton()) && isDescendant(bar, fp.nextDiffButton())
 				&& isDescendant(bar, fp.diffHunkIndicator()), "PREV, NEXT and indicator live in the nav bar");
 		TestSupport.check(fp.prevDiffButton() instanceof compactui.CompactUi.Button

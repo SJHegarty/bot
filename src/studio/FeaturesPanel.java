@@ -11,6 +11,7 @@ import deltavcs.model.RepoState;
 
 import javax.swing.BorderFactory;
 import javax.swing.JPanel;
+import javax.swing.SwingConstants;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -22,7 +23,10 @@ import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Insets;
+import java.awt.LayoutManager;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -262,7 +266,7 @@ public final class FeaturesPanel extends JPanel {
 		changesCard.setBackground(CompactUi.BG_LO);
 		changesCard.setBorder(BorderFactory.createLineBorder(CompactUi.EDGE_LO));
 
-		changesHdr = CompactUi.label("ASSOCIATED SOURCE CHANGES: SIDE-BY-SIDE SYNTAX DIFF");
+		changesHdr = CompactUi.label("ASSOCIATED SOURCE CHANGES: SIDE-BY-SIDE SYNTAX DIFF", SwingConstants.CENTER);
 		changesHdr.setFont(CompactUi.font(9, true));
 		changesHdr.color(CompactUi.TEXT_DIM);
 		changesHdr.setPreferredSize(new Dimension(300, 18));
@@ -377,10 +381,16 @@ public final class FeaturesPanel extends JPanel {
 
 	/**
 	 * Header row of the associated-changes card: a compact diff-navigation bar
-	 * ({@code [PREV] [NEXT] 1/3}) immediately to the left of the "ASSOCIATED SOURCE CHANGES" label.
+	 * ({@code [PREV] [NEXT] 1/3}) anchored on the left, with the "ASSOCIATED SOURCE CHANGES" label
+	 * centred horizontally across the whole header bar.
+	 * <p>
+	 * The label is laid out in the symmetric middle region between the nav bar and a matching
+	 * right-hand margin, so its centred text sits on the header's centre line. When the header is too
+	 * narrow for the text to fit in that middle region, the label instead takes all the space right of
+	 * the nav bar, keeping the text clear of the nav bar.
 	 */
 	private JPanel buildDiffNavHeader() {
-		JPanel header = new JPanel(new BorderLayout(4, 0));
+		JPanel header = new JPanel(new DiffNavHeaderLayout());
 		header.setOpaque(false);
 		diffNavBar = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 1));
 		diffNavBar.setOpaque(false);
@@ -397,10 +407,50 @@ public final class FeaturesPanel extends JPanel {
 		diffNavBar.add(prevDiffBtn);
 		diffNavBar.add(nextDiffBtn);
 		diffNavBar.add(diffHunkLabel);
-		header.add(diffNavBar, BorderLayout.WEST);
-		header.add(changesHdr, BorderLayout.CENTER);
+		header.add(diffNavBar);
+		header.add(changesHdr);
 		updateDiffNavControls();
 		return header;
+	}
+
+	/** Gap between the diff navigation bar and the header label. */
+	static final int DIFF_NAV_HEADER_GAP = 4;
+
+	/** Lays out the nav bar at the left edge and the centred header label beside (or clear of) it. */
+	private final class DiffNavHeaderLayout implements LayoutManager {
+		@Override public void addLayoutComponent(String name, Component c) {}
+		@Override public void removeLayoutComponent(Component c) {}
+
+		@Override public Dimension preferredLayoutSize(Container parent) {
+			Dimension nav = diffNavBar.getPreferredSize();
+			Dimension lbl = changesHdr.getPreferredSize();
+			Insets in = parent.getInsets();
+			return new Dimension(nav.width * 2 + lbl.width + 2 * DIFF_NAV_HEADER_GAP + in.left + in.right,
+					Math.max(nav.height, lbl.height) + in.top + in.bottom);
+		}
+
+		@Override public Dimension minimumLayoutSize(Container parent) {
+			Dimension nav = diffNavBar.getMinimumSize();
+			Insets in = parent.getInsets();
+			return new Dimension(nav.width + DIFF_NAV_HEADER_GAP + in.left + in.right,
+					Math.max(nav.height, changesHdr.getMinimumSize().height) + in.top + in.bottom);
+		}
+
+		@Override public void layoutContainer(Container parent) {
+			Insets in = parent.getInsets();
+			int x0 = in.left, w = parent.getWidth() - in.left - in.right;
+			int y0 = in.top, h = parent.getHeight() - in.top - in.bottom;
+			int navW = Math.min(diffNavBar.getPreferredSize().width, Math.max(0, w));
+			diffNavBar.setBounds(x0, y0, navW, h);
+			int left = navW + DIFF_NAV_HEADER_GAP;
+			int right = w - navW - DIFF_NAV_HEADER_GAP;
+			int textW = changesHdr.getFontMetrics(CompactUi.font(8, true)).stringWidth(changesHdr.text());
+			if (right - left < textW || right <= left) {
+				// Too narrow to centre in the symmetric middle without touching the nav bar.
+				right = w;
+			}
+			changesHdr.setBounds(x0 + left, y0, Math.max(0, right - left), h);
+		}
 	}
 
 	/** Header label above a pure CompactUi {@link CompactUi.ScrollView} around one diff pane. */

@@ -910,6 +910,8 @@ public final class CompactUi {
 	public static Button button(String text, Runnable onClick) { Button b = new Button(text, false, null); b.action = onClick; return b; }
 	public static Button toggle(String text, boolean initial, Consumer<Boolean> onToggle) { Button b = new Button(text, true, onToggle); b.on = initial; return b; }
 	public static Label label(String text) { return new Label(text, SwingConstants.LEFT); }
+	/** Label whose text is aligned horizontally ({@link SwingConstants#LEFT}, {@code CENTER} or {@code RIGHT}). */
+	public static Label label(String text, int align) { return new Label(text, align); }
 	public static Readout readout(String text) { return new Readout(text); }
 	public static Slider slider(boolean vertical, double value, DoubleConsumer onChange) { return new Slider(vertical, value, onChange); }
 	public static TextField textField(String placeholder) { return new TextField(placeholder, null); }
