@@ -14,7 +14,7 @@ import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 
 /**
- * Liero 1⅓ splitscreen: 2x1 (classic 320x200, 2 worms) up to 4x4 (640x800, 16 worms), configured by
+ * Liero 1⅓ splitscreen: 2x1 (classic 320-wide, 2 worms) up to 4x4 (640x800, 16 worms), configured by
  * SPLITSCREEN COLS / SPLITSCREEN ROWS in the Options menu and persisted as an optional LIERO.OPT extension.
  */
 final class LieroSplitscreenTests {
@@ -142,47 +142,119 @@ final class LieroSplitscreenTests {
 		return ((byte[]) get(vga, "screen")).clone();
 	}
 
+	/** Expected dedicated minimap size for a grid width, mirroring the documented formula. */
+	static int[] expectedMinimap(int cols, int levelW, int levelH) {
+		int fbW = cols * 160;
+		int mw = Math.min(252, Math.max(126, (fbW * 4) / 10));
+		int mh = Math.max(88, (mw * levelH + levelW / 2) / levelW);
+		return new int[] {mw, mh};
+	}
+
 	/**
-	 * The bottom-left HUD strip of every viewport must not overlap the minimap overlay (including its 1px
-		 * frame), the old top-left strip position must be gone, kill banners sit near the viewport top, and the
-	 * CHANGE weapon label sits at the bottom-right without covering the strip or the minimap.
+	 * The dedicated minimap lives in a band underneath the splitscreen grid: the framebuffer is
+	 * rows*200 + minimapH + 8 tall, the minimap is centred in the band, framed, shows the terrain and a
+	 * dot for every living worm, and nothing (no minimap frame or overlay) is drawn inside the viewports.
+	 * The bottom-left HUD strips stay intact and the CHANGE weapon label sits at the bottom-right.
 	 */
-	static void verifyOverlayClearOfMinimap(Sim s, int cols, int rows, String tag) throws Exception {
+	static void verifyBottomMinimapBand(Sim s, int cols, int rows, String tag) throws Exception {
 		Object game = s.game;
+		Object level = get(game, "level");
+		int lw = (Integer) get(level, "width");
+		int lh = (Integer) get(level, "height");
 		int w = (Integer) get(s.vga, "width");
 		int h = (Integer) get(s.vga, "height");
+		int[] exp = expectedMinimap(cols, lw, lh);
+		int mw = exp[0], mh = exp[1];
+		int bandH = mh + 8;
+		TestSupport.check(w == cols * 160 && h == rows * 200 + bandH, tag + " framebuffer is " + (cols * 160) + "x"
+				+ (rows * 200 + bandH) + " including the " + bandH + "px minimap band (got " + w + "x" + h + ")");
+		TestSupport.check((Integer) game.getClass().getMethod("minimapBandHeight").invoke(game) == bandH,
+				tag + " minimap band height is " + bandH);
 		boolean mapWas = (Boolean) get(s.settings, "map");
 		set(s.settings, "map", true);
 		try {
-			int[] m = (int[]) game.getClass().getMethod("minimapOverlayRect").invoke(game);
-			TestSupport.check(m != null, tag + " minimap overlay rectangle available when the map is enabled");
-			// Frame-inclusive minimap bounds.
-			int[] frame = {m[0] - 1, m[1] - 1, m[0] + m[2], m[1] + m[3]};
-			TestSupport.check(frame[0] >= 0 && frame[1] >= 0 && frame[2] < w && frame[3] < h,
-					tag + " minimap frame lies inside the framebuffer");
-			if (cols == 2 && rows == 1) {
-				TestSupport.check(m[0] == 215 && m[1] == 142 && m[2] == 102 && m[3] == 38,
-						"2x1 minimap sits bottom-right above P2's strip at (215,142) 102x38 (got " + m[0] + "," + m[1]
-								+ " " + m[2] + "x" + m[3] + ")");
-			} else {
-				TestSupport.check(m[0] == w - 68 && m[1] == 4 && m[2] == 64 && m[3] == 36,
-						tag + " minimap sits in the top-right corner at (" + (w - 68) + ",4) 64x36 (got " + m[0] + "," + m[1]
-								+ " " + m[2] + "x" + m[3] + ")");
-			}
-			List<Object> viewports = list(game, "viewports");
-			for (int i = 0; i < viewports.size(); i++) {
-				Object vp = viewports.get(i);
-				int vx = (Integer) get(vp, "rectX1");
-				int vy = (Integer) get(vp, "rectY1");
-				int[] strip = {vx + 2, vy + 198 - 16, vx + 2 + 103, vy + 198 - 16 + 13};
-				TestSupport.check(!intersects(strip, frame), tag + " viewport " + i + " bottom HUD strip [" + strip[0] + ".."
-						+ strip[2] + ", " + strip[1] + ".." + strip[3] + "] does not overlap the minimap frame [" + frame[0] + ".."
-						+ frame[2] + ", " + frame[1] + ".." + frame[3] + "]");
-			}
+			int[] m = (int[]) game.getClass().getMethod("minimapBandRect").invoke(game);
+			TestSupport.check(m != null, tag + " minimap band rectangle available when the map is enabled");
+			int mx = (w - mw) / 2;
+			int my = rows * 200 + 4;
+			TestSupport.check(m[0] == mx && m[1] == my && m[2] == mw && m[3] == mh, tag + " minimap " + mw + "x" + mh
+					+ " centred in the bottom band at (" + mx + "," + my + ") (got " + m[0] + "," + m[1] + " " + m[2] + "x" + m[3] + ")");
+			TestSupport.check(m[0] == w - (m[0] + m[2]) && m[1] - rows * 200 == h - (m[1] + m[3]),
+					tag + " minimap is centred horizontally and vertically within its band");
+			TestSupport.check(m[0] - 1 >= 0 && m[0] + m[2] < w && m[1] + m[3] < h && m[1] > rows * 200,
+					tag + " minimap frame lies inside the band below the grid");
+			System.out.println("  " + tag + " minimap band: fb=" + w + "x" + h + " minimap " + mw + "x" + mh + " at (" + m[0]
+					+ "," + m[1] + ") bandH=" + bandH);
 
-			// Pixel check: the strip's black border/checkerboard darkens the bottom-left, and the top-left
-			// corner (old strip position) is back to plain terrain apart from banners.
+			List<Object> viewports = list(game, "viewports");
 			byte[] withMap = renderScreen(game, s.vga);
+			set(s.settings, "map", false);
+			byte[] noMap = renderScreen(game, s.vga);
+			set(s.settings, "map", true);
+			int diffInGrid = 0;
+			for (int y = 0; y < rows * 200; y++) {
+				for (int x = 0; x < w; x++) {
+					if (withMap[y * w + x] != noMap[y * w + x]) diffInGrid++;
+				}
+			}
+			TestSupport.check(diffInGrid == 0, tag + " no minimap overlay is drawn inside the splitscreen viewports ("
+					+ diffInGrid + " px differ with the map on vs off)");
+
+			// Frame: 1px outline just outside the content on all four sides.
+			int frameOk = 0, frameTotal = 0;
+			int f = withMap[(m[1] - 1) * w + m[0]] & 0xFF;
+			TestSupport.check(f != 0, tag + " minimap frame is visible against the black band");
+			for (int x = m[0] - 1; x <= m[0] + m[2]; x++) {
+				frameTotal += 2;
+				if ((withMap[(m[1] - 1) * w + x] & 0xFF) == f) frameOk++;
+				if ((withMap[(m[1] + m[3]) * w + x] & 0xFF) == f) frameOk++;
+			}
+			for (int y = m[1]; y < m[1] + m[3]; y++) {
+				frameTotal += 2;
+				if ((withMap[y * w + m[0] - 1] & 0xFF) == f) frameOk++;
+				if ((withMap[y * w + m[0] + m[2]] & 0xFF) == f) frameOk++;
+			}
+			TestSupport.check(frameOk == frameTotal, tag + " minimap has a complete 1px frame (" + frameOk + "/" + frameTotal + ")");
+
+			// Band background outside the frame is black.
+			int bandNonBlack = nonZero(withMap, w, 0, rows * 200, m[0] - 1, bandH)
+					+ nonZero(withMap, w, m[0] + m[2] + 1, rows * 200, w - (m[0] + m[2] + 1), bandH)
+					+ nonZero(withMap, w, 0, rows * 200, w, 3)
+					+ nonZero(withMap, w, 0, m[1] + m[3] + 1, w, h - (m[1] + m[3] + 1));
+			TestSupport.check(bandNonBlack == 0, tag + " minimap band background is black outside the frame (" + bandNonBlack + " px)");
+
+			// Terrain: the minimap content matches the level sampled at the same scale.
+			byte[] data = (byte[]) get(level, "data");
+			int match = 0, total = 0;
+			for (int yy = 0; yy < mh; yy++) {
+				int ly = (yy * lh) / mh;
+				for (int xx = 0; xx < mw; xx++) {
+					int lx = (xx * lw) / mw;
+					total++;
+					if (withMap[(m[1] + yy) * w + m[0] + xx] == data[lx + ly * lw]) match++;
+				}
+			}
+			int colours = distinctColours(withMap, w, m[0], m[1], mw, mh);
+			TestSupport.check(match >= total * 9 / 10 && colours >= 3, tag + " minimap shows the level terrain (" + match + "/"
+					+ total + " sampled px match, " + colours + " colours)");
+
+			// Worm dots: every living worm's colour appears (outlined) at its mapped position.
+			int dot = mw >= 200 ? 3 : 2;
+			int wormsFound = 0, living = 0;
+			for (Object worm : list(game, "worms")) {
+				if (!(Boolean) get(worm, "visible")) continue;
+				living++;
+				int wx = m[0] + ((((Integer) get(worm, "x")) >> 16) * mw) / lw;
+				int wy = m[1] + ((((Integer) get(worm, "y")) >> 16) * mh) / lh;
+				int col = (Integer) get(get(worm, "settings"), "colour");
+				int x0 = Math.max(m[0], wx - dot / 2 - 2), x1 = Math.min(m[0] + mw, wx + dot / 2 + 3);
+				int y0 = Math.max(m[1], wy - dot / 2 - 2), y1 = Math.min(m[1] + mh, wy + dot / 2 + 3);
+				if (countRange(withMap, w, x0, y0, x1 - x0, y1 - y0, col, col) >= dot) wormsFound++;
+			}
+			TestSupport.check(living > 0 && wormsFound == living, tag + " minimap draws a dot for every living worm (" + wormsFound
+					+ "/" + living + ", " + dot + "x" + dot + " dots)");
+
+			// Bottom-left HUD strips intact.
 			for (int i = 0; i < viewports.size(); i++) {
 				Object vp = viewports.get(i);
 				int vx = (Integer) get(vp, "rectX1");
@@ -219,6 +291,7 @@ final class LieroSplitscreenTests {
 			}
 
 			// Weapon label while holding CHANGE (human P1): black label box at the bottom-right above the strip.
+			// Checked for every viewport's worm so the old 2x1 P2 minimap-lift position is covered too.
 			Object ws0 = ((Object[]) get(s.settings, "wormSettings"))[0];
 			int[] controls = (int[]) get(ws0, "controls");
 			int changeCtrl = cls("LieroSettings").getField("CTRL_CHANGE").getInt(null);
@@ -230,13 +303,12 @@ final class LieroSplitscreenTests {
 			int vx = (Integer) get(p1, "rectX1");
 			int vy = (Integer) get(p1, "rectY1");
 			int stripTop = vy + 198 - 16;
-			int changedTop = 0, changedBottomBand = 0, changedOldTop = 0;
+			int changedBottomBand = 0, changedOldTop = 0;
 			for (int y = vy; y < vy + 198; y++) {
 				for (int x = vx + 60; x < vx + 158; x++) {
 					if (before[y * w + x] != held[y * w + x]) {
 						if (y < stripTop && y >= stripTop - 12) changedBottomBand++;
 						else if (y < vy + 16) changedOldTop++;
-						changedTop++;
 					}
 				}
 			}
@@ -263,8 +335,11 @@ final class LieroSplitscreenTests {
 		TestSupport.check(vps == cols * rows, tag + " creates " + (cols * rows) + " viewports (got " + vps + ")");
 		int w = (Integer) get(s.vga, "width");
 		int h = (Integer) get(s.vga, "height");
-		TestSupport.check(w == cols * 160 && h == rows * 200, tag + " framebuffer is " + (cols * 160) + "x" + (rows * 200)
-				+ " (got " + w + "x" + h + ")");
+		Object lvl = get(game, "level");
+		int[] mm = expectedMinimap(cols, (Integer) get(lvl, "width"), (Integer) get(lvl, "height"));
+		int expH = rows * 200 + mm[1] + 8;
+		TestSupport.check(w == cols * 160 && h == expH, tag + " framebuffer is " + (cols * 160) + "x" + expH
+				+ " (splitscreen grid plus minimap band; got " + w + "x" + h + ")");
 
 		Method pf = game.getClass().getMethod("processFrame");
 		Method render = game.getClass().getMethod("renderInGame");
@@ -321,7 +396,7 @@ final class LieroSplitscreenTests {
 		}
 		TestSupport.check(bases.size() == worms && spr.length >= worms, tag + " worms have distinct colour ramps");
 
-		verifyOverlayClearOfMinimap(s, cols, rows, tag);
+		verifyBottomMinimapBand(s, cols, rows, tag);
 
 		BufferedImage img = render(s.vga, w * 2, h * 2);
 		if (preview != null) {
@@ -430,7 +505,7 @@ final class LieroSplitscreenTests {
 		TestSupport.check(done, "weapon select completes for 16 worms (CPU worms auto-ready)");
 		s.game.getClass().getMethod("resizeForGame").invoke(s.game);
 		TestSupport.check(list(s.game, "worms").size() == 16, "4x4 match from menu has 16 worms");
-		TestSupport.check((Integer) get(s.vga, "width") == 640 && (Integer) get(s.vga, "height") == 800, "4x4 match uses 640x800");
+		TestSupport.check((Integer) get(s.vga, "width") == 640 && (Integer) get(s.vga, "height") == 800 + 175 + 8, "4x4 match uses 640x983 (800px grid + 183px minimap band)");
 	}
 
 	static Object tickAfter(Object menus, Method tick, Object input, String key) throws Exception {

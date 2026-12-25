@@ -1746,8 +1746,7 @@ public final class LieroGame {
 		/**
 		 * Compact HUD overlay in the bottom-left corner of the viewport: a ~14px tall dark strip holding the
 		 * health bar, the ammo / reload bar and a short "K:n L:n" readout, plus the weapon name at the
-		 * bottom-right, just above the strip, while the worm holds CHANGE (lifted above the minimap when the
-		 * classic 2x1 minimap sits in this viewport's bottom-right corner). Drawn after the world so it sits
+		 * bottom-right, just above the strip, while the worm holds CHANGE. Drawn after the world so it sits
 		 * on the playfield.
 		 */
 		private void drawOverlayHud(LieroGame game, LieroVga vga) {
@@ -1832,14 +1831,6 @@ public final class LieroGame {
 					int nx = rectX1 + rectW - nw - 4;
 					// Label box spans ny-2 .. ny+5; keep its bottom 2px above the strip.
 					int ny = oy - 8;
-					int[] map = game.minimapOverlayRect();
-					if (map != null) {
-						// Minimap frame occupies map-1 .. map+size; lift the label above it on overlap.
-						int boxL = nx - 2, boxR = nx + nw, boxT = ny - 2, boxB = ny + 5;
-						boolean overlap = boxL <= map[0] + map[2] && boxR >= map[0] - 1
-								&& boxT <= map[1] + map[3] && boxB >= map[1] - 1;
-						if (overlap) ny = (map[1] - 1) - 2 - 5;
-					}
 					vga.fillRect(nx - 2, ny - 2, nw + 3, 8, 0);
 					vga.drawTextSmall(game.sprites, name, nx, ny);
 				}
@@ -1939,10 +1930,13 @@ public final class LieroGame {
 		return builtCols == 2 && builtRows == 1;
 	}
 
-	/** Sizes the framebuffer for the in-game splitscreen: cols*160 x rows*200 (320x200 for classic 2x1). */
+	/**
+	 * Sizes the framebuffer for the in-game splitscreen: cols*160 wide and rows*200 tall, plus the dedicated
+	 * minimap band underneath the grid (320 x (200 + band) for classic 2x1).
+	 */
 	public void resizeForGame() {
 		syncSplitGrid();
-		vga.resize(builtCols * 160, builtRows * 200);
+		vga.resize(builtCols * 160, builtRows * 200 + minimapBandHeight());
 	}
 
 	/** Restores the classic 320x200 framebuffer used by menus and weapon select. */
@@ -2133,7 +2127,7 @@ public final class LieroGame {
 		// Thin black dividers between split-screen cells (the screen is cleared to black, so these
 		// only matter if something drew there); each cell's viewport spans the full 198px cell height.
 		for (int col = 1; col < builtCols; col++) {
-			vga.fillRect(col * 160 - 2, 0, 4, vga.height, 0);
+			vga.fillRect(col * 160 - 2, 0, 4, builtRows * 200, 0);
 		}
 		for (int row = 1; row < builtRows; row++) {
 			vga.fillRect(0, row * 200 - 1, vga.width, 2, 0);
@@ -2143,15 +2137,14 @@ public final class LieroGame {
 			v.draw(this, vga, true);
 		}
 
-		// Minimap overlay: bottom-right above the HUD strip for classic 2x1, top-right corner for larger grids
-		if (settings.map) {
-			drawMinimap();
-		}
+		// Dedicated minimap band underneath the splitscreen grid (nothing is drawn over the viewports).
+		drawMinimapBand();
 
 		// Scoreboard overlay if match finished
 		if (gameOver) {
 			int cx = vga.width / 2;
-			int cy = vga.height / 2;
+			// Centre on the splitscreen grid, not on the minimap band below it.
+			int cy = builtRows * 100;
 			vga.drawRoundedBox(cx - 90, cy - 38, 0, 44, 180);
 			Worm winner = worms.get(0);
 			if (worms.size() == 2) {
@@ -2231,49 +2224,79 @@ public final class LieroGame {
 		}
 	}
 
-	/**
-	 * In-game minimap overlay content rectangle {x, y, w, h} (a 1px frame is drawn just outside it), or
-	 * {@code null} when the map is disabled. Placed clear of every viewport's bottom-left HUD strip:
-	 * <ul>
-	 * <li>Classic 2x1: bottom-right corner of the screen, raised above P2's bottom strip. Content
-	 * (215,142) 102x38, frame x 214..317, y 141..180; P2's strip spans x 164..267, y 183..196.</li>
-	 * <li>Larger grids: top-right corner of the screen. Content (fbW-68,4) 64x36, frame y 3..40, while
-	 * the top row's strips are at its bottom; a 64px map would not fit right of the bottom-right strip.</li>
-	 * </ul>
-	 */
-	public int[] minimapOverlayRect() {
-		if (!settings.map) return null;
-		if (isClassicSplit()) {
-			int mapW = 102;
-			int mapH = 38;
-			// 2px inset from the right edge (including the 1px frame).
-			int mapX = vga.width - mapW - 3;
-			// Strip top in the single row is y = 1 + 198 - 14 - 2 = 183; frame bottom 2px above it.
-			int stripTop = 183;
-			int mapY = stripTop - 3 - mapH;
-			return new int[] {mapX, mapY, mapW, mapH};
-		}
-		int mapW = 64;
-		int mapH = 36;
-		return new int[] {vga.width - mapW - 4, 4, mapW, mapH};
+	/** Vertical margin (including the 1px frame) above and below the minimap inside its band. */
+	static final int MINIMAP_BAND_MARGIN = 4;
+
+	/** Width of the dedicated minimap: 40% of the framebuffer width, clamped to 126..252 (half of 504). */
+	public int minimapWidth() {
+		return Math.min(252, Math.max(126, (builtCols * 160 * 4) / 10));
 	}
 
-	private void drawMinimap() {
-		int[] m = minimapOverlayRect();
+	/** Height of the dedicated minimap, keeping the level's 504x350 aspect ratio (at least 88px). */
+	public int minimapHeight() {
+		return Math.max(88, (minimapWidth() * level.height + level.width / 2) / level.width);
+	}
+
+	/** Height of the minimap band below the splitscreen grid: the minimap plus a 4px margin top and bottom. */
+	public int minimapBandHeight() {
+		return minimapHeight() + 2 * MINIMAP_BAND_MARGIN;
+	}
+
+	/**
+	 * Dedicated minimap content rectangle {x, y, w, h} in the band underneath the splitscreen grid (a 1px
+	 * frame is drawn just outside it), or {@code null} when the map is disabled. The minimap is centred
+	 * horizontally at x = (fbWidth - minimapW) / 2 and sits at y = splitRows * 200 + 4.
+	 */
+	public int[] minimapBandRect() {
+		if (!settings.map) return null;
+		int mapW = minimapWidth();
+		int mapH = minimapHeight();
+		int mapX = (builtCols * 160 - mapW) / 2;
+		int mapY = builtRows * 200 + MINIMAP_BAND_MARGIN;
+		return new int[] {mapX, mapY, mapW, mapH};
+	}
+
+	/** Fills the band below the grid black and draws the large, framed minimap centred in it. */
+	private void drawMinimapBand() {
+		int bandTop = builtRows * 200;
+		vga.fillRect(0, bandTop, vga.width, vga.height - bandTop, 0);
+		int[] m = minimapBandRect();
 		if (m == null) return;
 		drawMinimapFrame(m[0], m[1], m[2], m[3]);
-		drawMinimapAt(m[0], m[1], m[2], m[3]);
+		drawMinimapAt(m[0], m[1], m[2], m[3], true);
 	}
 
-	/** 1px dark frame so the minimap overlay reads clearly on top of the terrain. */
+	/** 1px frame around the minimap: a light grey outline so it reads clearly against the black band. */
 	private void drawMinimapFrame(int mapX, int mapY, int mapW, int mapH) {
-		vga.fillRect(mapX - 1, mapY - 1, mapW + 2, 1, 0);
-		vga.fillRect(mapX - 1, mapY + mapH, mapW + 2, 1, 0);
-		vga.fillRect(mapX - 1, mapY - 1, 1, mapH + 2, 0);
-		vga.fillRect(mapX + mapW, mapY - 1, 1, mapH + 2, 0);
+		final int frame = 7;
+		vga.fillRect(mapX - 1, mapY - 1, mapW + 2, 1, frame);
+		vga.fillRect(mapX - 1, mapY + mapH, mapW + 2, 1, frame);
+		vga.fillRect(mapX - 1, mapY - 1, 1, mapH + 2, frame);
+		vga.fillRect(mapX + mapW, mapY - 1, 1, mapH + 2, frame);
+	}
+
+	/** Draws a marker dot centred on (cx, cy), clamped inside the minimap, with a 1px black outline. */
+	private void drawMinimapDot(int mapX, int mapY, int mapW, int mapH, int cx, int cy, int size, int col) {
+		int x0 = cx - size / 2;
+		int y0 = cy - size / 2;
+		x0 = Math.max(mapX, Math.min(mapX + mapW - size, x0));
+		y0 = Math.max(mapY, Math.min(mapY + mapH - size, y0));
+		int ox0 = Math.max(mapX, x0 - 1), oy0 = Math.max(mapY, y0 - 1);
+		int ox1 = Math.min(mapX + mapW, x0 + size + 1), oy1 = Math.min(mapY + mapH, y0 + size + 1);
+		vga.fillRect(ox0, oy0, ox1 - ox0, oy1 - oy0, 0);
+		vga.fillRect(x0, y0, size, size, col);
 	}
 
 	private void drawMinimapAt(int mapX, int mapY, int mapW, int mapH) {
+		drawMinimapAt(mapX, mapY, mapW, mapH, false);
+	}
+
+	/**
+	 * Draws the level terrain scaled into the minimap rectangle plus a dot per living worm. The large
+	 * dedicated band map ({@code large}) uses 2x2 dots (3x3 when the map is at least 200px wide) with a
+	 * black outline, and marks CTF flag bases and loose flags when a CTF mode is active.
+	 */
+	private void drawMinimapAt(int mapX, int mapY, int mapW, int mapH, boolean large) {
 		for (int my = 0; my < mapH; my++) {
 			int ly = (my * level.height) / mapH;
 			for (int mx = 0; mx < mapW; mx++) {
@@ -2281,12 +2304,51 @@ public final class LieroGame {
 				vga.putPixel(mapX + mx, mapY + my, level.pixel(lx, ly));
 			}
 		}
+		if (!large) {
+			for (Worm w : worms) {
+				if (!w.visible) continue;
+				int wx = mapX + (ftoi(w.x) * mapW) / level.width;
+				int wy = mapY + (ftoi(w.y) * mapH) / level.height;
+				int col = w.settings.colour;
+				vga.fillRect(wx - 1, wy - 1, 2, 2, col);
+			}
+			return;
+		}
+		int dot = mapW >= 200 ? 3 : 2;
+		boolean ctf = settings.gameMode == LieroSettings.GM_CTF || settings.gameMode == LieroSettings.GM_SIMPLE_CTF;
+		if (ctf) {
+			// Flag bases: hollow outlined squares in the owning worm's colour.
+			for (int t = 0; t < Math.min(2, worms.size()); t++) {
+				int bx = mapX + (flagBaseX[t] * mapW) / level.width;
+				int by = mapY + (flagBaseY[t] * mapH) / level.height;
+				int half = dot + 2;
+				int x0 = Math.max(mapX, bx - half), y0 = Math.max(mapY, by - half);
+				int x1 = Math.min(mapX + mapW - 1, bx + half), y1 = Math.min(mapY + mapH - 1, by + half);
+				int col = worms.get(t).settings.colour;
+				for (int x = x0; x <= x1; x++) {
+					vga.putPixel(x, y0, col);
+					vga.putPixel(x, y1, col);
+				}
+				for (int y = y0; y <= y1; y++) {
+					vga.putPixel(x0, y, col);
+					vga.putPixel(x1, y, col);
+				}
+			}
+			// Loose flags (id 20 / 21) lying on the ground, in their owner's colour.
+			for (NObject o : nobjects) {
+				if (!o.used || o.id < 20 || o.id > 21) continue;
+				int t = o.id - 20;
+				if (t >= worms.size()) continue;
+				int fx = mapX + (ftoi(o.x) * mapW) / level.width;
+				int fy = mapY + (ftoi(o.y) * mapH) / level.height;
+				drawMinimapDot(mapX, mapY, mapW, mapH, fx, fy, dot, worms.get(t).settings.colour + 1);
+			}
+		}
 		for (Worm w : worms) {
 			if (!w.visible) continue;
 			int wx = mapX + (ftoi(w.x) * mapW) / level.width;
 			int wy = mapY + (ftoi(w.y) * mapH) / level.height;
-			int col = w.settings.colour;
-			vga.fillRect(wx - 1, wy - 1, 2, 2, col);
+			drawMinimapDot(mapX, mapY, mapW, mapH, wx, wy, dot, w.settings.colour);
 		}
 	}
 
