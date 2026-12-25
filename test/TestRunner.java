@@ -53,6 +53,7 @@ public final class TestRunner {
 		CompactUiWidgetTests.verifyTabBar();
 		StudioShellTests.verifyStudioTopTabs(workspaceRoot);
 		StudioShellTests.verifyRuntimeKeyboardFocus(workspaceRoot);
+		CodeTreeDagFilesTests.verifyDeltaVcsFilesInCodeTree(workspaceRoot);
 		LieroCpuAimTests.verifyCpuAimTracksTargets(workspaceRoot);
 		LieroHoldFireTests.verifyHoldFire(workspaceRoot);
 		LieroResourceFormatTests.verifyLieroResources(workspaceRoot);

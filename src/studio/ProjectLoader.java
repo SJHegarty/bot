@@ -148,6 +148,70 @@ public final class ProjectLoader {
 		return files;
 	}
 
+	/** Prefix of CODE-tree keys that expose a project's own {@code <projectDir>/.deltavcs/} files. */
+	public static final String DELTAVCS_PREFIX = ".deltavcs/";
+
+	/** True when {@code key} names a DeltaVCS metadata file ({@code .deltavcs/<relPath>}) shown in the CODE tree. */
+	public static boolean isDeltaVcsKey(String key) {
+		return key != null && key.startsWith(DELTAVCS_PREFIX) && key.length() > DELTAVCS_PREFIX.length();
+	}
+
+	/**
+	 * Reads a project's DeltaVCS metadata for browsing in the CODE tree: every UTF-8 text file under
+	 * {@code <projectDir>/.deltavcs/} (recursively, e.g. {@code FEATURES.idx}, {@code FEATURE_DAG.dvcs},
+	 * {@code features/n*.dvcs}, legacy {@code fixes/*.dvcs}) keyed as {@code .deltavcs/<relPath>}.
+	 * These keys are deliberately kept out of {@link #readWorkingTree}: they are never compiled, never
+	 * materialized by the DAG and never diffed into commits, so the DAG cannot record itself.
+	 */
+	public static Map<String, String> readDeltaVcsFiles(Path projectDir) throws IOException {
+		Path abs = projectDir.toAbsolutePath().normalize();
+		Map<String, String> files = new LinkedHashMap<>();
+		Path metaDir = abs.resolve(".deltavcs");
+		if (!Files.isDirectory(metaDir)) {
+			return files;
+		}
+		try (Stream<Path> s = Files.walk(metaDir)) {
+			List<Path> metaFiles = s.filter(Files::isRegularFile)
+					.sorted(Comparator.comparing(p -> metaDir.relativize(p).toString().replace('\\', '/')))
+					.toList();
+			for (Path mf : metaFiles) {
+				String rel = metaDir.relativize(mf).toString().replace('\\', '/');
+				String text = readTextResource(mf);
+				if (text != null) {
+					files.put(DELTAVCS_PREFIX + rel, text);
+				}
+			}
+		}
+		return files;
+	}
+
+	/**
+	 * Resolves a {@code .deltavcs/<relPath>} CODE-tree key to its on-disk location under
+	 * {@code <projectDir>/.deltavcs/}. Returns {@code null} for non-DeltaVCS keys or keys that would escape.
+	 */
+	public static Path deltaVcsPath(Path projectDir, String key) {
+		if (!isDeltaVcsKey(key)) return null;
+		Path base = projectDir.resolve(".deltavcs").toAbsolutePath().normalize();
+		Path target = base.resolve(key.substring(DELTAVCS_PREFIX.length())).normalize();
+		return target.startsWith(base) && !target.equals(base) ? target : null;
+	}
+
+	/**
+	 * Writes one edited {@code .deltavcs/<relPath>} file straight to disk (creating parent directories).
+	 * DeltaVCS metadata is edited as plain files, outside the working tree and outside DAG commits.
+	 */
+	public static void saveDeltaVcsFile(Path projectDir, String key, String text) throws IOException {
+		Path target = deltaVcsPath(projectDir, key);
+		if (target == null) {
+			throw new IOException("Not a .deltavcs file key: " + key);
+		}
+		Path parent = target.getParent();
+		if (parent != null) {
+			Files.createDirectories(parent);
+		}
+		Files.writeString(target, text == null ? "" : text, StandardCharsets.UTF_8);
+	}
+
 	/** Reads a resource as strict UTF-8 text; returns {@code null} for binary files (which contain NUL bytes or invalid UTF-8). */
 	private static String readTextResource(Path file) throws IOException {
 		byte[] bytes = Files.readAllBytes(file);

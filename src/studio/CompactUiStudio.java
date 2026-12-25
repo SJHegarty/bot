@@ -75,6 +75,13 @@ public final class CompactUiStudio {
 	private RepoState repo;
 	private NodeId checkedOutNode;
 	private Map<String, String> workingFiles = new LinkedHashMap<>();
+	/**
+	 * The open project's {@code .deltavcs/} files keyed as {@code .deltavcs/<relPath>}, browsable in the CODE
+	 * tree. Kept separate from {@link #workingFiles} so they are never compiled, materialized or committed.
+	 */
+	private Map<String, String> deltaVcsFiles = new LinkedHashMap<>();
+	/** Edited {@code .deltavcs/} files not yet written back to disk. */
+	private final Set<String> dirtyDeltaVcsFiles = new java.util.LinkedHashSet<>();
 	private String activeFile;
 	private boolean suppressDocEvents = false;
 
@@ -187,6 +194,55 @@ public final class CompactUiStudio {
 		return workingFiles;
 	}
 
+	/** The open project's {@code .deltavcs/} files shown in the CODE tree, keyed as {@code .deltavcs/<relPath>}. */
+	public Map<String, String> deltaVcsFiles() {
+		refreshDeltaVcsFiles();
+		return deltaVcsFiles;
+	}
+
+	/** Every file key listed in the CODE tab's project file tree: working-tree files plus {@code .deltavcs/} files. */
+	public List<String> codeTreeFiles() {
+		refreshDeltaVcsFiles();
+		TreeSet<String> all = new TreeSet<>(workingFiles.keySet());
+		all.addAll(deltaVcsFiles.keySet());
+		return new ArrayList<>(all);
+	}
+
+	/** The CODE tab's project file tree (null before {@link #buildStudioUi()}). */
+	public CompactUi.TreeView<String> fileTree() {
+		return fileTree;
+	}
+
+	/** Opens a CODE-tree file (working-tree or {@code .deltavcs/}) in the code editor, as clicking it in the tree does. */
+	public void openCodeFile(String key) {
+		if (isBrowsableFile(key) || (ProjectLoader.isDeltaVcsKey(key) && deltaVcsFiles().containsKey(key))) {
+			openFile(key);
+		}
+	}
+
+	public String activeFile() {
+		return activeFile;
+	}
+
+	/** Current text of the code editor (empty before the UI is built). */
+	public String codeEditorText() {
+		return codeEditor == null ? "" : codeEditor.text();
+	}
+
+	/** Replaces the code editor's text as if the user edited it, recording it for the active file. */
+	public void editActiveCode(String text) {
+		if (codeEditor == null || activeFile == null) return;
+		suppressDocEvents = true;
+		codeEditor.text(text == null ? "" : text);
+		suppressDocEvents = false;
+		storeEditorText(codeEditor.text());
+	}
+
+	/** Writes any edited {@code .deltavcs/} files back to disk (also done when leaving the file or persisting). */
+	public void saveDeltaVcsEdits() {
+		flushDeltaVcsEdits();
+	}
+
 	public UiBuilderModel uiBuilderModel() {
 		return uiBuilderModel;
 	}
@@ -213,6 +269,8 @@ public final class CompactUiStudio {
 		this.repo = this.project.repo();
 		this.checkedOutNode = this.repo.headFeatureId();
 		this.activeFile = null;
+		this.dirtyDeltaVcsFiles.clear();
+		this.deltaVcsFiles = new LinkedHashMap<>();
 		checkout(this.checkedOutNode);
 	}
 
@@ -232,7 +290,7 @@ public final class CompactUiStudio {
 			uiBuilderModel.loadDefaultPreset(project.name().toUpperCase(Locale.ROOT));
 		}
 
-		if (activeFile == null || !workingFiles.containsKey(activeFile)) {
+		if (activeFile == null || !(workingFiles.containsKey(activeFile) || deltaVcsFiles.containsKey(activeFile))) {
 			String preferred = project.entryClass().contains(".")
 					? project.entryClass().replace('.', '/') + ".java"
 					: project.entryClass() + ".java";
@@ -339,6 +397,8 @@ public final class CompactUiStudio {
 	}
 
 	public void commitFeature(String name, String message, String plannedFeatureId) {
+		saveActiveEditorToMap();
+		flushDeltaVcsEdits();
 		// The working tree is a DAG select (attached fixes folded in). Store the commit as a delta
 		// against the authored history, which is the lineage replay and later selects apply it on.
 		Map<String, String> builtBase = DagEngine.materialize(repo, checkedOutNode).files();
@@ -372,12 +432,16 @@ public final class CompactUiStudio {
 	}
 
 	public void addPlannedFeature(PlannedFeature pf) {
+		saveActiveEditorToMap();
+		flushDeltaVcsEdits();
 		repo = repo.withPlannedFeature(pf);
 		persistActiveProject();
 		syncUiFromState();
 	}
 
 	public void addFeatureComment(String featureId, FeatureComment comment) {
+		saveActiveEditorToMap();
+		flushDeltaVcsEdits();
 		repo = repo.withFeatureComment(featureId, comment);
 		persistActiveProject();
 		syncUiFromState();
@@ -388,6 +452,8 @@ public final class CompactUiStudio {
 	}
 
 	public void attachSubfeature(NodeId parentFeatureId, FeatureType type, String name, String description) {
+		saveActiveEditorToMap();
+		flushDeltaVcsEdits();
 		// Subfeatures (including BUG_FIX) are authored on top of the DAG-selected state of their parent feature.
 		Map<String, String> base = DagEngine.materialize(repo, parentFeatureId).files();
 		List<LinePatch> patches = computePatches(base, workingFiles);
@@ -586,7 +652,7 @@ public final class CompactUiStudio {
 			filesSection.setOpaque(false);
 			filesSection.add(sectionLabel("PROJECT FILES"), BorderLayout.NORTH);
 			fileTree = CompactUi.treeView(node -> {
-				if (node != null && node.value != null && workingFiles.containsKey(node.value)) {
+				if (node != null && node.value != null && isBrowsableFile(node.value)) {
 					openFile(node.value);
 				}
 			});
@@ -647,8 +713,9 @@ public final class CompactUiStudio {
 					if (rf.activeFile() != null && workingFiles.containsKey(rf.activeFile())) {
 						activeFile = rf.activeFile();
 					}
+					applyEditorHighlighter(activeFile);
 					suppressDocEvents = true;
-					codeEditor.text(workingFiles.getOrDefault(activeFile, ""));
+					codeEditor.text(editorContent(activeFile));
 					suppressDocEvents = false;
 					switchTab("CODE");
 				}
@@ -1198,9 +1265,9 @@ public final class CompactUiStudio {
 			@Override
 			public void insertString(FilterBypass fb, int offset, String string, AttributeSet attr) throws BadLocationException {
 				super.insertString(fb, offset, string, attr);
-				if (!suppressDocEvents && activeFile != null && string != null && !string.isEmpty()) {
+				if (!suppressDocEvents && recordsKeystrokes() && string != null && !string.isEmpty()) {
 					recorder.recordInsert(activeFile, offset, string);
-					workingFiles.put(activeFile, codeEditor.text());
+					storeEditorText(codeEditor.text());
 					updateRecLabel();
 				}
 			}
@@ -1210,8 +1277,8 @@ public final class CompactUiStudio {
 				String removed = (!suppressDocEvents && length > 0) ? fb.getDocument().getText(offset, length) : "";
 				super.remove(fb, offset, length);
 				if (!suppressDocEvents && activeFile != null && !removed.isEmpty()) {
-					recorder.recordDelete(activeFile, offset, removed);
-					workingFiles.put(activeFile, codeEditor.text());
+					if (recordsKeystrokes()) recorder.recordDelete(activeFile, offset, removed);
+					storeEditorText(codeEditor.text());
 					updateRecLabel();
 				}
 			}
@@ -1220,10 +1287,10 @@ public final class CompactUiStudio {
 			public void replace(FilterBypass fb, int offset, int length, String text, AttributeSet attrs) throws BadLocationException {
 				String removed = (!suppressDocEvents && length > 0) ? fb.getDocument().getText(offset, length) : "";
 				super.replace(fb, offset, length, text, attrs);
-				if (!suppressDocEvents && activeFile != null) {
+				if (!suppressDocEvents && recordsKeystrokes()) {
 					if (!removed.isEmpty()) recorder.recordDelete(activeFile, offset, removed);
 					if (text != null && !text.isEmpty()) recorder.recordInsert(activeFile, offset, text);
-					workingFiles.put(activeFile, codeEditor.text());
+					storeEditorText(codeEditor.text());
 					updateRecLabel();
 				}
 			}
@@ -1232,18 +1299,124 @@ public final class CompactUiStudio {
 
 	private void saveActiveEditorToMap() {
 		if (codeEditor != null && activeFile != null) {
-			workingFiles.put(activeFile, codeEditor.text());
+			storeEditorText(codeEditor.text());
+		}
+	}
+
+	/** Keystroke tapes belong to working-tree commits; edits to {@code .deltavcs/} files are plain file saves and are not recorded. */
+	private boolean recordsKeystrokes() {
+		return activeFile != null && !ProjectLoader.isDeltaVcsKey(activeFile);
+	}
+
+	/** Records the editor's current text for the active file: {@code .deltavcs/} files in their own map, others in the working tree. */
+	private void storeEditorText(String text) {
+		if (activeFile == null) return;
+		if (ProjectLoader.isDeltaVcsKey(activeFile)) {
+			if (!text.equals(deltaVcsFiles.get(activeFile))) {
+				deltaVcsFiles.put(activeFile, text);
+				dirtyDeltaVcsFiles.add(activeFile);
+			}
+		} else {
+			workingFiles.put(activeFile, text);
+		}
+	}
+
+	/** True when {@code key} is a working-tree file or one of the project's {@code .deltavcs/} files shown in the CODE tree. */
+	private boolean isBrowsableFile(String key) {
+		return key != null && (workingFiles.containsKey(key) || deltaVcsFiles.containsKey(key));
+	}
+
+	/**
+	 * Java syntax colouring for source files. {@code .deltavcs/} files are shown as plain text: they are not Java,
+	 * and the Java tokenizer's regex can overflow the stack on very large commit files (hundreds of KB).
+	 */
+	private void applyEditorHighlighter(String key) {
+		if (codeEditor == null) return;
+		boolean plain = ProjectLoader.isDeltaVcsKey(key);
+		if (plain != editorPlainText) {
+			editorPlainText = plain;
+			codeEditor.highlighter(plain ? null : CompactUiStudio::highlightJava);
+		}
+	}
+
+	private boolean editorPlainText = false;
+
+	/** Editor text for {@code key}, from the {@code .deltavcs/} map or the working tree. */
+	private String editorContent(String key) {
+		if (key == null) return "";
+		if (ProjectLoader.isDeltaVcsKey(key)) return deltaVcsFiles.getOrDefault(key, "");
+		return workingFiles.getOrDefault(key, "");
+	}
+
+	/**
+	 * Re-reads the project's {@code .deltavcs/} files from disk for the CODE tree, keeping unsaved edits.
+	 * Called whenever the tree is rebuilt, so commits, checkouts and external writes show up.
+	 */
+	private void refreshDeltaVcsFiles() {
+		if (project == null) return;
+		Map<String, String> fresh;
+		try {
+			fresh = ProjectLoader.readDeltaVcsFiles(project.dir());
+		} catch (IOException ex) {
+			return;
+		}
+		for (String dirty : dirtyDeltaVcsFiles) {
+			if (deltaVcsFiles.containsKey(dirty)) fresh.put(dirty, deltaVcsFiles.get(dirty));
+		}
+		deltaVcsFiles = fresh;
+		dirtyDeltaVcsFiles.retainAll(fresh.keySet());
+	}
+
+	/**
+	 * Writes edited {@code .deltavcs/} files back to disk. If the edit changed DAG metadata, the in-memory
+	 * repository is reloaded from disk so the next repository save does not overwrite the edit; an edit that
+	 * no longer parses is left on disk untouched and the in-memory repository is kept.
+	 */
+	private void flushDeltaVcsEdits() {
+		if (project == null || dirtyDeltaVcsFiles.isEmpty()) return;
+		saveActiveEditorToMap();
+		boolean wrote = false;
+		for (String key : new ArrayList<>(dirtyDeltaVcsFiles)) {
+			String text = deltaVcsFiles.get(key);
+			if (text == null) continue;
+			try {
+				ProjectLoader.saveDeltaVcsFile(project.dir(), key, text);
+				dirtyDeltaVcsFiles.remove(key);
+				wrote = true;
+			} catch (IOException ex) {
+				if (statusReadout != null) statusReadout.text("Could not save " + key + ": " + ex.getMessage());
+			}
+		}
+		if (wrote) reloadRepoFromDisk();
+	}
+
+	private void reloadRepoFromDisk() {
+		Path dvcsDir = project.dir().resolve(".deltavcs");
+		if (!java.nio.file.Files.isDirectory(dvcsDir) || !java.nio.file.Files.isRegularFile(dvcsDir.resolve("HEAD"))) return;
+		try {
+			RepoState loaded = deltavcs.store.RepoStore.load(project.dir()).withUnlinkedCommitsSurfaced();
+			this.repo = loaded;
+			if (checkedOutNode == null || !repo.features().containsKey(checkedOutNode)) {
+				checkedOutNode = repo.headFeatureId();
+			}
+		} catch (Exception ex) {
+			if (statusReadout != null) statusReadout.text(".deltavcs edit saved, but it does not parse; DAG view kept previous state");
 		}
 	}
 
 	private void openFile(String fileName) {
 		saveActiveEditorToMap();
+		if (activeFile != null && !activeFile.equals(fileName) && ProjectLoader.isDeltaVcsKey(activeFile)) {
+			flushDeltaVcsEdits();
+		}
 		activeFile = fileName;
 		if (codeEditor != null) {
+			applyEditorHighlighter(fileName);
 			suppressDocEvents = true;
-			codeEditor.text(workingFiles.getOrDefault(fileName, ""));
+			codeEditor.text(editorContent(fileName));
 			suppressDocEvents = false;
 		}
+		if (fileTree != null) fileTree.highlightValue(activeFile);
 	}
 
 	private String projectLabel(Path dir) {
@@ -1282,8 +1455,11 @@ public final class CompactUiStudio {
 				syncingSelector = false;
 			}
 		}
+		refreshDeltaVcsFiles();
 		if (fileTree != null) {
-			List<String> files = new ArrayList<>(new TreeSet<>(workingFiles.keySet()));
+			TreeSet<String> allKeys = new TreeSet<>(workingFiles.keySet());
+			allKeys.addAll(deltaVcsFiles.keySet());
+			List<String> files = new ArrayList<>(allKeys);
 			CompactUi.TreeNode<String> rootNode = CompactUi.node(project.dir().getFileName() + "/", null);
 			Map<String, CompactUi.TreeNode<String>> dirs = new LinkedHashMap<>();
 			for (String f : files) {
@@ -1307,8 +1483,9 @@ public final class CompactUiStudio {
 			fileTree.roots(List.of(rootNode)).expandAll().highlightValue(activeFile);
 		}
 		if (codeEditor != null && activeFile != null) {
+			applyEditorHighlighter(activeFile);
 			suppressDocEvents = true;
-			codeEditor.text(workingFiles.getOrDefault(activeFile, ""));
+			codeEditor.text(editorContent(activeFile));
 			suppressDocEvents = false;
 		}
 		if (uiBuilderPanel != null) uiBuilderPanel.refresh();
